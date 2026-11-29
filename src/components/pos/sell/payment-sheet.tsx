@@ -361,6 +361,19 @@ export function PaymentSheet({
                 <TextInput id="pay-amount" inputMode="decimal" value={amountText ?? (remaining ? (remaining / 100).toFixed(2) : "")} onChange={(e) => setAmountText(e.target.value)} onFocus={(e) => e.currentTarget.select()} className="h-16 pl-10 font-display text-3xl font-semibold tnum" disabled={remaining === 0} />
               </div>
             </Field>
+            {/* Splitting between two people or two cards: one tap for half, one to go back to the full amount still due. */}
+            {remaining >= 200 && !busy && (
+              <div className="mt-2 flex gap-2" data-testid="split-chips">
+                <PosButton variant="secondary" size="sm" aria-label="Split: pay half now" aria-pressed={charge === Math.ceil(remaining / 2) && amountText != null} onClick={() => setAmountText((Math.ceil(remaining / 2) / 100).toFixed(2))}>
+                  Half · {zar(Math.ceil(remaining / 2))}
+                </PosButton>
+                {amountText != null && (
+                  <PosButton variant="ghost" size="sm" aria-label="Pay everything still due" onClick={() => setAmountText(null)}>
+                    All {zar(remaining)}
+                  </PosButton>
+                )}
+              </div>
+            )}
 
             {!online && (
               <Alert tone="warn" className="mt-3">
@@ -514,12 +527,14 @@ export function PaymentSheet({
                   onSubmit={(e) => {
                     e.preventDefault();
                     const c = parseRands(cashText);
-                    if (c == null || c < charge) return setError(`Enter at least ${zar(charge)}`);
-                    add({ method: "CASH", amountCents: charge, tenderedCents: c, changeCents: c - charge });
+                    if (c == null || c <= 0) return setError("Enter the cash handed over");
+                    // Less than this payment: it's a split. Take the cash as part payment; what's left stays due for the next tender.
+                    const part = Math.min(c, charge);
+                    add({ method: "CASH", amountCents: part, tenderedCents: c, changeCents: c - part });
                     setCashText("");
                   }}
                 >
-                  <TextInput inputMode="decimal" value={cashText} onChange={(e) => setCashText(e.target.value)} placeholder="Other amount" aria-label="Cash tendered" />
+                  <TextInput inputMode="decimal" value={cashText} onChange={(e) => setCashText(e.target.value)} placeholder="Other amount (less = part payment)" aria-label="Cash tendered" />
                   <PosButton type="submit" variant="secondary">
                     Add
                   </PosButton>
