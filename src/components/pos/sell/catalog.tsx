@@ -10,7 +10,7 @@ import { categoryIcon } from "@/components/product/category-icons";
 import { cn } from "@/lib/cn";
 import { zarWhole, zar } from "@/lib/money";
 import { livePromotions } from "../lib/pricing";
-import { Chip, Sheet } from "../ui";
+import { Chip, PosButton, Sheet } from "../ui";
 import { DropChip } from "./cart-panel";
 import { factsLine } from "./facts-sheet";
 import type { BootData, BootDrop, BootProduct, BootVariant } from "@/server/pos/types";
@@ -152,8 +152,13 @@ export const Catalog = forwardRef<HTMLInputElement, Props>(function Catalog({ bo
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 lg:px-4">
           {products.length === 0 ? (
             <div className="py-16 text-center text-ink-400">
-              <p className="font-semibold text-ink-200">No products match “{query}”.</p>
-              <p className="mt-1 text-sm">Check the spelling, or scan the barcode.</p>
+              <p className="font-semibold text-ink-200">{query ? <>No products match “{query}”.</> : "Nothing here on this till right now."}</p>
+              <p className="mt-1 text-sm">{query ? "Check the spelling, or scan the barcode." : "Try another category, or search the whole range."}</p>
+              {(query || filter.kind !== "all") && (
+                <PosButton variant="secondary" className="mt-4" onClick={() => (setFilter({ kind: "all" }), setQuery(""))}>
+                  Show everything
+                </PosButton>
+              )}
             </div>
           ) : (
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" aria-label="Products">

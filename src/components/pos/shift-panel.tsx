@@ -212,8 +212,8 @@ function CloseShift({ shift, x, onClosed }: { shift: BootShift; x: ZReport | nul
           <Figure
             className="col-span-2 sm:col-span-1"
             label="Variance"
-            value={variance != null ? `${variance > 0 ? "+" : ""}${zar(variance)}` : "…"}
-            tone={variance == null || variance === 0 ? "ok" : Math.abs(variance) <= 1000 ? "warn" : "bad"}
+            value={counted + dropped === 0 ? "Count first" : variance != null ? `${variance > 0 ? "+" : ""}${zar(variance)}` : "…"}
+            tone={counted + dropped === 0 || variance == null || variance === 0 ? "ok" : Math.abs(variance) <= 1000 ? "warn" : "bad"}
             testId="variance"
           />
         </div>

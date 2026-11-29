@@ -16,7 +16,7 @@ import { isTillManager } from "@/lib/pos-refund";
 import { api, ApiError, errorText, OfflineError, TillError } from "../lib/api";
 import { priceBasket, redeemableCents, type PricingData } from "../lib/pricing";
 import { classifyBlock, dropIndex, memberNoFrom, offlineMember, parseBatchScan, parseOrderQr, rsvpTicketFrom, uuid } from "../lib/rules";
-import { EMPTY_CART, type Cart, type SalePayload } from "../lib/storage";
+import { EMPTY_CART, loadParked, saveParked, type Cart, type ParkedCart, type SalePayload } from "../lib/storage";
 import { buildSnapshot } from "../lib/display";
 import { printerPaired } from "../lib/print";
 import { usePos } from "../context";
@@ -58,6 +58,13 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
   const [payRef, setPayRef] = useState("");
   const [done, setDone] = useState<{ receipt: ReceiptDTO; invoiceTo: string | null } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  // Baskets set aside on this till (rendered only on the client, after boot, so storage is readable here).
+  const [parked, setParkedState] = useState<ParkedCart[]>(loadParked);
+  const [dropParked, setDropParked] = useState<ParkedCart | null>(null);
+  const setParked = (p: ParkedCart[]) => {
+    setParkedState(p);
+    saveParked(p);
+  };
   const [batch, setBatch] = useState<BatchLookup | null>(null);
   const [payProgress, setPayProgress] = useState<{ dueCents: number; paidCents: number; tapping: boolean; method: string | null } | null>(null);
   const [voucherScan, setVoucherScan] = useState<VoucherScan | null>(null);
@@ -728,6 +735,25 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
       payDisabledReason={payDisabledReason}
       checking={checking}
       onDetachCustomer={() => setCart((c) => ({ ...c, customer: null, ageCheck: null, memberScanned: false }))}
+      parked={parked}
+      onPark={() => {
+        if (!cart.lines.length) return;
+        const at = new Date().toISOString();
+        setParked([{ id: `${Date.now().toString(36)}-${parked.length}`, at, cart }, ...parked]);
+        setCart(EMPTY_CART);
+        setCartOpen(false);
+        pos.handoffDone();
+        pos.toast("Basket parked. Find it under the empty basket when they're back.");
+        setTimeout(() => searchRef.current?.focus(), 50);
+      }}
+      onRecall={(id) => {
+        const p = parked.find((x) => x.id === id);
+        if (!p || cart.lines.length) return;
+        setParked(parked.filter((x) => x.id !== id));
+        setCart(p.cart);
+        pos.toast("Basket recalled");
+      }}
+      onDropParked={(id) => setDropParked(parked.find((x) => x.id === id) ?? null)}
       credit={
         !cart.trade && cart.customer?.referralCredit?.balanceCents
           ? { cents: cart.customer.referralCredit.balanceCents, disabled: !online, onUse: () => voucherScanned(cart.customer!.referralCredit!.code) }
@@ -928,6 +954,19 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
           setConfirmClear(false);
           setCartOpen(false);
           pos.handoffDone();
+        }}
+      />
+
+      <Confirm
+        open={!!dropParked}
+        title="Delete this parked basket?"
+        body="The items stay on the shelf and nothing is charged. The basket can't be recalled after this."
+        confirmLabel="Delete basket"
+        danger
+        onClose={() => setDropParked(null)}
+        onConfirm={() => {
+          if (dropParked) setParked(parked.filter((x) => x.id !== dropParked.id));
+          setDropParked(null);
         }}
       />
     </div>

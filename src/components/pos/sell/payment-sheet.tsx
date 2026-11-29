@@ -256,6 +256,30 @@ export function PaymentSheet({
               )}
             </div>
 
+            {/* One tap for the most common payment: cash for this amount. Hidden while the full cash panel is open. */}
+            {remaining > 0 && !busy && panel !== "cash" && cashOptions.length > 0 && (
+              <div className="mt-4" data-testid="quick-cash">
+                <div className="flex items-center gap-2 text-sm font-semibold text-ink-300">
+                  <Banknote className="h-4 w-4" />
+                  Cash for {zar(charge)}
+                </div>
+                <div className="mt-2 grid grid-cols-3 gap-2">
+                  {cashOptions.map((c) => (
+                    <PosButton
+                      key={c}
+                      variant={c === charge ? "primary" : "secondary"}
+                      size="lg"
+                      className="px-2 tnum"
+                      aria-label={c === charge ? `Cash exact ${zar(c)}` : `Cash ${zar(c)} handed over`}
+                      onClick={() => add({ method: "CASH", amountCents: charge, tenderedCents: c, changeCents: c - charge })}
+                    >
+                      {c === charge ? "Exact" : zar(c).replace(".00", "")}
+                    </PosButton>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {(tenders.length > 0 || pts > 0) && (
               <ul className="mt-4 space-y-2" aria-label="Tenders">
                 {pts > 0 && (
