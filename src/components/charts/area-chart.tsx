@@ -21,7 +21,8 @@ export function AreaChart({
 }) {
   const [ref, W] = useChartWidth();
   const [hover, setHover] = useState<number | null>(null);
-  const H = height, padL = 58, padR = 14, padT = 12, padB = 26;
+  // Narrow (phone) charts give the plot more room: compact axis labels fit in 44px.
+  const H = height, padL = W < 420 ? 44 : 58, padR = W < 420 ? 8 : 14, padT = 12, padB = 26;
   const { max, ticks } = niceTicks(Math.max(0, ...series.flatMap((s) => s.values)));
   const n = labels.length;
   const x = (i: number) => padL + (n <= 1 ? 0 : (i * (W - padL - padR)) / (n - 1));

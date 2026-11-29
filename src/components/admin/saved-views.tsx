@@ -45,7 +45,9 @@ function Views({ pageKey, userKey, className }: { pageKey: string; userKey: stri
   };
   const remove = (v: SavedView) => views && (persist(views.filter((x) => x !== v)), setNote(`Removed “${v.name}”.`));
 
-  if (!views) return <div className={cn("min-h-8", className)} aria-hidden />;
+  // Nothing to show (still loading, no saved views, no filter to save): take no space, so no empty row under the search.
+  const canSave = !!current && !views?.some((v) => v.query === current);
+  if (!views || (!views.length && !canSave && !naming && !note)) return null;
   return (
     <div className={cn("flex flex-wrap items-center gap-2", className)}>
       {views.length > 0 && (
@@ -66,7 +68,7 @@ function Views({ pageKey, userKey, className }: { pageKey: string; userKey: stri
           })}
         </nav>
       )}
-      {current && !views.some((v) => v.query === current) && !naming && (
+      {canSave && !naming && (
         <Button type="button" variant="ghost" size="sm" onClick={() => setNaming(true)} className="text-ink-700">
           <BookmarkPlus className="h-4 w-4" strokeWidth={1.9} aria-hidden /> Save this view
         </Button>
@@ -102,7 +104,7 @@ function Views({ pageKey, userKey, className }: { pageKey: string; userKey: stri
 /** useSearchParams needs a Suspense boundary; the chips only render once the browser has loaded them anyway. */
 export function SavedViews(props: { pageKey: string; userKey: string; className?: string }) {
   return (
-    <Suspense fallback={<div className={cn("min-h-8", props.className)} aria-hidden />}>
+    <Suspense fallback={null}>
       <Views {...props} />
     </Suspense>
   );
