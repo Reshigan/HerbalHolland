@@ -68,13 +68,24 @@ jobs:
       - name: Start the Worker (wrangler dev with the local D1 and R2, secrets from .dev.vars)
         run: |
           printf 'SESSION_SECRET=%s\nDEMO_MODE=%s\nAPP_URL=%s\nCRON_SECRET=%s\nMESSAGING_PROVIDER=log\nAPP_ONLY=false\n' "$SESSION_SECRET" "$DEMO_MODE" "$APP_URL" "$CRON_SECRET" > .dev.vars
-          (npx wrangler dev --port 3000 --ip 127.0.0.1 > server.log 2>&1 &)
+          # --local-upstream: without it the Worker sees the route in wrangler.jsonc as its origin, so the redirect after a
+          # server action is fetched from production. Its build id differs, so the browser does a full page load instead of
+          # a soft navigation, and a click that lands before hydration submits a plain GET and the action is lost.
+          (npx wrangler dev --port 3000 --ip 127.0.0.1 --local-upstream 127.0.0.1:3000 > server.log 2>&1 &)
           for i in $(seq 1 90); do curl -sf http://127.0.0.1:3000/api/health && break; sleep 2; done
       - run: node e2e/checkout.mjs test-results/e2e-checkout
         env:
           BASE_URL: http://127.0.0.1:3000
           DATABASE_FILE: ${{ env.D1_FILE }}
       - run: node e2e/pos.mjs test-results/e2e-pos
+        env:
+          BASE_URL: http://127.0.0.1:3000
+          DATABASE_FILE: ${{ env.D1_FILE }}
+      - run: node e2e/till-hardware.mjs test-results/e2e-till-hardware
+        env:
+          BASE_URL: http://127.0.0.1:3000
+          DATABASE_FILE: ${{ env.D1_FILE }}
+      - run: node e2e/member-scan.mjs test-results/e2e-member-scan
         env:
           BASE_URL: http://127.0.0.1:3000
           DATABASE_FILE: ${{ env.D1_FILE }}
@@ -98,8 +109,49 @@ jobs:
         env:
           BASE_URL: http://127.0.0.1:3000
           DATABASE_FILE: ${{ env.D1_FILE }}
+      - run: node e2e/returns.mjs test-results/e2e-returns
+        env:
+          BASE_URL: http://127.0.0.1:3000
+          DATABASE_FILE: ${{ env.D1_FILE }}
+      - run: node e2e/password-reset.mjs test-results/e2e-password-reset
+        env:
+          BASE_URL: http://127.0.0.1:3000
+          DATABASE_FILE: ${{ env.D1_FILE }}
+      - run: node e2e/addresses.mjs test-results/e2e-addresses
+        env:
+          BASE_URL: http://127.0.0.1:3000
+          DATABASE_FILE: ${{ env.D1_FILE }}
+      - run: node e2e/gift.mjs test-results/e2e-gift
+        env:
+          BASE_URL: http://127.0.0.1:3000
+          DATABASE_FILE: ${{ env.D1_FILE }}
+      - run: node e2e/reviews.mjs test-results/e2e-reviews
+        env:
+          BASE_URL: http://127.0.0.1:3000
+          DATABASE_FILE: ${{ env.D1_FILE }}
+      - run: node e2e/trade-account.mjs test-results/e2e-trade-account
+        env:
+          BASE_URL: http://127.0.0.1:3000
+          DATABASE_FILE: ${{ env.D1_FILE }}
+      - run: node e2e/supplier-invoices.mjs test-results/e2e-supplier-invoices
+        env:
+          BASE_URL: http://127.0.0.1:3000
+          DATABASE_FILE: ${{ env.D1_FILE }}
+      - run: node e2e/hq-partners.mjs test-results/e2e-hq-partners
+        env:
+          BASE_URL: http://127.0.0.1:3000
+          DATABASE_FILE: ${{ env.D1_FILE }}
+      - run: node e2e/hq-franchise.mjs test-results/e2e-hq-franchise
+        env:
+          BASE_URL: http://127.0.0.1:3000
+          DATABASE_FILE: ${{ env.D1_FILE }}
       - name: Crawl every page as every role (broken links, server errors, crashes, timings)
         run: node e2e/crawl.mjs test-results/e2e-crawl
+        env:
+          BASE_URL: http://127.0.0.1:3000
+          DATABASE_FILE: ${{ env.D1_FILE }}
+      - name: Click every button on every page as every role, desktop and phone (dead controls)
+        run: node e2e/controls.mjs test-results/e2e-controls
         env:
           BASE_URL: http://127.0.0.1:3000
           DATABASE_FILE: ${{ env.D1_FILE }}

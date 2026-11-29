@@ -4,7 +4,7 @@
 
 Commerce platform for a multi-owner (franchise) cannabis retail network in South Africa, built to scale to ~1,000 stores:
 POS, inventory control, purchasing, finance, e-commerce (click & collect + delivery), Herbal Holland Rewards loyalty, marketing, HQ console, reports.
-Single Next.js 16 app (App Router) + Prisma 7 + Cloudflare D1 on Workers (OpenNext; R2 for files, Browser Rendering for PDFs, Cron Triggers for jobs: `docs/CLOUDFLARE.md`), served at shop.herbalholland.com (`APP_URL`; herbalholland.co.za redirects there). Modular monolith: domain logic lives in `src/server/*` and pure rules in `src/lib/*`.
+Single Next.js 16 app (App Router) + Prisma 7 + Cloudflare D1 on Workers (OpenNext; R2 for files, Browser Rendering for PDFs, Cron Triggers for jobs: `docs/CLOUDFLARE.md`), served at shop.herbalholland.com (`APP_URL`). Modular monolith: domain logic lives in `src/server/*` and pure rules in `src/lib/*`.
 
 ## Run it
 
@@ -21,8 +21,9 @@ npm run deploy         # build and deploy to Cloudflare (docs/RUNBOOK.md → Rel
 ```
 
 User journeys (Playwright + DB checks, DEMO_MODE=true, seeded data; CI runs them against a production build):
-`BASE_URL=http://localhost:3000 node e2e/<checkout|pos|backoffice|hq|shop|trade|accounting>.mjs`, and `node e2e/crawl.mjs` visits every
-page as every role (fails on broken links, server errors and crashes; prints server and paint timings).
+`BASE_URL=http://localhost:3000 node e2e/<checkout|pos|backoffice|hq|shop|trade|accounting|returns|password-reset|addresses|gift|reviews|trade-account|supplier-invoices|hq-partners|hq-franchise>.mjs`, and `node e2e/crawl.mjs` visits every
+page as every role (fails on broken links, dead links that land back where they were, server errors and crashes; prints server and paint timings),
+then `node e2e/controls.mjs` clicks every button on those pages at desktop and phone size and fails on any that does nothing.
 
 Schema changes: edit `prisma/schema.prisma`, `npm run generate`, `npm run db:diff > migrations/NNNN_name.sql`, review the
 SQL (SQLite rewrites a table to change a column), then `npm run db:migrate`; commit the file (deploys run `npm run db:migrate:prod`).

@@ -169,6 +169,11 @@ try {
   assert(moodResults > 0 && (await page.getByText(/\d+ results? for/).isVisible()), `/shop?mood=${mood}: ${moodResults} products, filter shown`);
   await page.getByRole("link", { name: new RegExp(`^Remove filter ${esc(mood)}`, "i") }).click();
   await page.getByRole("heading", { level: 1, name: "The range" }).waitFor();
+  // The full range is taller than any screen: its cards must still rise in once the grid is in view.
+  const firstCard = page.locator("main article").first();
+  await firstCard.scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => getComputedStyle(document.querySelector("main article")).opacity === "1", null, { timeout: 5000 });
+  ok(`the full range shows its cards (${await page.locator("main article").count()})`);
   await timed("Shop: category chip", () => page.getByLabel("Categories").getByRole("link", { name: new RegExp(`^${esc(target.catName)}`) }).click(), () => page.getByRole("heading", { level: 1, name: target.catName }).waitFor());
   assert(page.url().includes(`category=${target.cat}`), `category ${target.catName} (${await page.locator("main article").count()} products)`);
   await shot(page, "category");
@@ -238,7 +243,8 @@ try {
   // ── 3. Existing member signs in by phone ────────────────────────────────────────────────────────────
   step(`Member ${member.memberNo} (${member.firstName}) signs in with their mobile number`);
   await page.getByRole("link", { name: "Sign in to Herbal Holland Rewards" }).click();
-  await page.getByRole("heading", { name: "Sign in or join" }).waitFor();
+  await page.waitForURL(/\/club\/join/); // the header link must leave /club, or a click on /club does nothing
+  await page.getByRole("heading", { name: "Your mobile number" }).waitFor();
   await phoneCode(page, localPhone(member.phone), "Member sign-in");
   await timed("Member sign-in: verify → card", () => page.getByRole("button", { name: "Verify" }).click(), () => page.getByRole("heading", { level: 1, name: `Hi ${member.firstName}` }).waitFor());
   const session = await one(`select id from "Session" where "customerId" = $1 and "createdAt" >= $2`, [member.id, t0]);
@@ -304,7 +310,7 @@ try {
 
   step("Rewards: settings (details, marketing consent, personalised deals)");
   await page.goto(`${BASE}/club/settings`);
-  await page.getByRole("heading", { level: 1, name: "Settings" }).waitFor();
+  await page.getByRole("heading", { level: 1, name: "Profile" }).waitFor();
   undo.push(async () => {
     await q(`update "Customer" set "firstName" = $2, "lastName" = $3, email = $4, "homeStoreId" = $5, "consentSms" = $6, "consentAt" = $7, "personalisedOffers" = $8 where id = $1`, [
       member.id, member.firstName, member.lastName, member.email, member.homeStoreId, member.consentSms, member.consentAt, member.personalisedOffers,
@@ -546,6 +552,37 @@ try {
   await timed("Event: cancel my place", () => page.getByRole("button", { name: "Yes, cancel my place" }).click(), () => page.getByRole("heading", { name: "Reserve your place" }).waitFor());
   assert(!(await one(`select 1 from "Rsvp" where "eventId" = $1 and "customerId" = $2`, [event.id, member.id])), "place given back (ticket removed)");
 
+  step("Owner's card: a member card linked to the HQ admin opens Sales and Members in the app");
+  await page.goto(`${BASE}/insights/sales`);
+  await page.waitForURL(/\/login/);
+  ok("an ordinary member card doesn't open Insights (sent to the staff sign-in)");
+  const admin = await one(`select id, "memberId" from "User" where email = 'hq@herbalholland.com'`);
+  const heldBy = await one(`select id from "User" where "memberId" = $1`, [member.id]);
+  await q(`update "User" set "memberId" = null where id = $1`, [heldBy?.id ?? ""]);
+  await q(`update "User" set "memberId" = $1 where id = $2`, [member.id, admin.id]);
+  undo.push(async () => {
+    await q(`update "User" set "memberId" = $1 where id = $2`, [admin.memberId, admin.id]);
+    if (heldBy) await q(`update "User" set "memberId" = $1 where id = $2`, [member.id, heldBy.id]);
+  });
+  await page.goto(`${BASE}/club`);
+  await page.getByRole("link", { name: "Sales" }).first().waitFor();
+  await timed("Owner card: Sales", () => page.getByRole("link", { name: "Sales" }).first().click(), () => page.getByText("Categories", { exact: true }).waitFor());
+  await page.getByText("Stores", { exact: true }).waitFor();
+  ok("Sales shows revenue by store, category and product");
+  await shot(page, "owner-sales");
+  await page.locator('main a[href*="category="]').first().click();
+  await page.waitForURL(/category=/);
+  const narrowed = await page.getByText(/^Top products in /).textContent();
+  ok(`a category narrows the product list (${narrowed})`);
+  await timed("Owner card: Members", () => page.goto(`${BASE}/insights/members`), () => page.getByRole("heading", { level: 1, name: "Members" }).waitFor());
+  await shot(page, "owner-members");
+  ok("Members opens on the owner's card");
+  await q(`update "User" set active = false where id = $1`, [admin.id]);
+  await page.goto(`${BASE}/insights/sales`);
+  const shut = /\/login/.test(page.url());
+  await q(`update "User" set active = true where id = $1`, [admin.id]);
+  assert(shut, "a deactivated admin account closes Insights on its card at once");
+
   step("Member signs out");
   await page.goto(`${BASE}/club/settings`);
   await timed("Sign out → home", () => page.getByRole("button", { name: "Sign out" }).click(), () => page.getByRole("link", { name: "Sign in to Herbal Holland Rewards" }).waitFor());
@@ -576,6 +613,7 @@ try {
   const friendEmail = friend.getByLabel(/Email for invoices/);
   await friend.getByLabel("First name").fill("Zanele");
   await friend.getByLabel("Surname").fill("Mthembu");
+  await friend.getByLabel("Create a password").fill("Windmill-river-bend-4");
   await friendEmail.fill(taken);
   const [dy, dm, dd] = dob.split("-");
   await friend.getByLabel("Day").selectOption(String(+dd));
@@ -603,6 +641,8 @@ try {
   ];
   assert(kept.every(Boolean), `email already in use: inline error; name, date of birth, home store, opt-ins, interests and terms tick all kept (${kept.map(Number).join("")})`);
   await friendEmail.fill(`zanele.${phone}@example.co.za`);
+  // The password is never sent back to the page, so it is typed again after an error.
+  await friend.getByLabel("Create a password").fill("Windmill-river-bend-4");
   await timed("Join: create account → card", () => friend.getByRole("button", { name: /Join and continue/ }).click(), () => friend.getByText("Welcome to Herbal Holland Rewards, Zanele!").waitFor());
   const pal = await one(`select id, "referredById", source, "consentSms", "consentEmail", "consentWhatsapp", interests, "homeStoreId", points, "termsVersion", "ageVerifiedAt" from "Customer" where phone = $1`, [`+27${phone.slice(1)}`]);
   assert(pal?.referredById === member.id && pal.source === "REFERRAL", `joined as a referral of ${member.memberNo} (referredById + source REFERRAL)`);

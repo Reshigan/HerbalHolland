@@ -6,6 +6,7 @@
 import { MADE_TO_ORDER_LEAD } from "./merch";
 import { zarWhole } from "./money";
 import { BOOST_DAYS, RUNGS } from "./referral-ladder";
+import { REFERRAL_PAYOUT_MAX_CENTS, VOUCHER_VALID_YEARS } from "./vouchers";
 
 export const LEGAL_DOCS = {
   terms: { title: "Membership terms", dek: "The agreement you accept when you become a Herbal Holland member, whether online, in the Rewards app or at the till." },
@@ -13,6 +14,8 @@ export const LEGAL_DOCS = {
   returns: { title: "Returns & refunds", dek: "What you can send back, how to do it and how your refund works." },
   delivery: { title: "Delivery", dek: "Where we deliver, what it costs, when it arrives and who can receive it." },
   referrals: { title: "Referral rules", dek: "How inviting friends to Herbal Holland Rewards works, what counts and what you can earn." },
+  subscriptions: { title: "Club plan terms", dek: "How club plans work for members: what you pay each month upfront, when your weekly allowance opens, and how to cancel." },
+  "delete-account": { title: "Delete your account", dek: "How to delete your Herbal Holland Rewards account, what we delete and what the law makes us keep." },
 } as const;
 export type LegalSlug = keyof typeof LEGAL_DOCS;
 
@@ -90,8 +93,8 @@ export function returnsPolicy(f: PolicyFacts): PolicyBlock[] {
   ];
 }
 
-/** The referral ladder's rules (/legal/referrals). `bonus`: the referral points each side gets (HQ settings). */
-export function referralRules(f: PolicyFacts, bonus: number): PolicyBlock[] {
+/** The referral ladder's rules (/legal/referrals). `bonus`: the referral points each side gets; `pct`: the affiliate share (HQ settings). */
+export function referralRules(f: PolicyFacts, bonus: number, pct = 0, cashMinCents = 0): PolicyBlock[] {
   const rungs = RUNGS.map((r) => `${r.at} friends: ${r.kind === "BOOST" ? `the tier above the one you hold, for ${BOOST_DAYS} days (Harvest members keep Harvest for ${BOOST_DAYS} days)` : `${r.reward}, a badge on your Rewards card page. It carries no discount.`}`);
   return [
     { p: `Herbal Holland Rewards is run by ${f.entity} (“Herbal Holland”, “we”). These rules are part of our [membership terms](/legal/terms).` },
@@ -103,6 +106,21 @@ export function referralRules(f: PolicyFacts, bonus: number): PolicyBlock[] {
         `When your friend makes their first purchase, in a store or online, you each get ${bonus} points.`,
       ],
     },
+    ...(pct > 0
+      ? [
+          { h: "Your share of their spend" },
+          {
+            list: [
+              `Every time a friend you referred buys, in a store or online, you get rand credit worth ${pct}% of what they paid, before VAT. It goes into your referral credit on your Rewards page.`,
+              "Points they pay with, and licensed medicines, don't count towards your share.",
+              "If your friend returns something, the share you earned on it comes off your credit.",
+              "Spend your credit on products at the till in any Herbal Holland store: show your member card. It can't be spent on licensed medicines.",
+              `Or take it as cash at the till in any Herbal Holland store: show your member card and the store pays you from the till, ${cashMinCents > 0 ? `from ${zarWhole(cashMinCents)} ` : ""}up to ${zarWhole(REFERRAL_PAYOUT_MAX_CENTS)} at a time.`,
+              `Only you can spend your credit or take it as cash, and it can't be transferred. It lasts ${VOUCHER_VALID_YEARS} years from the last time you earned some.`,
+            ],
+          },
+        ]
+      : []),
     { h: "What counts" },
     {
       list: [
@@ -124,11 +142,94 @@ export function referralRules(f: PolicyFacts, bonus: number): PolicyBlock[] {
       list: [
         `Membership, and so referrals, are for adults ${f.minAge}+ only.`,
         "Rewards never apply to licensed medicines: whatever tier you hold, they earn no points, get no member savings and can't be paid for with points (Medicines Act s18A).",
-        "Points and rewards have no cash value and can't be exchanged for cash or transferred.",
+        pct > 0
+          ? "Points and other rewards have no cash value and can't be exchanged for cash or transferred. Your referral credit is the one exception: you can take it as cash, as set out above."
+          : "Points and rewards have no cash value and can't be exchanged for cash or transferred.",
         "We may withhold or withdraw referral rewards, and close accounts, where we find abuse: fake or duplicate accounts, referring yourself, or paying people to sign up.",
         `Questions: ${mail(f.email)}.`,
       ],
     },
+  ];
+}
+
+/** The club plan terms (/legal/subscriptions): how a subscription bills monthly upfront, opens each week, lapses and ends. Mirrors src/server/shop/subscriptions.ts. */
+export function subscriptionTerms(f: PolicyFacts, graceDays: number): PolicyBlock[] {
+  return [
+    {
+      p: `These terms cover club plans in Herbal Holland Rewards, run by ${f.entity} (“Herbal Holland”, “we”). A club plan gives you a set allowance every week (for example 3 g, or 3 pre-rolls) for a set monthly price, paid upfront. They're part of our [membership terms](/legal/terms) and don't take away any of your rights under the Consumer Protection Act 68 of 2008 (CPA).`,
+    },
+    { h: "Who can join" },
+    {
+      list: [
+        `Club plans are for members only, and only for adults ${f.minAge}+. We check your age as we do for any order.`,
+        "Plans never include licensed medicines or products that can't carry incentives (Medicines Act s18A).",
+      ],
+    },
+    { h: "How you pay" },
+    {
+      list: [
+        "You pay each month upfront, as its own order at the plan's monthly price, VAT included. Your first month starts the day you pay it, and each month after that runs to the same date in the next month (or the last day of a shorter month). We don't keep your card: a few days before each new month we send you a payment link by SMS, and you can also pay from your club plans page.",
+        `A month's allowance opens once that month is paid. If a month isn't paid within ${graceDays} day${graceDays === 1 ? "" : "s"} of its start, the plan shows as overdue and there's no allowance until you pay a new month. Nothing is charged for a month you didn't pay. If your first month isn't paid in that time, the plan is cancelled.`,
+        { text: "You keep the price you joined at. If we ever change it, we tell you at least 20 business days before, and you can cancel before it applies.", counsel: "Confirm the notice period for a price change on a recurring plan." },
+      ],
+    },
+    { h: "Using your allowance" },
+    {
+      list: [
+        "A paid month holds four weekly allowances. Each week, choose what you'd like from the plan's products, up to that week's allowance, and collect it at your plan's store (or have it delivered, where offered). The store can also reserve it for you at the till.",
+        "You can reserve your allowance once a week.",
+        { text: "A week's allowance you don't reserve by the end of that week is lost and isn't refunded, unless the plan says it carries over, in which case it carries into the next week once.", counsel: "Confirm that forfeiting an unused, paid allowance is fair under CPA s48." },
+      ],
+    },
+    { important: ["Pay each month's link and reserve each week's allowance before the week ends: an unpaid month stops your allowance, and an unused week doesn't carry over unless the plan says so."] },
+    { h: "Changing and cancelling" },
+    {
+      list: [
+        "Change your store any time; it applies from your next month.",
+        "Cancel any time from your club plans page. Your cancellation takes effect at the end of the month you've paid for: your plan ends at the end of the paid month, nothing more is billed, and that month's weekly allowances can still be used. If the current month isn't paid yet, the plan ends at once. There's no cancellation fee.",
+        "We don't refund part of a month you've paid for when you cancel, except where the law requires it. You can change your mind before the month ends and keep your plan.",
+        { text: "Because you pay one month at a time, cancelling never leaves an amount owing. Your rights to cancel a fixed-term agreement under CPA s14 still apply.", counsel: "Confirm whether CPA s14 applies to a plan billed month by month, and whether keeping a paid month without a partial refund is fair." },
+        "We may end a plan, or stop offering it, with notice to you. Weeks you've paid for and not yet had are then refunded.",
+      ],
+    },
+    { h: "Questions" },
+    { list: [`Email ${mail(f.email)} or ask at any Herbal Holland store.`] },
+  ];
+}
+
+/** How a member deletes their account (/legal/delete-account; the Google Play data deletion link). Mirrors eraseMember in src/server/popia.ts. */
+export function deletionPolicy(f: PolicyFacts): PolicyBlock[] {
+  return [
+    {
+      p: `This page explains how to delete your account in Herbal Holland Rewards (the app and this website), run by ${f.entity} (“Herbal Holland”, “we”). Deleting your account ends your membership.`,
+    },
+    { h: "How to ask" },
+    {
+      list: [
+        `Email ${mail(f.email)} from the email on your account, or with your mobile number, and say you want your account deleted. Your member number (in Rewards settings) helps us find you quickly.`,
+        f.phone ? `Or call us on ${f.phone}, or ask at any Herbal Holland store.` : "Or ask at any Herbal Holland store.",
+        "We confirm it's you, then delete your account within 30 days and tell you when it's done.",
+      ],
+    },
+    { important: ["Use your Rewards credit and vouchers first: they're lost when your account is deleted and can't be paid out in cash."] },
+    { h: "What we delete" },
+    {
+      list: [
+        "Your profile: name, mobile number, email, date of birth, ID fingerprint and home store.",
+        "Your Rewards balance, credit, vouchers, referral links and saved favourites.",
+        "Your marketing choices, sign-in sessions, app notifications, delivery addresses and club plans.",
+        "The words and photos in your reviews, returns and support messages.",
+      ],
+    },
+    { h: "What we keep, and for how long" },
+    {
+      list: [
+        "Tax invoices for your purchases, with the buyer details on them, for 5 years, as the VAT Act requires.",
+        "Sales records and offers used on them, without your contact details, for our accounts and product recall records.",
+        "Event attendance already recorded, without your contact details.",
+      ],
+    },
+    { p: `See our [privacy notice](/legal/privacy) for your other rights under POPIA.` },
   ];
 }
 

@@ -86,6 +86,20 @@ export function installState({
   return { platform, installed: false, show: !hidden, mode };
 }
 
+/**
+ * What a required install card (the last step of joining, the app-only wall) shows, so it is never a dead end: the
+ * browser's prompt, the iOS Safari steps, the browser-menu route (Chrome and Edge keep "Install app" there after a
+ * declined prompt; Firefox on Android has "Add to Home screen"), "use Chrome or Edge" on a computer whose browser offers
+ * no install at all (Firefox, Safari), or "installed" once the browser said so.
+ */
+export type CardStep = "installed" | "prompt" | "ios-steps" | "menu" | "other-browser";
+export function cardStep(state: Pick<InstallState, "platform" | "mode">, hasEvent: boolean, installed: boolean): CardStep {
+  if (installed) return "installed";
+  if (state.mode === "ios-steps") return "ios-steps";
+  if (hasEvent) return "prompt";
+  return state.platform === "desktop" ? "other-browser" : "menu";
+}
+
 /** localStorage keys, per app: the dismissal, and the "shown once" marker. */
 export const installKey = (app: InstallApp, part: "dismissed" | "seen" = "dismissed") => `hh-install:${app}:${part}`;
 
@@ -101,9 +115,24 @@ export function parseDismissal(raw: string | null | undefined): Dismissal | null
   }
 }
 
-/**
- * Pages that stay open in a browser when the shop is app only: the bio link and sign-up (how people reach the app),
- * legal pages, batch certificates (printed QR codes), order pages, which card payments return to in the browser, and
- * partner brands, where a member who joined in a browser lands after ticking a share.
- */
-export const appOnlyExempt = (pathname: string) => ["/go", "/club/join", "/club/partners", "/legal", "/batch", "/orders"].some((p) => pathname === p || pathname.startsWith(`${p}/`));
+/** Herbal Holland sells only in the installed app and on the till, so with APP_ONLY=true a browser is turned away from everything else. */
+export const appOnly = () => process.env.APP_ONLY === "true";
+
+// What a browser may still open when the shop is app only. Anything not listed is closed, so a new route fails closed.
+const OPEN_IN_BROWSER = [
+  // How people reach the app, and what must never sit behind it: bio link and sign-up, the install page, legal pages,
+  // batch certificates (printed QR codes), order pages (card payments return there in the browser), partner brands (a
+  // member who joined in a browser lands there after ticking a share), shared Rewards cards, support and unsubscribe.
+  "/go", "/app", "/club/join", "/club/partners", "/legal", "/batch", "/orders", "/s", "/support", "/unsubscribe",
+  // The till and the back office, which sign in on their own.
+  "/pos", "/hq", "/store", "/staff", "/books", "/insights", "/account", "/login", "/logout", "/invoice", "/labels", "/media", "/social", "/menu",
+  // Images and icons, including the ones the install page itself shows.
+  "/brand", "/pwa-icon", "/pwa-splash", "/apple-icon", "/icon",
+];
+// Trade buyers order in the app like everyone else; only the pages that explain and start an account stay open.
+const OPEN_TRADE = ["/trade", "/trade/apply", "/trade/terms", "/trade/login"];
+
+export const appOnlyOpen = (pathname: string) => OPEN_TRADE.includes(pathname) || OPEN_IN_BROWSER.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+
+/** The last step of joining in a browser when the shop is app only: install the app, then carry on to `next`. */
+export const installStep = (next: string) => `/app/install?next=${encodeURIComponent(next)}`;

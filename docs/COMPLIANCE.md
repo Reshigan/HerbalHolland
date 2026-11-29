@@ -144,6 +144,9 @@ Unspent balances stay on the voucher until then (s63(3)); the liability report i
 paid on a sale goes back onto that voucher first (`allocateRefund`), at the till and for online returns alike, and only
 what was paid in money is refunded in money. VAT: none at issue; accounted for on the sale it pays for (VAT Act
 s10(18) treatment of vouchers), which is what the posted sale records, at the till or at handover.
+The one exception is a member's referral credit (the affiliate wallet): its owner can take it as cash at any till,
+from the HQ minimum (`loyalty.affiliateCashMinCents`, R50 by default) up to R2,000 at a time, paid by a till manager
+from the drawer, audited (`referral.cash_payout`) and posted as HQ settling the liability (`referral-payout`).
 
 **Reorder reminders are transactional, not marketing.** A reminder exists only because the member set it, on the
 channel they chose, for one product, with an interval they picked, and they can stop it in one tap. It is a service
@@ -157,3 +160,40 @@ tokenisation, and a reminder never places an order. The member does, from their 
 **Wishlists and saved addresses** hold personal information (what a member wants; where they live) and are shown
 only to that member; the address goes to the fulfilling store on the order itself, as before. Both are deleted when
 HQ erases the member.
+
+## Club plans (subscriptions)
+
+**Members only, adults 18+.** A club plan (for example 3 pre-rolls or 3 g a week, paid monthly upfront) is open only to a signed-in,
+age-verified member, and the allowance is collected or delivered like any other order, so every check that applies to
+an order applies to the claim: the compliance engine evaluates the basket, the store hands it over against the member,
+and stock moves through the normal pick. HQ builds and prices plans at HQ → Club plans; a plan stays a draft until HQ
+switches it on, and only active plans are shown.
+
+**What a plan may hold.** A plan may only list products of classes that are not licence-gated and carry no
+no-incentive rule (by default that excludes THC and CBD supplements). A subscription price is a standing discount on a
+recurring purchase, which Medicines Act s18A forbids on medicines, so the HQ form refuses those products and the
+claim checks again. Plan copy goes through `screenCopy`: no medical claims and no stoner clichés.
+
+**How it is paid.** There is no stored card until Peach Payments approves tokenisation, so nothing is ever charged
+automatically. Members pay monthly upfront. Each month is its own online order at the plan's
+monthly price; the first is raised when the member joins and the month starts the day it is paid, and each month after
+runs to the same calendar date (days 29 to 31 fall back to the last day of a shorter month). The daily job
+(`subscriptions` step) raises the next month's order a few days before the current month ends and sends it as a payment
+link by SMS; the member pays it at `/checkout/pay`. A paid month holds four weekly allowances, each claimed once (one
+unclaimed week may carry into the next if the plan allows). A month's allowance opens only once it is paid. If it isn't
+paid within the grace days (HQ → Settings, default 3), the order is cancelled with nothing charged and the plan shows as
+overdue with no allowance until the member keeps the plan and pays a new month; an unpaid first month cancels the plan.
+
+**Cancelling (CPA s14).** A member can cancel at any time from `/club/subscriptions`. The cancel takes effect at the
+end of the month already paid for (the member keeps that month's weekly allowances), or at once if the current month is
+unpaid. Nothing renews after a cancel, and a paid month is not partly refunded except where the law requires it. Until
+the month ends the member can keep the plan instead. There is no pause. The price is fixed at the price the member joined at. The terms
+are published at `/legal/subscriptions` and versioned with the other policies; accepting them is a condition of joining.
+For counsel: whether a paid but unclaimed period may simply lapse (the plan may roll it over once; CPA s48 fairness),
+the notice we give before changing a plan, and whether CPA s14's 20 business days' notice and cancellation rules apply
+to a plan billed month by month, and whether keeping a paid month without a partial refund is fair.
+
+**Records.** Every join, keep (resume), cancel, store change and HQ plan change is audited (`subscription.*`).
+The billing orders post as online sales through the ledger like any other; each weekly claim is an order already
+paid (`paymentRef SUB:<claim>`) and posts no second sale. Subscriptions, their months and weekly claims are in the member export and
+are deleted when HQ erases a member; the orders stay with the sales records.

@@ -65,7 +65,7 @@ export const storeNav = (code: string, slug: string, companyId: string): NavGrou
     items: [
       { label: "Reports", href: `/store/${code}/reports`, icon: "ChartColumn", keywords: "sales analytics export" },
       { label: "Owner analytics", href: "/insights/sales", icon: "ChartColumn", roles: ["OWNER"], keywords: "sales members drilldown phone" },
-      { label: "Loss prevention", href: `/store/${code}/loss-prevention`, icon: "ShieldAlert", keywords: "alerts theft" },
+      { label: "Loss prevention", href: `/store/${code}/loss-prevention`, icon: "ShieldAlert", roles: ["HQ_ADMIN", "HQ_STAFF", "AREA_MANAGER", "OWNER", "MANAGER"], keywords: "alerts theft" },
     ],
   },
   {
@@ -155,6 +155,7 @@ export const hqNav: NavGroup[] = [
       { label: "Founding Members", href: "/hq/launch", icon: "Rocket", keywords: "launch founders" },
       { label: "Drops", href: "/hq/drops", icon: "Sparkles", keywords: "limited release" },
       { label: "Events", href: "/hq/events", icon: "CalendarDays", keywords: "rsvp" },
+      { label: "Subscriptions", href: "/hq/subscriptions", icon: "Repeat", keywords: "club plans recurring" },
     ],
   },
 ];

@@ -589,6 +589,7 @@ model Customer {
   phone              String    @unique
   email              String?   @unique
   phoneVerifiedAt    DateTime? // a code came to the phone itself (SMS); null when the member joined by email code and nobody has proved the number yet
+  passwordHash       String? // optional: members may sign in with mobile or email plus a password; null = codes and fingerprint only
   emailVerifiedAt    DateTime? // a sign-in code came to this email; only then can it carry sign-in codes. Cleared when the email changes
   firstName          String
   lastName           String?
@@ -638,6 +639,7 @@ model Customer {
   consentEvents ConsentEvent[]
   patientAuths  PatientAuth[]
   pushSubs      PushSubscription[]
+  passkeys      Passkey[]
   offers        MemberOffer[]
   rsvps         Rsvp[]
   dropWatches   DropWatch[]
@@ -846,6 +848,7 @@ model Shift {
   deposit           CashDeposit? @relation(fields: [depositId], references: [id])
   depositId         String? // the bank deposit its cash went into
   sales             Sale[]
+  cashMovements     CashMovement[]
 
   @@index([storeId, closedAt])
   @@index([depositId, storeId]) // cash waiting to be banked (depositId null), and a deposit's cash-ups
@@ -1049,10 +1052,35 @@ model Expense {
   supplier    String?
   amountCents Int // VAT incl.
   vatCents    Int             @default(0)
+  paidFromCash Boolean        @default(false) // paid out of a till drawer (a cash movement): credits cash, not the bank
   createdById String?
   createdAt   DateTime        @default(now())
 
   @@index([storeId, date])
+}
+
+// Cash in or out of an open till drawer between sales. PAID_OUT: money taken out to pay for something (petty cash,
+// an emergency purchase), booked as an expense paid from cash and taken off what the drawer should hold. DROP: notes
+// moved from the drawer to the safe; at close they're added to the drawer count, so the shift's counted cash (and
+// what goes to the bank) still covers them. CASH_IN: a float top-up, added to the shift's opening float.
+enum CashMovementKind {
+  PAID_OUT
+  DROP
+  CASH_IN
+}
+
+model CashMovement {
+  id          String           @id @default(cuid())
+  shift       Shift            @relation(fields: [shiftId], references: [id])
+  shiftId     String
+  kind        CashMovementKind
+  amountCents Int
+  reason      String
+  byId        String
+  expenseId   String?          @unique
+  createdAt   DateTime         @default(now())
+
+  @@index([shiftId])
 }
 
 // ───────────────────────────── Pricing ─────────────────────────────
@@ -1344,6 +1372,20 @@ model Counter {
 /**
  * Web Push subscriptions for the Rewards app (one per browser/device).
  */
+/// A member's passkey (fingerprint / face sign-in on their phone). The public key is SPKI, base64url.
+model Passkey {
+  id         String    @id // the credential id, base64url
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerId String
+  publicKey  String
+  alg        Int       @default(-7) // COSE: -7 ES256, -257 RS256
+  label      String?
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+
+  @@index([customerId])
+}
+
 model PushSubscription {
   id         String   @id @default(cuid())
   customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
@@ -1997,11 +2039,141 @@ model GiftVoucher {
   expiresAt             DateTime
   redeemedOrderIds      Json @default("[]")
   sentAt                DateTime?
+  /// Set on a member's referral credit wallet: one per member, topped up with the affiliate share of referred
+  /// friends' purchases, spent only by that member at the till, and only on lines that are not medicines.
+  affiliateOfId         String?       @unique
   createdAt             DateTime      @default(now())
   updatedAt             DateTime      @updatedAt
 
   @@index([purchasedByCustomerId, createdAt])
   @@index([status, expiresAt])
+}
+
+/// Club subscriptions: a plan is a weekly allowance of eligible products for a fixed monthly price, paid upfront.
+/// Each month (a billing cycle, anchored on the day it was first paid) is its own online order (a `SUB-` variant line)
+/// and opens four weekly allowances once paid. Cancelling stops the next month; the paid month runs out.
+enum PlanUnit {
+  GRAMS
+  UNITS
+}
+
+enum SubscriptionStatus {
+  PENDING // joined, first month not paid yet
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+}
+
+enum PeriodStatus {
+  DUE
+  PAID
+  LAPSED
+}
+
+model SubscriptionPlan {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  name        String
+  tagline     String?
+  description String        @default("")
+  imageUrl    String?
+  unit        PlanUnit      @default(GRAMS)
+  allowance   Float // grams (GRAMS) or items (UNITS) per week
+  eligible    Json          @default("[]") // variant ids the member may choose from
+  priceCents  Int // VAT incl., per month
+  status      ProductStatus @default(DRAFT)
+  sortOrder   Int           @default(0)
+  storeIds    Json          @default("[]") // empty = every store
+  itemWord    String        @default("items") // what a UNITS allowance counts, e.g. "pre-rolls"
+  rollover    Boolean       @default(false) // an unclaimed paid week carries into the next week (once)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  subscriptions Subscription[]
+
+  @@index([status, sortOrder])
+}
+
+model Subscription {
+  id                String             @id @default(cuid())
+  plan              SubscriptionPlan   @relation(fields: [planId], references: [id])
+  planId            String
+  customerId        String
+  storeId           String
+  nextStoreId       String? // takes over from the next period
+  status            SubscriptionStatus @default(PENDING)
+  fulfilment        Fulfilment         @default(COLLECT)
+  addressId         String? // delivery address (fulfilment COURIER)
+  priceCents        Int // the plan's price when the member joined
+  startedAt         DateTime           @default(now())
+  periodStart       DateTime // the current billing month
+  periodEnd         DateTime
+  anchorDay         Int                @default(1) // day of the month each cycle starts on (clamped to short months)
+  cancelAtPeriodEnd Boolean            @default(false)
+  cancelledAt       DateTime?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  periods SubscriptionPeriod[]
+
+  @@index([customerId])
+  @@index([status, periodEnd])
+  @@index([planId, status])
+}
+
+model SubscriptionPeriod {
+  id             String       @id @default(cuid())
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  subscriptionId String
+  periodStart    DateTime
+  periodEnd      DateTime
+  status         PeriodStatus @default(DUE)
+  priceCents     Int // the month's price
+  allowance      Float // per week
+  billingOrderId String?      @unique
+  paidAt         DateTime?
+  remindedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  claims SubscriptionClaim[]
+
+  @@unique([subscriptionId, periodStart])
+  @@index([status, periodEnd])
+}
+
+/// One weekly allowance reserved inside a paid month. The unique (periodId, weekStart) row is the one-claim-per-week
+/// guard; the claim order carries paymentRef `SUB:<claimId>`, and cancelling it deletes the row (the week opens again).
+model SubscriptionClaim {
+  id          String             @id @default(cuid())
+  period      SubscriptionPeriod @relation(fields: [periodId], references: [id], onDelete: Cascade)
+  periodId    String
+  weekStart   DateTime
+  weekEnd     DateTime
+  allowance   Float // this week's allowance plus any carried week
+  cents       Int // what that allowance was paid for (a share of the month)
+  orderId     String?            @unique
+  collectedAt DateTime?
+  createdAt   DateTime           @default(now())
+
+  @@unique([periodId, weekStart])
+}
+
+/// One affiliate share: a referred friend's purchase (saleId) put `cents` into the referrer's wallet voucher. A refund
+/// takes the share back with a negative row keyed by the refund's sale id. The row is written before the balance moves,
+/// so a run that stops halfway misses a credit and never doubles one.
+model AffiliateCredit {
+  id         String   @id @default(cuid())
+  customerId String
+  friendId   String
+  voucherId  String
+  saleId     String   @unique
+  orderId    String?
+  cents      Int
+  createdAt  DateTime @default(now())
+
+  @@index([customerId, createdAt])
+  @@index([friendId])
 }
 
 /// Money taken from a voucher: by an online order at checkout (orderId), by a till sale (saleId), or by a counter

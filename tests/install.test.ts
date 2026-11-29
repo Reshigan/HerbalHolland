@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { browserHandoff, DAY_MS, detectPlatform, dismissedUntil, installKey, installState, parseDismissal } from "@/lib/install";
+import { appOnlyOpen, browserHandoff, cardStep, DAY_MS, detectPlatform, dismissedUntil, installKey, installState, installStep, parseDismissal } from "@/lib/install";
+import { safePath } from "@/lib/safe-path";
 
 const UA = {
   iphoneSafari: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
@@ -100,5 +101,39 @@ describe("browserHandoff", () => {
   });
   it("stays out of the way where the app installs, and on desktop", () => {
     for (const ua of [UA.iphoneSafari, UA.androidChrome, UA.androidSamsung, UA.desktopChrome]) expect(browserHandoff(ua, url)).toBeNull();
+  });
+});
+
+describe("cardStep (the required card: last step of joining, the app-only wall)", () => {
+  it("fires the browser's prompt where it arrived, and falls back to the browser menu where it didn't", () => {
+    expect(cardStep(state(UA.androidChrome), true, false)).toBe("prompt");
+    expect(cardStep(state(UA.androidChrome), false, false)).toBe("menu");
+    expect(cardStep(state(UA.desktopChrome), true, false)).toBe("prompt");
+  });
+  it("sends a computer whose browser never prompts (Firefox, Safari) to Chrome or Edge or the QR code", () => {
+    expect(cardStep(state(UA.desktopFirefoxLinux), false, false)).toBe("other-browser");
+  });
+  it("gives iPhone Safari the Share route whatever else is known", () => {
+    expect(cardStep(state(UA.iphoneSafari), false, false)).toBe("ios-steps");
+    expect(cardStep(state(UA.iphoneSafari), true, false)).toBe("ios-steps");
+  });
+  it("says installed once the browser said so, before anything else", () => {
+    expect(cardStep(state(UA.androidChrome), true, true)).toBe("installed");
+    expect(cardStep(state(UA.desktopFirefoxLinux), false, true)).toBe("installed");
+  });
+  it("still gives a route where nothing can install (an in-app browser on a computer)", () => {
+    const inAppDesktop = state("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36 [FBAN/FBIOS]");
+    expect(inAppDesktop).toMatchObject({ platform: "desktop", mode: "none", show: false });
+    expect(browserHandoff(inAppDesktop.platform === "desktop" ? "Mozilla/5.0 (Windows NT 10.0) [FBAN/FBIOS]" : "", "https://shop.herbalholland.com/club")).toBeNull();
+    expect(cardStep(inAppDesktop, false, false)).toBe("other-browser");
+  });
+});
+
+describe("installStep", () => {
+  it("is open to a browser and carries next through safely", () => {
+    const to = installStep("/club?welcome=1");
+    const u = new URL(to, "http://local");
+    expect(appOnlyOpen(u.pathname)).toBe(true);
+    expect(safePath(u.searchParams.get("next") ?? undefined)).toBe("/club?welcome=1");
   });
 });

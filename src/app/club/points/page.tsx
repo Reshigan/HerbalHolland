@@ -4,6 +4,7 @@ import { getCustomer } from "@/server/auth";
 import { getSettings } from "@/server/settings";
 import { LEDGER_LABEL, ledgerTitle, memberLedger } from "@/server/shop/club";
 import { Container, Pager, Panel } from "@/components/shop/ui";
+import { ButtonLink } from "@/components/ui/button";
 import { pageParam } from "@/components/ui/pagination";
 import { fmtDateTime } from "@/lib/format";
 import { fmtPoints } from "@/lib/loyalty-rules";
@@ -24,15 +25,15 @@ export default async function ClubPoints({ searchParams }: { searchParams: Promi
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div>
           <h1 className="font-display text-3xl font-semibold tracking-tight text-white">Points activity</h1>
-          <p className="mt-1 text-sm text-ink-400">Everything you&apos;ve earned and spent, in store and online.</p>
+          <p className="mt-1 text-sm text-ink-400">Everything you&apos;ve earned and spent, in store and in the app.</p>
           {rows.length ? (
             <Panel className="mt-6">
               <ul className="divide-y divide-ink-800">
                 {rows.map((e) => (
                   <li key={e.id} className="flex items-center justify-between gap-4 px-5 py-3.5">
                     <div className="min-w-0">
-                      <div className="truncate font-medium text-ink-100">{ledgerTitle(e)}</div>
-                      <div className="truncate text-xs text-ink-450">
+                      <div className="line-clamp-2 font-medium text-ink-100">{ledgerTitle(e)}</div>
+                      <div className="text-xs text-ink-450">
                         {LEDGER_LABEL[e.kind] ?? e.kind} · {fmtDateTime(e.createdAt)}
                       </div>
                     </div>
@@ -50,7 +51,10 @@ export default async function ClubPoints({ searchParams }: { searchParams: Promi
           ) : (
             <div className="mt-6 rounded-3xl border border-dashed border-ink-800 px-6 py-16 text-center">
               <History className="mx-auto h-9 w-9 text-ink-600" />
-              <p className="mt-3 text-sm text-ink-400">No points activity yet.</p>
+              <p className="mt-3 text-sm text-ink-400">No points activity yet. Every purchase earns points.</p>
+              <ButtonLink href="/shop" className="mt-6">
+                Shop the range
+              </ButtonLink>
             </div>
           )}
         </div>

@@ -1,6 +1,7 @@
 // Storefront chrome (server): announcement bar, header, footer and the 18+ age gate.
 // Used by the (shop) route group and Rewards (/club) so the consumer surfaces share one frame.
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { Search, ShoppingBag, UserRound } from "lucide-react";
 import { getCustomer } from "@/server/auth";
@@ -16,6 +17,7 @@ import { tierMeta } from "@/server/shop/club";
 import { Logo, Mark, Wordmark } from "@/components/brand/logo";
 import { buttonClass } from "@/components/ui/button";
 import { ServiceWorker } from "@/components/ui/service-worker";
+import { InstallPrompt } from "@/components/ui/install-prompt";
 import { AppTabBar, MobileMenu, NavLinks, StorePicker, type NavItem } from "./nav-client";
 import { Container } from "./ui";
 import { PROVINCES, type ProvinceCode } from "@/lib/sa";
@@ -38,6 +40,7 @@ export const NAV: NavItem[] = [
   { href: "/learn", label: "Learn" },
   { href: "/club", label: "Rewards" },
 ];
+const PLAY_NAV = ["/club", "/stores", "/learn"];
 
 /** Dark page surface for the consumer app (body background, native controls, reduced motion). */
 export function ShopSurface() {
@@ -46,7 +49,7 @@ export function ShopSurface() {
   );
 }
 
-export async function ShopChrome({ children }: { children: React.ReactNode }) {
+export async function ShopChrome({ children, compact = false }: { children: React.ReactNode; compact?: boolean }) {
   const age = await getAgeState();
   if (age === "declined")
     return (
@@ -67,11 +70,15 @@ export async function ShopChrome({ children }: { children: React.ReactNode }) {
     launchState(),
     foundingTaken(),
   ]);
+  // The Google Play build is Rewards only (the proxy keeps it off the shop), so its menus leave the shop out.
+  const play = (await cookies()).has("hh_play");
+  const nav = play ? NAV.filter((i) => PLAY_NAV.includes(i.href)) : NAV;
   const hours = store && openState(parseHours(store.hours));
   const current = store && hours ? { code: store.code, name: store.name, open: hours.open, openLabel: hours.label } : null;
   // Headline the newest public deal (code-only offers stay private; copy is screened defensively).
   const headline = promos.find((p) => !p.code && !screenCopy(p.name).length);
   const phase = settings.launch.phase;
+  const buy = canBuyOnline(phase) && !play;
   // While the Founding Members list is open, lead with its closing date.
   const messages = launch.preLaunch && launch.at
     ? [
@@ -81,7 +88,7 @@ export async function ShopChrome({ children }: { children: React.ReactNode }) {
       ]
     : phase === "BRAND"
       ? [
-          { text: "Online shopping opens soon. Join Rewards to hear first", href: customer ? "/club" : "/club/join" },
+          { text: "Shopping in the app opens soon. Join Rewards to hear first", href: customer ? "/club" : "/club/join" },
           { text: "Browse the range: CBD wellness, accessories, grow and apparel", href: "/shop" },
           { text: "Stores opening soon", href: "/stores" },
         ]
@@ -98,10 +105,12 @@ export async function ShopChrome({ children }: { children: React.ReactNode }) {
       <a href="#main" className="sr-only z-[70] rounded-full bg-brand-500 px-4 py-2 font-semibold text-ink-950 focus:not-sr-only focus:fixed focus:left-4 focus:top-3">
         Skip to content
       </a>
-      <div className="flex min-h-dvh flex-col bg-ink-950 text-ink-100">
+      <div className="flex min-h-dvh flex-col bg-ink-950 text-ink-100" inert={age === "unknown" || undefined} data-appframe={compact || undefined}>
+        {/* iOS draws the status bar over the page in the installed app: this strip keeps its white text on black, and content from sliding under it. */}
+        <div aria-hidden className="fixed inset-x-0 top-0 z-50 hidden h-[env(safe-area-inset-top)] bg-ink-950 app:block" />
         <nav aria-label="Offers" className="bg-brand-500 pt-[env(safe-area-inset-top)] text-ink-950">
-          <Container className="flex h-9 items-center justify-center gap-6 text-[0.78rem] font-semibold">
-            {messages.map((m, i) => (
+          <Container className={cn("flex h-9 items-center justify-center gap-6 text-[0.78rem] font-semibold", compact && "appframe:hidden")}>
+            {messages.filter((m) => !play || m.href !== "/shop").map((m, i) => (
               <Link key={m.text} href={m.href} className={cn("truncate hover:underline", i > 0 && "hidden md:inline", i > 1 && "md:hidden lg:inline")}>
                 {m.text}
               </Link>
@@ -113,26 +122,24 @@ export async function ShopChrome({ children }: { children: React.ReactNode }) {
           </Container>
         </nav>
 
-        <header className="sticky top-0 z-40 border-b border-ink-850 bg-ink-950/85 backdrop-blur-xl supports-[backdrop-filter]:bg-ink-950/70">
+        <header className="sticky top-[env(safe-area-inset-top)] z-40 border-b border-ink-850 bg-ink-950/85 backdrop-blur-xl supports-[backdrop-filter]:bg-ink-950/70">
           <Container className="flex h-16 items-center gap-2 lg:h-[4.5rem] lg:gap-4">
-            <MobileMenu
-              items={NAV}
-              footer={
-                <div className="space-y-3 text-sm text-ink-400">
-                  <Link href={customer ? "/club" : "/club/join"} className={buttonClass("primary", "lg", "w-full")}>
-                    {customer ? `${customer.firstName}'s Rewards` : "Sign in or join Rewards"}
-                  </Link>
-                  <p className="text-center text-xs">Adults 18+ only · Free to join</p>
-                </div>
-              }
-            />
+            <div className={cn("contents", compact && "appframe:hidden")}>
+              <MobileMenu
+                items={nav}
+                footer={
+                  <p className="text-center text-xs text-ink-400">Adults 18+ only · Free to join</p>
+                }
+              />
+            </div>
             <Link href="/" className="shrink-0 rounded-lg" aria-label="Herbal Holland home">
               <Logo markClassName="h-9 w-9 lg:h-10 lg:w-10" />
             </Link>
-            <NavLinks items={NAV} className="ml-4 hidden lg:flex" />
+            <NavLinks items={nav} className="ml-4 hidden xl:flex" />
             <div className="ml-auto flex items-center gap-1 sm:gap-2">
               {/* Product search from every page: a field on wide screens, an icon to the shop's search on smaller ones. */}
-              <form action="/shop" role="search" className="relative hidden xl:block">
+              {!play && <>
+              <form action="/shop" role="search" className="relative hidden 2xl:block">
                 <label htmlFor="header-q" className="sr-only">
                   Search products
                 </label>
@@ -149,24 +156,31 @@ export async function ShopChrome({ children }: { children: React.ReactNode }) {
               </form>
               <Link
                 href="/shop?focus=1"
-                className="grid h-11 w-11 place-items-center rounded-full text-ink-200 transition hover:bg-ink-850 hover:text-white xl:hidden"
+                className={cn("grid h-11 w-11 place-items-center rounded-full text-ink-200 transition hover:bg-ink-850 hover:text-white 2xl:hidden", compact && "appframe:hidden")}
                 aria-label="Search products"
               >
                 <Search className="h-[22px] w-[22px]" strokeWidth={1.8} />
               </Link>
+              </>}
               <StorePicker current={current} className="hidden md:flex" />
+              {compact && (
+                // iPhone's Add to Home Screen steps open as a panel under the bar, not inside the row.
+                <div className="relative hidden appframe:block [&>p]:absolute [&>p]:right-0 [&>p]:top-full [&>p]:z-50 [&>p]:mt-2 [&>p]:w-64 [&>p]:rounded-2xl [&>p]:border [&>p]:border-ink-800 [&>p]:bg-ink-900 [&>p]:p-4 [&>p]:text-ink-200 [&>p]:shadow-lift">
+                  <InstallPrompt app="rewards" variant="button" label="Get the app" className="h-11 px-4 text-sm" />
+                </div>
+              )}
               <Link
-                href="/club"
-                className="flex h-11 items-center gap-2 rounded-full px-2.5 text-sm font-medium text-ink-200 transition hover:bg-ink-850 hover:text-white sm:px-3"
-                aria-label={customer ? `Rewards: ${customer.firstName}` : "Sign in to Herbal Holland Rewards"}
+                href={customer ? "/club/settings" : "/club/join?next=/club"}
+                className="flex h-11 shrink-0 items-center gap-2 rounded-full px-2.5 text-sm font-medium text-ink-200 transition hover:bg-ink-850 hover:text-white sm:px-3"
+                aria-label={customer ? `Your profile: ${customer.firstName}` : "Sign in to Herbal Holland Rewards"}
               >
                 <span className="relative">
                   <UserRound className="h-[22px] w-[22px]" strokeWidth={1.8} />
                   {tier && <span className={cn("absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-ink-950", TIER_DOT[tier.key] ?? "bg-brand-500")} />}
                 </span>
-                <span className="hidden sm:inline">{customer ? customer.firstName : "Sign in"}</span>
+                <span className="hidden max-w-[7rem] truncate sm:inline">{customer ? customer.firstName : "Sign in"}</span>
               </Link>
-              {canBuyOnline(phase) && (
+              {buy && (
               <Link href="/cart" className="relative flex h-11 items-center gap-2 rounded-full px-2.5 text-sm font-medium text-ink-200 transition hover:bg-ink-850 hover:text-white sm:px-3" aria-label={`Bag, ${count} item${count === 1 ? "" : "s"}`}>
                 <ShoppingBag className="h-[22px] w-[22px]" strokeWidth={1.8} />
                 <span className="hidden sm:inline">Bag</span>
@@ -177,7 +191,7 @@ export async function ShopChrome({ children }: { children: React.ReactNode }) {
               )}
             </div>
           </Container>
-          <div className="border-t border-ink-850 md:hidden">
+          <div className={cn("border-t border-ink-850 md:hidden", compact && "appframe:hidden")}>
             <Container>
               <StorePicker current={current} variant="bar" />
             </Container>
@@ -190,7 +204,7 @@ export async function ShopChrome({ children }: { children: React.ReactNode }) {
 
         {/* Already-rendered content inside a Suspense boundary hydrates later, in small slices, instead of in the first long task. */}
         <Suspense>
-        <footer className="mt-24 border-t border-ink-850 bg-ink-950 app:hidden">
+        <footer className={cn("mt-24 border-t border-ink-850 bg-ink-950 app:hidden", compact && "appframe:hidden")}>
           <Container className="grid grid-cols-1 gap-12 py-14 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)]">
             <div>
               <Link href="/" className="inline-flex items-center gap-3 text-brand-500" aria-label="Herbal Holland home">
@@ -203,14 +217,14 @@ export async function ShopChrome({ children }: { children: React.ReactNode }) {
               <p className="mt-4 max-w-sm text-sm leading-relaxed text-ink-400">
                 CBD wellness, accessories and gear for adults 18+{footprint.trading ? `, in ${plural(footprint.trading, "store")} across ${plural(footprint.provinces.length, "province")}${canBuyOnline(phase) ? " and online" : ""}.` : canBuyOnline(phase) ? ", online." : "."}
               </p>
-              <Link href={customer ? "/club" : "/club/join"} className={buttonClass("outline-dark", "md", "mt-6")}>
+              <Link href={customer ? "/club" : "/club/join?next=/club"} className={buttonClass("outline-dark", "md", "mt-6")}>
                 {customer ? "Your Rewards card" : "Join Herbal Holland Rewards"}
               </Link>
             </div>
             <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
-              <FooterCol title="Shop" links={[["CBD wellness", "/shop?category=wellness"], ["Accessories", "/shop?category=accessories"], ["Grow", "/shop?category=grow"], ["Apparel", "/shop?category=apparel"], ["Gift vouchers", "/gift"], ["Dispensary (patients)", "/dispensary"]]} />
-              <FooterCol title="Help" links={[["Store finder", "/stores"], ["Track an order", "/club/orders"], ["Learn", "/learn"], ["Contact us", `mailto:${contactEmailOf(company)}`]]} />
-              <FooterCol title="Rewards" links={[...(customer ? [["Your card", "/club"], ["Settings", "/club/settings"]] as [string, string][] : [["Join free", "/club/join"], ["Sign in", "/club"]] as [string, string][]), ["How points work", "/learn/points"], ["Refer a friend", "/club#refer"], ["Wishlist", "/club/wishlist"], ["Reorder reminders", "/club/reminders"]]} />
+              {!play && <FooterCol title="Shop" links={[["CBD wellness", "/shop?category=wellness"], ["Accessories", "/shop?category=accessories"], ["Grow", "/shop?category=grow"], ["Apparel", "/shop?category=apparel"], ["Gift vouchers", "/gift"], ["Dispensary (patients)", "/dispensary"]]} />}
+              <FooterCol title="Help" links={[["Store finder", "/stores"], ...(play ? [] : [["Track an order", "/club/orders"]] as [string, string][]), ["Learn", "/learn"], ["Contact us", `mailto:${contactEmailOf(company)}`]]} />
+              <FooterCol title="Rewards" links={[...(customer ? [["Your card", "/club"], ["Profile", "/club/settings"]] as [string, string][] : [["Join free", "/club/join"], ["Sign in", "/club"]] as [string, string][]), ["How points work", "/learn/points"], ["Refer a friend", "/club#refer"], ...(play ? [] : [["Wishlist", "/club/wishlist"], ["Reorder reminders", "/club/reminders"]] as [string, string][])]} />
               <FooterCol title="Legal" links={[["Membership terms", "/legal/terms"], ["Privacy notice (POPIA)", "/legal/privacy"], ["Returns & refunds", "/legal/returns"], ["Delivery", "/legal/delivery"], ["Referral rules", "/legal/referrals"], ["PAIA manual", `${SITE}/paia`], ["Responsible use", "/learn/responsible-use"]]} />
               {/* The corporate site (sites/herbalholland.com, on Cloudflare) */}
               <FooterCol title="About Herbal Holland" links={[["About us", `${SITE}/about`], ["Own a store", `${SITE}/franchise`], ["Press", `${SITE}/press`], ["Careers", `${SITE}/careers`]]} />
@@ -248,7 +262,9 @@ export async function ShopChrome({ children }: { children: React.ReactNode }) {
         </footer>
         </Suspense>
       </div>
-      <AppTabBar bag={canBuyOnline(phase) ? count : null} />
+      <div inert={age === "unknown" || undefined}>
+        <AppTabBar bag={buy ? count : null} play={play} />
+      </div>
       {age === "unknown" && <AgeGate />}
       {/* The Rewards worker (push only) registers once the page is idle, so the app is installable from any consumer page. */}
       <ServiceWorker src="/rewards-sw.js" scope="/" />

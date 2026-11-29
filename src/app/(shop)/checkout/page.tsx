@@ -34,6 +34,7 @@ import { zar } from "@/lib/money";
 import { opensFor } from "@/lib/drops";
 import { fmtPoints, type TierKey } from "@/lib/loyalty-rules";
 import type { SellChannel } from "@/lib/compliance";
+import { turnstileSiteKey } from "@/server/turnstile";
 
 export const metadata: Metadata = { title: "Checkout", robots: { index: false } };
 
@@ -50,7 +51,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
 
   const header = (
     <div className="mb-8">
-      <Link href="/cart" className="inline-flex items-center gap-1 text-sm text-ink-400 hover:text-white">
+      <Link href="/cart" className="relative inline-flex items-center gap-1 after:absolute after:-inset-x-2 after:-inset-y-3 text-sm text-ink-400 hover:text-white">
         <ChevronLeft className="h-4 w-4" /> Back to bag
       </Link>
       <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-white sm:text-5xl">Checkout</h1>
@@ -63,7 +64,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
         {header}
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-12">
           <Panel className="p-6 sm:p-8">
-            <PhoneAuth
+            <PhoneAuth turnstileSiteKey={turnstileSiteKey()}
               next="/checkout"
               stores={homeStoreOptions(stores)}
               defaultStoreId={store?.id}

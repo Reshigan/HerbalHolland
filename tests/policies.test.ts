@@ -1,7 +1,7 @@
 // The returns and delivery policies: every line passes the copy screen (no medical claims), says "members", takes its
 // fees, threshold and cut-off from the settings, states the CPA/ECTA rights, and marks the line counsel must confirm.
 import { describe, expect, it } from "vitest";
-import { LEGAL_DOCS, deliveryPolicy, referralRules, returnsPolicy, type PolicyBlock, type PolicyFacts } from "@/lib/policies";
+import { LEGAL_DOCS, deletionPolicy, deliveryPolicy, referralRules, returnsPolicy, subscriptionTerms, type PolicyBlock, type PolicyFacts } from "@/lib/policies";
 import { screenCopy } from "@/lib/compliance";
 
 // As the defaults in HQ → Online orders (settings.ecommerce).
@@ -12,11 +12,11 @@ const facts = (over: Partial<PolicyFacts["ecommerce"]> = {}): PolicyFacts => ({
 const lines = (blocks: PolicyBlock[]) =>
   blocks.flatMap((b) => ("h" in b ? [b.h] : "p" in b ? [b.p] : "important" in b ? b.important : b.list.flatMap((l) => (typeof l === "string" ? [l] : [l.text, l.counsel]))));
 const text = (blocks: PolicyBlock[]) => lines(blocks).join("\n");
-const both = (f = facts()) => [...lines(returnsPolicy(f)), ...lines(deliveryPolicy(f)), ...lines(referralRules(f, 50))];
+const both = (f = facts()) => [...lines(returnsPolicy(f)), ...lines(deliveryPolicy(f)), ...lines(referralRules(f, 50, 5)), ...lines(deletionPolicy(f)), ...lines(subscriptionTerms(f, 3))];
 
 describe("shop policies", () => {
   it("are listed with the legal documents (page, footer and sitemap read this)", () => {
-    expect(Object.keys(LEGAL_DOCS)).toEqual(["terms", "privacy", "returns", "delivery", "referrals"]);
+    expect(Object.keys(LEGAL_DOCS)).toEqual(["terms", "privacy", "returns", "delivery", "referrals", "subscriptions", "delete-account"]);
     expect([LEGAL_DOCS.returns.title, LEGAL_DOCS.delivery.title]).toEqual(["Returns & refunds", "Delivery"]);
   });
 
@@ -80,6 +80,24 @@ describe("shop policies", () => {
   });
 });
 
+describe("club plan terms", () => {
+  it("say members 18+, pay monthly upfront by link, the grace days, cancel at the end of the paid month, no medicines, and mark counsel lines", () => {
+    const t = text(subscriptionTerms(facts(), 3));
+    expect(t).toContain("members only, and only for adults 18+");
+    expect(t).toContain("payment link by SMS");
+    expect(t).toContain("isn't paid within 3 days");
+    expect(t).toContain("pay each month upfront");
+    expect(t).toContain("ends at the end of the paid month");
+    expect(t).toContain("except where the law requires it");
+    expect(t).not.toMatch(/[Pp]ause/);
+    expect(t).toContain("Medicines Act s18A");
+    expect(t).toContain("You keep the price you joined at");
+    expect(text(subscriptionTerms(facts(), 1))).toContain("within 1 day of");
+    const marked = subscriptionTerms(facts(), 3).flatMap((b) => ("list" in b ? b.list.filter((l) => typeof l !== "string") : []));
+    expect(marked.map((m) => (m as { counsel: string }).counsel).join(" ")).toMatch(/s48[\s\S]*s14/);
+  });
+});
+
 describe("referral rules", () => {
   it("say what counts, the rungs, 18+, no medicines, no cash value and abuse", () => {
     const r = text(referralRules(facts(), 50));
@@ -93,5 +111,14 @@ describe("referral rules", () => {
     expect(r).toContain("never apply to licensed medicines");
     expect(r).toContain("no cash value");
     expect(r).toContain("fake or duplicate accounts");
+    expect(r).not.toContain("share of their spend");
+    const share = text(referralRules(facts(), 50, 3, 5_000));
+    expect(share).toContain("rand credit worth 3% of what they paid, before VAT");
+    expect(share).toContain("take it as cash at the till in any Herbal Holland store");
+    expect(share).toContain("from R50 up to R2,000 at a time");
+    expect(share).toContain("Your referral credit is the one exception");
+    expect(share).toContain("at the till");
+    expect(share).toContain("can't be spent on licensed medicines");
+    expect(share).toContain("lasts 3 years");
   });
 });

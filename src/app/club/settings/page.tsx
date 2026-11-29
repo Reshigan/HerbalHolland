@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { BadgeCheck, BadgePercent, Bell, LogOut, ShieldCheck } from "lucide-react";
+import { BadgeCheck, BadgePercent, Bell, Fingerprint, LockKeyhole, LogOut, ShieldCheck } from "lucide-react";
 import { db } from "@/server/db";
 import { getCustomer, getStaff } from "@/server/auth";
 import { INSIGHT_ROLES } from "@/server/insights";
@@ -13,7 +13,9 @@ import { disablePush, enablePush, linkOwnerCard, setChannelConsent, setPersonali
 import { ConsentToggles } from "@/components/shop/club-client";
 import { PrefSwitch } from "@/components/shop/launch-forms";
 import { PushToggle } from "@/components/shop/push-toggle";
+import { PasskeyToggle } from "@/components/shop/passkey";
 import { ProfileForm } from "@/components/shop/profile-form";
+import { PasswordForm } from "@/components/shop/password-form";
 import { VerifyAge } from "@/components/shop/verify-age";
 import { Container, Panel } from "@/components/shop/ui";
 import { buttonClass } from "@/components/ui/button";
@@ -21,16 +23,16 @@ import { displayPhone } from "@/lib/sa";
 import { fmtDate } from "@/lib/format";
 import { contactEmailOf, legalNameOf } from "@/lib/contact";
 
-export const metadata = { title: "Settings" };
+export const metadata = { title: "Profile" };
 
-const SOURCE: Record<string, string> = { SIGNUP_WEB: "when you joined online", WEB: "when you joined online", REFERRAL: "when you joined", POS: "in store", CLUB_APP: "in Rewards settings", STOP_REPLY: "by replying STOP", ADMIN: "by our team" };
+const SOURCE: Record<string, string> = { SIGNUP_WEB: "when you joined online", WEB: "when you joined online", REFERRAL: "when you joined", POS: "in store", CLUB_APP: "in your profile", STOP_REPLY: "by replying STOP", ADMIN: "by our team" };
 const AGE: Record<string, string> = { ID_NUMBER: "SA ID number checked", ID_SIGHTED: "ID sighted in store", VERIFIED: "Verified with Home Affairs", NONE: "Not verified" };
 
 export default async function ClubSettings() {
   const customer = await getCustomer();
   if (!customer) redirect("/club/join?next=/club/settings");
   const [trail, stores, company, devices, offers] = await Promise.all([consentTrail(customer.id), getRetailStores(), getFranchisor(), db.pushSubscription.count({ where: { customerId: customer.id } }), partnerOffers()]);
-  const [staff, cardHolder] = await Promise.all([getStaff(), db.user.findUnique({ where: { memberId: customer.id }, select: { id: true } })]);
+  const [staff, cardHolder, passkeys] = await Promise.all([getStaff(), db.user.findUnique({ where: { memberId: customer.id }, select: { id: true } }), db.passkey.count({ where: { customerId: customer.id } })]);
   const mayLinkCard = !!staff && INSIGHT_ROLES.includes(staff.role) && !staff.memberId && !cardHolder;
   const privacyEmail = contactEmailOf(company);
   const note = (ch: string, on: boolean) => {
@@ -46,7 +48,7 @@ export default async function ClubSettings() {
 
   return (
     <Container className="pt-8">
-      <h1 className="font-display text-3xl font-semibold tracking-tight text-white">Settings</h1>
+      <h1 className="font-display text-3xl font-semibold tracking-tight text-white">Profile</h1>
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-6">
           <Panel className="p-5 sm:p-6">
@@ -80,11 +82,33 @@ export default async function ClubSettings() {
             <PushToggle vapidKey={vapidPublicKey()} devices={devices} enable={enablePush} disable={disablePush} />
           </Panel>
 
+          <Panel className="scroll-mt-28 p-5 sm:p-6" id="fingerprint">
+            <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
+              <Fingerprint className="h-5 w-5 text-brand-500" /> Fingerprint sign-in
+            </h2>
+            <p className="mb-3 mt-1 text-sm leading-relaxed text-ink-400">
+              Sign in with your fingerprint or face instead of waiting for a code. Works in the app and in your browser on this phone.
+            </p>
+            <PasskeyToggle count={passkeys} />
+          </Panel>
+
+          <Panel className="scroll-mt-28 p-5 sm:p-6" id="password">
+            <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
+              <LockKeyhole className="h-5 w-5 text-brand-500" /> Password
+            </h2>
+            <p className="mb-3 mt-1 text-sm leading-relaxed text-ink-400">
+              {customer.passwordHash
+                ? "You can sign in with your mobile number or email and your password. Forgot it? Sign in with a code, then set a new one here."
+                : "Set a password to sign in with your mobile number or email, without waiting for a code."}
+            </p>
+            <PasswordForm hasPassword={!!customer.passwordHash} />
+          </Panel>
+
           <Panel className="scroll-mt-28 p-5 sm:p-6" id="deals">
             <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
               <BadgePercent className="h-5 w-5 text-brand-500" /> My Deals
             </h2>
-            <p className="mb-2 mt-1 text-sm leading-relaxed text-ink-400">My Deals are personal offers loaded to your card each week, on something you buy often. They apply automatically at the till and online.</p>
+            <p className="mb-2 mt-1 text-sm leading-relaxed text-ink-400">My Deals are personal offers loaded to your card each week, on something you buy often. They apply automatically at the till and in the app.</p>
             <PrefSwitch
               label="Personalised deals"
               on={customer.personalisedOffers}
@@ -110,7 +134,7 @@ export default async function ClubSettings() {
               </p>
             ) : (
               <>
-                <p className="mt-2 text-sm text-ink-400">Needed to order age-restricted items online. Or show your ID or passport at any store.</p>
+                <p className="mt-2 text-sm text-ink-400">Needed to order age-restricted items in the app. Or show your ID or passport at any store.</p>
                 <VerifyAge className="mt-4" />
               </>
             )}
@@ -149,6 +173,10 @@ export default async function ClubSettings() {
               <Link href="/legal/privacy" className="font-semibold text-brand-400 hover:underline">
                 Privacy notice
               </Link>{" "}
+              ·{" "}
+              <Link href="/legal/delete-account" className="font-semibold text-brand-400 hover:underline">
+                Delete my account
+              </Link>{" "}
               · <a href="https://herbalholland.com/paia" className="font-semibold text-brand-400 hover:underline">PAIA manual</a>
             </p>
             <p className="mt-2 text-xs text-ink-450">{legalNameOf(company)} is the responsible party for Rewards.</p>
@@ -164,6 +192,9 @@ export default async function ClubSettings() {
               Staff sign-in
             </Link>
           )}
+          <Link href="/trade/login" className="block py-2 text-center text-sm font-semibold text-ink-400 hover:text-white">
+            Trade sign-in
+          </Link>
         </aside>
       </div>
     </Container>

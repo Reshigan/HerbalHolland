@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { ArrowRight, BadgePercent, Cake, CalendarClock, Crown, Gift, Pill, ShieldCheck, Sparkles, Trophy, Users } from "lucide-react";
 import { getCustomer } from "@/server/auth";
 import { getSettings } from "@/server/settings";
@@ -12,6 +13,7 @@ import { getPreferredStore, getRetailStores, homeStoreOptions } from "@/server/s
 import { canBuyOnline } from "@/lib/launch-phase";
 import { memberDeals, memberTickets, upcomingEvents, welcomeGifts } from "@/server/shop/launch";
 import { MemberCard } from "@/components/shop/member-card";
+import { Scene } from "@/components/brand/scene";
 import { WalletButtons } from "@/components/shop/wallet-buttons";
 import { ClubMore } from "@/components/shop/club-more";
 import { ReorderButton } from "@/components/shop/reorder-button";
@@ -28,6 +30,9 @@ import { fmtPoints, tierBenefits, tierInfo, TIERS, type TierKey } from "@/lib/lo
 import { zar, zarWhole } from "@/lib/money";
 import { BOOST_DAYS, nextRung, windmillCrew } from "@/lib/referral-ladder";
 import { cn } from "@/lib/cn";
+import { turnstileSiteKey } from "@/server/turnstile";
+import { db } from "@/server/db";
+import { PasskeyToggle } from "@/components/shop/passkey";
 
 export const metadata = { title: { absolute: "Herbal Holland Rewards" } };
 
@@ -44,19 +49,22 @@ const earnedParam = (v: string | undefined) => {
 
 export default async function ClubPage({ searchParams }: { searchParams: Promise<{ welcome?: string; earned?: string }> }) {
   const sp = await searchParams;
-  const [customer, settings] = await Promise.all([getCustomer(), getSettings()]);
+  // The store is cached per request, so the guest Landing (which asks for it too) costs nothing extra.
+  const [customer, settings, store] = await Promise.all([getCustomer(), getSettings(), getPreferredStore()]);
   if (!customer) return <Landing />;
 
-  const store = await getPreferredStore();
-  const [m, launch, deals, tickets, gifts] = await Promise.all([
+  const [m, launch, deals, tickets, gifts, passkeys] = await Promise.all([
     memberOverview(customer.id),
     launchState(),
     memberDeals(customer.id),
     memberTickets(customer.id),
     welcomeGifts(customer, store?.id),
+    db.passkey.count({ where: { customerId: customer.id } }),
   ]);
   const [waitlist, coming] = await Promise.all([launch.preLaunch ? waitlistPlace(customer.id) : null, tickets.length ? [] : upcomingEvents({ take: 2, homeStoreId: customer.homeStoreId })]);
-  const canBuy = canBuyOnline(settings.launch.phase);
+  // The Play Store build is Rewards only: no orders, no dispensary (Google Play does not allow cannabis sales).
+  const play = (await cookies()).has("hh_play");
+  const canBuy = canBuyOnline(settings.launch.phase) && !play;
   const savings = settings.loyalty.tierSavingsPct as Record<TierKey, number>;
   const idx = tierIndex(m.customer.tier);
   const base = APP_URL();
@@ -109,15 +117,15 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
           />
         </Panel>
       )}
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-12">
-        <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-12">
+        <div className="hh-enter mx-auto w-full max-w-md space-y-4 md:max-w-none">
           <MemberCard name={name} memberNo={m.customer.memberNo} tierName={m.tier.name} tierIndex={idx} points={m.customer.points} founding={m.customer.foundingNo} firstYear={!m.customer.foundingNo && !!m.floor && !!launch.at && m.customer.createdAt < launch.at} floorUntil={floorUntil} countFrom={countFrom} earned={earned} className={sp.welcome ? "hh-shimmer-once" : undefined} />
           <p className="text-center text-xs text-ink-400">Scan at the till to earn and spend points · worth {zar(m.customer.points * 100)}</p>
           <WalletButtons />
           {!sp.welcome && <InstallPrompt app="rewards" />}
         </div>
 
-        <div className="space-y-6">
+        <div className="hh-enter hh-stagger space-y-6 [--hh-delay:80ms]">
           <div>
             <div className="eyebrow text-brand-500">{m.tier.name} member{m.customer.homeStore ? ` · ${m.customer.homeStore.name}` : ""}</div>
             <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-white">Hi {m.customer.firstName}</h1>
@@ -125,9 +133,16 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
               Your {m.tier.name} price takes {savings[m.tier.key]}% off instantly, and you earn {settings.loyalty.earnPer100} points for every R100. Member since {fmtDate(m.customer.createdAt)}.
             </p>
             {m.savedCents > 0 && (
-              <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-brand-500/40 bg-brand-500/10 px-4 py-2 text-sm text-brand-100">
-                <BadgePercent className="h-4 w-4 text-brand-400" /> You&apos;ve saved <strong className="tnum text-white">{zar(m.savedCents)}</strong> with Herbal Holland Rewards
+              <p className="mt-4 flex w-fit max-w-full items-center gap-2 rounded-2xl border border-brand-500/40 bg-brand-500/10 px-4 py-2 text-sm text-brand-100">
+                <BadgePercent className="h-4 w-4 shrink-0 text-brand-400" />
+                <span>You&apos;ve saved <strong className="tnum text-white">{zar(m.savedCents)}</strong> with Herbal Holland Rewards</span>
               </p>
+            )}
+            {m.referralCredit && m.referralCredit.balanceCents > 0 && (
+              <a href="#refer" className="mt-3 flex w-fit max-w-full items-center gap-2 rounded-2xl border border-emerald-400/40 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-50 hover:border-emerald-300">
+                <Gift className="h-4 w-4 shrink-0 text-emerald-300" strokeWidth={1.9} />
+                <span><strong className="tnum text-white">{zar(m.referralCredit.balanceCents)}</strong> referral credit. Use it in store: show your card at the till</span>
+              </a>
             )}
             <div className="mt-4 flex flex-wrap gap-2">
               {shareSavings && (
@@ -142,6 +157,9 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
             </div>
           </div>
 
+          {!sp.welcome && passkeys === 0 && (
+            <PasskeyToggle count={0} prompt />
+          )}
           {waitlist && launch.at && (
             <WaitlistCard
               w={waitlist}
@@ -199,13 +217,13 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
                 </div>
                 <Meter value={m.spend} max={m.goal.tier.minCents} className="mt-2" label={`Progress to ${m.goal.tier.name}`} />
                 <p className="mt-2 text-xs text-ink-450">
-                  {m.goal.mode === "keep" ? "Your tier is reviewed with every purchase against your last 12 months of spend in store and online." : "Tiers follow your rolling 12-month spend in store and online."}
+                  {m.goal.mode === "keep" ? "Your tier is reviewed with every purchase against your last 12 months of spend in store and in the app." : "Tiers follow your rolling 12-month spend in store and in the app."}
                 </p>
               </div>
             ) : (
               <p className="mt-5 text-sm text-brand-200">You&apos;re at our top tier. Thank you for being one of our best members.</p>
             )}
-            <div className="mt-5 grid grid-cols-1 gap-3 border-t border-ink-800 pt-5 sm:grid-cols-2">
+            <div className="mt-5 grid grid-cols-1 gap-3 border-t border-ink-800 pt-5 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
               <div>
                 <h3 className="text-xs font-semibold text-ink-400">Your perks</h3>
                 <ul className="mt-2 space-y-1.5 text-sm text-ink-100">
@@ -273,7 +291,7 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
           )}
         </Panel>
 
-        <Panel className="p-5">
+        {!play && <Panel className="p-5">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-lg font-semibold text-white">Recent orders</h2>
             <Link href="/club/orders" className="text-sm font-semibold text-brand-400 hover:underline">
@@ -307,13 +325,13 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
             </ul>
           ) : (
             <div className="mt-3 text-sm text-ink-400">
-              No online orders yet.{" "}
+              No app orders yet.{" "}
               <Link href="/shop" className="font-semibold text-brand-400 hover:underline">
                 Start shopping
               </Link>
             </div>
           )}
-        </Panel>
+        </Panel>}
 
         {!waitlist && (
           <Panel className="scroll-mt-28 p-5" id="refer">
@@ -322,8 +340,19 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
             </h2>
             <p className="mt-1 text-sm text-ink-300">
               When a friend (18+) joins with your link and makes their first purchase, you each get {fmtPoints(settings.loyalty.referralBonus)}.
+              {settings.loyalty.affiliatePct > 0 &&
+                ` After that you earn ${settings.loyalty.affiliatePct}% of what they spend, as rand credit. Spend it on products in any of our stores (not on medicines), or take it as cash at the till${settings.loyalty.affiliateCashMinCents > 0 ? ` from ${zarWhole(settings.loyalty.affiliateCashMinCents)}` : ""}.`}
               {m.referrals > 0 && ` You've invited ${m.referrals} member${m.referrals === 1 ? "" : "s"} so far.`}
             </p>
+            {m.referralCredit && (
+              <div className="mt-3 rounded-xl bg-ink-850 px-4 py-3">
+                <p className="text-xs text-ink-450">Your referral credit</p>
+                <p className="tnum font-display text-2xl font-semibold text-white">{zar(m.referralCredit.balanceCents)}</p>
+                <p className="mt-0.5 text-xs text-ink-450">
+                  {zar(m.referralCredit.earnedCents)} earned from friends so far. Show your member card at the till to spend it or take it as cash. Expires {fmtDate(m.referralCredit.expiresAt)} unless you earn more.
+                </p>
+              </div>
+            )}
             <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
               <span className="text-ink-200">
                 <span className="tnum font-semibold text-white">{num(m.qualifiedReferrals)}</span> {m.qualifiedReferrals === 1 ? "friend has" : "friends have"} made a first purchase
@@ -348,7 +377,7 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
           </Panel>
         )}
 
-        <Panel className="p-5">
+        {!play && <Panel className="p-5">
           <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
             <Pill className="h-5 w-5 text-brand-500" /> Patient authorisation
           </h2>
@@ -397,12 +426,12 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
               </Link>
             </p>
           )}
-        </Panel>
+        </Panel>}
       </div>
 
-      {!m.customer.ageVerifiedAt && (
-        <Callout tone="warn" title="Verify your age to order online" className="mt-6">
-          Add your SA ID number in <Link href="/club/settings" className="font-semibold text-white underline">Settings</Link>, or show your ID or passport at any store.
+      {!play && !m.customer.ageVerifiedAt && (
+        <Callout tone="warn" title="Verify your age to order in the app" className="mt-6">
+          Add your SA ID number in <Link href="/club/settings" className="font-semibold text-white underline">your profile</Link>, or show your ID or passport at any store.
         </Callout>
       )}
     </Container>
@@ -414,22 +443,29 @@ async function Landing() {
   const places = launch.preLaunch && launch.at ? foundingPlaces({ cap: launch.foundingCap, taken, firstYearMonths: launch.firstYearMonths, tierName: tierInfo(launch.foundingTier).name, closes: fmtDate(launch.at) }) : null;
   const trading = stores.filter((s) => s.status === "ACTIVE");
   return (
-    <Container className="pt-10 sm:pt-16">
+    <div className="relative isolate overflow-hidden">
+      <Scene src="/club/hero" eager className="bottom-auto h-[44rem]" scrim="bg-gradient-to-b from-ink-950/80 via-ink-950/85 to-ink-950" />
+      <Container className="pt-5 max-sm:flex max-sm:flex-col max-sm:pb-40 sm:pt-16">
+      {places && (
+        <Tag tone="orange" icon={<Sparkles className="h-3.5 w-3.5" aria-hidden />} className="mb-5 gap-1.5 self-start px-3 py-1 text-xs sm:hidden">
+          {places.chip}
+        </Tag>
+      )}
       {launch.preLaunch && launch.at && (
-        <Callout tone="brand" icon={<CalendarClock className="h-5 w-5" />} title={`Founding Members close ${fmtDate(launch.at)}. Join free.`} className="mb-10">
+        <Callout tone="brand" icon={<CalendarClock className="h-5 w-5" />} title={`Founding Members close ${fmtDate(launch.at)}. Join free.`} className="mb-10 max-sm:order-last max-sm:mb-0 max-sm:mt-10">
           {places?.lead} {places?.full ? "" : `Founding Members get a numbered card and start at ${tierInfo(launch.foundingTier).name} for ${launch.foundingMonths} months.`} Every friend who joins with your link moves you up {num(launch.referralBoost)} places.
         </Callout>
       )}
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_28rem] lg:gap-16">
         <div>
           <div className="eyebrow text-brand-500">Herbal Holland Rewards</div>
-          <h1 className="mt-3 font-display text-5xl font-semibold leading-[1] tracking-tight text-white sm:text-6xl">
+          <h1 className="mt-3 font-display text-4xl font-semibold leading-[1] tracking-tight text-white sm:text-6xl">
             Join free.
             <br />
             <span className="text-brand-500">Pay less, earn points.</span>
           </h1>
           <p className="mt-6 max-w-lg text-lg leading-relaxed text-ink-300">
-            Members pay less instantly, {trading.length ? `in ${plural(trading.length, "store")} and online` : "online"}, and earn {settings.loyalty.earnPer100} points for every R100 to spend like cash. 1 point = R1.
+            Members pay less instantly, {trading.length ? `in ${plural(trading.length, "store")} and in the app` : "in the app"}, and earn {settings.loyalty.earnPer100} points for every R100 to spend like cash. 1 point = R1.
           </p>
           <ul className="mt-8 grid grid-cols-1 max-w-xl gap-3 sm:grid-cols-2">
             {[
@@ -444,21 +480,23 @@ async function Landing() {
               </li>
             ))}
           </ul>
-          <ol className="mt-10 grid max-w-xl grid-cols-4 gap-2">
+          <ol className="mt-10 grid max-w-xl grid-cols-2 gap-2 sm:grid-cols-4">
             {TIERS.map((t, i) => (
               <li key={t.key} className="rounded-2xl border border-ink-800 p-3 text-center">
                 <div className={cn("mx-auto h-2 w-8 rounded-full", ["bg-ink-300", "bg-leaf-500", "bg-series-4", "bg-brand-500"][i])} />
                 <div className="mt-2 font-display font-semibold text-white">{t.name}</div>
                 <div className="text-xs font-semibold text-brand-300">{settings.loyalty.tierSavingsPct[t.key]}% off</div>
-                <div className="text-[0.7rem] text-ink-450">{t.minCents ? `${zarWhole(t.minCents)}+ a year` : "When you join"}</div>
+                <div className="text-[0.7rem] leading-snug text-ink-450">{t.minCents ? <><span className="whitespace-nowrap">{zarWhole(t.minCents)}+</span><br />a year</> : <>When<br />you join</>}</div>
               </li>
             ))}
           </ol>
         </div>
-        <Panel className="h-fit p-6 sm:p-8">
-          <PhoneAuth next="/club" stores={homeStoreOptions(stores)} defaultStoreId={store?.id} consentWording={CONSENT_WORDING} />
+        {/* Phones: the form is the screen (first, no card, its button pinned to the bottom), like /club/join. */}
+        <Panel className="h-fit max-sm:order-first max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent sm:p-8">
+          <PhoneAuth turnstileSiteKey={turnstileSiteKey()} next="/club" stores={homeStoreOptions(stores)} defaultStoreId={store?.id} consentWording={CONSENT_WORDING} appScreen />
         </Panel>
       </div>
-    </Container>
+      </Container>
+    </div>
   );
 }

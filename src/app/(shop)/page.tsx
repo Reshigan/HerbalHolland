@@ -27,7 +27,8 @@ import { StoreCard } from "@/components/shop/store-card";
 import { Container, Panel, SectionHead } from "@/components/shop/ui";
 import { Countdown } from "@/components/shop/countdown";
 import { DropCardView, EventCardView, fmtWhen } from "@/components/shop/launch-cards";
-import { ARTICLES } from "@/components/shop/learn/articles";
+import { ArticlePicture } from "@/components/shop/learn/picture";
+import { liveArticles } from "@/components/shop/learn/articles";
 import { LANDRACES, MOODS as MOOD_COPY } from "@/components/shop/home-copy";
 import { TIERS, fmtPoints, tierInfo, type TierKey } from "@/lib/loyalty-rules";
 import { fmtDay, num, weekdaySA } from "@/lib/format";
@@ -35,6 +36,7 @@ import { plural } from "@/lib/plural";
 import { zarWhole } from "@/lib/money";
 import { PROVINCES, type ProvinceCode } from "@/lib/sa";
 import { cn } from "@/lib/cn";
+import { Scene } from "@/components/brand/scene";
 
 export const metadata: Metadata = {
   title: { absolute: "Herbal Holland · Dutch heritage. African soil." },
@@ -330,7 +332,7 @@ export default async function Home() {
       )}
 
       {/* ── Categories ────────────────────────────────────────────── */}
-      <Suspense>
+      {publicCats.length > 0 && <Suspense>
       <Container className="pt-20">
         <SectionHead eyebrow="The range" title="Shop by category" action={<ButtonLink href="/shop" variant="ghost-dark" size="sm">Everything <ArrowRight className="h-4 w-4" /></ButtonLink>} />
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
@@ -359,7 +361,7 @@ export default async function Home() {
           </Link>
         </div>
       </Container>
-      </Suspense>
+      </Suspense>}
 
       {/* ── Featured ──────────────────────────────────────────────── */}
       {picks.length > 0 && (
@@ -425,7 +427,8 @@ export default async function Home() {
       {/* ── Rewards ─────────────────────────────────────────── */}
       <Suspense>
       <Container className="pt-24">
-        <div className="relative overflow-hidden rounded-[2rem] border border-ink-800 bg-ink-900 p-6 sm:p-10 lg:p-14">
+        <div className="relative isolate overflow-hidden rounded-[2rem] border border-ink-800 bg-ink-900 p-6 sm:p-10 lg:p-14">
+          <Scene src="/scenes/rewards" widths={[800, 1600]} sizes="(min-width: 1280px) 80rem, 100vw" scrim="bg-gradient-to-r from-ink-900 via-ink-900/85 to-ink-900/55" />
           <Mark aria-hidden className="pointer-events-none absolute -bottom-24 -right-16 h-80 w-80 text-brand-500/[0.07]" />
           <div className="relative grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-center">
             <div>
@@ -505,9 +508,9 @@ export default async function Home() {
       <Container className="pt-24">
         <SectionHead eyebrow="Learn" title="Know what you're buying" action={<ButtonLink href="/learn" variant="ghost-dark" size="sm">All guides <ArrowRight className="h-4 w-4" /></ButtonLink>} />
         <Reveal stagger className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {ARTICLES.slice(0, 3).map((a) => (
+          {liveArticles().slice(0, 3).map((a) => (
             <Link key={a.slug} href={`/learn/${a.slug}`} className="hh-lift hh-press group overflow-hidden rounded-2xl border border-ink-800 bg-ink-900/60 hover:border-brand-500/60">
-              <ProductArt slug={a.art.slug} strain={a.art.strain} regClass={a.art.regClass} label="" className="aspect-[16/9] w-full" />
+              <ArticlePicture a={a} className="aspect-[16/10]" />
               <div className="p-5">
                 <div className="eyebrow text-brand-500">{a.kicker}</div>
                 <h3 className="mt-2 font-display text-xl font-semibold leading-snug text-white group-hover:text-brand-200">{a.title}</h3>

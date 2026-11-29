@@ -61,13 +61,16 @@ A fresh database starts in step 1 (the demo seed starts at step 3); the shop, it
 - [ ] `DEMO_MODE=false` and `APP_URL=https://shop.herbalholland.com` in `wrangler.jsonc` `vars` (they are); every other secret the code reads set with `wrangler secret put` or `wrangler secret bulk` from a secrets-only file (`MS_*`, `SMSPORTAL_*`, `WEB_PUSH_PRIVATE_KEY`, the payment keys when they come); `wrangler tail` after the first request shows no `[config]` warnings you didn't expect
 - [ ] D1 database `herbal-holland` (primary location Western Europe, `placement: smart` on the Worker): migrations applied by the deploy; Time Travel confirmed (`npx wrangler d1 time-travel info herbal-holland` prints a bookmark); the placeholder `database_id` still in git (the deploy writes the real one in)
 - [ ] R2 buckets `herbal-holland-files` and `herbal-holland-backups` (EU jurisdiction, made by the deploy, recorded in the POPIA register), `FILES` bound with `jurisdiction: eu`; a slip uploaded and served back; a lifecycle rule on the backups bucket (35 days). Scheduled report CSVs need none: the exports job deletes them
-- [ ] `shop.herbalholland.com` is the Worker's custom domain (made by the deploy; `workers_dev` off, so there is no other address); herbalholland.co.za and www redirect to it (301, path and query kept); SSL Full (strict), WAF managed rules on
+- [ ] `shop.herbalholland.com` is the Worker's custom domain (made by the deploy; `workers_dev` off, so there is no other address); SSL Full (strict), WAF managed rules on
 - [ ] Browser Rendering enabled on the account: a tax invoice PDF and a Studio card (`/hq/marketing/studio/card/<id>` returns a PNG) render on the live Worker
 - [ ] Cron Triggers visible under the Worker → Settings → Triggers (all four), each run once by hand and `/api/health/jobs` answering 200
 - [ ] The shop is only reached through Cloudflare (a custom domain on the Worker; no other origin): the per-IP
-      limits on sign-in and SMS codes trust `cf-connecting-ip`. Per-IP limits bucket IPv6 by /64. Still on the list: a
-      bot check (Cloudflare Turnstile) on the SMS code step for members and trade, so the hourly network-wide SMS
-      ceiling can't be spent by a script
+      limits on sign-in and SMS codes trust `cf-connecting-ip`. Per-IP limits bucket IPv6 by /64. A bot check
+      (Cloudflare Turnstile) guards the code step for members and trade, so a script can't spend the hourly network-wide
+      SMS ceiling: create a managed widget for `shop.herbalholland.com`, put its site key in `wrangler.jsonc` `vars` as
+      `TURNSTILE_SITE_KEY` and its secret with `wrangler secret put TURNSTILE_SECRET` (both, or the check stays off;
+      `TURNSTILE_HOSTNAMES` overrides the hostname taken from `APP_URL`). A sign-in code is then sent only after
+      Cloudflare's siteverify passes
 - [ ] Dependencies current: `npm audit --omit=dev` clean on the deployed commit (Next 16.3.8 fixed six advisories, among
       them cache poisoning and SSRF in image optimisation; keep it patched)
 - [ ] Backups: the nightly `wrangler d1 export` GitHub Action (`backup-d1.yml`) run once by hand, its object in `herbal-holland-backups` decrypted with `BACKUP_PASSPHRASE` ([RUNBOOK → Backups & recovery](RUNBOOK.md#backups--recovery)), and verified with a restore into a scratch database
