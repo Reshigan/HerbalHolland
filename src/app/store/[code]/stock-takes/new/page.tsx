@@ -36,7 +36,7 @@ export default async function NewStockTakePage({ params }: { params: Promise<{ c
   return (
     <>
       <BackLink href={`/store/${store.code}/stock-takes`}>Stock takes</BackLink>
-      <PageHeader overline={`Inventory · ${store.name}`} title="New stock take" description={lastFull ? `Last full count approved ${timeAgo(lastFull)}.` : "No full count approved yet."} />
+      <PageHeader overline={`Stock · ${store.name}`} title="New stock take" description={lastFull ? `Last full count approved ${timeAgo(lastFull)}.` : "No full count approved yet."} />
       <div className="max-w-3xl space-y-4">
         {open.length > 0 && (
           <Notice tone="warn" title="A count is already in progress">

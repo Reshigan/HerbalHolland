@@ -24,7 +24,7 @@ export default async function StoreReports({ params }: { params: Promise<{ code:
   return (
     <>
       <PageHeader
-        overline={`Herbal Holland ${store.name} · ${store.code}`}
+        overline={`Insight · ${store.name}`}
         title="Reports"
         description="Live reporting on your store's sales, stock, money, members and compliance. Open a report to filter it, see it charted and download it as a CSV."
       />

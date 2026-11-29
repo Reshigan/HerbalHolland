@@ -75,7 +75,7 @@ export default async function BatchesPage({ params, searchParams }: { params: Pr
   return (
     <>
       <PageHeader
-        overline={`Inventory · ${store.name}`}
+        overline={`Stock · ${store.name}`}
         title="Batches & recalls"
         description="Every lot on hand, traceable to its certificate of analysis. Recalled and quarantined batches are blocked at the till. Send them back or destroy them here."
       />

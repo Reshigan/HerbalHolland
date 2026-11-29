@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, Boxes, ChevronRight, Clock, Download, FlaskConical, PackageX, ShoppingBag, UsersRound } from "lucide-react";
+import { AlertTriangle, ArrowRight, Boxes, ChevronRight, ClipboardCheck, Clock, Download, FlaskConical, Nfc, PackageX, PiggyBank, Scale, ShoppingBag, Tags, Truck, UsersRound } from "lucide-react";
 import { requireStaff } from "@/server/auth";
-import { scopeOf, storeForUser, storeWhere } from "@/server/scope";
+import { canManageStore, scopeOf, storeForUser, storeWhere } from "@/server/scope";
 import { cashWaiting, kpis, onShift, openAlerts, orderQueue, pendingAnnouncements, stockAlerts, storeExceptions, todayTakings, topProducts, type StoreException } from "@/server/dashboard";
 import { todayFacts } from "@/server/today";
 import { buildCompanyToday, buildToday, stockTakesDue } from "@/lib/today";
@@ -38,6 +38,7 @@ export default async function StoreDashboard({ params, searchParams }: { params:
   const store = await storeForUser(user, code);
   const r = resolveRange(sp, "30d");
   const manager = user.role === "MANAGER" || user.role === "BUDTENDER";
+  const canManage = canManageStore(user);
   // Owners (and HQ) can consolidate every store of this company they may see; managers only ever see their own store.
   const siblings = await db.store.findMany({
     where: { AND: [storeWhere(scopeOf(user)), { companyId: store.companyId, kind: "RETAIL" }] },
@@ -90,7 +91,7 @@ export default async function StoreDashboard({ params, searchParams }: { params:
         overline={company ? `${store.company.name} · ${siblings.length} stores` : `Herbal Holland ${store.name} · ${store.code}`}
         title={`${greeting()}, ${user.name.split(" ")[0]}`}
         description={company ? "All your stores together. Open a store below to see it on its own." : `${store.addressLine}, ${store.suburb}, ${store.city}`}
-        actions={<RangeTabs path={`/store/${code}`} current={r.preset} params={{ stores: keep.stores }} />}
+        actions={manager ? <ButtonLink href="/pos" variant="dark"><Nfc className="h-4 w-4" aria-hidden /> Open the till</ButtonLink> : undefined}
       />
       {siblings.length > 1 && (
         <TabLinks
@@ -105,6 +106,23 @@ export default async function StoreDashboard({ params, searchParams }: { params:
 
       {/* Managers: the Today list first, then what the day looks like right now. */}
       {manager && today && <TodayList items={today} className="mb-6" description={today.length ? undefined : "Nothing needs your attention right now"} />}
+      {!company && canManage && (
+        <nav aria-label="Quick actions" className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+          {[
+            { href: `${base}/purchasing/new`, label: "Order stock", icon: Truck },
+            { href: `${base}/purchasing`, label: "Receive a delivery", icon: Boxes },
+            { href: `${base}/stock-takes/new`, label: "Count stock", icon: ClipboardCheck },
+            { href: `${base}/adjustments`, label: "Write off stock", icon: Scale },
+            { href: `${base}/banking`, label: "Bank cash", icon: PiggyBank },
+            { href: `${base}/team`, label: "Team & PINs", icon: UsersRound },
+            { href: `/labels/${code}`, label: "Shelf labels", icon: Tags },
+          ].map(({ href, label, icon: I }) => (
+            <ButtonLink key={href} href={href} variant="outline" size="sm" className="shrink-0">
+              <I className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden /> {label}
+            </ButtonLink>
+          ))}
+        </nav>
+      )}
       {manager && (
         <section aria-label="Right now" className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Stat label="Takings today" value={zar(takings.cur.grossCents)} delta={takingsDelta} deltaLabel="vs same day last week" sub={[takingsDelta == null ? `${takings.cur.sales} sale${takings.cur.sales === 1 ? "" : "s"} so far` : null, takings.tradeCents ? `of which trade ${zar(takings.tradeCents)}` : null].filter(Boolean).join(" · ") || undefined} />
@@ -180,6 +198,10 @@ export default async function StoreDashboard({ params, searchParams }: { params:
         </Link>
       )}
 
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-display text-lg font-semibold text-ink-900">How {company ? "your stores are" : "the store is"} trading</h2>
+        <RangeTabs path={`/store/${code}`} current={r.preset} params={{ stores: keep.stores }} />
+      </div>
       <div className="hh-tiles grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat label="Net sales (ex VAT)" value={zarCompact(c.netCents)} delta={k.deltas.net} trend={k.trend.net.slice(-12)} sub={k.trade ? `of which trade ${zarCompact(k.trade)}` : undefined} className="col-span-2 lg:col-span-1" />
         <Stat label="Transactions" value={c.sales.toLocaleString()} delta={k.deltas.tx} />

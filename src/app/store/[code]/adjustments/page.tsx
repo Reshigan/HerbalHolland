@@ -56,7 +56,7 @@ export default async function AdjustmentsPage({ params, searchParams }: { params
   return (
     <>
       <PageHeader
-        overline={`Inventory · ${store.name}`}
+        overline={`Stock · ${store.name}`}
         title="Adjustments"
         description="Write stock off or on against a specific batch, with a reason. Every adjustment lands on the ledger at FIFO cost and in the audit log."
         actions={<RangeTabs path={path} current={r.preset} params={{ kind: keep.kind, reason: keep.reason, q: q || undefined }} />}

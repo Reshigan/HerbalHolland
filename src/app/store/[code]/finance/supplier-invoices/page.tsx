@@ -52,7 +52,7 @@ export default async function SupplierInvoicesPage({ params, searchParams }: { p
     <>
       <BackLink href={`/store/${store.code}/finance`}>Finance</BackLink>
       <PageHeader
-        overline={`Money · ${store.name}`}
+        overline={`Buying · ${store.name}`}
         title="Supplier invoices"
         description="What you owe your suppliers. Capture invoices from outside suppliers with a photo or PDF, then mark them paid or query one that doesn't match the delivery. Stock orders from the distribution centre and other stores are added when you receive them and settle on your franchise statement."
         actions={

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cn } from "@/lib/cn";
 import { ClipboardCheck, Download, PackageSearch, Scale, Truck } from "lucide-react";
 import { isHq, requireStaff } from "@/server/auth";
 import { canManageStore, storeForUser } from "@/server/scope";
@@ -74,7 +75,7 @@ export default async function InventoryPage({ params, searchParams }: { params: 
   return (
     <>
       <PageHeader
-        overline={`Inventory · ${store.name}`}
+        overline={`Stock · ${store.name}`}
         title="Stock on hand"
         description={`${ranged.length} ranged SKUs, valued at cost (FIFO by batch). Available = released stock less units reserved for open online orders.${canManage ? (hq ? " Click a reorder level to change it in place." : " Click a shelf price or reorder level to change it in place.") : ""}${hq ? " Shelf prices are the franchisee's to set." : ""}`}
         actions={
@@ -189,6 +190,7 @@ export default async function InventoryPage({ params, searchParams }: { params: 
                             <span className="font-mono">{r.sku}</span>
                             <span aria-hidden>·</span>
                             <span>{r.category}</span>
+                            <span className={cn("sm:hidden", r.available <= 0 && "font-semibold text-rose-600")}>· {r.onHand.toLocaleString()} on hand, {r.available.toLocaleString()} free</span>
                             {!r.ranged && <Badge>Not ranged</Badge>}
                             {exp.days != null && exp.days <= 30 && r.onHand > 0 && <Badge tone={exp.tone}>Next lot {exp.label.toLowerCase()}</Badge>}
                           </div>

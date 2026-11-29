@@ -39,7 +39,7 @@ export default async function StockTakePage({ params, searchParams }: { params: 
     <>
       <BackLink href={base}>Stock takes</BackLink>
       <PageHeader
-        overline={`Inventory · ${store.name}`}
+        overline={`Stock · ${store.name}`}
         title={
           <span className="flex flex-wrap items-center gap-3">
             {take.number}
