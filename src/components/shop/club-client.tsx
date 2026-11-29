@@ -1,13 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
-import { ChartColumn, Check, Copy, CreditCard, History, Image as ImageIcon, LifeBuoy, MessageCircle, Package, Receipt, Share2, Users } from "lucide-react";
+import { ChartColumn, Check, Copy, CreditCard, History, Image as ImageIcon, Inbox, LifeBuoy, MessageCircle, Package, Receipt, Share2, Users } from "lucide-react";
 import { useTappedPath } from "./nav-client";
 import { copyText, whatsappUrl } from "./share";
 import { cn } from "@/lib/cn";
 
 const TABS = [
   { href: "/club", label: "Card", icon: CreditCard },
+  { href: "/club/inbox", label: "Inbox", icon: Inbox },
   { href: "/club/orders", label: "Orders", icon: Package },
   { href: "/club/points", label: "Points", icon: History },
   { href: "/club/invoices", label: "Purchases", icon: Receipt },
@@ -25,7 +26,7 @@ const OWNER_TABS = [
  * slides between the tabs (a 1px bar, moved and stretched with a transform only); until it has been measured, and
  * without html.motion, each tab underlines itself.
  */
-export function ClubNav({ owner = false, play = false }: { owner?: boolean; play?: boolean }) {
+export function ClubNav({ owner = false, play = false, unread = 0 }: { owner?: boolean; play?: boolean; unread?: number }) {
   // The Play build has no online orders (src/proxy.ts closes /club/orders there).
   const tabs = play ? TABS.filter((t) => t.href !== "/club/orders") : TABS;
   const [path, setTap] = useTappedPath();
@@ -55,17 +56,19 @@ export function ClubNav({ owner = false, play = false }: { owner?: boolean; play
         {(owner ? [...tabs, ...OWNER_TABS] : tabs).map((t) => (
           <Link key={t.href} href={t.href} onClick={() => setTap(t.href)} aria-current={active(t.href) ? "page" : undefined} className={cn("relative -mb-px flex flex-1 select-none items-center justify-center gap-2 border-b-2 px-1 py-3 text-[0.8rem] font-medium transition-colors active:text-white sm:flex-none sm:justify-start sm:px-4 sm:text-sm", OWNER_TABS.includes(t) && "max-lg:hidden", active(t.href) ? "border-brand-500 text-white group-data-[slide]/nav:border-transparent" : "border-transparent text-ink-400 hover:text-white")}>
             <t.icon className="hidden h-4 w-4 sm:block" /> {t.label}
+            {t.href === "/club/inbox" && unread > 0 && <span className="tnum rounded-full bg-brand-500 px-1.5 text-[0.65rem] font-bold text-ink-950" aria-label={`${unread} unread`}>{unread}</span>}
           </Link>
         ))}
         {slide && <span aria-hidden className="pointer-events-none absolute bottom-0 left-0 h-0.5 w-px origin-left bg-brand-500 transition-transform duration-[var(--dur)] ease-[var(--ease-out-expo)] motion-reduce:transition-none" style={{ transform: slide }} />}
       </nav>
       <nav aria-label="Rewards" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.06] bg-ink-950/80 pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_32px_rgb(0_0_0/0.45)] backdrop-blur-xl backdrop-saturate-150 app:hidden sm:hidden">
-        <ul className={cn("grid", tabs.length === 5 ? "grid-cols-5" : "grid-cols-4")}>
+        <ul className="grid" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
           {tabs.map((t) => (
             <li key={t.href}>
               <Link href={t.href} onClick={() => setTap(t.href)} aria-current={active(t.href) ? "page" : undefined} className={cn("group flex h-16 select-none flex-col items-center justify-center gap-1 text-[0.68rem] font-semibold transition-colors", active(t.href) ? "text-brand-300" : "text-ink-400 active:text-ink-200")}>
-                <span className={cn("grid h-7 w-14 place-items-center rounded-full transition-colors duration-200", active(t.href) && "bg-brand-500/15")}>
+                <span className={cn("relative grid h-7 w-14 place-items-center rounded-full transition-colors duration-200", active(t.href) && "bg-brand-500/15")}>
                   <t.icon className="h-5 w-5 transition-transform motion-safe:group-active:scale-90" strokeWidth={active(t.href) ? 2.3 : 1.9} />
+                  {t.href === "/club/inbox" && unread > 0 && <span aria-label={`${unread} unread`} className="absolute right-3 top-0 h-2.5 w-2.5 rounded-full bg-brand-500 ring-2 ring-ink-950" />}
                 </span>
                 {t.label}
               </Link>

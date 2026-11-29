@@ -1,0 +1,67 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Inbox as InboxIcon } from "lucide-react";
+import { getCustomer } from "@/server/auth";
+import { db } from "@/server/db";
+import { memberInbox } from "@/server/inbox";
+import { asList } from "@/lib/json-list";
+import { KIND_LABEL, MUTABLE_KINDS, type InboxKind } from "@/lib/inbox";
+import { fmtDate } from "@/lib/format";
+import { cn } from "@/lib/cn";
+import { Container, Panel } from "@/components/shop/ui";
+import { InboxToggle } from "./toggle";
+
+export const metadata = { title: "Inbox" };
+
+export default async function ClubInbox() {
+  const c = await getCustomer();
+  if (!c) redirect("/club/join?next=/club/inbox");
+  const now = new Date();
+  const items = await memberInbox(c, now);
+  // Opening the inbox reads everything in it.
+  if (items.some((m) => m.unread)) await db.customer.update({ where: { id: c.id }, data: { inboxSeenAt: now } });
+  const muted = asList(c.inboxMuted);
+  return (
+    <Container className="pt-8">
+      <h1 className="font-display text-3xl font-semibold tracking-tight text-white">Inbox</h1>
+      <p className="mt-1 max-w-2xl text-sm text-ink-400">Quiet on purpose: our story, what&apos;s new in store and what&apos;s on at your store. At most one notification a week, never on Sundays or late at night.</p>
+      <div className="mt-6 grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,1fr)_18rem]">
+        {items.length ? (
+          <ul className="space-y-3">
+            {items.map((m) => (
+              <li key={m.id}>
+                <Panel className={cn("p-5", m.unread && "ring-1 ring-brand-500/50")}>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="eyebrow text-brand-500">{KIND_LABEL[m.kind as InboxKind] ?? m.kind}</span>
+                    <span className="text-xs text-ink-450">{fmtDate(m.at)}</span>
+                  </div>
+                  <h2 className="mt-1 font-display text-lg font-semibold text-white">{m.title}</h2>
+                  <p className="mt-1 whitespace-pre-line text-sm text-ink-300">{m.body}</p>
+                  {m.url && (
+                    <Link href={m.url} className="mt-3 inline-flex h-11 items-center rounded-full border border-ink-700 px-5 text-sm font-semibold text-ink-100 hover:border-brand-500 hover:text-white">
+                      Open
+                    </Link>
+                  )}
+                </Panel>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <Panel className="flex items-center gap-3 p-5 text-sm text-ink-300">
+            <InboxIcon className="h-5 w-5 text-brand-500" /> Nothing yet. We&apos;ll write when there&apos;s something worth knowing.
+          </Panel>
+        )}
+        <Panel className="h-fit p-5">
+          <h2 className="font-display text-base font-semibold text-white">What you get</h2>
+          <ul className="mt-3 space-y-2">
+            {MUTABLE_KINDS.map((k) => (
+              <li key={k}>
+                <InboxToggle kind={k} label={KIND_LABEL[k]} on={!muted.includes(k)} />
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      </div>
+    </Container>
+  );
+}

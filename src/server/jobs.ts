@@ -32,6 +32,7 @@ import { sendDueReminders } from "./shop/reminders";
 import { expireVouchers } from "./shop/vouchers";
 import { runSubscriptions } from "./shop/subscriptions";
 import { refreshWishlistStock } from "./shop/wishlist";
+import { inboxNudges } from "./inbox";
 import { tradeEftExpiry, tradeOverdueHolds, tradeStatements } from "./trade/jobs";
 import { tradeLicenceExpiry } from "./trade/licences";
 import { purgeAuthRecords } from "./auth";
@@ -115,6 +116,8 @@ export const JOBS: Record<string, Steps> = {
     invoices: retryInvoices,
     founding: assignFounding,
     drops: notifyDrops,
+    // Rewards inbox: one push per launch or store event, to members not nudged this week.
+    inbox: inboxNudges,
     merchSent: submitMerchOrders,
     displayFeeds: async () => (await sweepDisplayFeeds()).count,
     // Wishlists: note what the network ran out of and what came back ("Back in stock" on /club/wishlist).

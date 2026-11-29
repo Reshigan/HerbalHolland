@@ -613,6 +613,9 @@ model Customer {
   consentSms         Boolean   @default(false)
   consentEmail       Boolean   @default(false)
   consentPush        Boolean   @default(false)
+  inboxSeenAt        DateTime? // Rewards inbox: messages after this are unread
+  inboxMuted         Json      @default("[]") // inbox kinds the member turned off (STORY | LAUNCH | EVENT)
+  lastNudgeAt        DateTime? // last inbox push: at most one a week
   consentAt          DateTime?
   source             String?
   joinedVia          String? // ?src= tag on the join link or QR code (e.g. qr-window-hillcrest)
@@ -1303,6 +1306,24 @@ model DailyVariantStat {
 }
 
 // ───────────────────────────── Network comms ─────────────────────────────
+
+/// Rewards inbox: written for members, never the social posts. WELCOME and STORY appear `dayOffset` days after a
+/// member joins; LAUNCH and EVENT appear from `publishAt` (EVENT only for members whose home store is `storeId`).
+model InboxMessage {
+  id        String    @id @default(cuid())
+  kind      String // WELCOME | STORY | LAUNCH | EVENT
+  title     String
+  body      String
+  url       String?
+  storeId   String?
+  dayOffset Int?
+  publishAt DateTime?
+  pushedAt  DateTime? // LAUNCH/EVENT: when the one push went out
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+
+  @@index([kind, publishAt])
+}
 
 model Announcement {
   id          String            @id @default(cuid())
