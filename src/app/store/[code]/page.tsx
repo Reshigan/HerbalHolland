@@ -297,6 +297,8 @@ export default async function StoreDashboard({ params, searchParams }: { params:
           <Card className="min-w-0">
             <CardHeader title="Today at the counter" description={shift ? `Shift open since ${fmtTime(shift.openedAt)}` : "No shift open"} />
             <CardBody className="space-y-4">
+              {/* The Today list already carries open orders (new, picking, ready) and the header has Open the till. */}
+              {!today && (
               <Link href={`/store/${code}/orders`} className="flex items-center justify-between rounded-2xl bg-ink-950 p-4 text-white transition hover:bg-ink-900">
                 <div className="flex items-center gap-3">
                   <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-500 text-ink-950">
@@ -313,6 +315,7 @@ export default async function StoreDashboard({ params, searchParams }: { params:
                   <div className="text-brand-400">{queue.READY ?? 0} ready</div>
                 </div>
               </Link>
+              )}
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div className="rounded-xl bg-ink-50 p-3">
                   <div className="text-xs text-ink-500">Online sales</div>
@@ -323,11 +326,7 @@ export default async function StoreDashboard({ params, searchParams }: { params:
                   <div className="font-display text-lg font-semibold">{manager ? fmtPoints(c.pointsIssued) : shift ? "Trading" : "Closed"}</div>
                 </div>
               </div>
-              {manager ? (
-                <ButtonLink href="/pos" className="w-full" variant="dark">
-                  Open the till
-                </ButtonLink>
-              ) : (
+              {!manager && (
                 <ButtonLink href={`/store/${code}/team`} className="w-full" variant="outline">
                   <UsersRound className="h-4 w-4" aria-hidden /> Team
                 </ButtonLink>
