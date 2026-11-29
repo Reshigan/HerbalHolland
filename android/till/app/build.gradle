@@ -17,8 +17,8 @@ android {
         targetSdk 35
         versionCode code
         versionName name
-        // ?apk= tells the till which app version it runs in, so it can offer a newer one (src/components/pos/app-update.tsx).
-        manifestPlaceholders = [host: host, launchUrl: "https://" + host + "/pos?apk=" + code]
+        // ?apk= tells the till which app version it runs in; &self=1 that it updates itself, so the web bar stays away.
+        manifestPlaceholders = [host: host, launchUrl: "https://" + host + "/pos?apk=" + code + "&self=1"]
         resValue "string", "app_name", "HH Till"
         resValue "string", "update_url", "https://" + host + "/apps/hh-till.json"
         resValue "string", "asset_statements", "[{ \\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": { \\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"https://" + host + "\\\" } }]"

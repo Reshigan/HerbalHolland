@@ -1,24 +1,24 @@
 "use client";
 // The Android till app (android/till) opens /pos?apk=<its version code>. The till remembers that number and checks
-// /apps/hh-till.json, which CI rewrites with every new signed APK: when a newer one is out, a bar offers it. Only APK 1
-// needs this: from APK 2 the app downloads and installs its own updates (android/till/.../UpdateActivity.java). Never
+// /apps/hh-till.json, which CI rewrites with every new signed APK: when a newer one is out, a bar offers it. APKs that
+// download and install their own updates (android/till/.../UpdateActivity.java) add &self=1 and never see it. Never
 // shown in a browser or on an iPad, where there's no APK.
 import { useEffect, useState } from "react";
 import { Download, X } from "lucide-react";
 
 const KEY = "hh-apk";
-const SELF_UPDATING = 2;
 
 export function AppUpdate() {
   const [latest, setLatest] = useState<{ versionName: string; url: string } | null>(null);
   useEffect(() => {
     let installed = 0;
     try {
-      const fromUrl = Number(new URLSearchParams(location.search).get("apk"));
-      if (fromUrl > 0) localStorage.setItem(KEY, String(fromUrl));
+      const q = new URLSearchParams(location.search);
+      const fromUrl = Number(q.get("apk"));
+      if (fromUrl > 0) localStorage.setItem(KEY, q.has("self") ? "self" : String(fromUrl)); // "self" reads as 0 below
       installed = Number(localStorage.getItem(KEY)) || 0;
     } catch {}
-    if (!installed || installed >= SELF_UPDATING) return;
+    if (!installed) return;
     fetch("/apps/hh-till.json", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j: { versionCode: number; versionName: string; url: string } | null) => {
