@@ -1,13 +1,22 @@
 /* Herbal Holland Rewards — service worker (registered from Rewards settings with scope "/").
  *
  * Push notifications: drop alerts and member news the member turned on. Offline screen: when a shop or Rewards page
- * can't load, it shows /offline.html instead of the browser's error. Only that one static page is cached, never a
- * member's pages, so nothing personal stays on a shared phone. The till keeps its own /sw.js, scope /pos.
+ * can't load, it shows /offline.html instead of the browser's error. Offline card: after each Rewards page load the
+ * worker saves /club/card (the member card, name and number only) so a Rewards page that can't load shows the card
+ * for the till to scan. Signing out deletes it, and so does a signed-out load. The till keeps its own /sw.js, scope /pos.
  */
 const OFFLINE = "/offline.html";
 // The suffix is the first 8 hex of sha1(public/offline.html): the page is only re-fetched when this script changes,
 // so editing the page must change the name (tests/manifest.test.ts fails with the new value until it does).
 const CACHE = "hh-offline-6b6e1709";
+const CARD = "/club/card";
+const CARD_CACHE = "hh-card"; // also deleted by name on sign-out (SignOutButton)
+
+// Save the card while signed in; drop it once the session is gone. A failed fetch (offline) keeps the last one.
+const saveCard = () =>
+  fetch(CARD, { credentials: "same-origin", cache: "no-store" })
+    .then((r) => (r.ok ? caches.open(CARD_CACHE).then((c) => c.put(CARD, r)) : r.status === 401 ? caches.delete(CARD_CACHE) : null))
+    .catch(() => {});
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.add(new Request(OFFLINE, { cache: "reload" }))).catch(() => {}));
@@ -78,14 +87,18 @@ const STAFF = /^\/(pos|hq|store|menu|login|invoice|insights)(\/|$)/;
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.mode !== "navigate" || req.method !== "GET") return;
-  const staff = STAFF.test(new URL(req.url).pathname);
+  const path = new URL(req.url).pathname;
+  const staff = STAFF.test(path);
+  const club = /^\/club(\/|$)/.test(path) && path !== CARD;
   event.respondWith(
     (async () => {
       try {
-        return (await event.preloadResponse) || (await fetch(req));
+        const res = (await event.preloadResponse) || (await fetch(req));
+        if (club && res.ok) event.waitUntil(saveCard());
+        return res;
       } catch (err) {
         if (staff) throw err;
-        return (await caches.match(OFFLINE)) || Response.error();
+        return (club && (await caches.match(CARD, { cacheName: CARD_CACHE }))) || (await caches.match(OFFLINE)) || Response.error();
       }
     })(),
   );

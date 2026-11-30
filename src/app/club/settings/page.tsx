@@ -10,7 +10,7 @@ import { partnerOffers } from "@/server/partners";
 import { consentTrail } from "@/server/shop/club";
 import { getFranchisor, getRetailStores, homeStoreOptions } from "@/server/shop/context";
 import { disablePush, enablePush, linkOwnerCard, setChannelConsent, setPersonalisedOffers } from "../actions";
-import { ConsentToggles } from "@/components/shop/club-client";
+import { ConsentToggles, SignOutButton } from "@/components/shop/club-client";
 import { PrefSwitch } from "@/components/shop/launch-forms";
 import { PushToggle } from "@/components/shop/push-toggle";
 import { PasskeyToggle } from "@/components/shop/passkey";
@@ -183,9 +183,9 @@ export default async function ClubSettings() {
           </Panel>
 
           <form action={signOut}>
-            <button className={buttonClass("outline-dark", "lg", "w-full")}>
+            <SignOutButton className={buttonClass("outline-dark", "lg", "w-full")}>
               <LogOut className="h-4 w-4" /> Sign out
-            </button>
+            </SignOutButton>
           </form>
           {!staff && !cardHolder && (
             <Link href="/login?next=/club/settings" className="block py-2 text-center text-sm font-semibold text-ink-400 hover:text-white">

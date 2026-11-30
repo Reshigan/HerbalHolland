@@ -249,6 +249,8 @@ a, button, input, select, textarea, label, summary { touch-action: manipulation;
 }
 @keyframes hh-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes hh-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hh-push { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes hh-pop { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
 @keyframes hh-draw { to { stroke-dashoffset: 0; } }
 @keyframes hh-shimmer { from { transform: translateX(-120%) skewX(-12deg); } to { transform: translateX(120%) skewX(-12deg); } }
 @keyframes hh-sheen-idle { from { transform: translate(-14%, -10%); } to { transform: translate(12%, 12%); } }
@@ -258,6 +260,11 @@ a, button, input, select, textarea, label, summary { touch-action: manipulation;
 @media (prefers-reduced-motion: no-preference) {
   /* Each page arrives with a short fade. Opacity only, and no fill afterwards: a lasting transform would capture fixed bars. */
   html.motion .hh-route { animation: hh-fade 180ms ease-out backwards; }
+  /* Installed app: a link slides the new screen in from the right, back from the left (data-nav from AppGestures). */
+  @media (display-mode: standalone) {
+    html.motion[data-nav="push"] .hh-route { animation: hh-push 240ms var(--ease-out-expo) backwards; }
+    html.motion[data-nav="back"] .hh-route { animation: hh-pop 240ms var(--ease-out-expo) backwards; }
+  }
   .hh-press { transition: transform var(--dur-fast) var(--ease-out-expo); }
   .hh-press:active { transform: scale(0.97); }
   .hh-lift { transition: transform var(--dur-fast) ease-out, box-shadow var(--dur-fast) ease-out, border-color var(--dur-fast) ease-out; }
