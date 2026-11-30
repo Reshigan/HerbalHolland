@@ -145,6 +145,7 @@ export const hqNav: NavGroup[] = [
       { label: "Compliance", href: "/hq/compliance", icon: "ShieldCheck", keywords: "sahpra licence popia" },
       { label: "Audit log", href: "/hq/audit", icon: "History", keywords: "history who changed" },
       { label: "Announcements", href: "/hq/announcements", icon: "Bell", keywords: "updates news stores" },
+      { label: "Member inbox", href: "/hq/inbox", icon: "MessageSquare", keywords: "rewards app messages launch event story members" },
       { label: "Team", href: "/hq/team", icon: "UsersRound", keywords: "staff users people add" },
       { label: "Settings", href: "/hq/settings", icon: "Settings", roles: ["HQ_ADMIN", "HQ_STAFF"], keywords: "configuration" },
     ],

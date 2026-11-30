@@ -13,6 +13,7 @@ import { getPreferredStore, getRetailStores, homeStoreOptions } from "@/server/s
 import { canBuyOnline } from "@/lib/launch-phase";
 import { memberDeals, memberTickets, upcomingEvents, welcomeGifts } from "@/server/shop/launch";
 import { MemberCard } from "@/components/shop/member-card";
+import { QrCode } from "@/components/shop/qr";
 import { Scene } from "@/components/brand/scene";
 import { WalletButtons } from "@/components/shop/wallet-buttons";
 import { ClubMore } from "@/components/shop/club-more";
@@ -121,6 +122,18 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
         <div className="hh-enter mx-auto w-full max-w-md space-y-4 md:max-w-none">
           <MemberCard name={name} memberNo={m.customer.memberNo} tierName={m.tier.name} tierIndex={idx} points={m.customer.points} founding={m.customer.foundingNo} firstYear={!m.customer.foundingNo && !!m.floor && !!launch.at && m.customer.createdAt < launch.at} floorUntil={floorUntil} countFrom={countFrom} earned={earned} className={sp.welcome ? "hh-shimmer-once" : undefined} />
           <p className="text-center text-xs text-ink-400">Scan at the till to earn and spend points · worth {zar(m.customer.points * 100)}</p>
+          {/* The invite lives with the card: a friend scans this QR to join with your code, no scrolling. */}
+          <Panel className="p-4">
+            <div className="flex items-center gap-4">
+              <QrCode value={referUrl} label={`Join link for code ${m.customer.referralCode}`} className="h-24 w-24 shrink-0 rounded-lg" />
+              <div className="min-w-0">
+                <p className="eyebrow text-brand-500">Invite a friend</p>
+                <p className="mt-1 text-sm text-ink-300">They scan this to join with your code</p>
+                <p className="tnum mt-1 font-display text-xl font-semibold tracking-wider text-white">{m.customer.referralCode}</p>
+              </div>
+            </div>
+            <div className="mt-4"><ShareLink url={referUrl} status={`/s/${m.customer.referralCode}/status`} text={`Join me at Herbal Holland Rewards and we both get ${settings.loyalty.referralBonus} points after your first purchase. Adults 18+.`} /></div>
+          </Panel>
           <WalletButtons />
           {!sp.welcome && <InstallPrompt app="rewards" />}
         </div>
