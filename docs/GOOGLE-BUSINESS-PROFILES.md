@@ -27,13 +27,12 @@ with four, add them one by one.
 |---|---|---|---|---|
 | Store code | DBN01 | PMB01 | HIL01 | HLT01 |
 | Address | 208 Tara Road, Bluff, Durban, 4052 | 575 Chota Motala Road, Raisethorpe, Pietermaritzburg, 3201 | Shop 10B, Christians Village Shopping Centre, cnr Old Main Road and Inanda Road, Hillcrest, 3610 | Shop 14, Hilton Village Centre, Hilton Avenue, Hilton, 3245 |
-| Status | Open | Open | Opening date 1 Dec 2026 | Opening date 1 Dec 2026 |
+| Status | Open | Open | Open (opened 22 Nov 2026) | Open (opened 27 Nov 2026) |
 | Hours | to come | to come | Mon–Fri 09:00–21:00, Sat–Sun 09:00–22:00 | Mon–Fri 08:00–17:00, Sat 08:00–13:00, Sun 09:00–13:00 |
 | Phone | to come | to come | to come | to come |
 | Website | https://shop.herbalholland.com/stores/bluff?utm_source=google&utm_medium=organic&utm_campaign=gbp | …/stores/pietermaritzburg?… (same tags) | …/stores/hillcrest?… | …/stores/hilton?… |
 
-For the two opening-soon stores, set the opening date (Google allows up to 90 days ahead); the profile shows
-"Opening 1 December" until then.
+All four stores are trading. If Hillcrest or Hilton still show an opening date in Google, clear it so the profile reads Open.
 
 ## Description (750 characters at most; same for every store, change the town)
 

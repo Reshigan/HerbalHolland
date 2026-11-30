@@ -1,5 +1,5 @@
 // March 2027, 100 days in the hills (to The Windmill No. 6 on 6 April): fixed dates. Day T is Monday 1 March; the
-// pack runs to Tuesday 6 April (days 0–36). The stores opened on 1 December, so Wednesday 10 March is day 100, and the
+// pack runs to Tuesday 6 April (days 0–36). Hillcrest opened on 22 and Hilton on 27 November, so they turn 100 days on Tuesday 2 and Sunday 7 March, and the
 // thank-you week (8–13 March) carries this month's Gezellig evenings: Hillcrest on Thursday 11 and Hilton on Friday 12
 // March, a week earlier than the usual third Thursday and Friday. The same weekly rhythm as February. Nothing at all on
 // Human Rights Day (Sunday 21, observed Monday 22 March), Good Friday (26 March) or Family Day (29 March), and no feed
@@ -12,7 +12,7 @@ export const MARCH: Playbook[] = [
     key: "march-2027",
     name: "March 2027: 100 days in the hills",
     blurb:
-      "March to The Windmill No. 6 on Tuesday 6 April: 100 days in the hills on Wednesday 10 March, a thank-you week (8–13 March) with this month's Gezellig evenings in Hillcrest (11 March) and Hilton (12 March), the law in 2027, Easter hours, and slow autumn with the Winter Drop coming in May. Nothing on Human Rights Day, Good Friday or Family Day.",
+      "March to The Windmill No. 6 on Tuesday 6 April: 100 days in the hills (Hillcrest on Tuesday 2 March, Hilton on Sunday 7 March), a thank-you week (8–13 March) with this month's Gezellig evenings in Hillcrest (11 March) and Hilton (12 March), the law in 2027, Easter hours, and slow autumn with the Winter Drop coming in May. Nothing on Human Rights Day, Good Friday or Family Day.",
     store: false,
     anchor: "Monday 1 March",
     date: "2027-03-01",
@@ -30,7 +30,7 @@ export const MARCH: Playbook[] = [
         title: "The Windmill, No. 5: 100 days in the hills",
         text: paras(
           "Hi {{firstName}},",
-          "On Wednesday 10 March, our stores in Hillcrest and Hilton are 100 days old. We opened the doors on 1 December, and we'd like to say thank you properly.",
+          "Our Hillcrest store turns 100 days old on Tuesday 2 March, and Hilton on Sunday 7 March. We opened the doors in late November, and we'd like to say thank you properly.",
           "The thank-you week. From Monday 8 to Saturday 13 March we're saying siyabonga, and this month's Gezellig evenings come a week early to be part of it: Herbal Holland Hillcrest on Thursday 11 March and Herbal Holland Hilton on Friday 12 March, 18:00–20:00. RSVP in the Rewards app, and bring your ID.",
           "What you ask us. A few questions come up at the counter again and again: why we check ID every time, whether you need to be a member, and how points work. We've answered them, and more, in a new Learn read, 100 days of your questions, from Tuesday 9 March.",
           "Learn picks. The law in 2027: where things stand. A plain-English overview of what's allowed and what isn't, dated so you know when it was written. It's general information, not legal advice.",
@@ -40,7 +40,7 @@ export const MARCH: Playbook[] = [
       {
         key: "push-windmill-5", day: 1, time: "18:30", channel: "PUSH",
         title: "The Windmill, No. 5 is out",
-        text: "100 days in the hills on 10 March, and thank-you evenings in Hillcrest (11 March) and Hilton (12 March). RSVP in the app.",
+        text: "100 days in the hills, and thank-you evenings in Hillcrest (11 March) and Hilton (12 March). RSVP in the app.",
       },
       {
         key: "li-members-only", day: 2, time: "12:00", channel: "SOCIAL", linkedin: "only",
@@ -58,7 +58,7 @@ export const MARCH: Playbook[] = [
       {
         key: "channel-100-days", day: 3, time: "12:30", channel: "WHATSAPP",
         text: paras(
-          "Next week is a thank-you week. Herbal Holland Hillcrest and Hilton opened on 1 December, and on Wednesday 10 March they're 100 days old.",
+          "Next week is a thank-you week. Herbal Holland Hillcrest and Hilton opened in late November: Hillcrest turned 100 days old on Tuesday, and Hilton does on Sunday.",
           "This month's Gezellig evenings are our thank-you: Hillcrest on Thursday 11 March and Hilton on Friday 12 March, 18:00–20:00, for Herbal Holland Rewards members who RSVP in the Rewards app.",
           "Adults 18+, bring your ID.",
         ),
@@ -78,10 +78,10 @@ export const MARCH: Playbook[] = [
         brief: "A photo of the crewneck on a team member (adult over 25, signed release) on a Midlands stoep at dusk.",
       },
 
-      // ── Week 2: the thank-you week, day 100 (Wednesday 10 March) ───────────────────────────────────────────────────
+      // ── Week 2: the thank-you week, both stores past 100 days ──────────────────────────────────────────────────────
       {
         key: "sms-100-days", day: 7, time: "10:00", channel: "SMS",
-        text: "Hi {{firstName}}, siyabonga from Herbal Holland: on Wednesday our stores are 100 days old. This week's Gezellig evenings are our thank-you: Hillcrest Thursday, Hilton Friday, 18:00 to 20:00. RSVP in the Rewards app. Adults 18+.",
+        text: "Hi {{firstName}}, siyabonga from Herbal Holland: both our stores in the hills are now 100 days old. This week's Gezellig evenings are our thank-you: Hillcrest Thursday, Hilton Friday, 18:00 to 20:00. RSVP in the Rewards app. Adults 18+.",
       },
       {
         key: "learn-questions", day: 8, time: "07:00", channel: "SOCIAL",
@@ -92,9 +92,9 @@ export const MARCH: Playbook[] = [
       },
       {
         key: "day-100", day: 9, time: "07:00", channel: "SOCIAL", pinned: true, linkedin: "also",
-        text: "Today is day 100. We opened our doors in Hillcrest and Hilton on 1 December, and this is what 100 days in the hills have taught us.\n\nWhat we learnt: a good question deserves a plain answer, and you ask good questions. The ones we hear most now have their own Learn read.\nWhat you read: Learn, from labels to the law.\nWhat you wore: the windmill, from the Tee to the Tote.\n\nSiyabonga for 100 days. Our thank-you evenings are on Thursday in Hillcrest and Friday in Hilton, for members who RSVP in the Rewards app. Adults 18+.\n#HerbalHolland #HollandMeetsTheHills",
-        short: "Today is day 100. We opened in Hillcrest and Hilton on 1 December, and the lesson is simple: a good question deserves a plain answer. Siyabonga for 100 days. Thank-you evenings Thursday and Friday: RSVP in the Rewards app. Adults 18+. #HerbalHolland",
-        card: { template: "countdown", headline: "100 days", sub: "in the hills, since 1 December. Siyabonga, Hillcrest and Hilton." },
+        text: "Both our stores in the hills are past 100 days. We opened our doors in Hillcrest on 22 November and in Hilton on 27 November, and this is what 100 days in the hills have taught us.\n\nWhat we learnt: a good question deserves a plain answer, and you ask good questions. The ones we hear most now have their own Learn read.\nWhat you read: Learn, from labels to the law.\nWhat you wore: the windmill, from the Tee to the Tote.\n\nSiyabonga for 100 days. Our thank-you evenings are on Thursday in Hillcrest and Friday in Hilton, for members who RSVP in the Rewards app. Adults 18+.\n#HerbalHolland #HollandMeetsTheHills",
+        short: "Both our stores in the hills are past 100 days, and the lesson is simple: a good question deserves a plain answer. Siyabonga for 100 days. Thank-you evenings Thursday and Friday: RSVP in the Rewards app. Adults 18+. #HerbalHolland",
+        card: { template: "countdown", headline: "100 days", sub: "in the hills, since November. Siyabonga, Hillcrest and Hilton." },
         brief: "A 5-slide carousel: 1 day 100 over the hills; 2 what we learnt; 3 what you read (the most-read Learn read, from Reports); 4 what you wore (the merch members chose most, from Reports); 5 siyabonga and the thank-you evenings. HQ adds the true figures to the slides and the caption before approving, and leaves out any it can't check.",
       },
       {
@@ -106,8 +106,8 @@ export const MARCH: Playbook[] = [
       },
       {
         key: "team-day-100", day: 10, time: "19:00", channel: "SOCIAL",
-        text: "The team at day 100. These are the people who've opened our doors in Hillcrest and Hilton since 1 December, with a welcome, an ID check and a straight answer for everyone who came in.\n\nSiyabonga to them, and to you. Adults 18+.\n#HerbalHolland #HollandMeetsTheHills",
-        card: { template: "headline", eyebrow: "Day 100", headline: "The team at day 100.", sub: "Hillcrest and Hilton, since 1 December. Siyabonga." },
+        text: "The team at day 100. These are the people who've opened our doors in Hillcrest and Hilton since late November, with a welcome, an ID check and a straight answer for everyone who came in.\n\nSiyabonga to them, and to you. Adults 18+.\n#HerbalHolland #HollandMeetsTheHills",
+        card: { template: "headline", eyebrow: "Day 100", headline: "The team at day 100.", sub: "Hillcrest and Hilton, since November. Siyabonga." },
         brief: "A team photo at each store on day 100 (adults over 25, signed releases), everyone in Windmill merch outside the door, the windmill in the window; post both stores as two pictures. No products in shot.",
       },
       {
