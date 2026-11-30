@@ -17,6 +17,8 @@
 @media (display-mode: standalone) {
   html { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; scrollbar-color: var(--color-ink-700) transparent; }
   a, button { -webkit-touch-callout: none; }
+  /* App chrome reads as controls, not text: a long press on a tab or button never starts a text selection. */
+  nav, header, button, [role="tab"] { -webkit-user-select: none; user-select: none; }
   .divide-y > li > a:active { background: rgb(255 255 255 / 0.05); }
 }
 
