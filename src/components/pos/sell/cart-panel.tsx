@@ -3,17 +3,17 @@
 // steppers, price-rule labels, promotion and My Deals discounts, drop limits), "complete
 // the deal" suggestions, promo code, totals and the Pay button.
 import { useEffect, useRef, useState } from "react";
-import { Award, BadgeCheck, Building2, Gem, Gift, IdCard, Info, Pill, Plus, ScanLine, ShieldAlert, ShieldCheck, Sparkles, Stethoscope, Tag, Trash2, UserPlus, UserRound, X } from "lucide-react";
+import { Award, BadgeCheck, Building2, Gem, Gift, IdCard, Info, Pause, Pill, Play, Plus, ScanLine, ShieldAlert, ShieldCheck, Sparkles, Stethoscope, Tag, Trash2, UserPlus, UserRound, X } from "lucide-react";
 import { ProductArt } from "@/components/product/art";
 import { cn } from "@/lib/cn";
 import { zar } from "@/lib/money";
-import { fmtDate, fmtDay } from "@/lib/format";
+import { fmtDate, fmtDay, fmtTime } from "@/lib/format";
 import { fmtPoints } from "@/lib/loyalty-rules";
 import { Chip, PosButton, TIER_CHIP, tierName, Stepper, TextInput } from "../ui";
 import { tradeTermsLabel } from "../lib/rules";
 import { FactsChips, FactsSheet, hasFacts } from "./facts-sheet";
 import type { BootDrop, BootProduct, BootVariant, QuoteDTO, CustomerDetail, TradeAccountDTO } from "@/server/pos/types";
-import type { Cart } from "../lib/storage";
+import type { Cart, ParkedCart } from "../lib/storage";
 
 export type VariantIndex = Map<string, { product: BootProduct; variant: BootVariant }>;
 
@@ -304,6 +304,10 @@ export function CartPanel({
   customerCard,
   onDetachCustomer,
   credit,
+  parked = [],
+  onPark,
+  onRecall,
+  onDropParked,
 }: {
   cart: Cart;
   index: VariantIndex;
@@ -327,6 +331,11 @@ export function CartPanel({
   onDetachCustomer?: () => void;
   /** The member's referral credit, offered in one tap above Charge. */
   credit?: { cents: number; disabled: boolean; onUse: () => void } | null;
+  /** Baskets set aside on this till: Park sets this one aside, a parked one is recalled when the basket is empty. */
+  parked?: ParkedCart[];
+  onPark?: () => void;
+  onRecall?: (id: string) => void;
+  onDropParked?: (id: string) => void;
 }) {
   const [codeOpen, setCodeOpen] = useState(!!cart.code);
   const [code, setCode] = useState(cart.code ?? "");
@@ -403,6 +412,44 @@ export function CartPanel({
             <ScanLine className="mb-2 h-7 w-7 text-ink-600" />
             <p className="font-semibold text-ink-200">Basket is empty</p>
             <p className="mt-1 text-sm">Tap a product or scan a barcode to start a sale.</p>
+            {parked.length > 0 && onRecall && (
+              <div className="mt-5 w-full text-left" data-testid="parked-list">
+                <div className="text-xs font-semibold text-ink-300">Parked baskets</div>
+                <ul className="mt-2 space-y-2">
+                  {parked.map((p) => {
+                    const items = p.cart.lines.reduce((n, l) => n + l.qty, 0);
+                    const who = p.cart.trade?.name ?? (p.cart.customer ? `${p.cart.customer.firstName} ${p.cart.customer.lastName ?? ""}`.trim() : "Walk-in");
+                    return (
+                      <li key={p.id} className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onRecall(p.id)}
+                          className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-full bg-ink-850 px-4 text-left ring-1 ring-ink-800 transition hover:ring-brand-500/60 active:scale-[0.99]"
+                          aria-label={`Recall ${who}, ${items} item${items === 1 ? "" : "s"}, parked ${fmtTime(p.at)}`}
+                          data-testid="recall-parked"
+                        >
+                          <Play className="h-4 w-4 shrink-0 text-brand-400" strokeWidth={1.9} />
+                          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{who}</span>
+                          <span className="shrink-0 text-xs text-ink-400 tnum">
+                            {items} item{items === 1 ? "" : "s"} · {fmtTime(p.at)}
+                          </span>
+                        </button>
+                        {onDropParked && (
+                          <button
+                            type="button"
+                            onClick={() => onDropParked(p.id)}
+                            className="grid h-12 w-12 shrink-0 place-items-center rounded-full text-ink-400 ring-1 ring-ink-800 transition hover:text-white"
+                            aria-label={`Delete the parked basket for ${who}`}
+                          >
+                            <Trash2 className="h-4 w-4" strokeWidth={1.9} />
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
           </div>
         ) : (
           <ul className="divide-y divide-ink-850" aria-label="Basket">
@@ -619,6 +666,11 @@ export function CartPanel({
           {cart.lines.length > 0 && (
             <PosButton variant="outline" size="xl" className="px-5" onClick={onClear} aria-label="Clear the basket">
               <Trash2 className="h-5 w-5" />
+            </PosButton>
+          )}
+          {cart.lines.length > 0 && onPark && (
+            <PosButton variant="outline" size="xl" className="px-5" onClick={onPark} aria-label="Park this basket" title="Park this basket and serve someone else" data-testid="park">
+              <Pause className="h-5 w-5" />
             </PosButton>
           )}
           <PosButton variant="primary" size="xl" className="flex-1" onClick={onPay} disabled={!!payDisabledReason || checking} busy={checking} data-testid="pay">

@@ -6,7 +6,7 @@ import type { BootData, SessionInfo, StaffTile, AgeCheckKind, CustomerDetail, Te
 const NS = "hh-pos:v1:";
 // Wiped when the browser is paired as a different till. The printer set-up ("printer") survives a re-pair: the
 // hardware on the counter doesn't change with the store.
-const KEYS = ["device", "boot", "session", "auth", "seq", "cart", "pins", "training", "training-sales", "display", "audit-queue", "idle-ms"] as const;
+const KEYS = ["device", "boot", "session", "auth", "seq", "cart", "pins", "training", "training-sales", "display", "audit-queue", "idle-ms", "parked"] as const;
 
 function read<T>(key: string): T | null {
   try {
@@ -66,6 +66,11 @@ export const loadCart = (): Cart => {
   return c ? { ...EMPTY_CART, ...c } : EMPTY_CART;
 };
 export const saveCart = (c: Cart) => write("cart", c.lines.length || c.customer || c.code || c.trade ? c : null);
+
+/** Baskets set aside so the next customer can be served (newest first). Prices and checks are worked out again on recall. */
+export type ParkedCart = { id: string; at: string; cart: Cart };
+export const loadParked = () => read<ParkedCart[]>("parked") ?? [];
+export const saveParked = (p: ParkedCart[]) => write("parked", p.length ? p : null);
 
 // ── Outbox ───────────────────────────────────────────────────────────────────
 

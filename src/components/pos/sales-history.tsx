@@ -458,6 +458,13 @@ function RefundSheet({ sale, onClose, onDone }: { sale: ReceiptDTO; onClose: () 
         }
       >
         {error && <Alert className="mb-4">{error}</Alert>}
+        {sale.lines.some((l) => l.qty - l.refundedQty > (qty[l.id] ?? 0)) && (
+          <div className="mb-3 flex justify-end">
+            <PosButton variant="secondary" data-testid="refund-all" onClick={() => setQty(Object.fromEntries(sale.lines.map((l) => [l.id, l.qty - l.refundedQty])))}>
+              Everything that's left
+            </PosButton>
+          </div>
+        )}
         <ul className="space-y-2">
           {sale.lines.map((l) => {
             const left = l.qty - l.refundedQty;

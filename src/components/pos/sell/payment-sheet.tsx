@@ -256,6 +256,30 @@ export function PaymentSheet({
               )}
             </div>
 
+            {/* One tap for the most common payment: cash for this amount. Hidden while the full cash panel is open. */}
+            {remaining > 0 && !busy && panel !== "cash" && cashOptions.length > 0 && (
+              <div className="mt-4" data-testid="quick-cash">
+                <div className="flex items-center gap-2 text-sm font-semibold text-ink-300">
+                  <Banknote className="h-4 w-4" />
+                  Cash for {zar(charge)}
+                </div>
+                <div className="mt-2 grid grid-cols-3 gap-2">
+                  {cashOptions.map((c) => (
+                    <PosButton
+                      key={c}
+                      variant={c === charge ? "primary" : "secondary"}
+                      size="lg"
+                      className="px-2 tnum"
+                      aria-label={c === charge ? `Cash exact ${zar(c)}` : `Cash ${zar(c)} handed over`}
+                      onClick={() => add({ method: "CASH", amountCents: charge, tenderedCents: c, changeCents: c - charge })}
+                    >
+                      {c === charge ? "Exact" : zar(c).replace(".00", "")}
+                    </PosButton>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {(tenders.length > 0 || pts > 0) && (
               <ul className="mt-4 space-y-2" aria-label="Tenders">
                 {pts > 0 && (
@@ -337,6 +361,19 @@ export function PaymentSheet({
                 <TextInput id="pay-amount" inputMode="decimal" value={amountText ?? (remaining ? (remaining / 100).toFixed(2) : "")} onChange={(e) => setAmountText(e.target.value)} onFocus={(e) => e.currentTarget.select()} className="h-16 pl-10 font-display text-3xl font-semibold tnum" disabled={remaining === 0} />
               </div>
             </Field>
+            {/* Splitting between two people or two cards: one tap for half, one to go back to the full amount still due. */}
+            {remaining >= 200 && !busy && (
+              <div className="mt-2 flex gap-2" data-testid="split-chips">
+                <PosButton variant="secondary" size="sm" aria-label="Split: pay half now" aria-pressed={charge === Math.ceil(remaining / 2) && amountText != null} onClick={() => setAmountText((Math.ceil(remaining / 2) / 100).toFixed(2))}>
+                  Half · {zar(Math.ceil(remaining / 2))}
+                </PosButton>
+                {amountText != null && (
+                  <PosButton variant="ghost" size="sm" aria-label="Pay everything still due" onClick={() => setAmountText(null)}>
+                    All {zar(remaining)}
+                  </PosButton>
+                )}
+              </div>
+            )}
 
             {!online && (
               <Alert tone="warn" className="mt-3">
@@ -490,12 +527,14 @@ export function PaymentSheet({
                   onSubmit={(e) => {
                     e.preventDefault();
                     const c = parseRands(cashText);
-                    if (c == null || c < charge) return setError(`Enter at least ${zar(charge)}`);
-                    add({ method: "CASH", amountCents: charge, tenderedCents: c, changeCents: c - charge });
+                    if (c == null || c <= 0) return setError("Enter the cash handed over");
+                    // Less than this payment: it's a split. Take the cash as part payment; what's left stays due for the next tender.
+                    const part = Math.min(c, charge);
+                    add({ method: "CASH", amountCents: part, tenderedCents: c, changeCents: c - part });
                     setCashText("");
                   }}
                 >
-                  <TextInput inputMode="decimal" value={cashText} onChange={(e) => setCashText(e.target.value)} placeholder="Other amount" aria-label="Cash tendered" />
+                  <TextInput inputMode="decimal" value={cashText} onChange={(e) => setCashText(e.target.value)} placeholder="Other amount (less = part payment)" aria-label="Cash tendered" />
                   <PosButton type="submit" variant="secondary">
                     Add
                   </PosButton>
