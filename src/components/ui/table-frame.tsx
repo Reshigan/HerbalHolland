@@ -5,7 +5,7 @@
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 
-export function TableFrame({ className, density, stickyFirst, children }: { className?: string; density: "compact" | "comfortable"; stickyFirst?: boolean; children: React.ReactNode }) {
+export function TableFrame({ className, density, stickyFirst, stack, children }: { className?: string; density: "compact" | "comfortable"; stickyFirst?: boolean; stack?: boolean; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
@@ -43,6 +43,7 @@ export function TableFrame({ className, density, stickyFirst, children }: { clas
       data-overflow=""
       data-density={density}
       data-sticky-first={stickyFirst ? "" : undefined}
+      data-stack={stack ? "" : undefined}
       onClick={(e) => {
         if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         const t = e.target as HTMLElement;

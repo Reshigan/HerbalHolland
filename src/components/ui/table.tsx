@@ -14,10 +14,12 @@ export type SortDir = "asc" | "desc";
  * `density`: compact (default: dense lists) or comfortable (rows that hold buttons or several lines).
  * `stickyFirst`: pin the first column while the table scrolls sideways (wide lists on small screens).
  * `minWidth`, e.g. "56rem": below this the table scrolls instead of squeezing its columns.
+ * `stack`: on a phone each row becomes a card (cells flow side by side, the first and last take a full line) instead
+ *   of scrolling sideways; give a cell `data-label` to print its column name in front of it there.
  */
-export function Table({ className, children, density = "compact", stickyFirst, minWidth }: { className?: string; children: React.ReactNode; density?: Density; stickyFirst?: boolean; minWidth?: string }) {
+export function Table({ className, children, density = "compact", stickyFirst, minWidth, stack }: { className?: string; children: React.ReactNode; density?: Density; stickyFirst?: boolean; minWidth?: string; stack?: boolean }) {
   return (
-    <TableFrame className={className} density={density} stickyFirst={stickyFirst}>
+    <TableFrame className={className} density={density} stickyFirst={stickyFirst} stack={stack}>
       <table className="w-full border-collapse text-sm" style={minWidth ? { minWidth } : undefined}>
         {children}
       </table>

@@ -32,7 +32,7 @@ export default async function StockTakesPage({ params, searchParams }: { params:
   return (
     <>
       <PageHeader
-        overline={`Inventory · ${store.name}`}
+        overline={`Stock · ${store.name}`}
         title="Stock takes"
         description="Full counts and category cycle counts. Blind counts hide system quantities from counters; approval posts the differences to the ledger."
         actions={

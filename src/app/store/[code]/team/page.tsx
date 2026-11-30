@@ -50,7 +50,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
   return (
     <>
       <PageHeader
-        overline={`Store · ${store.name}`}
+        overline={`People · ${store.name}`}
         title="Team"
         description="Everyone who works the tills. Staff sign in at a paired POS with a personal 4-digit PIN; managers can also have a back-office login."
         actions={
@@ -103,7 +103,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
         {staff.length === 0 ? (
           <EmptyState icon={<UsersRound className="h-5 w-5" />} title="No staff yet" />
         ) : (
-          <Table density="comfortable" stickyFirst minWidth="56rem">
+          <Table density="comfortable" stickyFirst minWidth="56rem" stack>
             <thead>
               <tr>
                 <Th>Name</Th>
@@ -148,12 +148,12 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
                       {s.email && <Badge tone="blue">Back office</Badge>}
                     </div>
                   </Td>
-                  <Td className="whitespace-nowrap text-ink-600">{seen.get(s.id) ? timeAgo(seen.get(s.id)!) : <span className="text-ink-500">Not yet</span>}</Td>
+                  <Td data-label="Last active" className="whitespace-nowrap text-ink-600">{seen.get(s.id) ? timeAgo(seen.get(s.id)!) : <span className="text-ink-500">Not yet</span>}</Td>
                   <Td>{s.active ? <Badge tone="green" dot>Active</Badge> : <Badge dot>Inactive</Badge>}</Td>
                   {canManage && (
                     <Td className="text-right">
                       {may(s) && (
-                        <div className="flex flex-wrap justify-end gap-2">
+                        <div className="flex flex-wrap justify-start gap-2 sm:justify-end xl:flex-nowrap">
                           {s.active && (
                             <InlineEdit
                               variant="button"

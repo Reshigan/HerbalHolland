@@ -33,22 +33,22 @@ export const storeNav = (code: string, slug: string, companyId: string): NavGrou
     ],
   },
   {
+    title: "Money",
+    items: [
+      { label: "Cash-ups", href: `/store/${code}/cash-ups`, icon: "Banknote", keywords: "shift close till count" },
+      { label: "Banking", href: `/store/${code}/banking`, icon: "PiggyBank", keywords: "deposit slip cash bank" },
+      { label: "Expenses", href: `/store/${code}/expenses`, icon: "Receipt", keywords: "costs petty cash" },
+      { label: "Finance", href: `/store/${code}/finance`, icon: "Wallet", keywords: "z report vat profit" },
+      { label: "Commission", href: `/store/${code}/commission`, icon: "HandCoins", keywords: "incentive staff pay" },
+      { label: "Books", href: `/books/${companyId}`, icon: "BookOpen", roles: ["OWNER", "HQ_ADMIN", "AREA_MANAGER"], keywords: "accounts ledger accounting trial balance balance sheet vat201 journals" },
+    ],
+  },
+  {
     title: "Buying",
     items: [
       { label: "Purchasing", href: `/store/${code}/purchasing`, icon: "Truck", keywords: "reorder receive delivery DC stock order" },
       { label: "Supplier invoices", href: `/store/${code}/finance/supplier-invoices`, icon: "FileText", keywords: "bills supplier accounts payable" },
       { label: "Network trading", href: `/store/${code}/network`, icon: "ArrowLeftRight", keywords: "transfer other stores" },
-    ],
-  },
-  {
-    title: "Money",
-    items: [
-      { label: "Finance", href: `/store/${code}/finance`, icon: "Wallet", keywords: "z report vat profit" },
-      { label: "Cash-ups", href: `/store/${code}/cash-ups`, icon: "Banknote", keywords: "shift close till count" },
-      { label: "Banking", href: `/store/${code}/banking`, icon: "PiggyBank", keywords: "deposit slip cash bank" },
-      { label: "Expenses", href: `/store/${code}/expenses`, icon: "Receipt", keywords: "costs petty cash" },
-      { label: "Commission", href: `/store/${code}/commission`, icon: "HandCoins", keywords: "incentive staff pay" },
-      { label: "Books", href: `/books/${companyId}`, icon: "BookOpen", roles: ["OWNER", "HQ_ADMIN", "AREA_MANAGER"], keywords: "accounts ledger accounting trial balance balance sheet vat201 journals" },
     ],
   },
   {

@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, Boxes, ChevronRight, Clock, Download, FlaskConical, PackageX, ShoppingBag, UsersRound } from "lucide-react";
+import { AlertTriangle, ArrowRight, Boxes, ChevronRight, ClipboardCheck, Clock, Download, FlaskConical, Nfc, PackageX, PiggyBank, Scale, ShoppingBag, Tags, Truck, UsersRound } from "lucide-react";
 import { requireStaff } from "@/server/auth";
-import { scopeOf, storeForUser, storeWhere } from "@/server/scope";
+import { canManageStore, scopeOf, storeForUser, storeWhere } from "@/server/scope";
 import { cashWaiting, kpis, onShift, openAlerts, orderQueue, pendingAnnouncements, stockAlerts, storeExceptions, todayTakings, topProducts, type StoreException } from "@/server/dashboard";
 import { todayFacts } from "@/server/today";
-import { buildCompanyToday, buildToday, stockTakesDue } from "@/lib/today";
+import { buildCompanyToday, buildToday } from "@/lib/today";
 import { plural } from "@/lib/plural";
 import { salesByStore } from "@/server/finance";
 import { db } from "@/server/db";
@@ -38,6 +38,7 @@ export default async function StoreDashboard({ params, searchParams }: { params:
   const store = await storeForUser(user, code);
   const r = resolveRange(sp, "30d");
   const manager = user.role === "MANAGER" || user.role === "BUDTENDER";
+  const canManage = canManageStore(user);
   // Owners (and HQ) can consolidate every store of this company they may see; managers only ever see their own store.
   const siblings = await db.store.findMany({
     where: { AND: [storeWhere(scopeOf(user)), { companyId: store.companyId, kind: "RETAIL" }] },
@@ -66,7 +67,6 @@ export default async function StoreDashboard({ params, searchParams }: { params:
   const c = k.cur;
   const base = `/store/${code}`;
   const today = facts ? buildToday(facts, base) : null;
-  const countsDue = facts ? stockTakesDue(facts.stockTakes, facts.now).length : 0;
   const openOrders = (queue.PLACED ?? 0) + (queue.PICKING ?? 0) + (queue.READY ?? 0);
   const keep = { range: r.preset === "custom" ? undefined : r.preset, stores: company ? "company" : undefined };
   const rangeQS = r.preset === "custom" ? `from=${r.from}&to=${r.to}` : `range=${r.preset}`;
@@ -90,7 +90,7 @@ export default async function StoreDashboard({ params, searchParams }: { params:
         overline={company ? `${store.company.name} · ${siblings.length} stores` : `Herbal Holland ${store.name} · ${store.code}`}
         title={`${greeting()}, ${user.name.split(" ")[0]}`}
         description={company ? "All your stores together. Open a store below to see it on its own." : `${store.addressLine}, ${store.suburb}, ${store.city}`}
-        actions={<RangeTabs path={`/store/${code}`} current={r.preset} params={{ stores: keep.stores }} />}
+        actions={manager ? <ButtonLink href="/pos" variant="dark"><Nfc className="h-4 w-4" aria-hidden /> Open the till</ButtonLink> : undefined}
       />
       {siblings.length > 1 && (
         <TabLinks
@@ -105,11 +105,27 @@ export default async function StoreDashboard({ params, searchParams }: { params:
 
       {/* Managers: the Today list first, then what the day looks like right now. */}
       {manager && today && <TodayList items={today} className="mb-6" description={today.length ? undefined : "Nothing needs your attention right now"} />}
+      {!company && canManage && (
+        <nav aria-label="Quick actions" className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+          {[
+            { href: `${base}/purchasing/new`, label: "Order stock", icon: Truck },
+            { href: `${base}/purchasing`, label: "Receive a delivery", icon: Boxes },
+            { href: `${base}/stock-takes/new`, label: "Count stock", icon: ClipboardCheck },
+            { href: `${base}/adjustments`, label: "Write off stock", icon: Scale },
+            { href: `${base}/banking`, label: "Bank cash", icon: PiggyBank },
+            { href: `${base}/team`, label: "Team & PINs", icon: UsersRound },
+            { href: `/labels/${code}`, label: "Shelf labels", icon: Tags },
+          ].map(({ href, label, icon: I }) => (
+            <ButtonLink key={href} href={href} variant="outline" size="sm" className="shrink-0">
+              <I className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden /> {label}
+            </ButtonLink>
+          ))}
+        </nav>
+      )}
       {manager && (
-        <section aria-label="Right now" className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        // Orders, counts, cash and alerts already sit in the Today list above; these tiles add only what it doesn't.
+        <section aria-label="Right now" className="mb-6 grid grid-cols-2 gap-3">
           <Stat label="Takings today" value={zar(takings.cur.grossCents)} delta={takingsDelta} deltaLabel="vs same day last week" sub={[takingsDelta == null ? `${takings.cur.sales} sale${takings.cur.sales === 1 ? "" : "s"} so far` : null, takings.tradeCents ? `of which trade ${zar(takings.tradeCents)}` : null].filter(Boolean).join(" · ") || undefined} />
-          <Stat label="Online orders to fulfil" value={openOrders.toLocaleString()} sub={<Link href={`${base}/orders`} className="font-semibold text-brand-700 hover:underline">{queue.PLACED ?? 0} new · {queue.READY ?? 0} ready →</Link>} />
-          <Stat label="Stock to count" value={countsDue.toLocaleString()} sub={countsDue ? <Link href={`${base}/stock-takes/new`} className="font-semibold text-brand-700 hover:underline">categories due · start a count →</Link> : "cycle counts up to date"} />
           <Stat
             label="On shift"
             value={(shifts?.length ?? 0).toLocaleString()}
@@ -120,7 +136,7 @@ export default async function StoreDashboard({ params, searchParams }: { params:
 
       {/* Owners, area managers and HQ: the money first. */}
       {!manager && cash && open && (
-        <section aria-label="Today" className="mb-6 hh-tiles grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <section aria-label="Today" className={`mb-6 hh-tiles grid grid-cols-2 gap-3 ${company ? "lg:grid-cols-5" : ""}`}>
           <Stat label={company ? "Takings today · all stores" : "Takings today"} value={zar(takings.cur.grossCents)} delta={takingsDelta} deltaLabel="vs same day last week" sub={[takingsDelta == null ? `${takings.cur.sales} sale${takings.cur.sales === 1 ? "" : "s"} so far` : null, takings.tradeCents ? `of which trade ${zar(takings.tradeCents)}` : null].filter(Boolean).join(" · ") || undefined} />
           <Stat
             label="Gross margin"
@@ -140,6 +156,9 @@ export default async function StoreDashboard({ params, searchParams }: { params:
               </>
             }
           />
+          {/* One store: cash, orders and alerts are in its Today list below. All stores: these tiles are the totals. */}
+          {company && (
+          <>
           <Stat
             label="Cash to bank"
             value={zarCompact(cash.cents)}
@@ -162,15 +181,17 @@ export default async function StoreDashboard({ params, searchParams }: { params:
           <Stat
             label="Loss-prevention alerts"
             value={open.open.toLocaleString()}
-            sub={open.open ? <Link href={cardHref("loss-prevention")} className={`font-semibold hover:underline ${open.high ? "text-rose-600" : "text-brand-700"}`}>{open.high ? `${open.high} high severity · ` : ""}{company ? `review${across}` : "review"} →</Link> : "nothing open"}
+            sub={open.open ? <Link href={cardHref("loss-prevention")} className={`font-semibold hover:underline ${open.high ? "text-rose-600" : "text-brand-700"}`}>{open.high ? `${open.high} high severity · ` : ""}review{across} →</Link> : "nothing open"}
           />
+          </>
+          )}
         </section>
       )}
 
       {!manager && today && <TodayList items={today} className="mb-6" description={today.length ? undefined : "Nothing needs your attention right now"} />}
       {companyToday && <TodayList items={companyToday} className="mb-6" description={companyToday.length ? `${plural(companyToday.length, "thing")} to do${across}` : "Nothing needs your attention in any store right now"} />}
 
-      {notes.length > 0 && (
+      {notes.length > 0 && !today && (
         <Link href={`/store/${code}/updates`} className="mb-6 flex items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 hover:bg-brand-100">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <span className="flex-1">
@@ -180,6 +201,10 @@ export default async function StoreDashboard({ params, searchParams }: { params:
         </Link>
       )}
 
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-display text-lg font-semibold text-ink-900">How {company ? "your stores are" : "the store is"} trading</h2>
+        <RangeTabs path={`/store/${code}`} current={r.preset} params={{ stores: keep.stores }} />
+      </div>
       <div className="hh-tiles grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat label="Net sales (ex VAT)" value={zarCompact(c.netCents)} delta={k.deltas.net} trend={k.trend.net.slice(-12)} sub={k.trade ? `of which trade ${zarCompact(k.trade)}` : undefined} className="col-span-2 lg:col-span-1" />
         <Stat label="Transactions" value={c.sales.toLocaleString()} delta={k.deltas.tx} />
@@ -237,8 +262,9 @@ export default async function StoreDashboard({ params, searchParams }: { params:
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
         <Card className="min-w-0 xl:col-span-2">
           <CardHeader title="Net sales" description={`Daily, ex VAT · ${r.from} to ${r.to}`} />
-          <CardBody>
-            <AreaChart labels={k.trend.labels} series={[{ name: "Net sales", color: "var(--color-series-1)", values: k.trend.net }]} />
+          {/* Phone: the chart takes the card's full width and more height. */}
+          <CardBody className="px-2 pb-3 sm:p-5">
+            <AreaChart height={280} labels={k.trend.labels} series={[{ name: "Net sales", color: "var(--color-series-1)", values: k.trend.net }]} />
           </CardBody>
         </Card>
         <Card className="min-w-0">
@@ -271,6 +297,8 @@ export default async function StoreDashboard({ params, searchParams }: { params:
           <Card className="min-w-0">
             <CardHeader title="Today at the counter" description={shift ? `Shift open since ${fmtTime(shift.openedAt)}` : "No shift open"} />
             <CardBody className="space-y-4">
+              {/* The Today list already carries open orders (new, picking, ready) and the header has Open the till. */}
+              {!today && (
               <Link href={`/store/${code}/orders`} className="flex items-center justify-between rounded-2xl bg-ink-950 p-4 text-white transition hover:bg-ink-900">
                 <div className="flex items-center gap-3">
                   <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-500 text-ink-950">
@@ -287,6 +315,7 @@ export default async function StoreDashboard({ params, searchParams }: { params:
                   <div className="text-brand-400">{queue.READY ?? 0} ready</div>
                 </div>
               </Link>
+              )}
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div className="rounded-xl bg-ink-50 p-3">
                   <div className="text-xs text-ink-500">Online sales</div>
@@ -297,11 +326,7 @@ export default async function StoreDashboard({ params, searchParams }: { params:
                   <div className="font-display text-lg font-semibold">{manager ? fmtPoints(c.pointsIssued) : shift ? "Trading" : "Closed"}</div>
                 </div>
               </div>
-              {manager ? (
-                <ButtonLink href="/pos" className="w-full" variant="dark">
-                  Open the till
-                </ButtonLink>
-              ) : (
+              {!manager && (
                 <ButtonLink href={`/store/${code}/team`} className="w-full" variant="outline">
                   <UsersRound className="h-4 w-4" aria-hidden /> Team
                 </ButtonLink>

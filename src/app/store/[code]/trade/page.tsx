@@ -46,7 +46,7 @@ export default async function StoreTradeOrdersPage({ params, searchParams }: { p
   return (
     <>
       <PageHeader
-        overline={`Trade · ${store.name}`}
+        overline={`Sell · ${store.name}`}
         title="Trade orders"
         description="Click & collect orders from business accounts, placed on the trade portal at ex-VAT prices. Pick, mark ready (the buyer gets a collection code), then hand over with an ID check. That posts the sale here with the handling fee."
       />

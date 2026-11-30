@@ -38,7 +38,7 @@ export function SideNav({ groups }: { groups: NavGroup[] }) {
     ref.current?.querySelector<HTMLElement>("[aria-current=page]")?.scrollIntoView({ block: "nearest" });
   }, [activeHref]);
   return (
-    <nav ref={ref} className="space-y-5" aria-label="Sections">
+    <nav ref={ref} className="space-y-4" aria-label="Sections">
       {groups.map((g, gi) => (
         <div key={gi}>
           {g.title && <div className="eyebrow mb-1.5 px-3 text-[0.62rem] text-ink-450">{g.title}</div>}
@@ -52,7 +52,7 @@ export function SideNav({ groups }: { groups: NavGroup[] }) {
                     aria-current={active ? "page" : undefined}
                     {...(i.external && { target: "_blank", rel: "noopener" })}
                     className={cn(
-                      "group flex items-center gap-3 rounded-xl px-3 py-2 text-[0.84rem] font-medium transition-colors",
+                      "group flex items-center gap-3 rounded-xl px-3 py-1.5 text-[0.84rem] font-medium transition-colors",
                       active ? "bg-brand-500 text-ink-950" : "text-ink-300 hover:bg-ink-850 hover:text-white",
                     )}
                   >

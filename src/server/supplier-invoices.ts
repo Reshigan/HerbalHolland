@@ -176,7 +176,8 @@ export async function supplierInvoiceList(f: InvoiceFilters, page: number, pageS
   const where = invoiceWhere(f);
   const [total, rows] = await Promise.all([
     db.supplierInvoice.count({ where }),
-    db.supplierInvoice.findMany({ where, orderBy: f.status === "PAID" ? [{ paidAt: "desc" }] : [{ status: "asc" }, { dueDate: "asc" }, { createdAt: "desc" }], skip: (page - 1) * pageSize, take: pageSize }),
+    // Unpaid (due and queried) first by due date, then paid, latest first. Not by status: it sorts as text, so QUERIED fell behind every PAID row.
+    db.supplierInvoice.findMany({ where, orderBy: f.status === "PAID" ? [{ paidAt: "desc" }] : [{ paidAt: { sort: "desc", nulls: "first" } }, { dueDate: "asc" }, { createdAt: "desc" }], skip: (page - 1) * pageSize, take: pageSize }),
   ]);
   const [uploads, users, accounts] = await Promise.all([
     db.upload.findMany({ where: { id: { in: rows.map((r) => r.uploadId).filter((x): x is string => !!x) } }, select: { id: true, contentType: true, sizeBytes: true } }),

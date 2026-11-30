@@ -104,13 +104,12 @@ export default async function CashUpsPage({ params, searchParams }: { params: Pr
             Shifts are opened and closed at the POS.
           </EmptyState>
         ) : (
-          <Table stickyFirst>
+          <Table stickyFirst stack>
             <thead>
               <tr>
                 <Th>Shift</Th>
                 <Th>Till</Th>
-                <Th>Opened by</Th>
-                <Th>Closed by</Th>
+                <Th>Staff</Th>
                 <Th align="right">Sales</Th>
                 <Th align="right">Float</Th>
                 <Th align="right">Expected cash</Th>
@@ -136,20 +135,22 @@ export default async function CashUpsPage({ params, searchParams }: { params: Pr
                       </div>
                     </Td>
                     <Td className="whitespace-nowrap text-ink-600">{(s.deviceId && device.get(s.deviceId)) ?? "—"}</Td>
-                    <Td className="whitespace-nowrap text-ink-700">{name.get(s.openedById) ?? "—"}</Td>
-                    <Td className="whitespace-nowrap text-ink-700">{s.closedById ? name.get(s.closedById) ?? "—" : <span className="text-ink-500">—</span>}</Td>
-                    <Td align="right">{s._count.sales.toLocaleString()}</Td>
-                    <Td align="right" className="text-ink-600">{zar(s.openingFloatCents)}</Td>
-                    <Td align="right">{expected != null ? zar(expected) : "—"}</Td>
-                    <Td align="right">{s.countedCashCents != null ? zar(s.countedCashCents) : <span className="text-ink-500">—</span>}</Td>
-                    <Td align="right">
+                    <Td className="text-ink-700">
+                      <div className="whitespace-nowrap">{name.get(s.openedById) ?? "—"}</div>
+                      {s.closedById && s.closedById !== s.openedById ? <div className="whitespace-nowrap text-xs text-ink-500">closed by {name.get(s.closedById) ?? "—"}</div> : null}
+                    </Td>
+                    <Td align="right" data-label="Sales">{s._count.sales.toLocaleString()}</Td>
+                    <Td align="right" data-label="Float" className="text-ink-600">{zar(s.openingFloatCents)}</Td>
+                    <Td align="right" data-label="Expected">{expected != null ? zar(expected) : "—"}</Td>
+                    <Td align="right" data-label="Counted">{s.countedCashCents != null ? zar(s.countedCashCents) : <span className="text-ink-500">—</span>}</Td>
+                    <Td align="right" data-label="Variance">
                       {variance == null ? (
                         <span className="text-ink-500">—</span>
                       ) : (
                         <Badge tone={tone}>{variance === 0 ? "Balanced" : `${variance > 0 ? "+" : "−"}${zar(Math.abs(variance))}`}</Badge>
                       )}
                     </Td>
-                    <Td className="whitespace-nowrap">
+                    <Td className="whitespace-nowrap" data-label="Banked">
                       {s.deposit ? (
                         <Link href={`/store/${store.code}/banking?dep=${s.deposit.number}#${s.deposit.number}`} className="font-medium text-ink-800 hover:text-brand-700">
                           {s.deposit.number}

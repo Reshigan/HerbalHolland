@@ -75,7 +75,7 @@ export default async function OrdersPage({ params, searchParams }: { params: Pro
   return (
     <>
       <PageHeader
-        overline={`Orders · ${store.name}`}
+        overline={`Sell · ${store.name}`}
         title="Online orders"
         description="Click & collect and delivery orders routed to your store. Stock is reserved until handover or dispatch; oldest first while there's work to do."
       />

@@ -173,6 +173,16 @@ a, button, input, select, textarea, label, summary { touch-action: manipulation;
   .hh-table tbody tr:hover > td:first-child { background: color-mix(in srgb, var(--color-brand-50) 40%, white); }
   .hh-table tr[data-href] { cursor: pointer; }
   .hh-table tr[data-href]:focus-within > td:first-child { background: color-mix(in srgb, var(--color-brand-50) 40%, white); }
+  /* Table stack: on a phone each row is a small card, so nothing hides off to the side. */
+  @media (width < 40rem) {
+    .hh-table[data-stack] table { min-width: 0 !important; }
+    .hh-table[data-stack] thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .hh-table[data-stack] tbody tr { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.75rem; padding: 0.75rem 1.25rem; border-bottom: 1px solid var(--color-ink-100); }
+    .hh-table[data-stack] tbody td { display: block; border: 0; padding: 0 !important; text-align: left; position: static !important; box-shadow: none !important; }
+    .hh-table[data-stack] tbody td:is(:first-child, :last-child) { flex-basis: 100%; }
+    .hh-table[data-stack] tbody td:empty { display: none; }
+    .hh-table[data-stack] td[data-label]::before { content: attr(data-label) " "; font-size: 0.75rem; color: var(--color-ink-500); }
+  }
   @media (prefers-reduced-motion: reduce) {
     .hh-table * { transition-duration: 0.01ms !important; }
   }
