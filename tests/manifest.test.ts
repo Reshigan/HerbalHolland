@@ -80,7 +80,8 @@ describe("Rewards service worker", () => {
     // which is deleted on sign-out and whenever the card answers 401. No other member page or API answer is kept.
     expect(SW.match(/\.(add|addAll|put)\(/g)).toEqual([".put(", ".add("]);
     expect(SW).toContain("c.put(CARD, r)");
-    expect(SW).toMatch(/r\.status === 401 \? caches\.delete\(CARD_CACHE\)/);
+    expect(SW).toContain("r.ok && !r.redirected ? caches.open(CARD_CACHE)"); // never save the sign-in page as the card
+    expect(SW).toContain("r.redirected || r.status === 401 ? caches.delete(CARD_CACHE)");
     expect(SW).toContain("new Request(OFFLINE, { cache: \"reload\" })");
   });
   it("renames its cache whenever the offline page changes, so installed devices fetch the new one", () => {
