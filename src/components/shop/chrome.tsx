@@ -18,6 +18,7 @@ import { Logo, Mark, Wordmark } from "@/components/brand/logo";
 import { buttonClass } from "@/components/ui/button";
 import { ServiceWorker } from "@/components/ui/service-worker";
 import { InstallPrompt } from "@/components/ui/install-prompt";
+import { AppGestures } from "./app-gestures";
 import { AppTabBar, MobileMenu, NavLinks, StorePicker, type NavItem } from "./nav-client";
 import { Container } from "./ui";
 import { PROVINCES, type ProvinceCode } from "@/lib/sa";
@@ -264,6 +265,7 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
       </div>
       <div inert={age === "unknown" || undefined}>
         <AppTabBar bag={buy ? count : null} play={play} />
+        <AppGestures />
       </div>
       {age === "unknown" && <AgeGate />}
       {/* The Rewards worker (push only) registers once the page is idle, so the app is installable from any consumer page. */}

@@ -76,8 +76,11 @@ describe("Rewards service worker", () => {
     expect(page).not.toMatch(/<script|<link|(src|href)="https?:|url\(|@import|<img/);
     expect(page).toMatch(/<a href="">/); // retry reloads the page the member asked for
     expect(page).toMatch(/name="robots" content="noindex"/);
-    // Nothing else is ever written to a cache: no member page or API answer stays on a shared phone.
-    expect(SW.match(/\.(add|addAll|put)\(/g)).toEqual([".add("]);
+    // Nothing else is ever written to a cache except the member's own offline card (/club/card: name, number, QR),
+    // which is deleted on sign-out and whenever the card answers 401. No other member page or API answer is kept.
+    expect(SW.match(/\.(add|addAll|put)\(/g)).toEqual([".put(", ".add("]);
+    expect(SW).toContain("c.put(CARD, r)");
+    expect(SW).toMatch(/r\.status === 401 \? caches\.delete\(CARD_CACHE\)/);
     expect(SW).toContain("new Request(OFFLINE, { cache: \"reload\" })");
   });
   it("renames its cache whenever the offline page changes, so installed devices fetch the new one", () => {
@@ -89,7 +92,7 @@ describe("Rewards service worker", () => {
     expect(SW).toContain('req.mode !== "navigate" || req.method !== "GET") return');
     expect(SW).toMatch(/await event\.preloadResponse\) \|\| \(await fetch\(req\)\)/);
     for (const src of SW.match(/"\/(?:pwa-icon|club)\/[\w-]+"/g)!.map((s) => s.slice(1, -1))) {
-      expect(iconServed(src) || existsSync(`src/app${src}/route.tsx`), src).toBe(true);
+      expect(iconServed(src) || existsSync(`src/app${src}/route.tsx`) || existsSync(`src/app${src}/route.ts`), src).toBe(true);
     }
   });
 });

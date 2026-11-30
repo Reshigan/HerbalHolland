@@ -184,3 +184,12 @@ export function ConsentToggles({ channels, action }: { channels: { key: Channel;
     </div>
   );
 }
+
+/** Sign-out submit button that first deletes the offline member card (/club/card, saved by /rewards-sw.js). */
+export function SignOutButton({ className, children }: { className?: string; children: React.ReactNode }) {
+  return (
+    <button className={className} onClick={() => void globalThis.caches?.delete("hh-card")}>
+      {children}
+    </button>
+  );
+}
