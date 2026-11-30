@@ -15,7 +15,8 @@ const CARD_CACHE = "hh-card"; // also deleted by name on sign-out (SignOutButton
 // Save the card while signed in; drop it once the session is gone. A failed fetch (offline) keeps the last one.
 const saveCard = () =>
   fetch(CARD, { credentials: "same-origin", cache: "no-store" })
-    .then((r) => (r.ok ? caches.open(CARD_CACHE).then((c) => c.put(CARD, r)) : r.status === 401 ? caches.delete(CARD_CACHE) : null))
+    // Signed out, the proxy redirects /club/* to sign-in: a redirect or a 401 means no member, so drop the card.
+    .then((r) => (r.ok && !r.redirected ? caches.open(CARD_CACHE).then((c) => c.put(CARD, r)) : r.redirected || r.status === 401 ? caches.delete(CARD_CACHE) : null))
     .catch(() => {});
 
 self.addEventListener("install", (event) => {
