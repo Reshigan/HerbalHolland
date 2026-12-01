@@ -356,7 +356,8 @@ export function CartPanel({
   useEffect(() => {
     if (count > seen.current) addedAt.current = Date.now();
     seen.current = count;
-    if (Date.now() - addedAt.current < 3000) scroller.current?.querySelector("[data-testid=cart-line]:last-child")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    // The deal nudge sits under the last line: bring it into view too, or it hides below the fold on a short screen.
+    if (Date.now() - addedAt.current < 3000) (scroller.current?.querySelector("[data-deals]") ?? scroller.current?.querySelector("[data-testid=cart-line]:last-child"))?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [count, quote]);
 
   // The member card scrolled out of view: a compact strip keeps who's being served (and their 18+ status) on screen.
@@ -535,7 +536,7 @@ export function CartPanel({
         )}
 
         {suggestions.length > 0 && cart.lines.length > 0 && (
-          <div className="mb-3 mt-1 space-y-2">
+          <div data-deals className="mb-3 mt-1 space-y-2">
             <div className="eyebrow text-[0.62rem] text-brand-400">Complete the deal</div>
             {suggestions.slice(0, 3).map((s) => (
               <button

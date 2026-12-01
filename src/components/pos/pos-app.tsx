@@ -918,7 +918,7 @@ export function PosApp({ deviceId }: { deviceId: string }) {
         }}
       />
       {printDoc && <PrintArea key={printDoc.n} doc={printDoc.doc} boot={boot} />}
-      <div className="pointer-events-none fixed inset-x-0 bottom-40 z-[60] flex flex-col items-center gap-2 px-4 lg:bottom-6 print:hidden" aria-live="polite">
+      <div className="pointer-events-none fixed inset-x-0 bottom-40 z-[60] flex flex-col items-center gap-2 px-4 lg:bottom-auto lg:top-16 print:hidden" aria-live="polite">
         {toasts.map((t) => (
           <div
             key={t.id}

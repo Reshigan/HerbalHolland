@@ -40,7 +40,7 @@ export default async function LearnIndex({ searchParams }: { searchParams: Promi
     <div className="relative isolate overflow-hidden">
       <Scene src="/scenes/learn" eager position="object-center" className="bottom-auto h-[30rem]" scrim="bg-gradient-to-b from-ink-950/75 via-ink-950/85 to-ink-950" />
     <Container className="pt-10 sm:pt-14">
-      <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+      <div>
         <div className="max-w-2xl">
           <div className="eyebrow text-brand-500">Learn</div>
           <h1 className="mt-2 font-display text-5xl font-semibold tracking-tight text-white sm:text-6xl">
@@ -50,10 +50,10 @@ export default async function LearnIndex({ searchParams }: { searchParams: Promi
             Straight answers about where our products come from, what the lab
             found, and what the law says. No jargon, no hype.
           </p>
+          <p className="mt-3 text-sm text-ink-450">
+            {all.length} guides · a new one every Monday
+          </p>
         </div>
-        <p className="text-sm text-ink-450">
-          {all.length} guides · a new one every Monday
-        </p>
       </div>
 
       <nav aria-label="Topics" className="-mx-4 mt-10 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">

@@ -46,7 +46,7 @@ export function SearchField({ name = "q", defaultValue, placeholder, label = "Se
         type="search"
         defaultValue={defaultValue}
         placeholder={placeholder}
-        className="h-10 w-full rounded-xl border border-ink-200 bg-white pl-9 pr-3 text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15"
+        className="h-11 w-full rounded-xl border border-ink-200 bg-white pl-9 sm:h-10 pr-3 text-sm text-ink-900 placeholder:text-ink-400 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15"
       />
     </label>
   );
@@ -54,13 +54,13 @@ export function SearchField({ name = "q", defaultValue, placeholder, label = "Se
 
 export function FilterSelect({ name, label, defaultValue, options, allLabel = "All", className }: { name: string; label: string; defaultValue?: string; options: { value: string; label: string }[]; allLabel?: string | null; className?: string }) {
   return (
-    <label className={cn("relative block", className)}>
+    <label className={cn("relative block min-w-0 grow basis-[calc(50%-0.25rem)] sm:grow-0 sm:basis-auto", className)}>
       <span className="sr-only">{label}</span>
       <select
         name={name}
         defaultValue={defaultValue ?? ""}
         aria-label={label}
-        className="h-10 max-w-[15rem] cursor-pointer appearance-none truncate rounded-xl border border-ink-200 bg-white pl-3 pr-8 text-sm text-ink-800 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15"
+        className="h-11 w-full cursor-pointer sm:h-10 sm:w-auto sm:max-w-[15rem] appearance-none truncate rounded-xl border border-ink-200 bg-white pl-3 pr-8 text-sm text-ink-800 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15"
       >
         {allLabel != null && <option value="">{`${label}: ${allLabel}`}</option>}
         {options.map((o) => (
