@@ -1763,7 +1763,7 @@ async function main() {
     { id: plZone, name: "Atlantic Seaboard tourist zone", kind: "ZONE", storeIds: [stores.find((s) => s.code === "CPT01")!.id], regionIds: [], adjustPct: 5, priority: 1 },
     { id: plMember, name: "Rewards deal", kind: "MEMBER", tiers: [], storeIds: [], regionIds: [], priority: 0, startsAt: dealFrom, endsAt: new Date(dealFrom.getTime() + 7 * DAY) },
     { id: plVolume, name: "Volume pricing", kind: "ZONE", storeIds: [], regionIds: [], priority: 0 },
-    { id: plOct, name: "October price update", kind: "ZONE", storeIds: [], regionIds: [], priority: 2, startsAt: midnight(`${NOW.getUTCFullYear()}-${String(NOW.getUTCMonth() + 2).padStart(2, "0")}-01`) },
+    { id: plOct, name: "October price update", kind: "ZONE", storeIds: [], regionIds: [], priority: 2, startsAt: midnight(new Date(Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth() + 1, 1)).toISOString().slice(0, 10)) }, // the 1st of next month (Date.UTC rolls December into January)
   );
   priceLists.push({ id: plTrade, name: "Trade 2026", kind: "TRADE", storeIds: [], regionIds: [], priority: 10, createdAt: daysAgo(DAYS + 100) });
   for (const [variantId, breaks] of tradeBreaksOf) for (const b of breaks) priceItems.push({ id: uid(), priceListId: plTrade, variantId, priceCents: b.price, minQty: b.minQty });
