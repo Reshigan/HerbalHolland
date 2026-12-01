@@ -39,7 +39,7 @@ function Pill({ label, children, pending }: { label: string; children: React.Rea
   return (
     <label
       className={cn(
-        "relative inline-flex h-10 min-w-0 max-w-full items-center rounded-full border border-ink-150 bg-white pl-3.5 pr-9 shadow-card transition focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-500/15 hover:border-ink-300",
+        "relative inline-flex h-11 min-w-0 sm:h-10 max-w-full items-center rounded-full border border-ink-150 bg-white pl-3.5 pr-9 shadow-card transition focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-500/15 hover:border-ink-300",
         pending && "opacity-60",
       )}
     >
@@ -49,7 +49,7 @@ function Pill({ label, children, pending }: { label: string; children: React.Rea
     </label>
   );
 }
-const SELECT = "min-w-0 max-w-[15rem] cursor-pointer appearance-none truncate bg-transparent text-sm font-semibold text-ink-900 focus:outline-none";
+const SELECT = "h-full min-w-0 max-w-[15rem] cursor-pointer appearance-none truncate bg-transparent text-sm font-semibold text-ink-900 focus:outline-none";
 
 function Options({ choices }: { choices: Choice[] }) {
   const groups = [...new Set(choices.flatMap((c) => (c.group ? [c.group] : [])))];
