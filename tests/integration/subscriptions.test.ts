@@ -10,7 +10,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => undefined, refresh: () => u
 import { db } from "@/server/db";
 import { advanceOrder, markOrderPaid } from "@/server/orders";
 import { cancelSubscription, claimAllowance, hqTotals, resumeSubscription, runSubscriptions, subscribe } from "@/server/shop/subscriptions";
-import { cycleEndOf } from "@/lib/subscriptions";
+import { anchorDayOf, cycleEndOf } from "@/lib/subscriptions";
 import { buildWorld, resetDb, type World } from "./world";
 
 let w: World;
@@ -37,7 +37,8 @@ const shiftMonth = async (subscriptionId: string, from: number, to: number) => {
   // Same instants on both rows: separate days() calls can land a millisecond apart.
   const data = { periodStart: days(from), periodEnd: days(to) };
   await db.subscriptionPeriod.update({ where: { id: p.id }, data });
-  await db.subscription.update({ where: { id: subscriptionId }, data });
+  // The anchor moves with the month, as it would have for a plan joined then (else, on the 1st, the next month ends now).
+  await db.subscription.update({ where: { id: subscriptionId }, data: { ...data, anchorDay: anchorDayOf(data.periodEnd) } });
 };
 
 beforeAll(async () => {

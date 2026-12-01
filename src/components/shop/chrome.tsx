@@ -134,7 +134,8 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
               />
             </div>
             <Link href="/" className="shrink-0 rounded-lg" aria-label="Herbal Holland home">
-              <Logo markClassName="h-9 w-9 lg:h-10 lg:w-10" />
+              {/* Under 400px the row (menu, logo, search, profile, bag) is wider than the screen: show the mark alone there. */}
+              <Logo markClassName="h-9 w-9 lg:h-10 lg:w-10" className="[&>span]:max-[399px]:hidden" />
             </Link>
             <NavLinks items={nav} className="ml-4 hidden xl:flex" />
             <div className="ml-auto flex items-center gap-1 sm:gap-2">
