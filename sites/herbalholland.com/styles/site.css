@@ -544,6 +544,7 @@ html:not(.motion) .scene--night { background: linear-gradient(#070605, var(--ink
 /* Scene 3: the hills, and the stores. */
 .scene--hills { padding-block: clamp(6rem, 12vw, 10rem) clamp(4rem, 8vw, 7rem); }
 .hills__in { min-height: 46svh; }
+@media (max-width: 40rem) { .hills__in { min-height: 26svh; } }
 .stores { margin-top: clamp(4rem, 9vw, 8rem); }
 .stores__head { justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; padding-bottom: .75rem; border-bottom: 1px solid var(--line); }
 .stores__head .link { font-size: .92rem; }

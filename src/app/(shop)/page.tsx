@@ -104,7 +104,7 @@ export default async function Home() {
       <Sky time={pre ? "night" : "dusk"} mill={false} drift className="border-b border-ink-850">
         <Container className="relative grid grid-cols-1 items-center gap-10 pb-20 pt-8 sm:pt-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-16 lg:py-24">
           {pre ? (
-            <div className="hh-enter hh-stagger order-2 lg:order-1">
+            <div className="hh-enter hh-stagger">
               <div className="eyebrow mb-5 text-brand-500">Founding Members</div>
               <h1 className="font-display text-[2.6rem] font-semibold leading-[0.98] tracking-tight text-white sm:text-6xl xl:text-[4.6rem]">
                 Be one of the first {num(launch.foundingCap)}.
@@ -146,7 +146,7 @@ export default async function Home() {
               </dl>
             </div>
           ) : (
-          <div className="hh-enter hh-stagger order-2 lg:order-1">
+          <div className="hh-enter hh-stagger">
             <div className="eyebrow mb-5 text-brand-500">Herbal Holland · South Africa</div>
             <h1 className="font-display text-[2.9rem] font-semibold leading-[0.95] tracking-tight text-white sm:text-6xl xl:text-[5.2rem]">
               Dutch heritage.
@@ -178,7 +178,7 @@ export default async function Home() {
             </dl>
           </div>
           )}
-          <div className="order-1 lg:order-2">
+          <div className="hidden sm:block">
             <div className="hh-bead-frame relative mx-auto flex aspect-[4/5] w-full max-w-[15rem] items-center justify-center p-6 shadow-glow sm:max-w-sm sm:p-10 lg:max-w-md">
               <Lockup spin className="hh-draw h-full w-full justify-center text-[1.6rem] sm:text-[2.6rem] lg:text-[3rem] [&>svg]:h-[54%]" />
             </div>
