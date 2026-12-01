@@ -450,6 +450,8 @@ describe("posting again, and the whole books", () => {
 
   it("changes nothing when everything is posted again, or queued twice", async () => {
     const mine = { where: { source: { in: HQ_SOURCES } } };
+    // On the 1st, yesterday's trading closes last month, so its statement posts for the first time here: post once first.
+    for (const s of await hqBackfill(`${month}-01`, today)) await postSource(s.source, s.sourceId);
     const before = await db.journal.count(mine);
     for (const s of await hqBackfill(`${month}-01`, today)) expect(await postSource(s.source, s.sourceId)).toEqual([]);
     await queuePosting(db, "points", today);
