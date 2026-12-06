@@ -96,7 +96,7 @@ export function LockScreen({
   return (
     <div className="fixed inset-0 z-[55] flex flex-col overflow-y-auto bg-ink-950 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-ink-100 print:hidden lg:flex-row">
       {/* Brand + store panel */}
-      <section className="relative isolate flex shrink-0 flex-col justify-between gap-6 overflow-hidden border-b border-ink-850 bg-[radial-gradient(120%_70%_at_0%_100%,color-mix(in_oklab,var(--color-brand-500)_16%,transparent),transparent_70%)] px-6 py-6 lg:w-[38%] lg:border-b-0 lg:border-r lg:px-10 lg:py-10">
+      <section className="relative isolate flex shrink-0 flex-col justify-between gap-6 overflow-hidden border-b border-ink-850 bg-[radial-gradient(120%_70%_at_0%_100%,color-mix(in_oklab,var(--color-brand-500)_16%,transparent),transparent_70%)] px-6 py-6 short:hidden lg:w-[38%] lg:border-b-0 lg:border-r lg:px-10 lg:py-10">
         <Scene src="/pos/lock" eager widths={[720, 1200]} sizes="(min-width: 1024px) 38vw, 100vw" scrim="bg-gradient-to-b from-ink-950/85 via-ink-950/70 to-ink-950/90" />
         <div aria-hidden className="hh-beads absolute inset-x-0 bottom-0 hidden opacity-70 lg:block" />
         <div className="relative flex items-center gap-3 text-brand-500">
@@ -135,7 +135,7 @@ export function LockScreen({
       </section>
 
       {/* Staff + PIN */}
-      <section className="flex flex-1 flex-col px-5 py-6 lg:px-12 lg:py-10">
+      <section className="flex flex-1 flex-col px-5 py-6 short:py-3 lg:px-12 lg:py-10">
         {!picked ? (
           <>
             <h1 className="font-display text-2xl font-semibold text-white lg:text-3xl">{reason === "dispenser" ? "Switch to a dispenser" : reason === "manager" ? "Manager sign-in" : "Who's at the till?"}</h1>
@@ -187,11 +187,11 @@ export function LockScreen({
             )}
           </>
         ) : (
-          <div className="mx-auto flex w-full max-w-sm flex-1 flex-col items-center justify-center">
-            <button type="button" onClick={() => (setPicked(null), setCode(""), setError(null))} className="mb-6 inline-flex h-12 items-center gap-2 self-start rounded-full px-3 text-sm font-semibold text-ink-300 hover:bg-ink-850">
+          <div className="mx-auto flex w-full max-w-sm flex-1 flex-col items-center justify-center short:grid short:max-w-2xl short:grid-cols-2 short:content-center short:justify-items-center short:gap-x-10 short:[&>*]:col-start-1">
+            <button type="button" onClick={() => (setPicked(null), setCode(""), setError(null))} className="mb-6 inline-flex h-12 items-center gap-2 self-start short:mb-2 short:justify-self-start rounded-full px-3 text-sm font-semibold text-ink-300 hover:bg-ink-850">
               <ArrowLeft className="h-4 w-4" /> Not you?
             </button>
-            <span className="grid h-20 w-20 place-items-center rounded-full bg-brand-500 font-display text-2xl font-semibold text-ink-950">{initials(picked.name)}</span>
+            <span className="grid h-20 w-20 place-items-center rounded-full bg-brand-500 short:h-14 short:w-14 font-display text-2xl font-semibold text-ink-950">{initials(picked.name)}</span>
             <div className="mt-3 font-display text-2xl font-semibold text-white">{picked.name}</div>
             <div className="mt-1 text-sm text-ink-400">Enter your 4-digit PIN</div>
             <div className={cn("mt-6 flex gap-4", error && "animate-[shake_0.35s]")} aria-live="polite" aria-label={`${pin.length} of 4 digits entered`}>
@@ -202,7 +202,7 @@ export function LockScreen({
             <div className="mt-3 min-h-6 text-center text-sm font-medium text-rose-400" role="alert">
               {error}
             </div>
-            <div className="mt-3 grid w-full grid-cols-3 gap-3" role="group" aria-label="PIN pad">
+            <div className="mt-3 grid w-full grid-cols-3 gap-3 short:!col-start-2 short:row-span-7 short:row-start-1 short:mt-0 short:gap-2" role="group" aria-label="PIN pad">
               {["1", "2", "3", "4", "5", "6", "7", "8", "9", "clear", "0", "back"].map((k) => (
                 <button
                   key={k}
@@ -211,7 +211,7 @@ export function LockScreen({
                   onClick={() => press(k)}
                   aria-label={k === "back" ? "Delete digit" : k === "clear" ? "Clear PIN" : k}
                   className={cn(
-                    "grid h-[4.25rem] place-items-center rounded-2xl text-2xl font-semibold transition active:scale-95 disabled:opacity-50",
+                    "grid h-[4.25rem] short:h-[3.6rem] place-items-center rounded-2xl text-2xl font-semibold transition active:scale-95 disabled:opacity-50",
                     k === "clear" || k === "back" ? "bg-transparent text-base text-ink-300 hover:bg-ink-850" : "bg-ink-900 font-display text-white ring-1 ring-ink-800 hover:bg-ink-850",
                   )}
                 >
@@ -219,7 +219,7 @@ export function LockScreen({
                 </button>
               ))}
             </div>
-            <p className="mt-6 text-center text-xs text-ink-500">Forgotten your PIN? Your store manager can reset it in the back office.</p>
+            <p className="mt-6 text-center text-xs text-ink-500 short:mt-3">Forgotten your PIN? Your store manager can reset it in the back office.</p>
           </div>
         )}
       </section>

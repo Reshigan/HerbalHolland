@@ -83,12 +83,15 @@ try {
   await page.getByTestId("open-shift").waitFor();
   ok("signed in, straight to Open a shift");
 
-  step("Open a shift with the default R1,000 float");
-  await page.getByTestId("open-shift").click();
+  step("Open a shift with a custom R1,250 float, typed and opened with Enter");
+  await page.getByTestId("float-other").fill("abc");
+  assert(await page.getByTestId("open-shift").isDisabled(), "a non-number float cannot open the shift");
+  await page.getByTestId("float-other").fill("1250");
+  await page.getByTestId("float-other").press("Enter");
   await page.waitForSelector("[aria-label=Catalogue]:visible");
   const shift = (await q(`select id, "openingFloatCents", "openedAt" from "Shift" where "deviceId" = $1 and "closedAt" is null`, [device.id]))[0];
   const shiftOpenedAt = shift.openedAt;
-  assert(shift?.openingFloatCents === 100000, "shift open with R1,000 float");
+  assert(shift?.openingFloatCents === 125000, "shift open with the custom R1,250 float");
 
   step("Members only: a new shopper joins at the till (key terms accepted), then buys a CBD balm with cash");
   await page.getByRole("button", { name: /^Recover CBD Muscle Balm/ }).click();

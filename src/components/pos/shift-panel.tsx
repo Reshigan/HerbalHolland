@@ -80,7 +80,11 @@ export function ShiftPanel() {
 
 function OpenShift({ onOpened }: { onOpened: (s: BootShift) => void }) {
   const pos = usePos();
-  const [floatCents, setFloat] = useState(100000);
+  const [preset, setPreset] = useState(100000);
+  const [other, setOther] = useState("");
+  const typed = other.trim() ? parseRand(other) : null;
+  const badOther = other.trim() !== "" && (typed == null || typed > 5_000_000);
+  const floatCents = other.trim() && !badOther ? typed! : preset;
   const [counting, setCounting] = useState(false);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
@@ -129,11 +133,25 @@ function OpenShift({ onOpened }: { onOpened: (s: BootShift) => void }) {
         <>
           <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {FLOATS.map((f) => (
-              <PosButton key={f} variant={floatCents === f ? "primary" : "secondary"} size="lg" onClick={() => setFloat(f)} aria-pressed={floatCents === f}>
+              <PosButton key={f} variant={!other.trim() && preset === f ? "primary" : "secondary"} size="lg" onClick={() => (setPreset(f), setOther(""))} aria-pressed={!other.trim() && preset === f}>
                 {zar(f).replace(".00", "")}
               </PosButton>
             ))}
           </div>
+          <Field label="Other amount" htmlFor="float-other" error={badOther ? "Enter an amount up to R50,000" : undefined} className="mt-3">
+            <TextInput
+              id="float-other"
+              inputMode="numeric"
+              enterKeyHint="go"
+              autoComplete="off"
+              value={other}
+              onChange={(e) => setOther(e.target.value)}
+              onFocus={(e) => e.currentTarget.select()}
+              onKeyDown={(e) => e.key === "Enter" && !badOther && !busy && void open()}
+              placeholder="Type rands, e.g. 1250"
+              data-testid="float-other"
+            />
+          </Field>
           <button type="button" onClick={() => setCounting(true)} className="mt-3 h-12 text-sm font-semibold text-brand-400 hover:underline">
             Count the float by denomination instead
           </button>
@@ -147,7 +165,7 @@ function OpenShift({ onOpened }: { onOpened: (s: BootShift) => void }) {
         </div>
       )}
       <div className={STICKY_ACTION}>
-        <PosButton variant="primary" size="xl" className="w-full" busy={busy} disabled={counting && counted === 0} onClick={() => void open()} data-testid="open-shift">
+        <PosButton variant="primary" size="xl" className="w-full" busy={busy} disabled={counting ? counted === 0 : badOther} onClick={() => void open()} data-testid="open-shift">
           Open shift with {zar(counting ? counted : floatCents)}
         </PosButton>
       </div>
