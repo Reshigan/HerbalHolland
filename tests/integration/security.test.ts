@@ -333,6 +333,22 @@ describe("Password sign-in", () => {
     expect((await run(login({}, form({ email: "tia@signin.example", password: "Kq7m-Xp3t-Rw9z" })))).state?.error).toBe("Your temporary password has expired. Ask HQ or your store owner for a new one.");
   });
 
+  it("lets a manager on a temporary password choose their own while pairing a till", async () => {
+    fromIp("203.0.113.15");
+    const temp = await db.user.create({
+      data: { name: "Mo Manager", email: "mo@signin.example", role: "MANAGER", storeId: w.store.id, passwordHash: await hashSecret("Jt4n-Wq8r-Lp2v"), mustChangePassword: true, tempPasswordUntil: new Date(Date.now() + 3_600_000) },
+    });
+    await expect(verifyPairingUser("mo@signin.example", "Jt4n-Wq8r-Lp2v")).rejects.toMatchObject({ status: 403, code: "CHOOSE_PASSWORD" });
+    await expect(verifyPairingUser("mo@signin.example", "Jt4n-Wq8r-Lp2v", "short")).rejects.toMatchObject({ code: "CHOOSE_PASSWORD" });
+    expect((await verifyPairingUser("mo@signin.example", "Jt4n-Wq8r-Lp2v", "Green-Till-Spring-42")).id).toBe(temp.id);
+    const after = await db.user.findUniqueOrThrow({ where: { id: temp.id } });
+    expect(after.mustChangePassword).toBe(false);
+    expect((await verifyPairingUser("mo@signin.example", "Green-Till-Spring-42")).id).toBe(temp.id);
+    await expect(verifyPairingUser("mo@signin.example", "Jt4n-Wq8r-Lp2v")).rejects.toMatchObject({ status: 401 });
+    await db.user.update({ where: { id: temp.id }, data: { passwordHash: await hashSecret("Jt4n-Wq8r-Lp2v"), mustChangePassword: true, tempPasswordUntil: new Date(Date.now() - 60_000) } });
+    await expect(verifyPairingUser("mo@signin.example", "Jt4n-Wq8r-Lp2v", "Green-Till-Spring-42")).rejects.toMatchObject({ status: 403, message: expect.stringContaining("expired") });
+  });
+
   it("lets the demo buttons and /api/auth/demo in only where the password is the demo one", async () => {
     vi.stubEnv("DEMO_MODE", "true");
     fromIp("203.0.113.14");
@@ -351,7 +367,7 @@ describe("Till pairing and PINs", () => {
   it("won't pair with an account still on its temporary password", async () => {
     fromIp("203.0.113.20");
     await db.user.create({ data: { name: "Pat Pending", email: "pat@pair.example", role: "MANAGER", storeId: w.store.id, passwordHash: await hashSecret("Temp-Pass-4821"), mustChangePassword: true } });
-    await expect(verifyPairingUser("pat@pair.example", "Temp-Pass-4821")).rejects.toMatchObject({ status: 403, message: "Choose your own password first: sign in at /login" });
+    await expect(verifyPairingUser("pat@pair.example", "Temp-Pass-4821")).rejects.toMatchObject({ status: 403, code: "CHOOSE_PASSWORD" });
     await expect(verifyPairingUser("pat@pair.example", "wrong")).rejects.toMatchObject({ status: 401 });
     expect(await audits("auth.failed")).toBeGreaterThan(0);
   });

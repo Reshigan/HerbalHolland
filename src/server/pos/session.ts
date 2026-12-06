@@ -2,7 +2,8 @@
 // on the lock screen, and PIN sign-in (rate limited, audited).
 import { db } from "@/server/db";
 import { endSession, pairDevice, startSession, upgradeHash, verifySecret } from "@/server/auth";
-import { NO_HASH } from "@/server/crypto";
+import { hashSecret, NO_HASH } from "@/server/crypto";
+import { passwordProblem } from "@/lib/password";
 import { audit, type Actor } from "@/server/audit";
 import { scopeOf, storeWhere } from "@/server/scope";
 import { PosError, type PosDevice } from "./http";
@@ -86,7 +87,7 @@ export const demoStores = () =>
  * Verifies a manager's email + password for pairing: the same limits as signing in (wrong ones count towards the
  * account's lockout and the connection's), and someone still on a temporary password chooses their own first.
  */
-export async function verifyPairingUser(email: string, password: string) {
+export async function verifyPairingUser(email: string, password: string, newPassword?: string) {
   const from = await signInKey();
   if (await ipLocked(from)) throw new PosError(IP_LOCKED, 429);
   const user = await db.user.findUnique({ where: { email: email.trim().toLowerCase().slice(0, 254) } });
@@ -102,8 +103,17 @@ export async function verifyPairingUser(email: string, password: string) {
     throw new PosError("That email and password don't match", 401);
   }
   if (user.passwordFails) await clearFailures(user.id, "password");
-  if (user.mustChangePassword) throw new PosError("Choose your own password first: sign in at /login", 403);
-  await upgradeHash(user.id, "passwordHash", user.passwordHash, password);
+  if (user.mustChangePassword) {
+    // A temporary password is swapped for the manager's own right here, so pairing needs no trip to /login.
+    if (user.tempPasswordUntil && user.tempPasswordUntil < new Date())
+      throw new PosError("This temporary password has expired. Ask HQ or the owner for a new one", 403);
+    if (!newPassword) throw new PosError("First time: choose your own password below", 403, "CHOOSE_PASSWORD");
+    const problem = passwordProblem(newPassword, { email: user.email, name: user.name });
+    if (problem) throw new PosError(problem, 400, "CHOOSE_PASSWORD");
+    if (newPassword === password) throw new PosError("Choose a new password, not the one you were given", 400, "CHOOSE_PASSWORD");
+    await db.user.update({ where: { id: user.id }, data: { passwordHash: await hashSecret(newPassword), mustChangePassword: false, tempPasswordUntil: null } });
+    await audit(db, { type: "USER", id: user.id, name: user.name }, "auth.password_change", { storeId: user.storeId, data: { via: "till pairing" } });
+  } else await upgradeHash(user.id, "passwordHash", user.passwordHash, password);
   if (!PAIR_ROLES.includes(user.role)) throw new PosError("Only a store manager, owner or HQ can pair a till", 403);
   return user;
 }

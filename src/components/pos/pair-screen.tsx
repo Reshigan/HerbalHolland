@@ -7,7 +7,7 @@ import { Scene } from "@/components/brand/scene";
 import { InstallPrompt } from "@/components/ui/install-prompt";
 import { ServiceWorker } from "@/components/ui/service-worker";
 import { cn } from "@/lib/cn";
-import { api, errorText } from "./lib/api";
+import { api, ApiError, errorText } from "./lib/api";
 import { loadOutbox } from "./lib/storage";
 import { Alert, Field, PosButton, TextInput } from "./ui";
 import type { PairableStore } from "@/server/pos/session";
@@ -23,6 +23,7 @@ export function PairScreen({
 }) {
   const [creds, setCreds] = useState({ email: "", password: "" });
   const [showPw, setShowPw] = useState(false);
+  const [newPw, setNewPw] = useState<string | null>(null); // set when the manager is still on a temporary password
   const [signedIn, setSignedIn] = useState<{ name: string; stores: PairableStore[]; via: "password" | "session" } | null>(staff ? { ...staff, via: "session" } : null);
   const [storeId, setStoreId] = useState<string | null>(staff?.stores.length === 1 ? staff.stores[0].id : null);
   const [name, setName] = useState("Counter 1");
@@ -38,11 +39,13 @@ export function PairScreen({
     setBusy("signin");
     setError(null);
     try {
-      const r = await api<{ user: { name: string }; stores: PairableStore[] }>("/api/pos/pair", { body: { action: "stores", ...creds } });
+      const r = await api<{ user: { name: string }; stores: PairableStore[] }>("/api/pos/pair", { body: { action: "stores", ...creds, ...(newPw ? { newPassword: newPw } : {}) } });
+      if (newPw) (setCreds({ ...creds, password: newPw }), setNewPw(null)); // pairing below signs in with the new password
       if (!r.stores.length) throw new Error("There are no trading stores you can pair a till to");
       setSignedIn({ name: r.user.name, stores: r.stores, via: "password" });
       setStoreId(r.stores.length === 1 ? r.stores[0].id : null);
     } catch (err) {
+      if (err instanceof ApiError && err.code === "CHOOSE_PASSWORD" && newPw === null) setNewPw("");
       setError(errorText(err));
     } finally {
       setBusy(null);
@@ -121,6 +124,11 @@ export function PairScreen({
                     <TextInput id="pair-password" type={showPw ? "text" : "password"} autoComplete="current-password" required value={creds.password} onChange={(e) => setCreds({ ...creds, password: e.target.value })} />
                     <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" className="size-5" checked={showPw} onChange={(e) => setShowPw(e.target.checked)} /> Show password</label>
                   </Field>
+                  {newPw !== null && (
+                    <Field label="Your new password" htmlFor="pair-new-password" hint="At least 10 characters. Use this from now on.">
+                      <TextInput id="pair-new-password" type={showPw ? "text" : "password"} autoComplete="new-password" required autoFocus value={newPw} onChange={(e) => setNewPw(e.target.value)} />
+                    </Field>
+                  )}
                   <PosButton type="submit" variant="primary" size="lg" className="w-full" busy={busy === "signin"}>
                     Continue
                   </PosButton>
