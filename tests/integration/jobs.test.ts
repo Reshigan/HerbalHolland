@@ -53,8 +53,8 @@ describe("Scheduled jobs", () => {
       { id: randomUUID(), number: "TST01-J00001", customerId: w.walkIn.id, lines, ageCheck: "ID_SIGHTED", payments: [{ method: "CARD", amountCents: q.totalCents }], invoiceEmail: "member@example.co.za" },
       { storeId: w.store.id, deviceId: w.device.id, staffId: w.manager.id, staffName: "Staff" },
     );
-    await expect.poll(async () => (await db.sale.findUniqueOrThrow({ where: { id: sale.id } })).invoiceSentAt).not.toBeNull();
-    await db.sale.update({ where: { id: sale.id }, data: { invoiceSentAt: null, createdAt: hoursAgo(1) } }); // as if the mail server was down
+    expect((await db.sale.findUniqueOrThrow({ where: { id: sale.id } })).invoiceSentAt).toBeNull(); // member sales are not emailed (member app)
+    await db.sale.update({ where: { id: sale.id }, data: { invoiceEmail: "member@example.co.za", invoiceSentAt: null, createdAt: hoursAgo(1) } }); // a queued invoice whose send failed
 
     expect(await retryInvoices()).toEqual({ done: 1, failed: 0 });
     const s = await db.sale.findUniqueOrThrow({ where: { id: sale.id } });
