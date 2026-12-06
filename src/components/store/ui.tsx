@@ -23,7 +23,7 @@ export function Chips({ items, current, className, label = "Filter" }: {
             href={i.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "inline-flex h-8 items-center gap-2 rounded-full border px-3 text-xs font-semibold transition-colors",
+              "inline-flex h-8 items-center gap-2 rounded-full border px-3 text-xs font-semibold transition-colors pointer-coarse:h-11 pointer-coarse:px-4",
               active ? "border-ink-900 bg-ink-900 text-white" : "border-ink-200 bg-white text-ink-600 hover:border-ink-300 hover:text-ink-900",
             )}
           >

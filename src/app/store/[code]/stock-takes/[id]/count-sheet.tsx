@@ -322,7 +322,7 @@ export function CountSheet({ lines, blind, canEdit, save, reviewHref }: {
                     <td className="border-b border-ink-100 px-2 py-2 sm:px-4">
                       <div className="flex items-center justify-center gap-0.5 sm:gap-1">
                         {canEdit && (
-                          <button type="button" tabIndex={-1} onClick={() => bump(l.id, -1)} className="grid h-9 w-9 place-items-center rounded-full text-ink-500 hover:bg-ink-100 hover:text-ink-900" aria-label={`One less ${l.productName} ${l.variantName}`}>
+                          <button type="button" tabIndex={-1} onClick={() => bump(l.id, -1)} className="grid h-9 w-9 place-items-center rounded-full text-ink-500 pointer-coarse:h-11 pointer-coarse:w-11 hover:bg-ink-100 hover:text-ink-900" aria-label={`One less ${l.productName} ${l.variantName}`}>
                             <Minus className="h-4 w-4" aria-hidden />
                           </button>
                         )}
@@ -352,7 +352,7 @@ export function CountSheet({ lines, blind, canEdit, save, reviewHref }: {
                           )}
                         />
                         {canEdit && (
-                          <button type="button" tabIndex={-1} onClick={() => bump(l.id, 1)} className="grid h-9 w-9 place-items-center rounded-full text-ink-500 hover:bg-ink-100 hover:text-ink-900" aria-label={`One more ${l.productName} ${l.variantName}`}>
+                          <button type="button" tabIndex={-1} onClick={() => bump(l.id, 1)} className="grid h-9 w-9 place-items-center rounded-full text-ink-500 pointer-coarse:h-11 pointer-coarse:w-11 hover:bg-ink-100 hover:text-ink-900" aria-label={`One more ${l.productName} ${l.variantName}`}>
                             <Plus className="h-4 w-4" aria-hidden />
                           </button>
                         )}
