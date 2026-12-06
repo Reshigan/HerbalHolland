@@ -152,7 +152,9 @@ describe("till pricing (offline price book)", () => {
     const cleared = priceBasket({ ...d, compliance: { ...DEFAULT_COMPLIANCE, noIncentives: [] } }, items, { at: AT, member: true, tier: "HARVEST" });
     expect(cleared.lines[0].unitPriceCents).toBeLessThan(59500);
     expect(cleared.lines[0].noEarn).toBe(false);
-    expect(cleared.pointsEstimate).toBeGreaterThan(0);
+    // The 10% deal now prices the line, and rewards never stack on a deal, so it earns no points.
+    expect(cleared.lines[0].noPoints).toBe("special");
+    expect(cleared.pointsEstimate).toBe(0);
   });
 
   it("reports invalid promo codes and charges no VAT for non-VAT vendors", () => {

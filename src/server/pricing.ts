@@ -4,7 +4,7 @@
 import { db, type Tx } from "./db";
 import { getSettings } from "./settings";
 import { activeOffers, isOffer, offerPromo } from "./offers";
-import { applyPromotions, type PromoInput, type Suggestion } from "@/lib/promotions";
+import { applyGuarded, applyPromotions, floorUnitCents, type PromoInput, type Suggestion } from "@/lib/promotions";
 import { resolvePrice, promoWindowOpen, resolveTradePrice, tradeBreaks, listLive, type PriceContext, type PriceListRule, type Tier } from "@/lib/pricing-rules";
 import { vatOf } from "@/lib/money";
 import { addDays } from "@/lib/format";
@@ -123,6 +123,7 @@ export type QuoteLine = {
   vatCents: number;
   promoId?: string;
   noEarn: boolean; // excluded from incentives incl. points earn
+  noPoints?: "special" | "floor"; // earns no points: priced by a deal (no stacking), or points would take it below the margin floor
   memberSavingsCents: number; // instant Rewards saving on this line vs the non-member price
   offerCents: number; // My Deals discount on this line (HQ-funded)
 };
@@ -200,6 +201,7 @@ export async function quote(opts: QuoteInput): Promise<Quote> {
   const other = customer ? { ...ctx, member: false, tier: null, tierPct: 0 } : { ...ctx, member: true, tier: "SEED" as const, tierPct: savings.SEED };
   const vatRegistered = store ? !!store.company.vatNumber : true;
 
+  const { noStackOnSpecials, marginFloorPct, earnPer100 } = settings.loyalty;
   const base = items
     .filter((i) => byId.has(i.variantId))
     .map((i) => {
@@ -209,20 +211,36 @@ export async function quote(opts: QuoteInput): Promise<Quote> {
       const price = resolvePrice(args, lists, ctx);
       const alt = resolvePrice(args, lists, other).unitCents;
       const unit = opts.trustClientPrices && i.unitPriceCents != null ? i.unitPriceCents : price.unitCents;
-      const memberSavingsCents = customer ? Math.max(0, alt - unit) * i.qty : 0;
-      const joinSavingsCents = customer ? 0 : Math.max(0, unit - alt) * i.qty;
-      return { i, v, price, unit, noPromo, memberSavingsCents, joinSavingsCents };
+      return { i, v, price, unit, alt, noPromo };
     });
 
-  const r = applyPromotions(
-    base.map(({ i, v, unit, noPromo }) => ({ key: i.variantId, productId: v.productId, categoryId: v.product.categoryId, qty: i.qty, unitPriceCents: unit, noPromo })),
+  // No stacking and the margin floor (applyGuarded): a deal line goes back to the walk-in price and earns nothing.
+  const g = applyGuarded(
+    base.map(({ i, v, price, unit, alt, noPromo }) => ({
+      key: i.variantId, productId: v.productId, categoryId: v.product.categoryId, qty: i.qty, unitPriceCents: unit, noPromo,
+      altUnitCents: customer ? alt : unit,
+      floorCents: floorUnitCents(v.costCents, marginFloorPct),
+      qtyBreak: /\(\d+\+\)$/.test(price.rule ?? ""),
+    })),
     // Welcome gifts are for a member's first purchase (none yet, and no online order still open, since that one has it);
     // My Deals ride along as line deals.
     [...(promos as (PromoInput & { firstPurchaseOnly: boolean })[]).filter((p) => !p.firstPurchaseOnly || (memberDeals && customer?.visits === 0 && !customer._count.orders)), ...offers.map(offerPromo)],
     opts.code,
+    { noStack: noStackOnSpecials, earnPer100, fixed: opts.trustClientPrices },
   );
-  const lines: QuoteLine[] = base.map(({ i, v, price, unit, noPromo, memberSavingsCents }, idx) => ({
+  const r = g.r;
+  const guarded = base.map((b, idx) => {
+    const unit = g.units[idx];
+    const special = g.reason[idx] === "special";
+    return {
+      ...b, unit, noPoints: g.reason[idx],
+      memberSavingsCents: customer && !special ? Math.max(0, b.alt - unit) * b.i.qty : 0,
+      joinSavingsCents: customer || special ? 0 : Math.max(0, unit - b.alt) * b.i.qty,
+    };
+  });
+  const lines: QuoteLine[] = guarded.map(({ i, v, price, unit, noPromo, noPoints, memberSavingsCents }, idx) => ({
     noEarn: noPromo,
+    noPoints,
     memberSavingsCents,
     offerCents: Object.entries(r.lines[idx].byPromo).reduce((t, [id, c]) => t + (isOffer(id) ? c : 0), 0),
     variantId: v.id,
@@ -258,7 +276,7 @@ export async function quote(opts: QuoteInput): Promise<Quote> {
     vatCents: lines.reduce((s, l) => s + l.vatCents, 0),
     vatRegistered,
     memberSavingsCents: lines.reduce((s, l) => s + l.memberSavingsCents, 0), // "Rewards savings" on the receipt
-    joinSavingsCents: base.reduce((s, b) => s + b.joinSavingsCents, 0), // "Join free and save R… today" for walk-ins
+    joinSavingsCents: guarded.reduce((s, b) => s + b.joinSavingsCents, 0), // "Join free and save R… today" for walk-ins
     offerIds: r.applied.map((a) => a.id).filter(isOffer), // My Deals used (redeemed when the sale posts)
     pointsMultiplier: r.pointsMultiplier,
     applied: r.applied,

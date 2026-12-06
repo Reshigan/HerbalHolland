@@ -19,6 +19,8 @@ export const DEFAULT_SETTINGS = {
     tierSavingsPct: DEFAULT_TIER_SAVINGS as Record<TierKey, number>, // instant Rewards prices by tier
     minRedeem: 20,
     maxRedeemPct: 50,
+    noStackOnSpecials: true, // a line priced by a deal (multibuy, free gram, quantity break, My Deals) gets no tier saving and earns no points
+    marginFloorPct: 40, // tier saving and points never take a line below this margin (0 = off); pricing.minMarginPct is only a franchisee warning
   },
   pricing: {
     markdownDays: 21, // stock expiring within this many days is marked down at the till

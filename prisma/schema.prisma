@@ -1027,6 +1027,7 @@ model OrderLine {
   unitPriceCents     Int
   memberSavingsCents Int     @default(0)
   offerCents         Int     @default(0)
+  noPoints           Boolean @default(false)
   totalCents         Int
 
   @@index([orderId])

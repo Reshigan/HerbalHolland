@@ -69,7 +69,7 @@ type PostArgs = {
   /** WHOLESALE: the trade account that bought (the buyer block carries its legal name, address and VAT number). */
   tradeAccountId?: string | null;
   quote: {
-    lines: { variantId: string; qty: number; unitPriceCents: number; discountCents: number; totalCents: number; vatCents: number; noEarn?: boolean; memberSavingsCents?: number; offerCents?: number }[];
+    lines: { variantId: string; qty: number; unitPriceCents: number; discountCents: number; totalCents: number; vatCents: number; noEarn?: boolean; noPoints?: string | boolean; memberSavingsCents?: number; offerCents?: number }[];
     offerIds?: string[]; // My Deals to mark redeemed (online orders redeem at placement)
   } & Pick<Quote, "subtotalCents" | "discountCents" | "totalCents" | "vatCents" | "pointsMultiplier" | "promotionId">;
   buyer?: { name: string; address: string; vatNumber?: string } | null;
@@ -155,7 +155,7 @@ export async function postSaleTx(t: Tx, a: PostArgs) {
   if (a.customerId) {
     if (a.quote.offerIds?.length) await redeemOffers(t, a.quote.offerIds, { saleId: sale.id });
     if (a.redeemNow && a.pointsRedeemed > 0) await redeemPoints(t, { customerId: a.customerId, points: a.pointsRedeemed, storeId: a.storeId, saleId: sale.id, overdraw: !!a.offline });
-    const noEarn = a.quote.lines.filter((l) => l.noEarn).reduce((s, l) => s + l.totalCents, 0);
+    const noEarn = a.quote.lines.filter((l) => l.noEarn || l.noPoints).reduce((s, l) => s + l.totalCents, 0);
     const r = await recordPurchase(t, {
       customerId: a.customerId, storeId: a.storeId, paidCents: Math.max(0, total - a.pointsRedeemed * 100 - noEarn), totalCents: total,
       multiplier: a.quote.pointsMultiplier, saleId: sale.id, orderId: a.orderId, at: a.createdAt,

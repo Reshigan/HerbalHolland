@@ -501,6 +501,7 @@ export function CartPanel({
                           </Chip>
                         )}
                         {!licensed && !trade && q?.noEarn && <Chip tone="neutral">No deals or points · s18A</Chip>}
+                        {!licensed && !trade && !q?.noEarn && q?.noPoints === "special" && <Chip tone="neutral">Deal price · no points</Chip>}
                         {offer > 0 && (
                           <Chip tone="orange" wrap icon={<Tag className="h-3 w-3 shrink-0" />}>
                             My Deals −{zar(offer)}

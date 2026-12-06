@@ -18,6 +18,7 @@ const RULES = {
   birthdayBonus: [0, 1000, "0–1,000 points"],
   minRedeem: [1, 10_000, "1–10,000 points"],
   maxRedeemPct: [1, 100, "1–100%"],
+  marginFloorPct: [0, 80, "0–80% (0 = off)"],
 } as const;
 
 export async function saveLoyalty(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -31,7 +32,8 @@ export async function saveLoyalty(_: ActionState, fd: FormData): Promise<ActionS
       if (v == null || v < min || v > max) fields[k] = msg;
       return [k, v ?? min];
     }),
-  ) as Record<keyof typeof RULES | "affiliateCashMinCents", number>;
+  ) as unknown as Record<keyof typeof RULES | "affiliateCashMinCents", number> & { noStackOnSpecials?: boolean };
+  next.noStackOnSpecials = bool(fd, "noStackOnSpecials");
   // The least referral credit a till pays out in cash, typed in rand (0 = no minimum, at most the till's per-payout cap).
   const cashMin = parseRand(str(fd, "affiliateCashMin"));
   if (cashMin == null || cashMin < 0 || cashMin > REFERRAL_PAYOUT_MAX_CENTS) fields.affiliateCashMin = `R0–R${REFERRAL_PAYOUT_MAX_CENTS / 100}`;

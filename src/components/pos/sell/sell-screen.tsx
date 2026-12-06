@@ -109,6 +109,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
       compliance: boot.settings.compliance,
       earnPer100: boot.settings.loyalty.earnPer100,
       tierSavingsPct: boot.settings.loyalty.tierSavingsPct,
+      noStackOnSpecials: boot.settings.loyalty.noStackOnSpecials ?? true,
       variants: Object.fromEntries(
         [...index].map(([id, e]) => [
           id,
