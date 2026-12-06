@@ -7,7 +7,7 @@ import { pairableStores, pairTill, verifyPairingUser, PAIR_ROLES } from "@/serve
 import type { Actor } from "@/server/audit";
 
 const Body = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("stores"), email: z.string().email("Enter your work email"), password: z.string().min(1, "Enter your password") }),
+  z.object({ action: z.literal("stores"), email: z.string().email("Enter your work email"), password: z.string().min(1, "Enter your password"), newPassword: z.string().optional() }),
   z.object({
     action: z.literal("pair"),
     storeId: z.string().min(1, "Choose a store"),
@@ -21,7 +21,7 @@ const Body = z.discriminatedUnion("action", [
 export const POST = open(async (req) => {
   const b = await readBody(req, Body);
   if (b.action === "stores") {
-    const user = await verifyPairingUser(b.email, b.password);
+    const user = await verifyPairingUser(b.email, b.password, b.newPassword);
     return json({ user: { name: user.name }, stores: await pairableStores(user) });
   }
 

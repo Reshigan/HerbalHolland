@@ -744,7 +744,7 @@ try {
   const staff = watch(await staffCtx.newPage(), "staff");
   const signIn = async (who, pw) => {
     await staff.getByLabel("Work email").fill(who);
-    await staff.getByLabel("Password").fill(pw);
+    await staff.getByLabel("Password", { exact: true }).fill(pw);
     await staff.getByRole("button", { name: "Sign in", exact: true }).click();
   };
   await staff.goto(`${BASE}/login`);
