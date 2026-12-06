@@ -22,6 +22,7 @@ export function PairScreen({
   demoStores: PairableStore[];
 }) {
   const [creds, setCreds] = useState({ email: "", password: "" });
+  const [showPw, setShowPw] = useState(false);
   const [signedIn, setSignedIn] = useState<{ name: string; stores: PairableStore[]; via: "password" | "session" } | null>(staff ? { ...staff, via: "session" } : null);
   const [storeId, setStoreId] = useState<string | null>(staff?.stores.length === 1 ? staff.stores[0].id : null);
   const [name, setName] = useState("Counter 1");
@@ -117,7 +118,8 @@ export function PairScreen({
                     <TextInput id="pair-email" type="email" autoComplete="username" required value={creds.email} onChange={(e) => setCreds({ ...creds, email: e.target.value })} placeholder="you@herbalholland.com" />
                   </Field>
                   <Field label="Password" htmlFor="pair-password">
-                    <TextInput id="pair-password" type="password" autoComplete="current-password" required value={creds.password} onChange={(e) => setCreds({ ...creds, password: e.target.value })} />
+                    <TextInput id="pair-password" type={showPw ? "text" : "password"} autoComplete="current-password" required value={creds.password} onChange={(e) => setCreds({ ...creds, password: e.target.value })} />
+                    <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" className="size-5" checked={showPw} onChange={(e) => setShowPw(e.target.checked)} /> Show password</label>
                   </Field>
                   <PosButton type="submit" variant="primary" size="lg" className="w-full" busy={busy === "signin"}>
                     Continue
