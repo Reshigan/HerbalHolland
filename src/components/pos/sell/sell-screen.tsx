@@ -805,12 +805,12 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
           />
         </div>
         {/* Phones and portrait tablets: the basket total and Charge are always one tap away. */}
-        <div className="shrink-0 border-t border-ink-850 bg-ink-950 px-3 py-2.5 lg:hidden" data-testid="charge-bar">
+        <div className="shrink-0 border-t border-ink-850 bg-ink-950 px-3 py-2.5 short:py-1.5 lg:hidden" data-testid="charge-bar">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setCartOpen(true)}
-              className="flex h-14 min-w-0 flex-1 items-center gap-3 rounded-2xl bg-ink-900 px-4 text-left ring-1 ring-ink-800 active:scale-[0.99]"
+              className="flex h-14 min-w-0 flex-1 short:h-11 items-center gap-3 rounded-2xl bg-ink-900 px-4 text-left ring-1 ring-ink-800 active:scale-[0.99]"
               data-testid="open-basket"
             >
               <span className="relative">
@@ -825,7 +825,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
               </span>
               <span className="font-display text-lg font-semibold text-white tnum">{zar(quote.totalCents)}</span>
             </button>
-            <PosButton variant="primary" className="h-14 px-6 text-base" disabled={!!payDisabledReason || checking} busy={checking} onClick={() => void checkout()} data-testid="charge">
+            <PosButton variant="primary" className="h-14 px-6 text-base short:h-11" disabled={!!payDisabledReason || checking} busy={checking} onClick={() => void checkout()} data-testid="charge">
               Charge
             </PosButton>
           </div>

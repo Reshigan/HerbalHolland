@@ -773,7 +773,7 @@ export function PosApp({ deviceId }: { deviceId: string }) {
       <div className="fixed inset-0 flex flex-col bg-ink-950 text-ink-100 print:hidden">
         <AppUpdate />
         {/* Top bar */}
-        <header className="box-content flex h-16 shrink-0 items-center gap-2 border-b border-ink-850 bg-ink-950 px-3 pt-[env(safe-area-inset-top)] sm:px-4">
+        <header className="box-content flex h-16 shrink-0 short:h-12 items-center gap-2 border-b border-ink-850 bg-ink-950 px-3 pt-[env(safe-area-inset-top)] sm:px-4">
           <div className="flex min-w-0 items-center gap-2.5 text-brand-500">
             <Mark className="h-9 w-9" />
             <div className="min-w-0 leading-tight">
@@ -869,7 +869,7 @@ export function PosApp({ deviceId }: { deviceId: string }) {
               type="button"
               onClick={() => setTab(t.key)}
               aria-current={tab === t.key ? "page" : undefined}
-              className={cn("relative flex h-16 flex-col items-center justify-center gap-1 text-[0.7rem] font-semibold", tab === t.key ? "text-brand-400" : "text-ink-400")}
+              className={cn("relative flex h-16 flex-col items-center justify-center gap-1 short:h-12 short:gap-0.5 text-[0.7rem] font-semibold", tab === t.key ? "text-brand-400" : "text-ink-400")}
             >
               <t.icon className="h-5 w-5" />
               {t.label}

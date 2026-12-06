@@ -10,6 +10,8 @@
 }
 /* A step's main button pinned to the bottom of a phone screen (PhoneAuth's ActionBar): `pinned:` applies below sm, and
    lets go while the on-screen keyboard is up (html[data-kb]), so the button sits under the field instead of over it. */
+/* A phone on its side (short and below lg): `short:` compacts the till chrome so the products keep real room. */
+@custom-variant short (@media (max-height: 30rem) and (width < 64rem));
 @custom-variant pinned {
   @media (width < 40rem) { html:not([data-kb]) & { @slot; } }
 }
