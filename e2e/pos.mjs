@@ -152,8 +152,7 @@ try {
   await page.getByTestId("receipt").waitFor({ timeout: 30_000 });
   await shot("patient-receipt");
   const patientNo = await receiptNo();
-  const emailed = await page.getByTestId("invoice-emailed").textContent();
-  assert(emailed.includes(patient.email), `invoice emailed to ${patient.email}`);
+  assert((await page.getByTestId("invoice-emailed").count()) === 0 && (await page.getByTestId("in-member-app").count()) === 1, "no invoice email: the sale is in the member app");
   const flower = (await q(`select s.id, s."customerId", s."pointsEarned", p.method, p."cardLast4", p.provider, l.qty, v.grams from "Sale" s join "Payment" p on p."saleId" = s.id join "SaleLine" l on l."saleId" = s.id join "Variant" v on v.id = l."variantId" where s.number = $1`, [patientNo]))[0];
   assert(flower?.customerId === patient.id && flower.method === "CARD" && /^\d{4}$/.test(flower.cardLast4 ?? ""), `card sale ${patientNo} (•••• ${flower?.cardLast4}) linked to the patient`);
   assert(flower.pointsEarned === 0, "no points earned on a licensed medicine (s18A)");

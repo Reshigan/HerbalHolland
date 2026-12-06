@@ -189,12 +189,17 @@ function SaleDetail({ id, onBack, onChanged, onOpen }: { id: string; onBack: () 
   const trade = r.channel === "WHOLESALE" ? (r.trade ?? null) : null;
   const actions = (
     <>
-      <PosButton variant="outline" onClick={() => pos.print({ kind: "receipt", receipt: r })} aria-label="Print receipt">
-        <Printer className="h-4 w-4" /> <span className="sm:hidden lg:inline">Print</span>
-      </PosButton>
-      <PosButton variant="outline" onClick={() => setEmailOpen(true)} aria-label="Email invoice">
-        <Mail className="h-4 w-4" /> <span className="sm:hidden lg:inline">Email</span>
-      </PosButton>
+      {trade && (
+        // Member sales are not printed or emailed: the member sees them in the member app.
+        <>
+          <PosButton variant="outline" onClick={() => pos.print({ kind: "receipt", receipt: r })} aria-label="Print receipt">
+            <Printer className="h-4 w-4" /> <span className="sm:hidden lg:inline">Print</span>
+          </PosButton>
+          <PosButton variant="outline" onClick={() => setEmailOpen(true)} aria-label="Email invoice">
+            <Mail className="h-4 w-4" /> <span className="sm:hidden lg:inline">Email</span>
+          </PosButton>
+        </>
+      )}
       {refundable && (
         <PosButton variant="primary" onClick={() => setRefunding(true)} data-testid="start-refund">
           <RotateCcw className="h-4 w-4" /> Refund

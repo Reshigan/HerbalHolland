@@ -82,7 +82,7 @@ try {
   assert(/TEST PAGE|Printer test/i.test(testArea) && /Adults 18\+/.test(testArea), "test print without a printer opened the browser print dialog with the receipt view");
   assert(await page.getByTestId("display-card").isVisible() && (await page.getByTestId("training-card").isVisible()), "customer display and training cards render");
 
-  step("A member's cash sale, then the printed receipt view");
+  step("A member's cash sale: no paper receipt, it lands in the member app");
   await page.getByRole("button", { name: "Sell" }).first().click();
   await waitOnline();
   const member = (await q(`select c.id, c."memberNo", c."firstName" from "Customer" c where c."ageVerifiedAt" is not null and c."dob" < now() - interval '21 years' order by c."memberNo" limit 1`))[0];
@@ -97,16 +97,8 @@ try {
   await page.getByTestId("receipt").waitFor();
   const receiptNo = (await page.getByRole("dialog").filter({ has: page.getByTestId("receipt") }).textContent()).match(/PTA01-[A-Z]\d{5}/)?.[0];
   ok(`sale ${receiptNo} complete (cash, R200 tendered)`);
-  const printsBefore = await page.evaluate(() => window.__prints);
-  await page.getByRole("button", { name: "Print receipt" }).click();
-  await page.waitForFunction((b) => window.__prints > b, printsBefore);
-  const area = page.getByTestId("print-area");
-  const printed = await area.innerText();
-  assert(printed.includes(receiptNo), "print area holds the receipt");
-  const masked = await area.getByTestId("print-member").innerText();
-  assert(!masked.includes(member.memberNo) && /HH•+\d{3}\)/.test(masked), `member number masked on the receipt (${masked.match(/\(.*\)/)?.[0]})`);
-  assert((await area.getByTestId("print-qr").count()) === 1 && printed.includes("Scan for your invoice"), "invoice QR + short link printed");
-  assert(/Adults 18\+ only/.test(printed) && /VAT included/.test(printed) && /Cash/.test(printed) && /CHANGE/.test(printed), "VAT, tender, change and the 18+ footer are on the receipt");
+  assert((await page.getByRole("button", { name: "Print receipt" }).count()) === 0, "no Print receipt button on a member sale");
+  assert((await page.getByTestId("in-member-app").innerText()).includes("member app"), "receipt says the sale is in the member's app");
   await page.getByTestId("new-sale").click();
 
   step("Customer display: a second page in the same context mirrors the sale over BroadcastChannel");
@@ -198,10 +190,7 @@ try {
   const trainingNo = (await page.getByRole("dialog").filter({ has: page.getByTestId("receipt") }).textContent()).match(/TRAINING \d{4}/)?.[0];
   assert(trainingNo, `practice receipt ${trainingNo}`);
   await shot("training-receipt");
-  const pb = await page.evaluate(() => window.__prints);
-  await page.getByRole("button", { name: "Print receipt" }).click();
-  await page.waitForFunction((b) => window.__prints > b, pb);
-  assert((await page.getByTestId("print-area").getByTestId("print-training").count()) === 2, "printed practice receipt carries the TRAINING watermark");
+  assert((await page.getByRole("button", { name: "Print receipt" }).count()) === 0, "no Print receipt button in training");
   await page.getByTestId("new-sale").click();
   await page.waitForTimeout(1500);
   const salesAfter = await salesOf();

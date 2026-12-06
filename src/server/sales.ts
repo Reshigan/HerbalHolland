@@ -378,8 +378,7 @@ export async function postPosSale(input: PosSaleInput, ctx: { storeId: string; d
     if (limits.length) await audit(t, actor, "drop.limit_after_payment", { storeId: ctx.storeId, entity: "Sale", entityId: sale.id, data: { blocks: limits } });
     return { sale, duplicate: false };
   });
-  const to = input.invoiceEmail?.trim() || customer?.email;
-  if (to) queueSaleInvoice(result.sale.id, to);
+  // Member sales are not emailed: the member sees each purchase and its tax invoice in the member app (/club/invoices).
   return result;
 }
 
@@ -505,7 +504,7 @@ export async function refundSale(a: {
       include: { lines: true, payments: true, refunds: { include: { lines: true, payments: true } } },
     });
     if (orig.kind !== "SALE") throw new SaleError("Only sales can be refunded");
-    invoiceTo = orig.invoiceEmail ?? null;
+    invoiceTo = orig.channel === "WHOLESALE" ? (orig.invoiceEmail ?? null) : null; // member credit notes show in the member app, not by email
 
     // What earlier refunds took from each line (refund lines point back via allocations[].lineId, with negative figures),
     // so the last units of a line come back to exactly what was paid for it (lib/pos-refund.lineShare).

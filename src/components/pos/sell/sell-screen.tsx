@@ -513,10 +513,10 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
     pos.setBusy(false);
     setDone({ receipt, invoiceTo });
     if (!receipt.queued && !receipt.training) void pos.refreshBoot();
-    // Paired printer: print with the sale (the drawer pulse rides on the receipt for cash); no printer: the Print
-    // button stays. The drawer opens on cash either way when the setting is on (never in training).
+    // Members get no printed receipt (their purchases are in the member app); only a trade sale's tax invoice auto-prints,
+    // with the drawer pulse riding on it for cash. The drawer opens on cash either way when the setting is on (never in training).
     const cash = receipt.payments.some((p) => p.method === "CASH");
-    if (printerPaired(pos.printer) && pos.printer.autoPrint) pos.print({ kind: "receipt", receipt, drawer: cash });
+    if (receipt.channel === "WHOLESALE" && printerPaired(pos.printer) && pos.printer.autoPrint) pos.print({ kind: "receipt", receipt, drawer: cash });
     else if (cash) pos.openDrawer("cash");
   };
 
