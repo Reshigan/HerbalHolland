@@ -27,7 +27,7 @@
   <div class="eyebrow">Herbal Holland platform</div>
   <h1><span class="thin">The complete</span><br>system guide<br><span class="orange">for the whole team.</span></h1>
   <div class="sub">Every surface and every function, for franchisees, their accountants, store managers, HQ staff and dispensers: the <b>online shop and Rewards app</b>, the <b>till</b>, the <b>store back office</b>, the <b>HQ console</b>, the <b>trade portal</b>, <b>the books</b>, the menu boards and invoices, and <b>herbalholland.com</b>.</div>
-  <div class="version"><b>Version 1.4</b> · 7 October 2026</div>
+  <div class="version"><b>Version 1.5</b> · 6 December 2026</div>
   <div class="brandline">Dutch heritage.<br><b>African soil.</b></div>
 </section>
 
@@ -130,7 +130,7 @@
     <div class="num">2</div>
     <div class="eyebrow">Chapter 2</div>
     <h1>Getting in: addresses, sign-in and installing the apps</h1>
-    <div class="lede">Staff sign in with a <b>work email and password</b>; a till is <b>paired once</b> and then unlocked with a <b>PIN</b>; members sign in with a <b>code sent by SMS</b>. All three apps install straight from the browser.</div>
+    <div class="lede">Staff sign in with a <b>work email and password</b>; a till is <b>paired once</b> and then unlocked with a <b>PIN</b>; members sign in with a <b>code sent by SMS</b> or a <b>password</b>. All three apps install straight from the browser.</div>
     <div class="inthis"><div class="eyebrow">In this chapter</div><ul></ul></div>
   </div>
   <div class="body">
@@ -160,7 +160,7 @@
     <h2>Staff sign-in: email, password and the forced first change</h2>
     <figure class="w80"><img src="images/login.jpg" alt="The staff sign-in page"><figcaption><b>The sign-in page.</b> Work email and password; a wrong pair shows "That email and password don't match". In demo mode the one-click role logins appear underneath.</figcaption></figure>
     <ol class="steps">
-      <li>Open <span class="route">/login</span>, enter your <strong>work email</strong> and <strong>password</strong>, and press <strong>Sign in</strong>.</li>
+      <li>Open <span class="route">/login</span>, enter your <strong>work email</strong> and <strong>password</strong> (tick <strong>Show password</strong> to check what you typed), and press <strong>Sign in</strong>.</li>
       <li>You land where your role lives: HQ roles on the HQ console, a store manager on their store, an owner on <em>All my stores</em> (or their single store), a member advisor on the till.</li>
       <li>If you were given a <strong>temporary password</strong> (every new HQ person and owner, and staff whose password a manager or owner set or reset), the platform sends you to <span class="route">/account/password</span> before anything else. Enter the current password, then type a new one twice: <strong>at least 10 characters</strong>, not a common password, and without your name or email. Changing it signs you out of every other device. A temporary password stops working after <strong>72 hours</strong>: ask HQ (or your store owner) for a new one.</li>
       <li>Eight wrong passwords in a row lock password sign-in for 15 minutes (a reset by HQ or your owner lifts it), and a back-office session ends after 12 hours without use.</li>
@@ -181,8 +181,8 @@
     <h4>Pairing (once per device)</h4>
     <ol class="steps">
       <li>On the device, open <span class="route">/pos/pair</span>. If you are on Android, accept <strong>Install the till app</strong> first (it is optional, but the installed app opens full-screen and keeps its shell offline).</li>
-      <li>Sign in with a <strong>store manager, owner, area manager or HQ</strong> email and password (or, if that person is already signed in to the back office on this browser, they are recognised).</li>
-      <li>Choose the <strong>store</strong> (only trading stores you may pair are listed) and give the till a <strong>name</strong> of up to 40 characters, such as "Counter 2" or "Pop-up tablet". The name appears on receipts and Z-reports.</li>
+      <li>Sign in with a <strong>store manager, owner, area manager or HQ</strong> email and password (or, if that person is already signed in to the back office on this browser, they are recognised). Tick <strong>Show password</strong> to check it. A manager still on a temporary password chooses a new one (at least 10 characters) right there in a <strong>Your new password</strong> box, with no trip to <span class="route">/login</span>; an expired temporary password is refused.</li>
+      <li>Choose the <strong>store</strong> (only trading stores you may pair are listed) and give the till a <strong>name</strong> of up to 40 characters, such as "Counter 2" or "Pop-up tablet". The name appears on Z-reports and trade receipts.</li>
       <li>Press <strong>Pair this till</strong>. The device gets a letter (A, B, C…) that prefixes its receipt numbers, and a pairing that lasts a year. <code>PTA01-B00042</code> means store PTA01, till B, sale 42.</li>
     </ol>
     <h4>Unlocking with a PIN (every shift)</h4>
@@ -195,14 +195,15 @@
     </ol>
     <p>PINs are set by the store manager or owner in the back office (Team). They must be 4 digits with no repeated or running digits, and are handed over in person. Only a store manager can <strong>unpair</strong> a till (Shift › This till), and only with no shift open; unpairing wipes the till's cached data (sales waiting to sync are kept).</p>
 
-    <h2>Members: a code by SMS, no passwords</h2>
-    <p>Members never have a password. Anywhere the shop needs to know who you are (the Rewards card, checkout, a drop, an event), it asks for your <strong>South African mobile number</strong> and sends a <strong>6-digit code</strong> by SMS.</p>
+    <h2>Members: a code by SMS, or a password</h2>
+    <p>Anywhere the shop needs to know who you are (the Rewards card, checkout, a drop, an event), the sign-in has two tabs: <strong>Text me a code</strong> (your <strong>South African mobile number</strong> and a <strong>6-digit code</strong> by SMS) or <strong>Password</strong> (your mobile number or email, and your password). The code route works as follows:</p>
     <ol class="steps">
       <li>Enter your mobile number (any format; it is stored as +27…). Press <strong>Send my code</strong>.</li>
       <li>Type the code from the SMS (phones can autofill it). It expires after <strong>10 minutes</strong>; you get <strong>5 tries</strong> per code and at most <strong>5 codes in 10 minutes</strong>.</li>
       <li>If the number is already a member, you are signed in for <strong>30 days</strong> on that device. If not, one short step completes your membership (chapter 3).</li>
     </ol>
     <p>If the SMS can't be sent, the shop says so and asks you to try again in a minute. It never pretends a code went out. Sign out from Rewards › Settings.</p>
+    <p><strong>Member passwords.</strong> New members choose a password when they join: at least 10 characters, not a common password, and without their name or email. Existing members add or change one under Rewards › Profile › <strong>Password</strong>. Eight wrong passwords in 15 minutes lock password sign-in for that member for 15 minutes; the code route still works. A forgotten password is never emailed: sign in with a code, then set a new one in Profile.</p>
 
     <h2>Demo mode</h2>
     <p>With <code>DEMO_MODE=true</code> (local, staging and the demo, but <strong>never production</strong>):</p>
@@ -249,7 +250,7 @@
   </div>
   <div class="body">
     <h2>Joining: the 18+ check, membership terms and consents</h2>
-    <p class="lede">We sell to members only, and only to adults. Joining is free, takes about a minute, and needs no password and no plastic: the card lives on the member's phone.</p>
+    <p class="lede">We sell to members only, and only to adults. Joining is free, takes about a minute, and needs no plastic: the card lives on the member's phone.</p>
     <div class="figs c3">
       <figure class="phone"><img src="images/shop-age-gate.jpg" alt="The age gate"><figcaption><b>The age gate.</b> "Are you 18 or older?" is the first thing a new visitor sees; the answer is remembered on the device. Under-18s can't enter.</figcaption></figure>
       <figure class="phone"><img src="images/checkout-register.jpg" alt="The one-step join form"><figcaption><b>One quick step.</b> After the SMS code: first name, an optional email for invoices, and the 18+ check by SA ID number or passport.</figcaption></figure>
@@ -257,7 +258,7 @@
     </div>
     <ol class="steps">
       <li>Confirm your <strong>mobile number</strong> with the code sent by SMS (chapter 2). A number that is already a member is simply signed in.</li>
-      <li><strong>First name</strong> (required) and an <strong>email</strong> for tax invoices (optional: invoices and receipts are emailed after every purchase if you give one; marketing email only if you also tick it).</li>
+      <li><strong>First name</strong> (required) and an optional <strong>email</strong> (a second way to sign in; marketing email only if you also tick it), and a <strong>password</strong> (at least 10 characters, not common, without your name or email). Receipts are never printed or emailed: every purchase and its tax invoice appear in the app under <strong>Purchases</strong>.</li>
       <li>Confirm you are 18 or older with your <strong>SA ID number</strong>, which is checked instantly (format, checksum, date of birth, 18+) and stored only as a secure fingerprint plus the last four digits. <em>Or</em> choose <strong>Passport</strong> and enter your date of birth; passport holders show their document at a store on their first visit, and until then can't order age-restricted items online.</li>
       <li>Choose your <strong>home store</strong> (where you usually collect; a store that is opening soon can be chosen too).</li>
       <li><strong>News, drops &amp; offers</strong>: tick the channels you're happy to hear on: WhatsApp, SMS, email, app notifications. Nothing is ticked for you. The exact wording you saw is stored with your answer.</li>
@@ -386,7 +387,7 @@
         <tr><td class="k">Cancelled</td><td>By the store or HQ, or automatically (unpaid, or not collected within 7 days); stock released, points returned, online payments refunded</td><td>SMS "any payment or points used have been returned"</td></tr>
       </tbody>
     </table>
-    <p>Members find every order under Rewards › <strong>Orders</strong> and every receipt under Rewards › <strong>Invoices &amp; receipts</strong>. Each sale is emailed as an <strong>abridged tax invoice</strong> (up to R5,000) or a <strong>full tax invoice</strong> (above R5,000, with the buyer's name and address captured at the till); a franchisee that isn't a VAT vendor issues a plain invoice with no VAT. Every invoice has a hosted, printable copy behind a signed link (<span class="route">/invoice/&lt;id&gt;?t=…</span>) with a QR code. The link can't be guessed, and the QR on the paper invoice opens the same page. Print it on A4, save it as a PDF, or print it on 80 mm till paper with <strong>Print receipt</strong> (chapter 9). Members can't cancel an order themselves: they contact the store, which cancels it from the back office (chapter 5).</p>
+    <p>Members find every order under Rewards › <strong>Orders</strong> and every purchase under Rewards › <strong>Purchases</strong> (<span class="route">/club/invoices</span>). Nothing is printed or emailed to a member: each sale appears there as an <strong>abridged tax invoice</strong> (up to R5,000) or a <strong>full tax invoice</strong> (above R5,000, with the buyer's name and address captured at the till); a franchisee that isn't a VAT vendor issues a plain invoice with no VAT. Every invoice has a hosted, printable copy behind a signed link (<span class="route">/invoice/&lt;id&gt;?t=…</span>) with a QR code. The link can't be guessed, and the QR on the paper invoice opens the same page. Members can print it on A4 or save it as a PDF from that page. Members can't cancel an order themselves: they contact the store, which cancels it from the back office (chapter 5).</p>
 
     <h2>Help, support tickets and returns</h2>
     <p>Two doors for when something isn't right: a support desk and online return requests. Both follow the returns and delivery policies at the end of this chapter, and both keep the member posted at every step.</p>
@@ -437,7 +438,7 @@
     <figure class="phone w40"><img src="images/club-quest.jpg" alt="A quest passed"><figcaption><b>Quest passed.</b> "+10 points" and "All correct, nicely done." at the end of a Learn guide.</figcaption></figure>
     <dl class="grid">
       <dt>My Deals</dt><dd>A personal offer loaded to the card each week (Mondays) on something the member buys often (15% for 7 days by default), applied automatically at the till and online, HQ-funded from the marketing fund and credited to the store. Members can switch personalised deals off in Settings (POPIA objection to profiling); medicines are never part of a deal.</dd>
-      <dt>Invite a friend</dt><dd>A referral link (<span class="route">/club/join?ref=CODE</span>) and code on the card; while the Founding Members list is open, every friend who joins moves the member up the list by the friend boost (250 places by default).</dd>
+      <dt>Invite a friend</dt><dd>A referral link (<span class="route">/club/join?ref=CODE</span>) and code, with an invite QR on the card. Both sides get the referral bonus after the friend's first purchase; after that the member earns <strong>3%</strong> of the friend's spend (before VAT, less points and medicines) as <strong>rand credit</strong> on a wallet voucher. The credit is spent on products at any till (never on medicines), or a manager pays it out in cash at the till (at least R50, up to R2,000 at a time); it expires 3 years after the last credit. Also, while the Founding Members list is open, every friend who joins moves the member up the list by the friend boost (250 places by default).</dd>
       <dt>Share cards</dt><dd>"Share your savings" / "Share your tier" create a signed card page carrying only the first name, the saving or tier, and the referral link, never what the member bought.</dd>
       <dt>Drops</dt><dd>Limited releases of apparel, accessories or CBD (never medicines): members only, an opening time with early access for a tier (e.g. Harvest two hours early), a per-member limit enforced online and at every till, and "Notify me" by app notification or SMS inside legal send times. <span class="route">/drops</span> lists live and coming drops.</dd>
       <dt>Events</dt><dd>Opening weekends and members' evenings with capacity-limited RSVPs (one ticket per member), a QR ticket (<code>HHRSVP:…</code>) checked in at the till from two hours before the start, an .ics calendar file, and "Cancel my place". Free for members, adults 18+, ID at the door.</dd>
@@ -482,6 +483,14 @@
     </div>
     <figure class="phone w40"><img src="images/club-vouchers.jpg" alt="Rewards › Gift vouchers"><figcaption><b>Rewards › Gift vouchers.</b> Buy a voucher, check a balance, and the vouchers you bought with their status and balance.</figcaption></figure>
 
+    <h2>Club plans: a monthly allowance, paid upfront</h2>
+    <p><strong>Club plans</strong> (<span class="route">Rewards › More › Club plans</span>, <span class="route">/club/subscriptions</span>) let a member take the same products every month at a set price. A plan is billed monthly in advance: the member pays by the secure link sent by SMS (<span class="route">/checkout/pay</span>), and the month starts once it is paid. Each month holds four weekly allowances, in grams or items; whatever is not collected in a week rolls over to the next week only, then lapses.</p>
+    <ul>
+      <li><strong>Renewal</strong>: the next month's payment link goes out 3 days before the month ends. An unpaid month has 3 grace days; after that the plan shows <em>Payment overdue</em> and nothing more is collected until it is paid.</li>
+      <li><strong>Cancel</strong>: takes effect at the end of the paid month, so the member keeps what they paid for. Until then <em>Keep plan</em> undoes the cancel.</li>
+      <li><strong>What qualifies</strong>: the products HQ chose for the plan. Licensed THC products and Section 18A medicines are refused on a plan. The terms are at <span class="route">/legal/subscriptions</span>.</li>
+    </ul>
+
     <h2>Patient authorisation (Section 21)</h2>
     <p>Cannabis medicines containing THC are supplied on a <strong>SAHPRA Section 21 authorisation</strong> obtained by the patient's doctor. A member brings the authorisation and their ID to any store; an authorised dispenser captures it in the patient register (number, prescriber and HPCSA number, what is authorised, the monthly quantity in grams, the dates, and a reference to the filed copy, but <strong>never the condition</strong>), and it appears on the member's card: status, prescriber, valid-until, scope, and the authorised quantity left over a rolling 30 days. Licensed items can then be added to a dispensary order for collection, and the register is a live report for SAHPRA (chapter 5).</p>
 
@@ -500,7 +509,7 @@
       </div>
     </div>
     <div class="figs c2 text">
-      <figure class="phone"><img src="images/club-unsubscribed.jpg" alt="Unsubscribed from marketing texts"><figcaption><b>Unsubscribed.</b> Receipts, tax invoices and order updates still arrive; points stay.</figcaption></figure>
+      <figure class="phone"><img src="images/club-unsubscribed.jpg" alt="Unsubscribed from marketing texts"><figcaption><b>Unsubscribed.</b> Order updates still arrive, Purchases still fill in, and points stay.</figcaption></figure>
       <figure class="phone"><img src="images/club-age-verified.jpg" alt="Settings after age verification"><figcaption><b>Verified.</b> Once the SA ID number is checked, age-restricted items can be ordered online.</figcaption></figure>
     </div>
 
@@ -532,11 +541,11 @@
     <table class="compact">
       <thead><tr><th>Tab</th><th>What it's for</th></tr></thead>
       <tbody>
-        <tr><td class="k">Sell</td><td>The basket: find products, attach the member, apply deals, check compliance, take payment, print or email the receipt.</td></tr>
+        <tr><td class="k">Sell</td><td>The basket: find products, attach the member, apply deals, check compliance, take payment. Members' receipts go to their app under Purchases; trade sales can print or email one.</td></tr>
         <tr><td class="k">Orders</td><td>The online-order board for this store: new, picking, ready, handed over today. Hand over collections with an ID check; dispatch and deliver same-day orders.</td></tr>
-        <tr><td class="k">Sales</td><td>The last 90 days of this store's sales: reprint or email a receipt, refund lines.</td></tr>
+        <tr><td class="k">Sales</td><td>The last 90 days of this store's sales: refund lines, or reprint or email a trade receipt.</td></tr>
         <tr><td class="k">Stock</td><td>Look up what's on hand and available here for any product.</td></tr>
-        <tr><td class="k">Shift</td><td>Open and close the shift (float, count, Z-report), your commission this month, and "This till": refresh the catalogue, the receipt printer &amp; drawer, the customer display, training mode, unpair.</td></tr>
+        <tr><td class="k">Shift</td><td>Open and close the shift (float, count, Z-report), your commission this month, and "This till": refresh the catalogue, the optional receipt printer, the customer display, training mode, unpair.</td></tr>
       </tbody>
     </table>
     <p>The chip at the top right shows <strong>Online</strong> or <strong>Offline</strong>; a badge counts sales waiting to sync. Tap <strong>Lock</strong> whenever you step away. Keyboard: <kbd>F2</kbd> search, <kbd>F4</kbd> find member, <kbd>F9</kbd> charge.</p>
@@ -544,9 +553,9 @@
     <h2>Shifts and cash: opening the float, X-report and Z-report</h2>
     <p>Nothing sells until a shift is open on this till. Opening needs a connection; the till tells you if you try offline.</p>
     <ol class="steps">
-      <li>Go to <strong>Shift</strong>. Count the float into the drawer. Choose a standard float (R1,000 is the default; other quick amounts are offered) or <strong>Count the float by denomination</strong> (R200 notes down to 10c coins), and press <strong>Open shift with R…</strong>.</li>
+      <li>Go to <strong>Shift</strong>. Count the float into the drawer. Tap the standard float (R1,000), or type any amount up to R50,000 in <strong>Other amount</strong> (a number keyboard opens; <kbd>Enter</kbd> opens the shift), or <strong>Count the float by denomination</strong> (R200 notes down to 10c coins) and press <strong>Open shift with R…</strong>.</li>
       <li>During the shift the panel is a live <strong>X-report</strong>: sales, VAT included, discounts given, Rewards savings given, refunds, online handovers, cash and card takings, points issued and redeemed, and the cash expected in the drawer (float + cash sales − cash refunds).</li>
-      <li>To close, count the drawer by denomination. The count is <strong>blind</strong> for a member advisor: the till shows only what you counted, and <strong>Expected</strong> and the <strong>Variance</strong> appear on the Z-report once the shift is closed (a manager sees them while counting). A count more than R50 out needs a note. The till confirms "Close this shift?". Closing needs a connection and refuses while offline sales are still queued ("Sync 2 offline sales before closing").</li>
+      <li>To close, count the drawer by denomination (the cash-up shows <strong>Count</strong> first). The count is <strong>blind</strong> for a member advisor: the till shows only what you counted, and <strong>Expected</strong> and the <strong>Variance</strong> appear on the Z-report once the shift is closed (a manager sees them while counting). A count more than R50 out needs a note. The till confirms "Close this shift?". Closing needs a connection and refuses while offline sales are still queued ("Sync 2 offline sales before closing").</li>
       <li>The <strong>Z-report</strong> is shown at the till and printed as an 80 mm slip (on the paired receipt printer, or from the print dialog), emailed to the store's address, and becomes the cash-up in the back office (chapter 5), where it can be printed on A4 or saved as a PDF. Variances of R50 or more are flagged there; R500 or more raises a high-severity loss-prevention alert immediately.</li>
     </ol>
     <figure><img src="images/pos-z-report.jpg" alt="A Z-report after closing a shift"><figcaption><b>Z-report.</b> Takings, cash counted and the variance; sales, VAT, discounts, Rewards savings, refunds, online handovers, cash, card, points, cash expected. On the right: the person's commission this month and "This till" with the catalogue's last download, products cached, sales waiting to sync and the card-payment provider.</figcaption></figure>
@@ -593,14 +602,15 @@
     <p class="small">A sale to a business on a trade account is rung up in <strong>Trade sale</strong> mode: ex-VAT trade prices, a full tax invoice, and "On account" as a tender within the account's terms. Chapter 7 has it.</p>
     <div class="figs c2">
       <figure><img src="images/pos-tap.jpg" alt="The tap-on-glass overlay"><figcaption><b>Card · tap on glass.</b> "Hold card, phone or watch near the device": the simulated flow in the demo, and Halo Dot's app in production when that provider is chosen.</figcaption></figure>
-      <figure><img src="images/pos-patient-receipt.jpg" alt="Sale complete"><figcaption><b>Sale complete.</b> Card R390.00, "No points on this sale" (a medicine), the tax invoice emailed, print receipt or start a new sale.</figcaption></figure>
+      <figure><img src="images/pos-patient-receipt.jpg" alt="Sale complete"><figcaption><b>Sale complete.</b> Card R390.00, "No points on this sale" (a medicine), "Saved to the member's app under Purchases", or start a new sale.</figcaption></figure>
     </div>
     <ol class="steps">
       <li>Press <strong>Charge</strong> (F9). The till re-prices the basket on the server (My Deals and promo codes need it), runs the compliance checks, and opens the payment sheet with a receipt number reserved.</li>
-      <li>Choose a tender. The amount defaults to what's due; type a smaller amount to <strong>split</strong> ("Split payment: R… will still be due") and add the next tender.</li>
+      <li>Choose a tender. The amount defaults to what's due; type a smaller amount, or tap <strong>Half</strong>, to <strong>split</strong> ("Split payment: R… will still be due") and add the next tender (<strong>All</strong> puts the rest on it). For cash, tap <strong>Exact</strong> or a round-note chip; cash typed below the amount due is taken as a part payment.</li>
       <li>Members with 20 points or more can put <strong>points</strong> towards the sale: whole points, up to their balance, up to 50% of the eligible amount, never against medicines.</li>
       <li>Over R5,000, capture the <strong>buyer's name, address and VAT number</strong> for a full tax invoice; the till insists on it.</li>
-      <li>Complete the sale. Print the receipt or email the tax invoice (the member's email is pre-filled); an invoice that fails to send is retried by the scheduler for three days.</li>
+      <li>Complete the sale. The till shows "Saved to &lt;member&gt;'s member app under Purchases": members get no paper or emailed receipt. Only a trade sale offers <strong>Print</strong> or <strong>Email</strong>; a failed email is retried for three days.</li>
+      <li>Serving someone else mid-sale? <strong>Park</strong> the basket and <strong>Recall</strong> it later.</li>
     </ol>
     <table>
       <thead><tr><th>Tender</th><th>How it works</th><th>Needs a connection?</th></tr></thead>
@@ -620,7 +630,7 @@
       <figure><img src="images/pos-voucher-refund.jpg" alt="A refund where a voucher was part of the payment"><figcaption><b>Refund with a voucher in the original payment.</b> "R50.00 goes back onto gift voucher HH-…; R106.65 refunded by Cash. A voucher is never cashed out." The refund-to choice only covers the part that was paid in money.</figcaption></figure>
     </div>
     <p>Offline, the payment sheet says so and allows cash, or card on a bank terminal (or on the Yoco machine when that is the store's provider); tap on glass, PayShap, points and gift vouchers need the connection. The sale itself is posted on the server later (see <em>Offline mode</em>). A sale queued offline never carries a gift voucher: if the connection drops with a voucher on the sheet, the till says so and the cashier removes the voucher payment and takes another tender; a queued sale the server refuses stays in the outbox with the reason until a manager discards it (manager PIN, logged) after ringing it up again.</p>
-    <p>Receipts show each line's price and rule, deals and discounts, the Rewards savings in prices, VAT included (or "No VAT charged (store not VAT-registered)"), tenders and change, points earned and redeemed, the new balance, and the store's receipt footer. The member number is masked on receipts (HH••••002); the card keeps the full number.</p>
+    <p>The receipt (in the member app, or printed for a trade sale) shows each line's price and rule, deals and discounts, the Rewards savings in prices, VAT included (or "No VAT charged (store not VAT-registered)"), tenders and change, points earned and redeemed, the new balance, and the store's receipt footer. The member number is masked (HH••••002); the card keeps the full number.</p>
 
     <h2>Refunds</h2>
     <div class="figs c2">
@@ -629,9 +639,9 @@
     </div>
     <ol class="steps">
       <li>Open <strong>Sales</strong>, find the sale (last 90 days, this store) and press <strong>Refund</strong>.</li>
-      <li>Set the quantity per line coming back. <strong>Return to stock</strong> puts the units back into the same batch; untick it for damaged or opened items.</li>
+      <li>Set the quantity per line coming back (<strong>Everything that's left</strong> fills every line). <strong>Return to stock</strong> puts the units back into the same batch; untick it for damaged or opened items.</li>
       <li>Choose a <strong>reason</strong>: Changed mind (unopened), Faulty product, Wrong item sold, Damaged packaging, Pricing error or Other. Then choose <strong>Refund to</strong>. <strong>Back to how they paid</strong> is the default: it splits the refund over the cash and card the sale was paid with, shown on the sheet (for example R100.00 cash · R290.00 to the card ending 0005). The approving manager can choose one tender instead, but never more cash than the sale took. A member advisor's refund needs a manager's PIN, and cash from the drawer needs an open shift.</li>
-      <li>Confirm. The credit note prints or emails like a receipt.</li>
+      <li>Confirm. The credit note lands in the member's Purchases like a receipt.</li>
     </ol>
     <div class="callout warn"><div class="lab">Watch-outs</div><p>Card sales should go back to the card. A card sale refunded in cash, a refund of someone else's sale within 30 minutes, or a refund just before the shift closes, raises a <em>Suspicious refund</em> alert for the owner; a high personal refund rate, or refunds of your own sales, hold your commission until the alert is closed (chapter 11). Only sales can be refunded, never a refund.</p></div>
 
@@ -665,13 +675,13 @@
     </ul>
     <div class="callout warn"><div class="lab">Never clear browser storage on a till with queued sales</div><p>The outbox lives in the browser. Check the queue badge is zero before closing the shift or unpairing. If a till must be replaced, sync it first.</p></div>
 
-    <h2>Till hardware: receipt printer, cash drawer, scanners and the customer display</h2>
-    <p>Every till works on a tablet or phone with nothing attached: receipts open in the browser's print dialog as an 80 mm slip, the camera or a keyboard scanner reads codes, and the customer display is a browser window. The hardware below is optional and set up per device under <strong>Shift › This till</strong>; the settings stay on that device and nothing about it is stored on the server.</p>
+    <h2>Till hardware: cash drawer, scanners, the customer display and an optional printer</h2>
+    <p>Every till works on a tablet or phone with nothing attached but a <strong>manual cash drawer</strong> with a lock, which staff open by hand. Members' receipts live in their app, so a receipt printer is <strong>optional</strong>: it is only for trade-sale receipts and Z-report slips (without one, they open in the print dialog). The till is best in landscape and also works in portrait and on a phone (phone landscape shows the categories as a side rail, with the PIN pad beside the avatar); the camera or a keyboard scanner reads codes, and the customer display is a browser window. The hardware below is optional and set up per device under <strong>Shift › This till</strong>; the settings stay on that device and nothing about it is stored on the server.</p>
     <div class="figs c2">
       <figure><img src="images/pos-printer.jpg" alt="The receipt printer and drawer card"><figcaption><b>Receipt printer &amp; drawer.</b> "No printer paired, so receipts open in the browser's print dialog"; Pair Bluetooth printer, Pair USB printer, Test print; the paper width (58 mm · 32 columns, 80 mm · 42 or 48 columns); Print automatically after each sale; Open the drawer on cash; the drawer connector pin; Open drawer.</figcaption></figure>
       <figure><img src="images/pos-display-link.jpg" alt="The customer display card"><figcaption><b>Customer display.</b> "Open on this device" for a second window or tab; "Send to a separate screen" shows the link and QR code to open on the other device, with Copy link and New link.</figcaption></figure>
     </div>
-    <h3>Receipt printer (ESC/POS)</h3>
+    <h3>Receipt printer (optional, ESC/POS)</h3>
     <ol class="steps">
       <li>Turn the printer on. Under <strong>Shift › This till › Receipt printer &amp; drawer</strong> press <strong>Pair Bluetooth printer</strong> (or <strong>Pair USB printer</strong>; on Android use an OTG cable) and pick it in the browser's chooser. Any 58 mm or 80 mm ESC/POS printer with Bluetooth LE or USB works (Xprinter, Sunmi and GOOJPRT portables, Epson TM-m30 / TM-T20 and Bixolon over USB) in Chrome, Edge or Samsung Internet on Android, ChromeOS, Windows, macOS or Linux, over https.</li>
       <li>Choose the <strong>paper width</strong> and press <strong>Test print</strong>: a test page with accents, bold, double height and a QR code. If the right-hand column wraps, choose a narrower width.</li>
@@ -680,7 +690,7 @@
     <p><strong>Print automatically after each sale</strong> prints with the sale; it only applies once a printer is paired, so tablets without one keep the Print button. What prints: the store, legal entity and VAT number, every line with VAT, tenders and change, points earned and redeemed, the member's name with a masked number, a QR code and link to the signed invoice page, the licence reference and the dispensing wording where a line is a licensed medicine (and the s18A line for CBD supplements), and "Adults 18+ only. Keep out of reach of children." Refunds print as credit notes; X- and Z-reports print through the same printer. Receipts are never queued: the sale syncs when the till is offline, the paper prints locally at once.</p>
     <div class="callout note"><div class="lab">Not supported</div><p>iPhone and iPad (print through AirPrint from the print dialog), Firefox, and classic-Bluetooth "SPP" printers, which Web Bluetooth can't reach. For those, use their USB port or a BLE model. On Windows, "Couldn't claim the printer's USB interface" means the vendor driver holds the port: swap it for WinUSB with Zadig, or use Bluetooth.</p></div>
     <h3>Cash drawer</h3>
-    <p>A drawer wired to the printer's DK (RJ11) port. <strong>Open the drawer on cash</strong> pulses it on cash sales and cash refunds. <em>Pin 2</em> suits most drawers; choose <em>Pin 5</em> if nothing happens. <strong>Open drawer</strong> outside a sale asks for a manager's PIN and is written to the audit log (<code>pos.drawer_open</code>; queued on the till and posted on the next sync when offline). There is no drawer without a printer, and the till says so.</p>
+    <p>The standard is a <strong>manual drawer</strong>: no cable, and the till never tries to open it. Optionally, a drawer wired to a paired printer's DK (RJ11) port can be kicked open: <strong>Open the drawer on cash</strong> pulses it on cash sales and cash refunds. <em>Pin 2</em> suits most drawers; choose <em>Pin 5</em> if nothing happens. <strong>Open drawer</strong> outside a sale asks for a manager's PIN and is written to the audit log (<code>pos.drawer_open</code>; queued on the till and posted on the next sync when offline). There is no drawer without a printer, and the till says so.</p>
     <h3>Scanners</h3>
     <p>A USB or Bluetooth <strong>keyboard-wedge scanner</strong> works on every screen with no set-up: scan anywhere and the till recognises product barcodes, member card QR codes, event tickets, collection QR codes and batch codes. <strong>Camera scanning</strong> (the camera button next to the search box, or "Scan member card or event ticket" in the basket) uses the browser's own barcode reader (Chrome, Edge and Samsung Internet on Android; Chrome on ChromeOS and macOS) with a viewfinder and a torch switch where the camera has one, for EAN-13, EAN-8, UPC, Code 128, Code 39 and QR. A browser without it says "Not supported on this browser" and lists what works everywhere. A pack's batch code, or its certificate QR, opens the batch: status (recalled, on hold or expired in red or amber), dates, potency, the laboratory and how many of that lot are on the shelf here.</p>
     <h3>Customer display</h3>
@@ -722,6 +732,7 @@
   </div>
   <div class="body">
     <h2>Overview: the Today list, the store dashboard, and "All my stores"</h2>
+    <p>The home page opens with <strong>Open the till</strong> and a row of <strong>Quick actions</strong>: Order stock, Receive a delivery, Count stock, Write off stock, Bank cash, Team &amp; PINs and Shelf labels, then the Today list. The sidebar runs in the order a store uses it in a day: <strong>Today, Sell, Stock, Money</strong>, then members, insight and the store settings. On a phone the back office works too: wide tables such as Team and Cash-ups stack into one card per row, and Inventory shows the stock on hand inside the item cell.</p>
     <figure><img src="images/bo-today.jpg" alt="The Today list on a manager's overview"><figcaption><b>Today.</b> "6 things to do · 1 urgent": patient authorisations expiring (NOW), online orders to fulfil, cash to bank, lots expiring within 30 days, SKUs at or below reorder point and cycle counts due (TODAY), each with a count, one line of context and a link to the page that fixes it.</figcaption></figure>
     <p>The overview leads with what the person acts on. A <strong>store manager</strong> sees the <strong>Today</strong> list first: the store's to-do list, most urgent first, built from live facts against thresholds HQ sets. It covers online orders to fulfil (with how long the oldest has waited), loss-prevention alerts open (never about the person looking), cash past its banking deadline or due, HQ updates to acknowledge (a recall is always <em>NOW</em>), lots expiring within 30 days, SKUs at or below reorder point, cycle counts due by category (never counted, or older than the cadence), patient authorisations expiring within 14 days, and supplier invoices overdue or due within 7 days. Each row is <em>NOW</em>, <em>TODAY</em> or <em>SOON</em>; when there is nothing, the card says "Nothing needs your attention right now". Then <strong>Takings today</strong> against the same day last week, <strong>Online orders to fulfil</strong>, <strong>Stock to count</strong> and who is <strong>On shift</strong>, and the range figures below. An <strong>owner, area manager or HQ person</strong> opening a store sees the money first (Takings today, Gross margin, <strong>Cash to bank</strong> with anything overdue in red, Online orders open and Loss-prevention alerts), with the Today list under it.</p>
     <div class="figs c2">
@@ -981,6 +992,8 @@
     <figure><img src="images/hq-promotion.jpg" alt="A network promotion"><figcaption><b>A network promotion.</b> Times used, revenue with the deal, discount given; the deal type (percent off, rand off, bonus buy, multi-buy, points multiplier), qualifying items, code and limits, and the live preview. "Medicines never qualify or get discounted."</figcaption></figure>
     <p>Network deals and store-run offers in one list (run by HQ or by a store), live and ended. A promotion has a name that shows on receipts and shelf talkers, a type, qualifying items or categories (and reward items for bonus buys), a minimum spend, channels (POS, online), dates, days of the week and a happy hour, a maximum number of uses, an optional code, and "first purchase only" for a welcome gift. The types are <strong>Percent off</strong>, <strong>Rand off</strong> (an item or the basket), <strong>Bonus buy</strong> (buy X or spend Y, get Z at a discount or free; BOGO, gifts with purchase, complementary deals), <strong>Multi-buy</strong> (any N for a set price) and <strong>Points multiplier</strong> (double-points Fridays). Deals apply automatically; close-but-not-quite baskets get a nudge. Pause stops a deal at once; a promotion's page shows its performance.</p>
 
+    <p><strong>Gram deals</strong> are multi-buys priced by weight, for example "1g for R30, 5g for R100". At the till, when adding one more would reach a better step, the till offers to add it. Gram deals never apply to Section 18A medicines. For a fixed price per weight band without a promotion, use a quantity break on a price list instead.</p>
+
     <h2>Distribution and online orders</h2>
     <figure><img src="images/bo-hq-shipped.jpg" alt="A DC order shipped by HQ"><figcaption><b>Distribution.</b> A wholesale order from the Midrand DC to Hatfield: shipped, in transit, with the batches picked; the store books it in on arrival and is invoiced for what it receives.</figcaption></figure>
     <p><strong>Distribution</strong> is the DC's desk: store orders awaiting approval, to pick and ship, in transit and shipped in 30 days; a low-stock list of SKUs at the DC. An order's page: approve, <strong>reject</strong> or cancel with a reason for the store, pick first-expiry-first-out from the batches shown (only released stock), and <strong>Ship</strong>; the tax invoice is emailed when the store receives, and settled on its statement.</p>
@@ -1032,10 +1045,14 @@
     <p><strong>Rewards</strong> shows the programme's numbers (outstanding liability at R1 a point, members' savings, issued and redeemed in 30 days, the tier mix, points movement, top members) and its settings:</p>
     <ul>
       <li><strong>Instant savings by tier</strong>: Seed 3%, Sprout 5%, Bloom 7%, Harvest 10% (higher tiers must save at least as much as lower ones). Members see new prices on their next basket.</li>
-      <li><strong>Programme rules</strong>: points per R100 (5), welcome bonus (25), referral bonus each side after the first purchase (50), birthday bonus (100), minimum redemption (20), maximum share of a basket paid with points (50%). They apply network-wide from the next transaction; setting the earn rate to 0 makes Rewards a pure instant-savings programme.</li>
+      <li><strong>Programme rules</strong>: points per R100 (5), welcome bonus (25), referral bonus each side after the first purchase (50), the affiliate share (3% of the friend's spend before VAT, less points and medicines, as rand credit on the referrer's wallet voucher), the cash pay-out limits (R50 minimum, R2,000 at a time), birthday bonus (100), minimum redemption (20), maximum share of a basket paid with points (50%). They apply network-wide from the next transaction; setting the earn rate to 0 makes Rewards a pure instant-savings programme.</li>
       <li><strong>My Deals</strong>: on or off, deal size (5–30%), valid for (3–14 days), <em>Load My Deals every week</em>, and <em>Generate this week's deals now</em>. Loaded, redeemed, redemption rate and cost in 30 days.</li>
       <li><strong>Settlement preview</strong>: issued vs redeemed per store from the points ledger, as it will appear on statements (positive means the pool reimburses the store).</li>
     </ul>
+
+    <h2>Subscriptions (club plans) and the member inbox</h2>
+    <p><strong>Subscriptions</strong> (<span class="route">/hq/subscriptions</span>) is where HQ builds the plans and follows the members on them. A plan has a name, tagline, description, image and web address; a monthly price (VAT incl.); an allowance each week counted in grams or items (with the item word, e.g. pre-rolls); whether unclaimed allowance carries over once; the products members can choose; the stores that offer it; and a status (Draft, Live, Archived). The page totals active members, monthly recurring revenue, months raised but not yet paid, paid allowances not yet collected and what is to collect this week. Each plan lists its members with store, status (Awaiting first payment, Active, Payment overdue, Cancelled), period end and what carries over; <em>Cancel plan</em> and <em>Keep plan</em> act for the member. The rules (monthly upfront billing, four weekly allowances with one week's rollover, renewal 3 days early, 3 grace days, no licensed THC or Section 18A products) are fixed in the platform.</p>
+    <p><strong>Member inbox</strong> (<span class="route">/hq/inbox</span>) is what members read in the Rewards app, written by the HQ team for members rather than copied from social media. There are four kinds of message: <em>Welcome</em> and <em>Our story</em> (sent a set number of days after joining), <em>New in store</em> (a launch, from a publish date) and <em>At a store</em> (an event at one store). Each has a title, the message, and an optional link inside the app. Launches and events get one push notification each, never more than one a week per member, and only in the legal contact window.</p>
 
     <h2>The launch programme: Founding Members, drops and events</h2>
     <p><strong>Founding Members</strong> runs the launch list: set <em>List closes (SAST)</em> and the shop trades normally while members join the list. Every member who joins before it closes gets a place, first come first served, moved up by the <em>friend boost</em> (250 places) for every friend who joins with their link. When it closes, the scheduler (or <strong>Assign founding numbers now</strong>) numbers the first <em>founding places</em> (2,026 by default) as Founding Members, who hold at least the <em>founding tier</em> (Sprout) for the <em>founding months</em> (14). Numbers are permanent; once assigned, the settings lock. The page charts sign-ups per day, top referrers and places left.<sup>2</sup></p>
@@ -1455,7 +1472,7 @@
     </div>
     <p>Every document the platform issues is designed once and follows the paper: on a receipt printer it prints as a slip, on A4 as a sheet, and from any page as a PDF through the print dialog's "Save as PDF".</p>
     <ul>
-      <li><strong>Tax invoices</strong>: every sale, emailed (abridged up to R5,000, full above) with a signed link to the hosted copy (<span class="route">/invoice/&lt;id&gt;?t=…</span>, also under Rewards › Invoices): batch numbers per line, VAT per rate, the payment and its reference, and a QR code back to the order. Print on A4, save as a PDF, or print on till paper with <strong>Print receipt</strong>; a walk-in can have it emailed from the till. Failed sends are retried for three days.</li>
+      <li><strong>Tax invoices</strong>: every sale (abridged up to R5,000, full above), in the member app under Rewards › Purchases and behind a signed link (<span class="route">/invoice/&lt;id&gt;?t=…</span>); never printed or emailed for members, only for trade sales: batch numbers per line, VAT per rate, the payment and its reference, and a QR code back to the order. Print on A4 or save as a PDF from the page.</li>
       <li><strong>Franchise statements</strong>: Store › Money › Franchise statement and HQ › Statements show the month as a document: the parties, credits and debits netted to one amount, how the fees were worked out. Print or save as PDF from the page; <strong>Email to owner</strong> sends it to the owner company's statement address. Under it, HQ records each <strong>payment</strong> as it arrives, and both companies' books follow (chapter 12).</li>
       <li><strong>Z-reports</strong>: printed at the till on shift close (80 mm) and emailed to the store; the same report under Store › Money › Cash-ups › the shift, printable on A4 or as a PDF.</li>
       <li><strong>The menu board</strong>: the in-store TV page, in landscape or portrait, described with the till (chapter 4).</li>
@@ -1725,7 +1742,7 @@
       <li><strong>HQ › Stores › Onboard a store</strong>: code, region, serving DC, format, status <em>Opening soon</em> and the opening date, address and coordinates, contact details, receipt footer; the owner company with its VAT status and statement email; franchise fees; the starting range copied from a similar store.</li>
       <li><strong>Licences</strong>: capture the SAHPRA licence and reference in HQ before the store sells licensed products; designate and train the dispensers (Store › Team › Authorised dispenser).</li>
       <li><strong>Store › Team</strong>: the manager's back-office login (temporary password, changed on first sign-in), every cashier with a PIN, member cards linked.</li>
-      <li><strong>Tills</strong>: Android devices (11+, Google services, no developer options) with Chrome; install the till app and pair each one; pair the receipt printer and drawer under Shift › This till and test-print; test the barcode scanner; open the customer display where there is a second screen; set the card provider and, for Yoco, the store's own account with written approval.</li>
+      <li><strong>Tills</strong>: Android devices (11+, Google services, no developer options) with Chrome; install the till app and pair each one; a manual cash drawer with a lock (a receipt printer only if the store does trade sales); test the barcode scanner; open the customer display where there is a second screen; set the card provider and, for Yoco, the store's own account with written approval.</li>
       <li><strong>Stock</strong>: receive the opening delivery from the DC (Purchasing › Receive), then a full blind stock take, approved; reorder points and par levels reviewed; the replenishment cadence agreed.</li>
       <li><strong>Pricing</strong>: shelf prices set or left at RRP (Store › Pricing).</li>
       <li><strong>Settings</strong>: phone, email, WhatsApp; Click &amp; collect on; Same-day delivery only if the store has drivers.</li>
