@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { FileText, Mail, Receipt } from "lucide-react";
+import { FileText, Receipt } from "lucide-react";
 import { getCustomer } from "@/server/auth";
 import { memberInvoices } from "@/server/shop/club";
 import { Container, Pager, Panel, Tag } from "@/components/shop/ui";
@@ -27,16 +27,7 @@ export default async function ClubInvoices({ searchParams }: { searchParams: Pro
   return (
     <Container className="pt-8">
       <h1 className="font-display text-3xl font-semibold tracking-tight text-white">Purchase history</h1>
-      <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-ink-400">
-        Everything you've bought, in store and in the app. Tap one for its tax invoice from the store that sold it.
-        {customer.email ? (
-          <span className="inline-flex items-center gap-1">
-            <Mail className="h-3.5 w-3.5" /> Emailed to {customer.email}
-          </span>
-        ) : (
-          <span>Add an email address in your profile to receive them automatically.</span>
-        )}
-      </p>
+      <p className="mt-1 text-sm text-ink-400">Everything you've bought, in store and in the app. Tap one for its tax invoice from the store that sold it.</p>
       {rows.length ? (
         <Panel className="mt-6">
           <ul className="divide-y divide-ink-800">

@@ -69,6 +69,6 @@ export const TOUR: { title: string; body: string; tip?: string }[] = [
   },
   {
     title: "Receipt and next sale",
-    body: "Change due shows big. Print or email the receipt, then tap New sale. In training, receipts print with a TRAINING watermark and nothing is recorded, so practise as much as you like.",
+    body: "Change due shows big. Nothing prints: the member sees the purchase in their member app. Tap New sale. In training nothing is recorded, so practise as much as you like.",
   },
 ];

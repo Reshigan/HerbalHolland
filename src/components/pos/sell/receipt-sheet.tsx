@@ -2,7 +2,7 @@
 // After payment: change due, points earned, "invoice emailed to …" (or email it now),
 // print an 80 mm receipt, start the next sale.
 import { useState } from "react";
-import { Building2, CheckCircle2, CloudOff, Mail, Printer, Sparkles } from "lucide-react";
+import { Building2, CheckCircle2, CloudOff, Mail, Printer, Smartphone, Sparkles } from "lucide-react";
 import { zar } from "@/lib/money";
 import { fmtDate } from "@/lib/format";
 import { fmtPoints } from "@/lib/loyalty-rules";
@@ -52,10 +52,12 @@ export function ReceiptSheet({ receipt, invoiceTo, onPrint, onDone }: { receipt:
       subtitle={`${receipt.number}${trade ? ` · ${trade.name}` : receipt.customer ? ` · ${receipt.customer.name}` : ""}`}
       size="md"
       footer={
-        <div className="grid grid-cols-2 gap-2">
-          <PosButton variant="outline" size="lg" onClick={onPrint}>
-            <Printer className="h-5 w-5" /> Print receipt
-          </PosButton>
+        <div className={trade ? "grid grid-cols-2 gap-2" : "grid"}>
+          {trade && (
+            <PosButton variant="outline" size="lg" onClick={onPrint}>
+              <Printer className="h-5 w-5" /> Print receipt
+            </PosButton>
+          )}
           <PosButton variant="primary" size="lg" onClick={onDone} autoFocus data-testid="new-sale">
             New sale
           </PosButton>
@@ -122,7 +124,7 @@ export function ReceiptSheet({ receipt, invoiceTo, onPrint, onDone }: { receipt:
 
       {training && (
         <Alert tone="warn" className="mt-5">
-          <span data-testid="training-receipt">Training mode: this sale was not posted, no stock moved and no points were awarded. Receipts print with a TRAINING watermark.</span>
+          <span data-testid="training-receipt">Training mode: this sale was not posted, no stock moved and no points were awarded.</span>
         </Alert>
       )}
       {receipt.queued && (
@@ -148,7 +150,18 @@ export function ReceiptSheet({ receipt, invoiceTo, onPrint, onDone }: { receipt:
       )}
 
       <div className="mt-5">
-        {training ? null : to ? (
+        {training ? null : !trade ? (
+          receipt.customer && (
+            // Members get no paper or emailed receipt: the sale and its tax invoice sit in the member app under Purchases.
+            <div className="flex items-center gap-3 rounded-2xl bg-ink-850 px-4 py-3 text-sm text-ink-200 ring-1 ring-ink-800" data-testid="in-member-app">
+              <Smartphone className="h-5 w-5 shrink-0 text-[#7fd49a]" />
+              <span>
+                {receipt.queued ? "Shows in" : "Saved to"} <b className="text-white">{receipt.customer.name}</b>&apos;s member app under Purchases
+                {receipt.queued ? " once the till syncs" : ""}
+              </span>
+            </div>
+          )
+        ) : to ? (
           <div className="flex items-center gap-3 rounded-2xl bg-ink-850 px-4 py-3 text-sm text-ink-200 ring-1 ring-ink-800" data-testid="invoice-emailed">
             <Mail className="h-5 w-5 shrink-0 text-[#7fd49a]" />
             <span>
