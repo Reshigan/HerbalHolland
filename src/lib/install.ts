@@ -123,7 +123,7 @@ const OPEN_IN_BROWSER = [
   // How people reach the app, and what must never sit behind it: bio link and sign-up, the install page, legal pages,
   // batch certificates (printed QR codes), order pages (card payments return there in the browser), partner brands (a
   // member who joined in a browser lands there after ticking a share), shared Rewards cards, support and unsubscribe.
-  "/go", "/app", "/club/join", "/club/partners", "/legal", "/batch", "/orders", "/s", "/support", "/unsubscribe",
+  "/go", "/get", "/app", "/club/join", "/club/partners", "/legal", "/batch", "/orders", "/s", "/support", "/unsubscribe",
   // The till and the back office, which sign in on their own.
   "/pos", "/hq", "/store", "/staff", "/books", "/insights", "/account", "/login", "/logout", "/invoice", "/labels", "/media", "/social", "/menu",
   // Images and icons, including the ones the install page itself shows.
@@ -136,3 +136,21 @@ export const appOnlyOpen = (pathname: string) => OPEN_TRADE.includes(pathname) |
 
 /** The last step of joining in a browser when the shop is app only: install the app, then carry on to `next`. */
 export const installStep = (next: string) => `/app/install?next=${encodeURIComponent(next)}`;
+
+/** The Rewards app on Google Play; PLAY_STORE_URL overrides it. */
+export const PLAY_LISTING = "https://play.google.com/store/apps/details?id=com.herbalholland.app";
+
+/**
+ * Where the social QR code (/get) sends a phone: Android to Google Play, with the source passed on as the install
+ * referrer, and everyone else (iPhone until the App Store app is out, desktop) to the install page for the PWA.
+ */
+export function getAppTarget(ua: string, src: string | null, play = PLAY_LISTING): string {
+  const tag = (src ?? "").replace(/[^a-z0-9_-]/gi, "").slice(0, 40);
+  if (detectPlatform(ua).platform === "android") {
+    if (!tag) return play;
+    const u = new URL(play);
+    u.searchParams.set("referrer", `utm_source=${tag}&utm_medium=qr`);
+    return u.toString();
+  }
+  return tag ? `/app/install?src=${tag}` : "/app/install";
+}

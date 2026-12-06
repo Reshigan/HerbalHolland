@@ -191,7 +191,7 @@ export async function placeOrder(input: CheckoutInput) {
         events,
         lines: {
           create: q.lines.map((l) => ({
-            variantId: l.variantId, qty: l.qty, unitPriceCents: l.unitPriceCents, memberSavingsCents: l.memberSavingsCents, offerCents: l.offerCents, totalCents: l.totalCents,
+            variantId: l.variantId, qty: l.qty, unitPriceCents: l.unitPriceCents, memberSavingsCents: l.memberSavingsCents, offerCents: l.offerCents, noPoints: !!l.noPoints, totalCents: l.totalCents,
           })),
         },
       },
@@ -513,7 +513,7 @@ export async function advanceOrder(
       const lines = o.lines.map((l) => ({
         variantId: l.variantId, qty: l.qty, unitPriceCents: l.unitPriceCents,
         discountCents: l.qty * l.unitPriceCents - l.totalCents, totalCents: l.totalCents, vatCents: vatOf(l.totalCents),
-        noEarn: subClaim || excluded.includes(l.variant.product.regClass), memberSavingsCents: l.memberSavingsCents, offerCents: l.offerCents,
+        noEarn: subClaim || excluded.includes(l.variant.product.regClass), noPoints: l.noPoints, memberSavingsCents: l.memberSavingsCents, offerCents: l.offerCents,
       }));
       postedSaleId = randomUUID();
       await postSaleTx(t, {

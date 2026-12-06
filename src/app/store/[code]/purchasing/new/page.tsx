@@ -52,6 +52,7 @@ export default async function NewOrderPage({ params }: { params: Promise<{ code:
           rows={plan.map((r) => ({
             variantId: r.variantId,
             sku: r.sku,
+            code: r.code,
             name: r.name,
             category: r.category,
             available: r.available,

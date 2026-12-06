@@ -29,6 +29,7 @@ export type SessionInfo = {
 export type BootVariant = {
   id: string;
   sku: string;
+  code: string | null; // product code from the category's number range
   barcode: string | null;
   name: string;
   grams: number | null;
@@ -124,7 +125,7 @@ export type BootData = {
   drops?: BootDrop[]; // optional: tills cached before drops existed
   settings: {
     compliance: ComplianceSettings;
-    loyalty: { earnPer100: number; minRedeem: number; maxRedeemPct: number; tierSavingsPct: Record<TierKey, number>; affiliateCashMinCents?: number }; // optional: tills cached before it existed
+    loyalty: { earnPer100: number; minRedeem: number; maxRedeemPct: number; tierSavingsPct: Record<TierKey, number>; affiliateCashMinCents?: number; noStackOnSpecials?: boolean }; // optional: tills cached before it existed
   };
   shift: BootShift | null;
   /** The store's next event (for the till's quiet-hours dashboard); tills cached before this field have none. */
@@ -180,6 +181,7 @@ export type QuoteLineDTO = {
   vatCents: number;
   promoId?: string;
   noEarn: boolean;
+  noPoints?: "special" | "floor"; // earns no points (deal price, or below the margin floor)
   memberSavingsCents: number; // instant Rewards saving vs the walk-in price
   offerCents: number; // My Deals part of discountCents (online only)
   offerName: string | null; // e.g. "15% off Calm CBD Oil"

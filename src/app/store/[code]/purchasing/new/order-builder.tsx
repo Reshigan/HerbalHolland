@@ -11,6 +11,7 @@ import { ActionForm, SubmitButton, type FormAction } from "@/components/ui/actio
 export type BuilderRow = {
   variantId: string;
   sku: string;
+  code: string | null;
   name: string;
   category: string;
   available: number;
@@ -35,7 +36,7 @@ export function OrderBuilder({ rows, action, dcName }: { rows: BuilderRow[]; act
 
   const shown = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return rows.filter((r) => (view === "all" || r.suggested > 0 || (qty[r.variantId] ?? 0) > 0) && words.every((w) => `${r.name} ${r.sku} ${r.category}`.toLowerCase().includes(w)));
+    return rows.filter((r) => (view === "all" || r.suggested > 0 || (qty[r.variantId] ?? 0) > 0) && words.every((w) => `${r.name} ${r.code ?? ""} ${r.sku} ${r.category}`.toLowerCase().includes(w)));
   }, [rows, view, q, qty]);
 
   const chosen = rows.filter((r) => (qty[r.variantId] ?? 0) > 0);
@@ -106,7 +107,7 @@ export function OrderBuilder({ rows, action, dcName }: { rows: BuilderRow[]; act
                     <td className="border-b border-ink-100 px-3 py-2.5 sm:px-5">
                       <div className="font-medium text-ink-900">{r.name}</div>
                       <div className="text-xs text-ink-500">
-                        <span className="font-mono">{r.sku}</span> · {r.category}
+                        {r.code && <span className="font-mono">#{r.code} · </span>}<span className="font-mono">{r.sku}</span> · {r.category}
                       </div>
                       <div className="tnum mt-0.5 text-xs text-ink-500 sm:hidden">
                         {[r.onOrder ? `${r.onOrder} on order` : null, `Cover ${coverText(r.cover)}`, n ? zar(n * r.wholesaleCents) : null].filter(Boolean).join(" · ")}
@@ -124,7 +125,7 @@ export function OrderBuilder({ rows, action, dcName }: { rows: BuilderRow[]; act
                     <td className={cn("hidden sm:table-cell tnum border-b border-ink-100 px-3 py-2.5 text-right", r.cover != null && r.cover < 7 ? "font-semibold text-amber-700" : "text-ink-600")}>{coverText(r.cover)}</td>
                     <td className="border-b border-ink-100 px-3 py-1.5">
                       <div className="flex items-center justify-center gap-1">
-                        <button type="button" tabIndex={-1} onClick={() => set(r.variantId, n - 1)} className="grid h-8 w-8 place-items-center rounded-full text-ink-500 hover:bg-ink-100 hover:text-ink-900" aria-label={`One less ${r.name}`}>
+                        <button type="button" tabIndex={-1} onClick={() => set(r.variantId, n - 1)} className="grid h-8 w-8 place-items-center rounded-full text-ink-500 pointer-coarse:h-11 pointer-coarse:w-11 hover:bg-ink-100 hover:text-ink-900" aria-label={`One less ${r.name}`}>
                           <Minus className="h-3.5 w-3.5" aria-hidden />
                         </button>
                         <input
@@ -136,7 +137,7 @@ export function OrderBuilder({ rows, action, dcName }: { rows: BuilderRow[]; act
                           onFocus={(e) => e.currentTarget.select()}
                           className={cn("tnum h-9 w-16 rounded-xl border bg-white text-center font-semibold focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15", n > 0 ? "border-brand-300 text-ink-950" : "border-ink-200 text-ink-500")}
                         />
-                        <button type="button" tabIndex={-1} onClick={() => set(r.variantId, n + 1)} className="grid h-8 w-8 place-items-center rounded-full text-ink-500 hover:bg-ink-100 hover:text-ink-900" aria-label={`One more ${r.name}`}>
+                        <button type="button" tabIndex={-1} onClick={() => set(r.variantId, n + 1)} className="grid h-8 w-8 place-items-center rounded-full text-ink-500 pointer-coarse:h-11 pointer-coarse:w-11 hover:bg-ink-100 hover:text-ink-900" aria-label={`One more ${r.name}`}>
                           <Plus className="h-3.5 w-3.5" aria-hidden />
                         </button>
                       </div>

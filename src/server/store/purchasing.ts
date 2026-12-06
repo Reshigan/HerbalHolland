@@ -37,7 +37,7 @@ export async function stockOrderDetail(storeId: string, id: string) {
     include: {
       buyer: { include: { company: { select: { legalName: true, vatNumber: true } } } },
       seller: { include: { company: { select: { legalName: true, vatNumber: true } } } },
-      lines: { include: { variant: { select: { id: true, sku: true, name: true, product: { select: { name: true } } } } } },
+      lines: { include: { variant: { select: { id: true, sku: true, code: true, name: true, product: { select: { name: true } } } } } },
     },
   });
   if (!o) return null;

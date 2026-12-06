@@ -10,6 +10,7 @@ export type AdjustItem = {
   id: string;
   name: string;
   sku: string;
+  code: string | null;
   barcode: string | null;
   category: string;
   onHand: number;
@@ -30,6 +31,7 @@ export async function adjustableItems(storeId: string): Promise<AdjustItem[]> {
       id: r.variantId,
       name: r.name,
       sku: r.sku,
+      code: r.code,
       barcode: r.barcode,
       category: r.category,
       onHand: r.onHand,
@@ -57,6 +59,7 @@ function historyWhere(storeId: string, f: HistoryFilter) {
       AND: words.map((w) => ({
         OR: [
           { variant: { sku: { contains: w } } },
+          { variant: { code: { contains: w } } },
           { variant: { name: { contains: w } } },
           { variant: { product: { name: { contains: w } } } },
           { batch: { code: { contains: w } } },

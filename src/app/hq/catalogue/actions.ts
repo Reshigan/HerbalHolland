@@ -4,6 +4,7 @@ import { zar } from "@/lib/money";
 import { redirect } from "next/navigation";
 import { db, tx } from "@/server/db";
 import { audit } from "@/server/audit";
+import { assignProductCodes } from "@/server/product-codes";
 import { guard, DENIED, fail, done, type ActionState } from "@/server/hq/guard";
 import { announced, announceProducts } from "@/server/studio";
 import { str, opt, bool, list, parseNum, parseRand, parseInt10, splitList, slugify } from "@/server/hq/form";
@@ -167,6 +168,7 @@ export async function saveVariant(productId: string, variantId: string | null, _
       await audit(t, g.actor, "variant.create", { entity: "Variant", entityId: v.id, data: { sku, priceCents: data.priceCents, ranged } });
       return v;
     });
+    await assignProductCodes();
     revalidatePath(`/hq/catalogue/${productId}`);
     return done(`${v.name} added.`);
   }

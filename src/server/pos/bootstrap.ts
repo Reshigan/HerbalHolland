@@ -96,6 +96,7 @@ export async function buildBootstrap(device: PosDevice, origin: string): Promise
           return {
             id: v.id,
             sku: v.sku,
+            code: v.code,
             barcode: v.barcode,
             name: v.name,
             grams: v.grams,
@@ -194,6 +195,7 @@ export async function buildBootstrap(device: PosDevice, origin: string): Promise
         minRedeem: settings.loyalty.minRedeem,
         maxRedeemPct: settings.loyalty.maxRedeemPct,
         tierSavingsPct: settings.loyalty.tierSavingsPct,
+        noStackOnSpecials: settings.loyalty.noStackOnSpecials,
         affiliateCashMinCents: settings.loyalty.affiliateCashMinCents,
       },
     },

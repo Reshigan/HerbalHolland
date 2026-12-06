@@ -91,6 +91,7 @@ export default async function StockTakePage({ params, searchParams }: { params: 
           lines={lines.map((l) => ({
             id: l.id,
             sku: l.sku,
+            code: l.code,
             barcode: l.barcode,
             productName: l.productName,
             variantName: l.variantName,

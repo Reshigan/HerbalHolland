@@ -224,3 +224,40 @@ export function describePromo(p: PromoInput) {
     }
   }
 }
+
+/** Lowest VAT-inclusive unit price that keeps `floorPct` margin on a VAT-exclusive cost (0 when there's no floor or no cost). */
+export const floorUnitCents = (costExclCents: number, floorPct: number) =>
+  costExclCents > 0 && floorPct > 0 && floorPct < 100 ? Math.ceil((costExclCents * 1.15) / (1 - floorPct / 100)) : 0;
+
+export type GuardedLine = PricedLine & {
+  altUnitCents: number; // the walk-in price (no tier saving)
+  floorCents?: number; // floorUnitCents for this line; 0 = no floor
+  qtyBreak?: boolean; // priced by a quantity-break price list ("5g for R100" as a list)
+};
+
+/**
+ * Rewards never stack on a deal, and never sell below the margin floor.
+ * - Tier saving stops at the floor (never above the walk-in price).
+ * - With `noStack`, a line a deal touched (multibuy, buy-x-get-y, a line promo, a My Deal, a quantity break) is repriced
+ *   at the walk-in price and earns no points: the deal price is the reward.
+ * - A line that would end below the floor once its points are paid (earnPer100 points per R100, 1 point = R1) earns none.
+ * `fixed` keeps the units given (offline till sales, priced on the till) and only decides earn.
+ */
+export function applyGuarded(lines: GuardedLine[], promos: PromoInput[], code: string | null | undefined, opts: { noStack: boolean; earnPer100: number; fixed?: boolean }) {
+  const clamp = (l: GuardedLine) => (opts.fixed || l.unitPriceCents >= l.altUnitCents ? l.unitPriceCents : Math.max(l.unitPriceCents, Math.min(l.altUnitCents, l.floorCents ?? 0)));
+  let units = lines.map(clamp);
+  const run = () => applyPromotions(lines.map((l, i) => ({ ...l, unitPriceCents: units[i] })), promos, code);
+  let r = run();
+  const special = lines.map((l, i) => opts.noStack && !l.noPromo && (!!l.qtyBreak || Object.values(r.lines[i].byPromo).some((c) => c > 0)));
+  if (!opts.fixed && special.some((s, i) => s && units[i] < lines[i].altUnitCents)) {
+    units = units.map((u, i) => (special[i] ? Math.max(u, lines[i].altUnitCents) : u));
+    r = run();
+  }
+  const reason = lines.map((l, i): "special" | "floor" | undefined => {
+    if (l.noPromo) return undefined;
+    if (special[i]) return "special";
+    const floor = l.floorCents ?? 0;
+    return floor && r.lines[i].totalCents * (1 - opts.earnPer100 / 100) < floor * l.qty ? "floor" : undefined;
+  });
+  return { r, units, reason };
+}

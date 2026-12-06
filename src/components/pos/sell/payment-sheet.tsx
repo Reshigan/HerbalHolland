@@ -22,11 +22,11 @@ import type { QueuedTender } from "../lib/storage";
 import type { TapProviderKind, TradeAccountDTO, VoucherLookupDTO } from "@/server/pos/types";
 
 export type Buyer = { name: string; address: string; vatNumber?: string };
-export type PaymentResult = { tenders: QueuedTender[]; points: number; buyer: Buyer | null };
+export type PaymentResult = { tenders: QueuedTender[]; points: number; buyer: Buyer | null; compCode?: string };
 /** A gift voucher code scanned or typed outside the sheet: opens the voucher tender with it looked up (`n` makes a repeat scan count). */
 export type VoucherScan = { code: string; n: number };
 
-type Panel = "cash" | "external" | "yoco" | "payshap" | "points" | "voucher" | "eft" | "account" | null;
+type Panel = "cash" | "external" | "yoco" | "payshap" | "points" | "voucher" | "eft" | "account" | "comp" | null;
 
 export const FULL_INVOICE_OVER_CENTS = 500_000;
 
@@ -87,6 +87,7 @@ export function PaymentSheet({
   const [voucherError, setVoucherError] = useState<string | null>(null);
   const [balances, setBalances] = useState<Record<string, number>>({}); // vouchers looked up in this sale, by code
   const [scanVoucher, setScanVoucher] = useState(false);
+  const [compText, setCompText] = useState("");
   const keySeq = useRef(0);
   const completing = useRef(false);
   // The ShapID the store's bank issued (store settings): no ShapID, no PayShap tender.
@@ -122,6 +123,7 @@ export function PaymentSheet({
     setVoucherError(null);
     setBalances({});
     setEftRef("");
+    setCompText("");
     completing.current = false;
   }, [open, online]);
 
@@ -168,6 +170,25 @@ export function PaymentSheet({
     setError(null);
     try {
       await onComplete({ tenders: tenders.map(({ key: _k, ...t }) => t), points: pts, buyer: needsBuyer ? { name: buyer.name.trim(), address: buyer.address.trim(), vatNumber: buyer.vatNumber?.trim() || undefined } : null });
+    } catch (e) {
+      setError(errorText(e));
+      setTitled(e instanceof TillError ? { message: e.message, title: e.title } : null);
+    } finally {
+      setBusy(false);
+      completing.current = false;
+    }
+  };
+
+  /** An owner's comp: the sale goes through free, the code is checked and used up on the server. */
+  const completeComp = async () => {
+    const code = compText.replace(/\D/g, "");
+    if (code.length !== 6) return setError("A comp code is the 6 digits on the owner's phone");
+    if (completing.current) return;
+    completing.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await onComplete({ tenders: [], points: 0, buyer: null, compCode: code });
     } catch (e) {
       setError(errorText(e));
       setTitled(e instanceof TillError ? { message: e.message, title: e.title } : null);
@@ -403,7 +424,39 @@ export function PaymentSheet({
                 method("account", "On account", <Building2 className="h-5 w-5" />, !tradeRules.account, tradeRules.account ? `${zar(accountLeft)} available on account` : (tradeRules.accountReason ?? "Needs a connection"))}
               {!trade && points && method("points", "Points", <Sparkles className="h-5 w-5" />, !online || maxPts === 0, !online ? "Needs a connection" : points.balance < points.minRedeem ? `Min ${points.minRedeem} pts to redeem` : `${fmtPoints(points.balance)} available`)}
               {!trade && method("voucher", "Gift voucher", <Gift className="h-5 w-5" />, !online, online ? "Type or scan the code" : "Needs a connection")}
+              {!trade && method("comp", "Comp", <Gift className="h-5 w-5" />, !online || tenders.length > 0 || pts > 0, !online ? "Needs a connection" : tenders.length || pts ? "Remove the payments first" : "Owner's code from their phone")}
             </div>
+
+            {panel === "comp" && !trade && (
+              <form
+                className="mt-4 space-y-3 rounded-2xl bg-ink-850 p-4 ring-1 ring-ink-800"
+                data-testid="comp-panel"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void completeComp();
+                }}
+              >
+                <p className="text-sm text-ink-300">
+                  The owner gives <b className="text-white">{zar(dueCents)}</b> free. They open Comps in the back office on their phone and read you the 6-digit code; it works once, for 15 minutes. No points are earned and medicines can&apos;t be comped.
+                </p>
+                <Field label="Comp code" htmlFor="comp-code">
+                  <TextInput
+                    id="comp-code"
+                    autoFocus
+                    autoComplete="off"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={compText}
+                    onChange={(e) => setCompText(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    className="h-16 text-center font-mono text-3xl tracking-[0.3em] tnum"
+                    placeholder="000000"
+                  />
+                </Field>
+                <PosButton type="submit" variant="primary" className="w-full" busy={busy} disabled={compText.length !== 6} data-testid="comp-apply">
+                  <Gift className="h-4 w-4" /> Give it free
+                </PosButton>
+              </form>
+            )}
 
             {panel === "eft" && trade && (
               <form

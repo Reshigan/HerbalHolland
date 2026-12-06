@@ -50,7 +50,7 @@ export function productWhere(f: CatalogueFilters, squashed?: string[][]): Prisma
         OR: [
           { name: { contains: t.word } },
           { slug: { contains: t.word } },
-          { variants: { some: { OR: [{ sku: { contains: t.word } }, { barcode: t.word }] } } },
+          { variants: { some: { OR: [{ sku: { contains: t.word } }, { barcode: t.word }, { code: t.word }] } } },
           ...(squashed?.[i]?.length ? [{ id: { in: squashed[i] } }] : []),
         ],
       })),

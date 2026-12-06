@@ -234,7 +234,7 @@ export default async function LoyaltyPage({ searchParams }: { searchParams: Prom
             <CardHeader title="Instant savings by tier" description="Members pay less the moment they're identified, at the till and online" />
             <CardBody>
               <p className="mb-4 text-xs text-ink-600">
-                The tier&apos;s percentage comes off the shelf price for every identified member. A Rewards deal price list wins when it&apos;s lower (best-of, never stacked). Never applied to licensed medicines in medical mode (Medicines Act s18A).
+                The tier&apos;s percentage comes off the shelf price for every identified member. A Rewards deal price list wins when it&apos;s lower (best-of, never stacked). With &ldquo;No rewards on specials&rdquo; on, lines priced by a deal (multibuy, quantity break, My Deals) skip the tier saving and earn no points. Never applied to licensed medicines in medical mode (Medicines Act s18A).
               </p>
               <ActionForm action={saveTierSavings}>
                 <fieldset disabled={!admin} className="min-w-0 grid grid-cols-2 gap-3">
@@ -271,6 +271,7 @@ export default async function LoyaltyPage({ searchParams }: { searchParams: Prom
                       ["referralBonus", "Referral bonus", l.referralBonus, "Each side, first purchase"],
                       ["affiliatePct", "Affiliate share %", l.affiliatePct, "Of a referred friend's net spend, as rand credit"],
                       ["birthdayBonus", "Birthday bonus", l.birthdayBonus, "Points"],
+                      ["marginFloorPct", "Profit floor %", l.marginFloorPct, "Tier saving and points never take a line below this margin"],
                     ] as const
                   ).map(([name, label, value, hint]) => (
                     <Field key={name} label={label} htmlFor={name} hint={hint}>
@@ -282,6 +283,9 @@ export default async function LoyaltyPage({ searchParams }: { searchParams: Prom
                     <Input id="affiliateCashMin" name="affiliateCashMin" defaultValue={centsToInput(l.affiliateCashMinCents)} inputMode="decimal" className="tnum" />
                     <FieldError name="affiliateCashMin" />
                   </Field>
+                  <div className="col-span-2">
+                    <Checkbox name="noStackOnSpecials" defaultChecked={l.noStackOnSpecials} label="No rewards on specials: deal-priced lines get no tier saving and earn no points" />
+                  </div>
                 </fieldset>
                 <p className="mt-3 text-xs text-ink-500">Licensed medicines never earn points while THC is in medical mode (Medicines Act s18A).</p>
                 {admin && (

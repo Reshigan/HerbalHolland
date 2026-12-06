@@ -45,6 +45,7 @@ export async function replenishmentPlan(storeId: string, opts: { leadDays?: numb
       return {
         variantId: r.variantId,
         sku: r.variant.sku,
+        code: r.variant.code,
         name: `${r.variant.product.name} · ${r.variant.name}`,
         category: r.variant.product.category.name,
         available: a,

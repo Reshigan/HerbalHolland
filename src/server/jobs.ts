@@ -28,6 +28,7 @@ import { lowStockDigest, notifyAlerts, notifyAnnouncements, notifyDepositsDue, n
 import { pruneExports, runDueExports } from "./exports";
 import { sendMembershipDigest } from "./membership-digest";
 import { purgeResolvedTickets } from "./support";
+import { assignProductCodes } from "./product-codes";
 import { sendDueReminders } from "./shop/reminders";
 import { expireVouchers } from "./shop/vouchers";
 import { runSubscriptions } from "./shop/subscriptions";
@@ -124,6 +125,8 @@ export const JOBS: Record<string, Steps> = {
     wishlists: refreshWishlistStock,
     // The books: whatever changed since the last run (invoices, deposits, stock orders, late till sales…), posted.
     ledger: () => processLedgerQueue({ deadline: Date.now() + 5 * MIN }),
+    // Product codes for categories and variants added since the last run (vouchers, subscriptions, scripts).
+    productCodes: () => assignProductCodes(),
   },
   daily: {
     birthdays: birthdayPoints,

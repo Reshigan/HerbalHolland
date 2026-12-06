@@ -18,6 +18,7 @@ export type StockRow = {
   variantId: string;
   productId: string;
   sku: string;
+  code: string | null;
   barcode: string | null;
   name: string;
   productName: string;
@@ -72,7 +73,7 @@ export async function stockRows(storeId: string): Promise<StockRow[]> {
     inBatches(ids, (part) => db.variant.findMany({
       where: { id: { in: part } },
       select: {
-        id: true, productId: true, sku: true, barcode: true, name: true, priceCents: true, wholesaleCents: true,
+        id: true, productId: true, sku: true, code: true, barcode: true, name: true, priceCents: true, wholesaleCents: true,
         product: { select: { name: true, slug: true, strain: true, regClass: true, category: { select: { name: true, slug: true } } } },
       },
     })),
@@ -93,6 +94,7 @@ export async function stockRows(storeId: string): Promise<StockRow[]> {
       variantId: v.id,
       productId: v.productId,
       sku: v.sku,
+      code: v.code,
       barcode: v.barcode,
       name: `${v.product.name} · ${v.name}`,
       productName: v.product.name,
@@ -149,15 +151,15 @@ export function sortStock(rows: StockRow[], sort: StockSort, dir: "asc" | "desc"
   });
 }
 
-export function matchesSearch(r: Pick<StockRow, "name" | "sku" | "barcode" | "category">, q: string) {
-  return !q || textMatches(`${r.name} ${r.sku} ${r.barcode ?? ""} ${r.category}`, q);
+export function matchesSearch(r: Pick<StockRow, "name" | "sku" | "barcode" | "category"> & { code?: string | null }, q: string) {
+  return !q || textMatches(`${r.name} ${r.code ?? ""} ${r.sku} ${r.barcode ?? ""} ${r.category}`, q);
 }
 
 /**
  * The rows a search finds: those matching as typed or, when none do (a typo: "durbn"), the rows whose product name or
  * variant name is close to it (closeProducts, bounded to these rows' products), closest first. `close` says which.
  */
-export async function searchStock<R extends Pick<StockRow, "productId" | "name" | "sku" | "barcode" | "category">>(rows: R[], q: string) {
+export async function searchStock<R extends Pick<StockRow, "productId" | "name" | "sku" | "barcode" | "category"> & { code?: string | null }>(rows: R[], q: string) {
   const hits = rows.filter((r) => matchesSearch(r, q));
   if (!q || hits.length) return { rows: hits, close: false };
   const ids = await closeProducts(q, [...new Set(rows.map((r) => r.productId))]);

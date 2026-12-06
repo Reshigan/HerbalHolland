@@ -2,7 +2,7 @@
 // prices, near-expiry markdowns, promotions, s18A incentive exclusions), run against the
 // cached bootstrap. Used for instant feedback online and as the price of record offline.
 // Member-specific deals (My Deals and first-purchase welcome gifts) are online only.
-import { applyPromotions } from "@/lib/promotions";
+import { applyGuarded } from "@/lib/promotions";
 import { promoWindowOpen, resolvePrice, type PriceContext, type PriceListRule, type Tier } from "@/lib/pricing-rules";
 import { incentiveExcluded, type ComplianceSettings, type RegClass } from "@/lib/compliance";
 import { pointsFor, type TierKey } from "@/lib/loyalty-rules";
@@ -25,6 +25,7 @@ export type PricingData = {
   vatRegistered: boolean;
   compliance: ComplianceSettings;
   earnPer100: number;
+  noStackOnSpecials?: boolean; // a deal-priced line gets no tier saving and earns no points (settings.loyalty)
   tierSavingsPct: Record<TierKey, number>; // instant Rewards price by tier (settings.loyalty.tierSavingsPct)
   variants: Record<string, PricingVariant>;
   promotions: BootPromotion[];
@@ -68,26 +69,34 @@ export function priceBasket(
       const args = { variantId: v.id, rrpCents: v.rrpCents, storeShelfCents: v.shelfCents, qty: i.qty, markdownPct: v.markdownPct || null, incentives: !noPromo };
       const price = resolvePrice(args, lists, ctx);
       const alt = resolvePrice(args, lists, other).unitCents;
-      return {
-        i,
-        v,
-        price,
-        noPromo,
-        memberSavingsCents: member ? Math.max(0, alt - price.unitCents) * i.qty : 0,
-        joinSavingsCents: member ? 0 : Math.max(0, price.unitCents - alt) * i.qty,
-      };
+      return { i, v, price, alt, noPromo };
     });
 
-  const r = applyPromotions(
-    base.map(({ i, v, price, noPromo }) => ({ key: i.variantId, productId: v.productId, categoryId: v.categoryId, qty: i.qty, unitPriceCents: price.unitCents, noPromo })),
+  // ponytail: no margin floor at the till (it has no cost prices); the server quote applies it to online and synced sales.
+  const g = applyGuarded(
+    base.map(({ i, v, price, alt, noPromo }) => ({
+      key: i.variantId, productId: v.productId, categoryId: v.categoryId, qty: i.qty, unitPriceCents: price.unitCents, noPromo,
+      altUnitCents: member ? alt : price.unitCents, qtyBreak: /\(\d+\+\)$/.test(price.rule ?? ""),
+    })),
     livePromotions(data.promotions, at),
     opts.code,
+    { noStack: data.noStackOnSpecials ?? true, earnPer100: data.earnPer100 },
   );
+  const r = g.r;
+  const guarded = base.map((b, idx) => {
+    const unit = g.units[idx];
+    const special = g.reason[idx] === "special";
+    return {
+      ...b, unit, noPoints: g.reason[idx],
+      memberSavingsCents: member && !special ? Math.max(0, b.alt - unit) * b.i.qty : 0,
+      joinSavingsCents: member || special ? 0 : Math.max(0, unit - b.alt) * b.i.qty,
+    };
+  });
 
-  const lines: QuoteLineDTO[] = base.map(({ i, v, price, noPromo, memberSavingsCents }, idx) => ({
+  const lines: QuoteLineDTO[] = guarded.map(({ i, v, price, unit, noPromo, noPoints, memberSavingsCents }, idx) => ({
     variantId: v.id,
     qty: i.qty,
-    unitPriceCents: price.unitCents,
+    unitPriceCents: unit,
     shelfCents: price.shelfCents,
     rrpCents: price.rrpCents,
     priceRule: price.rule,
@@ -97,12 +106,13 @@ export function priceBasket(
     vatCents: data.vatRegistered ? vatOf(r.lines[idx].totalCents) : 0,
     promoId: r.lines[idx].promoId,
     noEarn: noPromo,
+    noPoints,
     memberSavingsCents,
     offerCents: 0,
     offerName: null,
   }));
 
-  const earnable = lines.filter((l) => !l.noEarn).reduce((s, l) => s + l.totalCents, 0);
+  const earnable = lines.filter((l) => !l.noEarn && !l.noPoints).reduce((s, l) => s + l.totalCents, 0);
   return {
     lines,
     subtotalCents: r.subtotalCents,
@@ -115,7 +125,7 @@ export function priceBasket(
     suggestions: r.suggestions,
     codeError: r.codeError,
     memberSavingsCents: lines.reduce((s, l) => s + l.memberSavingsCents, 0),
-    joinSavingsCents: base.reduce((s, b) => s + b.joinSavingsCents, 0),
+    joinSavingsCents: guarded.reduce((s, b) => s + b.joinSavingsCents, 0),
     pointsEstimate: member ? pointsFor(earnable, opts.tier as TierKey, r.pointsMultiplier, data.earnPer100) : 0,
   };
 }

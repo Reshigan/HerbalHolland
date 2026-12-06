@@ -107,6 +107,8 @@ export type SalePayload = {
   soldById?: string | null;
   /** Trade-sale mode: the account buying (the server prices and invoices it; never queued offline). */
   trade?: { tradeAccountId: string } | null;
+  /** An owner's one-time comp code (online only; never queued). */
+  compCode?: string | null;
 };
 
 export type OutboxItem = {

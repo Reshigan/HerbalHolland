@@ -29,6 +29,8 @@ import { allocateRefundAcross, maskVoucherCode, normaliseVoucherCode, referralCr
 import { backHowTheyPaid, cashLeft, lineShare, moneyPartsOf, pointsBack } from "@/lib/pos-refund";
 import { netOfVat } from "@/lib/loyalty-rules";
 import type { Allocation } from "@/lib/fefo";
+import { compProblem, compQuote } from "@/lib/comp-codes";
+import { claimCompCode } from "@/server/comp-codes";
 import type { AgeCheck, GiftVoucher, PayMethod } from "@/generated/prisma/client";
 
 /** A sale or refund that can't go through, in plain English; `code` names the rule for the till (e.g. NO_CASH_PAID). */
@@ -58,6 +60,8 @@ type PostArgs = {
   id: string;
   number: string;
   storeId: string;
+  /** Shown on the sale (e.g. which owner comped it); trade orders default to their reference. */
+  note?: string | null;
   channel: "POS" | "ONLINE" | "WHOLESALE";
   orderId?: string;
   shiftId?: string | null;
@@ -69,7 +73,7 @@ type PostArgs = {
   /** WHOLESALE: the trade account that bought (the buyer block carries its legal name, address and VAT number). */
   tradeAccountId?: string | null;
   quote: {
-    lines: { variantId: string; qty: number; unitPriceCents: number; discountCents: number; totalCents: number; vatCents: number; noEarn?: boolean; memberSavingsCents?: number; offerCents?: number }[];
+    lines: { variantId: string; qty: number; unitPriceCents: number; discountCents: number; totalCents: number; vatCents: number; noEarn?: boolean; noPoints?: string | boolean; memberSavingsCents?: number; offerCents?: number }[];
     offerIds?: string[]; // My Deals to mark redeemed (online orders redeem at placement)
   } & Pick<Quote, "subtotalCents" | "discountCents" | "totalCents" | "vatCents" | "pointsMultiplier" | "promotionId">;
   buyer?: { name: string; address: string; vatNumber?: string } | null;
@@ -113,7 +117,7 @@ export async function postSaleTx(t: Tx, a: PostArgs) {
       staffId: a.staffId, soldById: a.soldById && a.soldById !== a.staffId ? a.soldById : null, deviceId: a.deviceId, customerId: a.customerId, tradeAccountId: a.tradeAccountId ?? null,
       subtotalCents: a.quote.subtotalCents + extra, discountCents: a.quote.discountCents, totalCents: total, vatCents: vat, memberSavingsCents: memberSavings,
       costCents: 0, promoCode: a.promoCode, promotionId: a.quote.promotionId, campaignId, ageCheck: a.ageCheck,
-      buyer: a.buyer ?? undefined, offline: a.offline, createdAt: a.createdAt, note: a.tradeOrderRef ? `Trade order ${a.tradeOrderRef}` : undefined,
+      buyer: a.buyer ?? undefined, offline: a.offline, createdAt: a.createdAt, note: a.note ?? (a.tradeOrderRef ? `Trade order ${a.tradeOrderRef}` : undefined),
     },
   });
 
@@ -155,7 +159,7 @@ export async function postSaleTx(t: Tx, a: PostArgs) {
   if (a.customerId) {
     if (a.quote.offerIds?.length) await redeemOffers(t, a.quote.offerIds, { saleId: sale.id });
     if (a.redeemNow && a.pointsRedeemed > 0) await redeemPoints(t, { customerId: a.customerId, points: a.pointsRedeemed, storeId: a.storeId, saleId: sale.id, overdraw: !!a.offline });
-    const noEarn = a.quote.lines.filter((l) => l.noEarn).reduce((s, l) => s + l.totalCents, 0);
+    const noEarn = a.quote.lines.filter((l) => l.noEarn || l.noPoints).reduce((s, l) => s + l.totalCents, 0);
     const r = await recordPurchase(t, {
       customerId: a.customerId, storeId: a.storeId, paidCents: Math.max(0, total - a.pointsRedeemed * 100 - noEarn), totalCents: total,
       multiplier: a.quote.pointsMultiplier, saleId: sale.id, orderId: a.orderId, at: a.createdAt,
@@ -261,6 +265,8 @@ export type PosSaleInput = {
    * points, no My Deals, no vouchers, never offline.
    */
   trade?: { tradeAccountId: string } | null;
+  /** An owner's one-time comp code: the whole basket is given away (recorded at zero, its value as discount). Online only. */
+  compCode?: string | null;
 };
 
 /** SARS: supplies above R5,000 need a full tax invoice (recipient name and address). */
@@ -276,8 +282,13 @@ export async function postPosSale(input: PosSaleInput, ctx: { storeId: string; d
   if (!input.customerId && input.memberNo)
     input = { ...input, customerId: (await db.customer.findUnique({ where: { memberNo: input.memberNo.toUpperCase() }, select: { id: true } }))?.id ?? null };
   const quoteArgs = { storeId: ctx.storeId, channel: "POS" as const, items: input.lines, code: input.promoCode, customerId: input.customerId };
-  const q = await quote({ ...quoteArgs, trustClientPrices: offline });
-  if (!q.lines.length) throw new SaleError("The sale has no items");
+  const priced = await quote({ ...quoteArgs, trustClientPrices: offline });
+  if (!priced.lines.length) throw new SaleError("The sale has no items");
+  if (input.compCode) {
+    const p = compProblem({ offline, points: Math.floor(input.pointsRedeemed ?? 0), payments: input.payments.length, lines: priced.lines });
+    if (p) throw new SaleError(p, "COMP_CODE");
+  }
+  const q = input.compCode ? compQuote(priced) : priced;
   // An offline sale is recorded at the prices the till charged; what the server would have charged is kept beside it,
   // so a sale rung up below price (or a till that only claims to be offline) shows up in loss prevention.
   const listTotal = offline ? (await quote(quoteArgs)).totalCents : q.totalCents;
@@ -346,7 +357,9 @@ export async function postPosSale(input: PosSaleInput, ctx: { storeId: string; d
     const gone = customer && charged && q.offerIds.length ? await offersUsedElsewhere(t, customer.id, q.offerIds) : [];
     const taken = await t.sale.findUnique({ where: { number: input.number }, select: { id: true } });
     const number = taken ? `${input.number}-${shortCode(3)}` : input.number;
+    const gift = input.compCode ? await claimCompCode(t, ctx.storeId, input.compCode, input.id, priced.totalCents) : null;
     const sale = await postSaleTx(t, {
+      note: gift ? `Comp by ${gift.createdBy}` : undefined,
       id: input.id, number, storeId: ctx.storeId, channel: "POS", shiftId: input.shiftId, staffId: ctx.staffId, soldById: soldBy?.id,
       deviceId: ctx.deviceId, customerId: customer?.id, quote: gone.length ? { ...q, offerIds: q.offerIds.filter((id) => !gone.includes(id)) } : q,
       promoCode: input.promoCode, payments: tenders, pointsRedeemed: points, redeemNow: true, ageCheck: input.ageCheck ?? (customer?.ageVerifiedAt ? "VERIFIED" : "NONE"),
@@ -361,6 +374,7 @@ export async function postPosSale(input: PosSaleInput, ctx: { storeId: string; d
     if (paid !== q.totalCents) await audit(t, actor, "sale.tender_variance", { storeId: ctx.storeId, entity: "Sale", entityId: sale.id, data: { paid, total: q.totalCents } });
     if (listTotal > q.totalCents) await audit(t, actor, "sale.offline_price", { storeId: ctx.storeId, entity: "Sale", entityId: sale.id, data: { charged: q.totalCents, price: listTotal } });
     if (customer && points > customer.points) await audit(t, actor, "sale.points_overdraw", { storeId: ctx.storeId, entity: "Sale", entityId: sale.id, data: { redeemed: points, balance: customer.points } });
+    if (gift) await audit(t, actor, "sale.comp", { storeId: ctx.storeId, entity: "Sale", entityId: sale.id, data: { codeId: gift.id, ownerId: gift.createdById, owner: gift.createdBy, valueCents: priced.totalCents } });
     if (limits.length) await audit(t, actor, "drop.limit_after_payment", { storeId: ctx.storeId, entity: "Sale", entityId: sale.id, data: { blocks: limits } });
     return { sale, duplicate: false };
   });

@@ -15,6 +15,7 @@ import type { ActionState } from "@/server/store/context";
 export type SheetLine = {
   id: string;
   sku: string;
+  code: string | null;
   barcode: string | null;
   productName: string;
   variantName: string;
@@ -107,8 +108,8 @@ export function CountSheet({ lines, blind, canEdit, save, reviewHref }: {
     (l: SheetLine, q: string) => {
       const t = q.trim().toLowerCase();
       if (!t) return true;
-      if (l.barcode === q.trim() || l.sku.toLowerCase() === t || l.batchCode.toLowerCase() === t) return true;
-      const hay = `${l.productName} ${l.variantName} ${l.sku} ${l.batchCode} ${l.barcode ?? ""}`.toLowerCase();
+      if (l.barcode === q.trim() || l.code === q.trim() || l.sku.toLowerCase() === t || l.batchCode.toLowerCase() === t) return true;
+      const hay = `${l.productName} ${l.variantName} ${l.code ?? ""} ${l.sku} ${l.batchCode} ${l.barcode ?? ""}`.toLowerCase();
       return t.split(/\s+/).every((w) => hay.includes(w));
     },
     [],
@@ -294,7 +295,7 @@ export function CountSheet({ lines, blind, canEdit, save, reviewHref }: {
                           <div className="font-medium text-ink-900">
                             {l.productName} <span className="text-ink-500">· {l.variantName}</span>
                           </div>
-                          <div className="hidden font-mono text-xs text-ink-500 sm:block">{l.sku}</div>
+                          <div className="hidden font-mono text-xs text-ink-500 sm:block">{l.code && `#${l.code} `}{l.sku}</div>
                           <div className="font-mono text-xs text-ink-600 sm:hidden">
                             {l.batchCode}
                             {l.blocked && <Badge tone="red" className="ml-1">Blocked</Badge>}
@@ -322,7 +323,7 @@ export function CountSheet({ lines, blind, canEdit, save, reviewHref }: {
                     <td className="border-b border-ink-100 px-2 py-2 sm:px-4">
                       <div className="flex items-center justify-center gap-0.5 sm:gap-1">
                         {canEdit && (
-                          <button type="button" tabIndex={-1} onClick={() => bump(l.id, -1)} className="grid h-9 w-9 place-items-center rounded-full text-ink-500 hover:bg-ink-100 hover:text-ink-900" aria-label={`One less ${l.productName} ${l.variantName}`}>
+                          <button type="button" tabIndex={-1} onClick={() => bump(l.id, -1)} className="grid h-9 w-9 place-items-center rounded-full text-ink-500 pointer-coarse:h-11 pointer-coarse:w-11 hover:bg-ink-100 hover:text-ink-900" aria-label={`One less ${l.productName} ${l.variantName}`}>
                             <Minus className="h-4 w-4" aria-hidden />
                           </button>
                         )}
@@ -352,7 +353,7 @@ export function CountSheet({ lines, blind, canEdit, save, reviewHref }: {
                           )}
                         />
                         {canEdit && (
-                          <button type="button" tabIndex={-1} onClick={() => bump(l.id, 1)} className="grid h-9 w-9 place-items-center rounded-full text-ink-500 hover:bg-ink-100 hover:text-ink-900" aria-label={`One more ${l.productName} ${l.variantName}`}>
+                          <button type="button" tabIndex={-1} onClick={() => bump(l.id, 1)} className="grid h-9 w-9 place-items-center rounded-full text-ink-500 pointer-coarse:h-11 pointer-coarse:w-11 hover:bg-ink-100 hover:text-ink-900" aria-label={`One more ${l.productName} ${l.variantName}`}>
                             <Plus className="h-4 w-4" aria-hidden />
                           </button>
                         )}
