@@ -84,6 +84,7 @@ export const POST = withStaff(async (req, pos) => {
     buyer: b.buyer ?? null,
     invoiceEmail: b.invoiceEmail || null,
     trade: b.trade ? { tradeAccountId: b.trade.tradeAccountId } : null,
+    compCode: b.compCode || null,
   };
   const r = await postPosSale(input, { storeId, deviceId: pos.device.id, staffId: staff.id, staffName: staff.name });
   const dto = await receipt(r.sale.id, storeId);

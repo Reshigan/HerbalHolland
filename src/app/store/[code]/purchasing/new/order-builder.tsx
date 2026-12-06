@@ -11,6 +11,7 @@ import { ActionForm, SubmitButton, type FormAction } from "@/components/ui/actio
 export type BuilderRow = {
   variantId: string;
   sku: string;
+  code: string | null;
   name: string;
   category: string;
   available: number;
@@ -35,7 +36,7 @@ export function OrderBuilder({ rows, action, dcName }: { rows: BuilderRow[]; act
 
   const shown = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return rows.filter((r) => (view === "all" || r.suggested > 0 || (qty[r.variantId] ?? 0) > 0) && words.every((w) => `${r.name} ${r.sku} ${r.category}`.toLowerCase().includes(w)));
+    return rows.filter((r) => (view === "all" || r.suggested > 0 || (qty[r.variantId] ?? 0) > 0) && words.every((w) => `${r.name} ${r.code ?? ""} ${r.sku} ${r.category}`.toLowerCase().includes(w)));
   }, [rows, view, q, qty]);
 
   const chosen = rows.filter((r) => (qty[r.variantId] ?? 0) > 0);
@@ -106,7 +107,7 @@ export function OrderBuilder({ rows, action, dcName }: { rows: BuilderRow[]; act
                     <td className="border-b border-ink-100 px-3 py-2.5 sm:px-5">
                       <div className="font-medium text-ink-900">{r.name}</div>
                       <div className="text-xs text-ink-500">
-                        <span className="font-mono">{r.sku}</span> · {r.category}
+                        {r.code && <span className="font-mono">#{r.code} · </span>}<span className="font-mono">{r.sku}</span> · {r.category}
                       </div>
                       <div className="tnum mt-0.5 text-xs text-ink-500 sm:hidden">
                         {[r.onOrder ? `${r.onOrder} on order` : null, `Cover ${coverText(r.cover)}`, n ? zar(n * r.wholesaleCents) : null].filter(Boolean).join(" · ")}

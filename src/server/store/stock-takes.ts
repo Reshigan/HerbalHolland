@@ -47,7 +47,7 @@ export async function stockTakeSheet(storeId: string, id: string) {
       lines: {
         include: {
           variant: {
-            select: { sku: true, barcode: true, name: true, sortOrder: true, product: { select: { name: true, category: { select: { name: true, sortOrder: true } } } } },
+            select: { sku: true, code: true, barcode: true, name: true, sortOrder: true, product: { select: { name: true, category: { select: { name: true, sortOrder: true } } } } },
           },
         },
       },
@@ -66,6 +66,7 @@ export async function stockTakeSheet(storeId: string, id: string) {
       variantId: l.variantId,
       batchId: l.batchId,
       sku: l.variant.sku,
+      code: l.variant.code,
       barcode: l.variant.barcode,
       productName: l.variant.product.name,
       variantName: l.variant.name,

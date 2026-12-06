@@ -7,6 +7,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { db, type Tx } from "@/server/db";
 import { audit, type Actor } from "@/server/audit";
 import { putStock } from "@/server/inventory";
+import { assignProductCodes } from "@/server/product-codes";
 import { queueStoreDay } from "@/server/ledger/core";
 import { getSettings } from "@/server/settings";
 import { getObject, putObject } from "@/server/storage";
@@ -119,6 +120,7 @@ export async function runImport(a: { uploadId: string; fileName: string; sha256:
       const c = plan.counts;
       if (!c.productsNew && !c.productsUpdated && !c.variantsNew && !c.variantsUpdated && !c.stockLines) throw new ImportError("Nothing to import: every row is unchanged or has an error.");
       const ids = await applyPlan(t, plan, snap, a.userId, `Opening stock · ${a.fileName}`.slice(0, 120));
+      if (c.variantsNew) await assignProductCodes(t);
       await audit(t, a.actor, "catalogue.import", {
         storeId: c.stockLines ? snap.location?.id : null,
         entity: "Upload",

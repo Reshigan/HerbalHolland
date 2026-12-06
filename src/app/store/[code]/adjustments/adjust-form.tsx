@@ -47,7 +47,7 @@ export function AdjustForm({ items, action, initialVariant, initialBatch, initia
   const results = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return items.slice(0, 8);
-    return items.filter((i) => { const hay = `${i.name} ${i.sku} ${i.barcode ?? ""}`.toLowerCase(); return words.every((w) => hay.includes(w)); }).slice(0, 8);
+    return items.filter((i) => { const hay = `${i.name} ${i.code ?? ""} ${i.sku} ${i.barcode ?? ""}`.toLowerCase(); return words.every((w) => hay.includes(w)); }).slice(0, 8);
   }, [items, query]);
 
   const choose = (i: AdjustItem) => {
@@ -77,7 +77,7 @@ export function AdjustForm({ items, action, initialVariant, initialBatch, initia
             <div className="min-w-0">
               <div className="truncate text-sm font-semibold text-ink-900">{item.name}</div>
               <div className="font-mono text-xs text-ink-500">
-                {item.sku} · {item.onHand} on hand
+                {item.code && `#${item.code} · `}{item.sku} · {item.onHand} on hand
               </div>
             </div>
             <button type="button" onClick={() => (setItemId(""), setBatchId(""))} className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-500 hover:bg-ink-150 hover:text-ink-900" aria-label="Choose a different item">
@@ -96,7 +96,7 @@ export function AdjustForm({ items, action, initialVariant, initialBatch, initia
               aria-autocomplete="list"
               autoComplete="off"
               className="pl-9"
-              placeholder="Search by name, SKU or scan a barcode"
+              placeholder="Search by name, code, SKU or scan a barcode"
               value={query}
               onChange={(e) => (setQuery(e.target.value), setOpen(true), setActive(0))}
               onFocus={() => setOpen(true)}
@@ -106,7 +106,7 @@ export function AdjustForm({ items, action, initialVariant, initialBatch, initia
                 if (e.key === "ArrowUp") (e.preventDefault(), setActive((a) => Math.max(0, a - 1)));
                 if (e.key === "Enter") {
                   e.preventDefault();
-                  const exact = items.find((i) => i.barcode === query.trim() || i.sku.toLowerCase() === query.trim().toLowerCase());
+                  const exact = items.find((i) => i.barcode === query.trim() || i.code === query.trim() || i.sku.toLowerCase() === query.trim().toLowerCase());
                   const pick = exact ?? results[active];
                   if (pick) choose(pick);
                 }
@@ -128,7 +128,7 @@ export function AdjustForm({ items, action, initialVariant, initialBatch, initia
                   >
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{i.name}</span>
-                      <span className="font-mono text-xs text-ink-500">{i.sku}</span>
+                      <span className="font-mono text-xs text-ink-500">{i.code && `#${i.code} `}{i.sku}</span>
                     </span>
                     <span className="tnum shrink-0 text-xs text-ink-500">{i.onHand} on hand</span>
                   </li>

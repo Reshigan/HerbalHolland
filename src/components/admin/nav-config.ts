@@ -38,6 +38,7 @@ export const storeNav = (code: string, slug: string, companyId: string): NavGrou
       { label: "Cash-ups", href: `/store/${code}/cash-ups`, icon: "Banknote", keywords: "shift close till count" },
       { label: "Banking", href: `/store/${code}/banking`, icon: "PiggyBank", keywords: "deposit slip cash bank" },
       { label: "Expenses", href: `/store/${code}/expenses`, icon: "Receipt", keywords: "costs petty cash" },
+      { label: "Comps", href: `/store/${code}/comps`, icon: "Gift", roles: ["OWNER", "HQ_ADMIN"], keywords: "complimentary gift free owner code" },
       { label: "Finance", href: `/store/${code}/finance`, icon: "Wallet", keywords: "z report vat profit" },
       { label: "Commission", href: `/store/${code}/commission`, icon: "HandCoins", keywords: "incentive staff pay" },
       { label: "Books", href: `/books/${companyId}`, icon: "BookOpen", roles: ["OWNER", "HQ_ADMIN", "AREA_MANAGER"], keywords: "accounts ledger accounting trial balance balance sheet vat201 journals" },

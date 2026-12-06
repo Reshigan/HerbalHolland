@@ -269,6 +269,7 @@ model Category {
   blurb     String?
   icon      String
   sortOrder Int       @default(0)
+  codeStart Int? // product-code range: 1000, 2000, … (variant codes run codeStart+1 upward; assigned automatically)
   products  Product[]
 }
 
@@ -324,6 +325,7 @@ model Variant {
   productId      String
   sku            String  @unique
   barcode        String? @unique
+  code           String? @unique // short product code in the category's number range, for quick search at the till
   name           String
   grams          Float? // dried-flower equivalent grams, used for purchase limits
   priceCents     Int // national RRP, VAT incl.
@@ -2700,4 +2702,22 @@ model PageView {
   platform String // android | ios | desktop | other (detectPlatform, @/lib/install)
 
   @@index([at])
+}
+
+/// A one-time complimentary code an owner makes on their phone (back office): the till enters it to give a basket away,
+/// recorded as a sale at no charge, so comps are tracked per store and per owner. Six digits, valid 15 minutes, used once.
+model CompCode {
+  id          String    @id @default(cuid())
+  storeId     String
+  code        String
+  createdById String
+  createdBy   String // the owner's name at the time
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime
+  usedAt      DateTime?
+  saleId      String?
+  valueCents  Int?
+
+  @@index([storeId, code])
+  @@index([storeId, createdAt])
 }

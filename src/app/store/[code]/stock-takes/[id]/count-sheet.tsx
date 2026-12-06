@@ -15,6 +15,7 @@ import type { ActionState } from "@/server/store/context";
 export type SheetLine = {
   id: string;
   sku: string;
+  code: string | null;
   barcode: string | null;
   productName: string;
   variantName: string;
@@ -107,8 +108,8 @@ export function CountSheet({ lines, blind, canEdit, save, reviewHref }: {
     (l: SheetLine, q: string) => {
       const t = q.trim().toLowerCase();
       if (!t) return true;
-      if (l.barcode === q.trim() || l.sku.toLowerCase() === t || l.batchCode.toLowerCase() === t) return true;
-      const hay = `${l.productName} ${l.variantName} ${l.sku} ${l.batchCode} ${l.barcode ?? ""}`.toLowerCase();
+      if (l.barcode === q.trim() || l.code === q.trim() || l.sku.toLowerCase() === t || l.batchCode.toLowerCase() === t) return true;
+      const hay = `${l.productName} ${l.variantName} ${l.code ?? ""} ${l.sku} ${l.batchCode} ${l.barcode ?? ""}`.toLowerCase();
       return t.split(/\s+/).every((w) => hay.includes(w));
     },
     [],
@@ -294,7 +295,7 @@ export function CountSheet({ lines, blind, canEdit, save, reviewHref }: {
                           <div className="font-medium text-ink-900">
                             {l.productName} <span className="text-ink-500">· {l.variantName}</span>
                           </div>
-                          <div className="hidden font-mono text-xs text-ink-500 sm:block">{l.sku}</div>
+                          <div className="hidden font-mono text-xs text-ink-500 sm:block">{l.code && `#${l.code} `}{l.sku}</div>
                           <div className="font-mono text-xs text-ink-600 sm:hidden">
                             {l.batchCode}
                             {l.blocked && <Badge tone="red" className="ml-1">Blocked</Badge>}

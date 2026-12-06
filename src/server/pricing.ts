@@ -448,7 +448,7 @@ export async function tradeRange(
   const matches = (spellings: string[]): Prisma.VariantWhereInput => ({
     OR: spellings.flatMap((t) => {
       const like = { contains: t };
-      return [{ name: like }, { sku: like }, { barcode: like }, { product: { name: like } }];
+      return [{ name: like }, { code: like }, { sku: like }, { barcode: like }, { product: { name: like } }];
     }),
   });
   const terms = q ? rangeSearchTerms(q) : [];

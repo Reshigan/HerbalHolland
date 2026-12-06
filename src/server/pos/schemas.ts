@@ -48,6 +48,8 @@ export const SaleBody = z
     soldById: z.string().min(1).max(60).nullish(), // who built the basket when a dispenser completed it (commission credit)
     /** Trade-sale mode: the trade account buying (sales.postTradeSale: WHOLESALE, ex-VAT prices, ACCOUNT tender allowed). */
     trade: z.object({ tradeAccountId: z.string().min(1) }).nullish(),
+    /** An owner's one-time comp code: the sale is given free and logged against the owner. */
+    compCode: z.string().trim().regex(/^\d{6}$/, "A comp code is 6 digits").nullish(),
   })
   // A gift voucher is redeemed on the server as the sale posts, so it needs the connection: a sale rung up offline and
   // queued can never carry one. The operator rings that sale up again with another tender and discards the queued one.
@@ -62,6 +64,8 @@ export const SaleBody = z
   })
   // On account is a trade account's terms: only a trade sale carries it, and never together with points, a member or a voucher.
   .refine((b) => !!b.trade || !b.payments.some((p) => p.method === "ACCOUNT"), { message: "On account is for trade sales only: choose the trade account first", path: ["payments"] })
+  // A comp code is checked and used up on the server, so it needs the connection, and it is never a trade sale.
+  .refine((b) => !b.compCode || (!b.offline && !b.trade), { message: "Comps need a connection and can't be trade sales", path: ["compCode"] })
   .refine((b) => !b.trade || (!b.customerId && !b.memberNo && !(b.pointsRedeemed ?? 0) && !b.payments.some((p) => p.method === "VOUCHER")), {
     message: "A trade sale is for the trade account: no member, points or gift vouchers",
     path: ["trade"],

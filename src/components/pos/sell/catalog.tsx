@@ -226,6 +226,7 @@ export const Catalog = forwardRef<HTMLInputElement, Props>(function Catalog({ bo
                       <StockChip v={v} />
                       {drops.get(v.id) && <DropChip drop={drops.get(v.id)!} detail />}
                       {v.markdownPct > 0 && <Chip tone="amber">Near expiry −{v.markdownPct}%</Chip>}
+                      {v.code && <span className="font-mono text-ink-300">#{v.code}</span>}
                       <span className="font-mono">{v.sku}</span>
                     </span>
                   </span>

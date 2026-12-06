@@ -12,7 +12,7 @@ import { cn } from "@/lib/cn";
 import { saveVariant } from "./actions";
 
 export type VariantRow = {
-  id: string; sku: string; barcode: string | null; name: string; grams: number | null;
+  id: string; code?: string | null; sku: string; barcode: string | null; name: string; grams: number | null;
   priceCents: number; wholesaleCents: number; costCents: number; podSku: string | null; active: boolean; batches: number; onHand: number; caseQty: number;
 };
 
@@ -106,6 +106,7 @@ export function VariantEditor({ productId, variants, minMarginPct, readOnly }: {
         <ActionForm key={v.id} action={saveVariant.bind(null, productId, v.id)} className="px-5 py-4">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <span className="font-display text-sm font-semibold text-ink-900">{v.name}</span>
+            {v.code && <span className="font-mono text-xs text-ink-500" title="Product code (set automatically from the category's number range)">#{v.code}</span>}
             {!v.active && <Badge tone="neutral">Inactive</Badge>}
             <span className="text-xs text-ink-500">
               {v.batches} batch{v.batches === 1 ? "" : "es"} · {num(v.onHand)} units on hand network-wide

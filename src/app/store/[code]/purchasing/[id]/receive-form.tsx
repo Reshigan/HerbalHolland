@@ -9,7 +9,7 @@ import { Input, Label } from "@/components/ui/form";
 import { ActionForm, SubmitButton, type FormAction } from "@/components/ui/action-form";
 import { plural, receiptCheck } from "@/server/store/rules";
 
-export type ReceiveLine = { id: string; name: string; sku: string; ordered: number; shipped: number; lots: string; unitCostCents: number };
+export type ReceiveLine = { id: string; name: string; sku: string; code: string | null; ordered: number; shipped: number; lots: string; unitCostCents: number };
 
 export function ReceiveForm({ lines, action }: { lines: ReceiveLine[]; action: FormAction }) {
   const [recv, setRecv] = useState<Record<string, string>>(() => Object.fromEntries(lines.map((l) => [l.id, String(l.shipped)])));
@@ -43,7 +43,7 @@ export function ReceiveForm({ lines, action }: { lines: ReceiveLine[]; action: F
                 <tr key={l.id} className={cn(bad ? "bg-rose-50/70" : short ? "bg-amber-50/80" : undefined)}>
                   <td className="border-b border-ink-100 px-4 py-2.5 sm:px-5">
                     <div className="font-medium text-ink-900">{l.name}</div>
-                    <div className="font-mono text-xs text-ink-500">{l.sku}</div>
+                    <div className="font-mono text-xs text-ink-500">{l.code && `#${l.code} · `}{l.sku}</div>
                     {l.lots && <div className="font-mono text-xs text-ink-600 md:hidden">{l.lots}</div>}
                     <div className="text-xs text-ink-500 sm:hidden">ordered {l.ordered}</div>
                   </td>

@@ -187,7 +187,7 @@ export default async function InventoryPage({ params, searchParams }: { params: 
                             {r.productName} <span className="text-ink-500">· {r.variantName}</span>
                           </Link>
                           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-500">
-                            <span className="font-mono">{r.sku}</span>
+                            {r.code && <span className="font-mono">#{r.code}</span>}<span className="font-mono">{r.sku}</span>
                             <span aria-hidden>·</span>
                             <span>{r.category}</span>
                             <span className={cn("sm:hidden", r.available <= 0 && "font-semibold text-rose-600")}>· {r.onHand.toLocaleString()} on hand, {r.available.toLocaleString()} free</span>

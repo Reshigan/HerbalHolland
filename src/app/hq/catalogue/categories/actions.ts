@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { db, tx } from "@/server/db";
 import { audit } from "@/server/audit";
+import { assignProductCodes } from "@/server/product-codes";
 import { guard, DENIED, done, fail, flashTo, type ActionState } from "@/server/hq/guard";
 import { str, opt, slugify } from "@/server/hq/form";
 import { screenCopy } from "@/lib/compliance";
@@ -43,6 +44,7 @@ export async function saveCategory(categoryId: string | null, _: ActionState, fd
     const last = await db.category.aggregate({ _max: { sortOrder: true } });
     const c = await db.category.create({ data: { name, slug, blurb, icon, sortOrder: (last._max.sortOrder ?? -1) + 1 } });
     await audit(db, g.actor, "category.create", { entity: "Category", entityId: c.id, data: { name, slug, icon } });
+    await assignProductCodes();
     refresh();
     flashTo(PATH, `“${name}” added. It shows in the shop and on the tills once it has an active product.`);
   }

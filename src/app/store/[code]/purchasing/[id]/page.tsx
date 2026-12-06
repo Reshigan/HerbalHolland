@@ -80,6 +80,7 @@ export default async function StockOrderPage({ params }: { params: Promise<{ cod
                 id: l.id,
                 name: `${l.variant.product.name} · ${l.variant.name}`,
                 sku: l.variant.sku,
+                code: l.variant.code,
                 ordered: l.qty,
                 shipped: l.shippedQty ?? 0,
                 lots: l.shippedLots.map((b) => `${b.code} ×${b.qty}`).join(", "),

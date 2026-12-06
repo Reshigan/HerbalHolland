@@ -22,6 +22,7 @@ export async function stockLookup(storeId: string, raw: string): Promise<StockHi
       product: { status: "ACTIVE" },
       OR: [
         { sku: { equals: q } },
+        { code: q },
         { barcode: q },
         { name: { contains: q } },
         { product: { name: { contains: q } } },

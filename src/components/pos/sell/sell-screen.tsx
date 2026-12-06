@@ -96,7 +96,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
     const cats = new Map(boot.categories.map((c) => [c.id, c.name]));
     const idx = searchIndex(boot.products, (p) => [
       p.name, p.brand, p.strain, p.tagline, cats.get(p.categoryId), REG_CLASS_LABEL[p.regClass],
-      ...p.variants.flatMap((v) => [v.name, v.sku, v.barcode]),
+      ...p.variants.flatMap((v) => [v.name, v.code, v.sku, v.barcode]),
     ]);
     return (q: string) => searchProducts(idx, q);
   }, [boot.products, boot.categories]);
@@ -215,7 +215,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
         voucherScannedRef.current(voucher); // a gift voucher's code (email, card or balance-check QR) → the voucher tender
         return;
       }
-      const hit = [...index.values()].find((e) => e.variant.barcode === code || e.variant.sku.toLowerCase() === code.toLowerCase());
+      const hit = [...index.values()].find((e) => e.variant.barcode === code || e.variant.code === code || e.variant.sku.toLowerCase() === code.toLowerCase());
       if (hit) {
         add(hit.variant.id);
         pos.toast(`Added ${hit.product.name} · ${hit.variant.name}`);
@@ -271,7 +271,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
   const submitSearch = (viaScanner = false) => {
     const q = query.trim();
     if (!q) return;
-    const exact = [...index.values()].find((e) => e.variant.barcode === q || e.variant.sku.toLowerCase() === q.toLowerCase());
+    const exact = [...index.values()].find((e) => e.variant.barcode === q || e.variant.code === q || e.variant.sku.toLowerCase() === q.toLowerCase());
     if (exact || memberNoFrom(q) || parseOrderQr(q) || rsvpTicketFrom(q) || voucherCodeFrom(q) || parseBatchScan(q)) {
       scan(q, viaScanner);
       setQuery("");
@@ -532,6 +532,9 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
     // A trade sale is priced, checked and invoiced on the account by the server: it can't be queued for later.
     if (c.trade && !onlineRef.current && !training)
       throw new TillError("Trade sale needs a connection", "The till is offline, so this trade sale can't be priced or invoiced on the account, and it won't be queued. Wait for the connection and try again, or leave trade mode and ring it up as a retail sale.");
+    // A comp code is checked and used up on the server: never queued.
+    if (r.compCode && !onlineRef.current && !training)
+      throw new TillError("Comp needs a connection", "The till is offline, so the comp code can't be checked and this sale won't be queued. Wait for the connection, or take a payment instead.");
     const payload: SalePayload = {
       id: saleIdRef.current ?? uuid(),
       number,
@@ -552,6 +555,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
       staffId: me.id,
       soldById: soldBy?.id ?? null, // a dispenser completing someone else's basket: the sale is theirs
       trade: c.trade ? { tradeAccountId: c.trade.id } : null,
+      compCode: r.compCode ?? null,
     };
     if (training) {
       // Sandbox: nothing is posted, queued, printed for real, taken from stock or awarded, and the receipt says so.
@@ -580,6 +584,11 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
           throw new TillError(
             "Gift voucher needs a connection",
             `${errorText(e)}. This sale wasn't queued: a gift voucher is redeemed on the server. Check Sales in case it went through; otherwise try again when the connection is back, or remove the voucher payment and take another tender.`,
+          );
+        if (r.compCode)
+          throw new TillError(
+            "Comp needs a connection",
+            `${errorText(e)}. This comp wasn't queued: the code is checked on the server. Check Sales in case it went through; otherwise try again when the connection is back.`,
           );
         if (c.trade)
           throw new TillError(

@@ -29,6 +29,7 @@ export type SessionInfo = {
 export type BootVariant = {
   id: string;
   sku: string;
+  code: string | null; // product code from the category's number range
   barcode: string | null;
   name: string;
   grams: number | null;
