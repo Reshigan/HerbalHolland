@@ -237,6 +237,26 @@ export async function rangeVariant(productId: string, _: ActionState, fd: FormDa
   return done(`${variant.sku} unranged at ${n} store${n === 1 ? "" : "s"}.${holding ? ` ${holding} still hold stock, which they can sell through or return.` : ""}`);
 }
 
+/** Setup shortcut: range every active variant at every open retail store that doesn't stock it yet. Never unranges. */
+export async function rangeAllActive(_: ActionState, _fd: FormData): Promise<ActionState> {
+  const g = await guard("network");
+  if (!g) return DENIED;
+  const [stores, variants] = await Promise.all([
+    db.store.findMany({ where: { kind: "RETAIL", status: { not: "CLOSED" } }, select: { id: true } }),
+    db.variant.findMany({ where: { active: true, product: { status: { not: "ARCHIVED" } } }, select: { id: true } }),
+  ]);
+  if (!stores.length || !variants.length) return fail("Add stores and active products first.");
+  const have = new Set((await db.storeVariant.findMany({ select: { storeId: true, variantId: true } })).map((r) => `${r.storeId}|${r.variantId}`));
+  const data = stores.flatMap((s) => variants.filter((v) => !have.has(`${s.id}|${v.id}`)).map((v) => ({ storeId: s.id, variantId: v.id })));
+  let n = 0;
+  // D1 caps bound parameters per statement: insert in chunks.
+  for (let i = 0; i < data.length; i += 100) n += (await db.storeVariant.createMany({ data: data.slice(i, i + 100) })).count;
+  await audit(db, g.actor, "ranging.range_all", { entity: "Variant", data: { stores: stores.length, variants: variants.length, added: n } });
+  revalidatePath("/hq");
+  revalidatePath("/hq/catalogue");
+  return done(n ? `Ranged ${plural(variants.length, "product")} at ${plural(stores.length, "store")} (${n} new).` : "Everything active is already ranged at every open store.");
+}
+
 // Product photos (shop gallery; the first is the main picture on cards and the product page).
 async function photoProduct(productId: string) {
   const g = await guard("network");

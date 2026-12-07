@@ -8,7 +8,7 @@ export function PageHeader({ overline, title, description, actions, className }:
         <h1 className="font-display text-2xl font-semibold tracking-tight text-ink-950 sm:text-[1.7rem]">{title}</h1>
         {description && <p className="mt-1 max-w-2xl text-sm text-ink-500">{description}</p>}
       </div>
-      {actions && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex max-w-full min-w-0 shrink-0 flex-wrap items-center gap-2 [&>*]:max-w-full [&>*]:min-w-0">{actions}</div>}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Download } from "lucide-react";
+import { Bell, Download, PackagePlus, ShoppingBag, Store, Tags, Upload, UsersRound, Warehouse } from "lucide-react";
+import { SetupChecklist } from "./setup-checklist";
 import { requireStaff, HQ_ROLES } from "@/server/auth";
 import { scopeOf, scopedStoreIds } from "@/server/scope";
 import { kpis, hourlyHeat, stockAlerts, todayTakings, monthToDate, tradingToday, orderQueue, openAlerts, newLeads, statementsDue, storeExceptions, tradeQueue, type StoreException } from "@/server/dashboard";
@@ -99,6 +100,27 @@ export default async function HqOverview({ searchParams }: { searchParams: Promi
           </div>
         }
       />
+
+      {hqTeam && (
+        <nav aria-label="Quick actions" className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+          {[
+            { href: "/hq/catalogue/new", label: "Add product", icon: PackagePlus },
+            { href: "/hq/catalogue/import", label: "Import catalogue", icon: Upload },
+            { href: "/hq/pricing", label: "Prices", icon: Tags },
+            { href: "/hq/distribution", label: "Store orders", icon: Warehouse },
+            { href: "/hq/stores/new", label: "Add store", icon: Store },
+            { href: "/hq/team", label: "Team", icon: UsersRound },
+            { href: "/hq/announcements", label: "Announce", icon: Bell },
+            { href: "/hq/orders", label: "Online orders", icon: ShoppingBag },
+          ].map(({ href, label, icon: I }) => (
+            <ButtonLink key={href} href={href} variant="outline" size="sm" className="shrink-0">
+              <I className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden /> {label}
+            </ButtonLink>
+          ))}
+        </nav>
+      )}
+
+      {hqTeam && !region && <SetupChecklist />}
 
       {/* Today, before the range: the numbers HQ and area managers act on first. */}
       <section aria-label="Today" className={hqTeam ? "mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 2xl:grid-cols-8" : "mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6"}>
