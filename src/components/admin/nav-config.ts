@@ -84,6 +84,7 @@ export const storeNav = (code: string, slug: string, companyId: string): NavGrou
 // Daily work first (overview, stores, reports), the launch programme last.
 export const hqNav: NavGroup[] = [
   {
+    title: "Network",
     items: [
       { label: "Network overview", href: "/hq", icon: "LayoutDashboard", exact: true, keywords: "home dashboard today" },
       { label: "Stores", href: "/hq/stores", icon: "Store", keywords: "franchisees branches" },
