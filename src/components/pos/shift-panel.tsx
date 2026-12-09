@@ -10,7 +10,7 @@ import { parseRand, zar } from "@/lib/money";
 import { fmtDateTime, fmtTime } from "@/lib/format";
 import { fmtPoints } from "@/lib/loyalty-rules";
 import { DEFAULT_LOSS } from "@/lib/loss";
-import { isTillManager } from "@/lib/pos-refund";
+import { canApproveAtTill, isTillManager } from "@/lib/pos-refund";
 import { api, ApiError, errorText } from "./lib/api";
 import { countCash, DENOMINATIONS, denomLabel, isNote } from "./lib/rules";
 import { usePos } from "./context";
@@ -64,8 +64,8 @@ export function ShiftPanel() {
         <div className="space-y-5">
           <CommissionTile />
           {!pos.training && <InviteTile />}
-          {shift && x && !closed && !pos.training && isTillManager(pos.me.role) && pos.online && <CashMovements shiftId={shift.id} x={x} onDone={setX} />}
-          {shift && x && !closed && !pos.training && isTillManager(pos.me.role) && pos.online && <ReferralPayout shiftId={shift.id} onDone={setX} />}
+          {shift && x && !closed && !pos.training && canApproveAtTill(pos.me.role) && pos.online && <CashMovements shiftId={shift.id} x={x} onDone={setX} />}
+          {shift && x && !closed && !pos.training && canApproveAtTill(pos.me.role) && pos.online && <ReferralPayout shiftId={shift.id} onDone={setX} />}
           {shift && x && !closed && !pos.training && <XReportCard x={x} onRefresh={loadX} onPrint={() => pos.print({ kind: "z", report: x })} />}
           {!shift && !closed && !pos.training && <LastShift />}
           <DeviceCard />

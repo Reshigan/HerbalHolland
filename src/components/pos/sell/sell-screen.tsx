@@ -12,7 +12,7 @@ import { checkCompliance, incentiveExcluded, REG_CLASS_LABEL } from "@/lib/compl
 import { search as searchProducts, searchIndex } from "@/lib/pos-search";
 import { zar, zarWhole } from "@/lib/money";
 import { voucherCodeFrom } from "@/lib/vouchers";
-import { isTillManager } from "@/lib/pos-refund";
+import { canApproveAtTill } from "@/lib/pos-refund";
 import { api, ApiError, errorText, OfflineError, TillError } from "../lib/api";
 import { priceBasket, redeemableCents, type PricingData } from "../lib/pricing";
 import { classifyBlock, dropIndex, memberNoFrom, offlineMember, parseBatchScan, parseOrderQr, rsvpTicketFrom, uuid } from "../lib/rules";
@@ -906,7 +906,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
             pos.toast("Approved without the QR: charge the sale");
           };
           setStage(null);
-          if (isTillManager(me.role)) approve();
+          if (canApproveAtTill(me.role)) approve();
           else pos.switchUser("manager", approve);
         }}
         onRemoveLicensed={() => removeWhere(licensedClasses)}

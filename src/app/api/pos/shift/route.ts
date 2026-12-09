@@ -4,7 +4,7 @@ import { z } from "zod";
 import { json, PosError, readBody, withStaff } from "@/server/pos/http";
 import { currentShift } from "@/server/pos/bootstrap";
 import { blindReport, cashMovement, closeShift, openShift, referralPayout, zReport } from "@/server/pos/shift";
-import { isTillManager } from "@/lib/pos-refund";
+import { canApproveAtTill, isTillManager } from "@/lib/pos-refund";
 import { countCash, DENOMINATIONS } from "@/components/pos/lib/rules";
 
 export const GET = withStaff(async (_req, pos) => {
@@ -42,13 +42,13 @@ export const POST = withStaff(async (req, pos) => {
   }
   if (b.action === "movement") {
     // Cash in or out of the drawer mid-shift is a manager's call (they sign for it), like a refund.
-    if (!isTillManager(pos.user.role)) throw new PosError("A manager has to sign in to move cash in or out of the drawer", 403, "MANAGER_REQUIRED");
+    if (!canApproveAtTill(pos.user.role)) throw new PosError("A manager has to sign in to move cash in or out of the drawer", 403, "MANAGER_REQUIRED");
     await cashMovement(pos, b.shiftId, b.kind, b.amountCents, b.reason, b.category);
     const report = await zReport(b.shiftId);
     return json({ report }, 201);
   }
   if (b.action === "referral_payout") {
-    if (!isTillManager(pos.user.role)) throw new PosError("A manager has to sign in to pay referral credit out in cash", 403, "MANAGER_REQUIRED");
+    if (!canApproveAtTill(pos.user.role)) throw new PosError("A manager has to sign in to pay referral credit out in cash", 403, "MANAGER_REQUIRED");
     const paid = await referralPayout(pos, b.shiftId, b.customerId, b.amountCents);
     return json({ ...paid, report: await zReport(b.shiftId) }, 201);
   }
