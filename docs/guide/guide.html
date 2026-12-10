@@ -1880,7 +1880,7 @@
     <div class="inthis"><div class="eyebrow">In this chapter</div><ul></ul></div>
   </div>
   <div class="body">
-    <div class="callout note"><div class="lab">Who does what</div><p><strong>HQ</strong> (an HQ administrator, in <span class="route">/hq</span>) sets up stores, products and RRPs. The <strong>store</strong> (the owner or a manager, in the store's back office <span class="route">/store/CODE</span>) sets its own shelf prices, orders stock and receives it. Each step below says where it happens.</p></div>
+    <div class="callout note"><div class="lab">Who does what</div><p><strong>HQ</strong> (an HQ administrator, in <span class="route">/hq</span>) sets up stores, products and RRPs. Stores are controlled centrally: the administrator also sets each store's prices and stock levels and places its stock orders, working in that store's back office (<span class="route">/store/CODE</span>, opened from <strong>HQ › Stores</strong>). Store staff sell at the till and book in deliveries when the boxes arrive. Each step below says where it happens.</p></div>
 
     <h2>The order of things</h2>
     <table class="compact">
@@ -1889,11 +1889,11 @@
         <tr><td class="k">1</td><td>Create the store and its owner</td><td>HQ › Stores › Onboard a store</td></tr>
         <tr><td class="k">2</td><td>Load the products (once for the whole network)</td><td>HQ › Catalogue › Import</td></tr>
         <tr><td class="k">3</td><td>Range the products at the store</td><td>HQ › Catalogue › a product › Ranging</td></tr>
-        <tr><td class="k">4</td><td>Load the store's opening stock</td><td>HQ › Catalogue › Import, or the store's Receive a delivery</td></tr>
-        <tr><td class="k">5</td><td>Set prices and stock levels</td><td>HQ (RRP) and the store (shelf prices, reorder point, par)</td></tr>
-        <tr><td class="k">6</td><td>Order from the DC and receive it</td><td>Store › Purchasing; HQ › Distribution</td></tr>
-        <tr><td class="k">7</td><td>Receive from other suppliers</td><td>Store › Purchasing › Receive a delivery</td></tr>
-        <tr><td class="k">8</td><td>Count and correct</td><td>Store › Stock takes and Adjustments</td></tr>
+        <tr><td class="k">4</td><td>Load the store's opening stock</td><td>HQ › Catalogue › Import, or Receive a delivery in the store's back office</td></tr>
+        <tr><td class="k">5</td><td>Set prices and stock levels</td><td>Admin: HQ (RRP), then the store's back office (shelf prices, reorder point, par)</td></tr>
+        <tr><td class="k">6</td><td>Order from the DC and receive it</td><td>Admin orders in the store's Purchasing; HQ › Distribution ships; the store receives</td></tr>
+        <tr><td class="k">7</td><td>Receive from other suppliers</td><td>The store (or admin): Purchasing › Receive a delivery</td></tr>
+        <tr><td class="k">8</td><td>Count and correct</td><td>The store or admin: Stock takes and Adjustments</td></tr>
       </tbody>
     </table>
 
@@ -1933,8 +1933,8 @@
       <li>After uploading, choose the store under <strong>Opening stock at</strong>. Stock at a store is booked at the wholesale price (the store's cost); stock at a warehouse at HQ cost.</li>
       <li>Check the stock lines in the preview, then press <strong>Import</strong>.</li>
     </ol>
-    <h3>B. With Receive a delivery (best for a few items, done by the store)</h3>
-    <p>See step 7 below. The store books in what arrived, with the cost per unit.</p>
+    <h3>B. With Receive a delivery (best for a few items)</h3>
+    <p>See step 7 below. Book in what arrived, with the cost per unit.</p>
     <h3>C. With a stock take (best when the stock is already on the shelves)</h3>
     <p>In the store's <strong>Stock takes</strong>, start a full count, count every line and approve. The differences are booked in at cost.</p>
     <div class="callout warn"><div class="lab">Load it once</div><p>Importing the same sheet twice to the same store adds the stock twice. If a load went wrong, correct it with an <strong>Adjustment</strong> (reason <em>Correction</em>) or a stock take, not another import.</p></div>
@@ -1945,15 +1945,15 @@
       <tbody>
         <tr><td class="k">RRP (incl. VAT) and wholesale (excl. VAT)</td><td>HQ</td><td>The import sheet, the catalogue list or the product's page</td></tr>
         <tr><td class="k">Price lists for zones, channels and members</td><td>HQ</td><td>HQ › Pricing (chapter 6)</td></tr>
-        <tr><td class="k">The store's own shelf price</td><td>The store</td><td>Store › Pricing: search an item and set its price, or <strong>Bulk change</strong> a category (−50% to +100% against RRP, or back to RRP)</td></tr>
-        <tr><td class="k">Reorder point and par level</td><td>The store</td><td>Store › Stock on hand › the item › Stock levels</td></tr>
+        <tr><td class="k">The store's own shelf price</td><td>Admin</td><td>The store's back office › Pricing: search an item and set its price, or <strong>Bulk change</strong> a category (−50% to +100% against RRP, or back to RRP)</td></tr>
+        <tr><td class="k">Reorder point and par level</td><td>Admin</td><td>The store's back office › Stock on hand › the item › Stock levels</td></tr>
       </tbody>
     </table>
     <p>The till sells at the store's shelf price, or at RRP when the store hasn't set one. Tills pick up a change on their next refresh. <strong>Reorder point</strong> is "order when it falls to this"; <strong>par</strong> is "order up to this". They drive the suggested quantities when ordering.</p>
 
     <h2>6. Order stock from the DC and receive it</h2>
     <ol class="steps">
-      <li><strong>Store:</strong> Purchasing › <strong>New order</strong>. Press <em>Use suggestions</em> to fill the quantities from sales and par, change any you like, and <strong>Submit</strong>.</li>
+      <li><strong>Admin:</strong> open the store's back office, then Purchasing › <strong>New order</strong>. Press <em>Use suggestions</em> to fill the quantities from sales and par, change any you like, and <strong>Submit</strong>.</li>
       <li><strong>HQ:</strong> Distribution › the order › <strong>Approve</strong> (or reject with a reason). The DC picks first-expiry-first-out and presses <strong>Ship</strong>.</li>
       <li><strong>Store:</strong> when the boxes arrive, open the order and press <strong>Receive</strong>. The quantities shipped are filled in: change any that are short and say why.</li>
       <li>Press confirm. The stock is sellable at once, and the DC's tax invoice goes on the monthly franchise statement. There is nothing to capture or pay.</li>
@@ -1962,9 +1962,9 @@
     <h2>7. Receive a delivery from another supplier</h2>
     <p>For stock that doesn't come from the DC: a local supplier, a sample, or the opening stock.</p>
     <ol class="steps">
-      <li><strong>Store:</strong> Purchasing › <strong>Receive a delivery</strong>.</li>
+      <li><strong>Store (or admin):</strong> Purchasing › <strong>Receive a delivery</strong>.</li>
       <li>Type the <strong>supplier</strong> and the <strong>delivery note</strong> number.</li>
-      <li>Search each item and add it. Enter the <strong>quantity</strong> and the <strong>cost per unit excl. VAT</strong> (the last cost is filled in). Add the <strong>batch</strong> and <strong>expiry</strong> if the label shows them; leave them blank and the system makes a batch for you.</li>
+      <li>Scan each item (or search and tap it). Scanning the same item again adds one; or type the number, or use <strong>−</strong> and <strong>+</strong>. Check the <strong>quantity</strong> and the <strong>cost per unit excl. VAT</strong> (the last cost is filled in). Add the <strong>batch</strong> and <strong>expiry</strong> if the label shows them; leave them blank and the system makes a batch for you.</li>
       <li>Check the total against the delivery note and press <strong>Book in delivery</strong>.</li>
     </ol>
     <p>The stock is on hand at once, on the item's movement ledger, and in the books. Pressing the button twice is safe: items already booked for that supplier and delivery note are skipped. Only items ranged at the store can be added (step 3).</p>
