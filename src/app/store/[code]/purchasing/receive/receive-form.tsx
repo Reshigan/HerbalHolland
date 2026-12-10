@@ -1,6 +1,6 @@
 "use client";
 import { useId, useMemo, useState } from "react";
-import { Search, Trash2 } from "lucide-react";
+import { Minus, Plus, Search, Trash2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { parseRand, zar } from "@/lib/money";
 import { Field, Input, Label } from "@/components/ui/form";
@@ -32,7 +32,12 @@ export function ReceiveForm({ items, action }: { items: AdjustItem[]; action: Fo
   }, [items, query]);
 
   const add = (i: AdjustItem) => {
-    setLines((ls) => [...ls, { variantId: i.id, qty: "1", cost: lastCost(i), batch: "", expires: "" }]);
+    // Scanning an item already on the list adds one to it, so a box of 12 is 12 scans or one typed number.
+    setLines((ls) =>
+      ls.some((l) => l.variantId === i.id)
+        ? ls.map((l) => (l.variantId === i.id ? { ...l, qty: String((Number(l.qty) || 0) + 1) } : l))
+        : [...ls, { variantId: i.id, qty: "1", cost: lastCost(i), batch: "", expires: "" }],
+    );
     setQuery("");
     setOpen(false);
   };
@@ -95,7 +100,7 @@ export function ReceiveForm({ items, action }: { items: AdjustItem[]; action: Fo
                   aria-selected={idx === active}
                   onMouseDown={(e) => (e.preventDefault(), add(i))}
                   onMouseEnter={() => setActive(idx)}
-                  className={cn("flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm", idx === active ? "bg-brand-50 text-ink-950" : "text-ink-800")}
+                  className={cn("flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-sm", idx === active ? "bg-brand-50 text-ink-950" : "text-ink-800")}
                 >
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{i.name}</span>
@@ -122,13 +127,21 @@ export function ReceiveForm({ items, action }: { items: AdjustItem[]; action: Fo
                     <div className="truncate text-sm font-semibold text-ink-900">{idx + 1}. {it?.name}</div>
                     <div className="font-mono text-xs text-ink-500">{it?.sku} · {it?.onHand ?? 0} on hand now</div>
                   </div>
-                  <button type="button" onClick={() => setLines((ls) => ls.filter((_, j) => j !== idx))} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink-500 hover:bg-ink-100 hover:text-rose-600" aria-label={`Remove ${it?.name ?? "line"}`}>
+                  <button type="button" onClick={() => setLines((ls) => ls.filter((_, j) => j !== idx))} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-500 hover:bg-ink-100 hover:text-rose-600" aria-label={`Remove ${it?.name ?? "line"}`}>
                     <Trash2 className="h-4 w-4" aria-hidden />
                   </button>
                 </div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                   <Field label="Quantity" htmlFor={`${uid}-q${idx}`}>
-                    <Input id={`${uid}-q${idx}`} inputMode="numeric" value={l.qty} onChange={(e) => set(idx, { qty: e.target.value.replace(/[^\d]/g, "").slice(0, 6) })} className="tnum" />
+                    <div className="flex items-center gap-1">
+                      <button type="button" onClick={() => set(idx, { qty: String(Math.max(1, (Number(l.qty) || 0) - 1)) })} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-ink-150 text-ink-700 hover:bg-ink-50" aria-label="One less">
+                        <Minus className="h-4 w-4" aria-hidden />
+                      </button>
+                      <Input id={`${uid}-q${idx}`} inputMode="numeric" value={l.qty} onFocus={(e) => e.target.select()} onChange={(e) => set(idx, { qty: e.target.value.replace(/[^\d]/g, "").slice(0, 6) })} className="tnum min-w-0 text-center" />
+                      <button type="button" onClick={() => set(idx, { qty: String((Number(l.qty) || 0) + 1) })} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-ink-150 text-ink-700 hover:bg-ink-50" aria-label="One more">
+                        <Plus className="h-4 w-4" aria-hidden />
+                      </button>
+                    </div>
                   </Field>
                   <Field label="Cost each, ex-VAT (R)" htmlFor={`${uid}-c${idx}`}>
                     <Input id={`${uid}-c${idx}`} inputMode="decimal" value={l.cost} onChange={(e) => set(idx, { cost: e.target.value })} className="tnum" placeholder="0.00" />
