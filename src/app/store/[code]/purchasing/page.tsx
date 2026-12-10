@@ -52,9 +52,14 @@ export default async function PurchasingPage({ params, searchParams }: { params:
         description={`Stock you buy from ${store.dc?.name ?? "your distribution centre"} and from other Herbal Holland stores. Tax invoices are emailed on receipt and settled on your monthly franchise statement.`}
         actions={
           canManage && (
-            <ButtonLink href={`${path}/new`}>
-              <Plus className="h-4 w-4" aria-hidden /> New order
-            </ButtonLink>
+            <div className="flex flex-wrap gap-2">
+              <ButtonLink href={`${path}/receive`} variant="outline">
+                <PackageCheck className="h-4 w-4" aria-hidden /> Receive a delivery
+              </ButtonLink>
+              <ButtonLink href={`${path}/new`}>
+                <Plus className="h-4 w-4" aria-hidden /> New order
+              </ButtonLink>
+            </div>
           )
         }
       />

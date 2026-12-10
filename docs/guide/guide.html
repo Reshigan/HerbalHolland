@@ -640,7 +640,7 @@
     <ol class="steps">
       <li>Open <strong>Sales</strong>, find the sale (last 90 days, this store) and press <strong>Refund</strong>.</li>
       <li>Set the quantity per line coming back (<strong>Everything that's left</strong> fills every line). <strong>Return to stock</strong> puts the units back into the same batch; untick it for damaged or opened items.</li>
-      <li>Choose a <strong>reason</strong>: Changed mind (unopened), Faulty product, Wrong item sold, Damaged packaging, Pricing error or Other. Then choose <strong>Refund to</strong>. <strong>Back to how they paid</strong> is the default: it splits the refund over the cash and card the sale was paid with, shown on the sheet (for example R100.00 cash · R290.00 to the card ending 0005). The approving manager can choose one tender instead, but never more cash than the sale took. A member advisor's refund needs a manager's PIN, and cash from the drawer needs an open shift.</li>
+      <li>Choose a <strong>reason</strong>: Changed mind (unopened), Faulty product, Wrong item sold, Damaged packaging, Pricing error or Other. Then choose <strong>Refund to</strong>. <strong>Back to how they paid</strong> is the default: it splits the refund over the cash and card the sale was paid with, shown on the sheet (for example R100.00 cash · R290.00 to the card ending 0005). You can choose one tender instead, but never more cash than the sale took. For now any signed-in staff member can refund without a manager's PIN (the same goes for cash in, safe drops, paid-outs and approving a member sale without the QR); cash from the drawer needs an open shift.</li>
       <li>Confirm. The credit note lands in the member's Purchases like a receipt.</li>
     </ol>
     <div class="callout warn"><div class="lab">Watch-outs</div><p>Card sales should go back to the card. A card sale refunded in cash, a refund of someone else's sale within 30 minutes, or a refund just before the shift closes, raises a <em>Suspicious refund</em> alert for the owner; a high personal refund rate, or refunds of your own sales, hold your commission until the alert is closed (chapter 11). Only sales can be refunded, never a refund.</p></div>
@@ -807,6 +807,8 @@
       <li>The DC <strong>approves</strong> (or rejects with a reason), picks first-expiry-first-out and <strong>ships</strong>; you see the batches on the way and the timeline. You can cancel while it's only submitted or approved.</li>
       <li><strong>Receive</strong>: the received quantities are prefilled with what was shipped; change any that are short and say what happened; discrepancies are kept and flagged to the supplier. Confirming books the same batches in at the agreed cost; the DC's <strong>tax invoice</strong> for what you actually received is emailed, put on your Supplier invoices as <em>On statement</em> and settled on your monthly franchise statement, with nothing to capture or pay.</li>
     </ol>
+    <h3>Receive a delivery from another supplier</h3>
+    <p>Stock that doesn't come from the DC (a local supplier, a sample, a delivery HQ arranged directly) is booked in under <strong>Purchasing › Receive a delivery</strong>: the supplier, the delivery note number, then each item with the quantity and the cost per unit ex VAT (filled in from the last cost), and the batch and expiry if the label shows them. <strong>Book in delivery</strong> adds the stock at once and posts it to the books. Pressing it twice is safe: lines already booked for that supplier and delivery note are skipped.</p>
     <p>The purchasing page tracks on order, deliveries to receive, received this month and items below reorder point. Quantities are whole numbers up to 10,000; a store not yet linked to a DC is told to ask HQ.</p>
     <h3>Network trading (store to store)</h3>
     <figure><img src="images/bo-marketplace.jpg" alt="The network marketplace"><figcaption><b>Marketplace.</b> Surplus stock listed by other stores: units, asking price ex VAT against wholesale, what you already have, and Buy. Tabs for your listings and orders to fulfil.</figcaption></figure>
@@ -961,7 +963,7 @@
     <ol class="steps">
       <li><strong>Download the template</strong> (CSV; the columns are in appendix B) and fill one row per variant; rows with the same product name are one product.</li>
       <li><strong>Upload</strong> it. Checking changes nothing: the preview shows what each row would do (create, update by SKU, or an error) and runs every product through its class's rules and the copy screening.</li>
-      <li>If the sheet has stock, batch and expiry columns, choose the location (a distribution centre) that receives the <strong>opening stock</strong> at HQ cost.</li>
+      <li>If the sheet has stock, batch and expiry columns, choose the location that receives the <strong>opening stock</strong>: a warehouse (booked at HQ cost) or a store (booked at wholesale, the store's cost). See chapter 13 for loading a store.</li>
       <li>Press <strong>Import</strong>. Rows with errors are skipped; the import never creates a category; the file is audited once with its counts. If products go live (new as active, or out of draft), <strong>Announce</strong> (ticked unless you untick it) gives each its product launch in the Studio, one a launch Tuesday.</li>
     </ol>
 
@@ -1868,11 +1870,127 @@
   </div>
 </section>
 
-<section class="chapter" data-num="13" data-title="Appendices" data-short="Appendices" data-letters="1">
+<section class="chapter" data-num="13" data-title="Admin guide: set up a store, load stock and prices, order and receive" data-short="Admin guide">
   <div class="dark-page opener">
     <div class="rail"></div>
     <div class="num">13</div>
     <div class="eyebrow">Chapter 13</div>
+    <h1>Admin guide</h1>
+    <div class="lede">Step by step, in the order you do it: set up a store, load its products, stock and prices, then keep it stocked by ordering from the DC and booking in deliveries.</div>
+    <div class="inthis"><div class="eyebrow">In this chapter</div><ul></ul></div>
+  </div>
+  <div class="body">
+    <div class="callout note"><div class="lab">Who does what</div><p><strong>HQ</strong> (an HQ administrator, in <span class="route">/hq</span>) sets up stores, products and RRPs. The <strong>store</strong> (the owner or a manager, in the store's back office <span class="route">/store/CODE</span>) sets its own shelf prices, orders stock and receives it. Each step below says where it happens.</p></div>
+
+    <h2>The order of things</h2>
+    <table class="compact">
+      <thead><tr><th>Step</th><th>What</th><th>Who, where</th></tr></thead>
+      <tbody>
+        <tr><td class="k">1</td><td>Create the store and its owner</td><td>HQ › Stores › Onboard a store</td></tr>
+        <tr><td class="k">2</td><td>Load the products (once for the whole network)</td><td>HQ › Catalogue › Import</td></tr>
+        <tr><td class="k">3</td><td>Range the products at the store</td><td>HQ › Catalogue › a product › Ranging</td></tr>
+        <tr><td class="k">4</td><td>Load the store's opening stock</td><td>HQ › Catalogue › Import, or the store's Receive a delivery</td></tr>
+        <tr><td class="k">5</td><td>Set prices and stock levels</td><td>HQ (RRP) and the store (shelf prices, reorder point, par)</td></tr>
+        <tr><td class="k">6</td><td>Order from the DC and receive it</td><td>Store › Purchasing; HQ › Distribution</td></tr>
+        <tr><td class="k">7</td><td>Receive from other suppliers</td><td>Store › Purchasing › Receive a delivery</td></tr>
+        <tr><td class="k">8</td><td>Count and correct</td><td>Store › Stock takes and Adjustments</td></tr>
+      </tbody>
+    </table>
+
+    <h2>1. Create the store</h2>
+    <ol class="steps">
+      <li>In <strong>HQ › Stores</strong>, press <strong>Onboard a store</strong>.</li>
+      <li>Give it a name and a code (three letters and a number, for example <code>PTA06</code>), its region and its <strong>serving distribution centre</strong>. Without a DC the store can't order stock.</li>
+      <li>Pick the owner company, or create one. Then choose a similar store to copy the <strong>range</strong> from: this brings over the products, reorder points and par levels in one go (never shelf prices).</li>
+      <li>On the store's page, add the owner's login under <strong>Franchisee owners</strong>. The temporary password shows once: give it to the owner in person.</li>
+    </ol>
+    <p>The owner then adds managers, staff and till PINs from the store's own <strong>Team</strong> page, and pairs the tills (chapter 4).</p>
+
+    <h2>2. Load the products</h2>
+    <p>Products are loaded once, for every store. If a product already exists, skip to step 3.</p>
+    <ol class="steps">
+      <li>Check the <strong>categories</strong> exist first (HQ › Catalogue › Categories). The import never creates one, and a row with an unknown category is skipped.</li>
+      <li>In <strong>HQ › Catalogue › Import</strong>, press <strong>Download the template</strong>. Fill one row per variant (size or strength); rows with the same product name become one product.</li>
+      <li>Fill the required columns: <code>sku</code>, <code>product</code>, <code>variant</code>, <code>category</code>, <code>rrp_incl_vat</code>, <code>wholesale_excl_vat</code> and <code>cost_excl_vat</code>. Add <code>barcode</code> so the tills can scan it. The other columns are optional (appendix B).</li>
+      <li><strong>Upload</strong> the file. Nothing changes yet: the preview shows each row as new, updated or an error, with the reason.</li>
+      <li>Fix any errors in the spreadsheet and upload again, then press <strong>Import</strong>. New products start in <strong>draft</strong>: open each one and set it active when it is ready to sell.</li>
+    </ol>
+    <p>To change a price or a barcode later, upload the sheet again (rows update by SKU), or edit it in place on the catalogue list or the product's page.</p>
+
+    <h2>3. Range the products at the store</h2>
+    <p>A store only sells, counts and orders what is <strong>ranged</strong> there. If you copied the range from a similar store in step 1, most of this is done.</p>
+    <ol class="steps">
+      <li>Open the product in <strong>HQ › Catalogue</strong> and go to <strong>Ranging</strong>.</li>
+      <li>Pick the variant, then the store format and region, and press <strong>Range</strong>. <strong>Unrange</strong> takes it off again.</li>
+      <li>The item now shows on the store's Stock on hand, its order builder and its tills.</li>
+    </ol>
+
+    <h2>4. Load the store's opening stock</h2>
+    <p>Choose one of three ways, whichever suits what you have.</p>
+    <h3>A. With the import (best for a full opening load)</h3>
+    <ol class="steps">
+      <li>In the same import sheet, fill <code>stock</code> (units), and <code>batch</code> and <code>expires</code> where the label shows them.</li>
+      <li>After uploading, choose the store under <strong>Opening stock at</strong>. Stock at a store is booked at the wholesale price (the store's cost); stock at a warehouse at HQ cost.</li>
+      <li>Check the stock lines in the preview, then press <strong>Import</strong>.</li>
+    </ol>
+    <h3>B. With Receive a delivery (best for a few items, done by the store)</h3>
+    <p>See step 7 below. The store books in what arrived, with the cost per unit.</p>
+    <h3>C. With a stock take (best when the stock is already on the shelves)</h3>
+    <p>In the store's <strong>Stock takes</strong>, start a full count, count every line and approve. The differences are booked in at cost.</p>
+    <div class="callout warn"><div class="lab">Load it once</div><p>Importing the same sheet twice to the same store adds the stock twice. If a load went wrong, correct it with an <strong>Adjustment</strong> (reason <em>Correction</em>) or a stock take, not another import.</p></div>
+
+    <h2>5. Set prices and stock levels</h2>
+    <table class="compact">
+      <thead><tr><th>Price or level</th><th>Who sets it</th><th>Where</th></tr></thead>
+      <tbody>
+        <tr><td class="k">RRP (incl. VAT) and wholesale (excl. VAT)</td><td>HQ</td><td>The import sheet, the catalogue list or the product's page</td></tr>
+        <tr><td class="k">Price lists for zones, channels and members</td><td>HQ</td><td>HQ › Pricing (chapter 6)</td></tr>
+        <tr><td class="k">The store's own shelf price</td><td>The store</td><td>Store › Pricing: search an item and set its price, or <strong>Bulk change</strong> a category (−50% to +100% against RRP, or back to RRP)</td></tr>
+        <tr><td class="k">Reorder point and par level</td><td>The store</td><td>Store › Stock on hand › the item › Stock levels</td></tr>
+      </tbody>
+    </table>
+    <p>The till sells at the store's shelf price, or at RRP when the store hasn't set one. Tills pick up a change on their next refresh. <strong>Reorder point</strong> is "order when it falls to this"; <strong>par</strong> is "order up to this". They drive the suggested quantities when ordering.</p>
+
+    <h2>6. Order stock from the DC and receive it</h2>
+    <ol class="steps">
+      <li><strong>Store:</strong> Purchasing › <strong>New order</strong>. Press <em>Use suggestions</em> to fill the quantities from sales and par, change any you like, and <strong>Submit</strong>.</li>
+      <li><strong>HQ:</strong> Distribution › the order › <strong>Approve</strong> (or reject with a reason). The DC picks first-expiry-first-out and presses <strong>Ship</strong>.</li>
+      <li><strong>Store:</strong> when the boxes arrive, open the order and press <strong>Receive</strong>. The quantities shipped are filled in: change any that are short and say why.</li>
+      <li>Press confirm. The stock is sellable at once, and the DC's tax invoice goes on the monthly franchise statement. There is nothing to capture or pay.</li>
+    </ol>
+
+    <h2>7. Receive a delivery from another supplier</h2>
+    <p>For stock that doesn't come from the DC: a local supplier, a sample, or the opening stock.</p>
+    <ol class="steps">
+      <li><strong>Store:</strong> Purchasing › <strong>Receive a delivery</strong>.</li>
+      <li>Type the <strong>supplier</strong> and the <strong>delivery note</strong> number.</li>
+      <li>Search each item and add it. Enter the <strong>quantity</strong> and the <strong>cost per unit excl. VAT</strong> (the last cost is filled in). Add the <strong>batch</strong> and <strong>expiry</strong> if the label shows them; leave them blank and the system makes a batch for you.</li>
+      <li>Check the total against the delivery note and press <strong>Book in delivery</strong>.</li>
+    </ol>
+    <p>The stock is on hand at once, on the item's movement ledger, and in the books. Pressing the button twice is safe: items already booked for that supplier and delivery note are skipped. Only items ranged at the store can be added (step 3).</p>
+
+    <h2>8. Count and correct</h2>
+    <ul>
+      <li><strong>Stock takes:</strong> a full count or a cycle count of one category. Approve to book the differences (chapter 5).</li>
+      <li><strong>Adjustments:</strong> write stock off or on against one batch, with a reason: damaged, expired, theft, found, correction and so on.</li>
+    </ul>
+
+    <h2>The daily till routine</h2>
+    <ol class="steps">
+      <li>A member advisor signs in to the till with their PIN and opens the shift with the float. No manager needs to sign in.</li>
+      <li>Sales, refunds, cash in, safe drops and paid-outs need no manager's PIN for now.</li>
+      <li>At closing the advisor counts the drawer (a blind count) and closes the shift. A manager sees the expected cash and the variance. Opening the drawer outside a sale, training mode and unpairing a till still need a manager.</li>
+    </ol>
+
+    <div class="callout note"><div class="lab">Tips</div><p>Load a few products first and check them on one till before loading the whole range. Keep the import sheet: it is your price list, and you can upload it again to change prices. Put the barcode on every row so the tills can scan. If an item won't show at a store, it isn't ranged there, or it is still in draft.</p></div>
+  </div>
+</section>
+
+<section class="chapter" data-num="14" data-title="Appendices" data-short="Appendices" data-letters="1">
+  <div class="dark-page opener">
+    <div class="rail"></div>
+    <div class="num">14</div>
+    <div class="eyebrow">Chapter 14</div>
     <h1>Appendices</h1>
     <div class="lede"><b>A</b> Demo logins and PINs · <b>B</b> The catalogue import columns · <b>C</b> Glossary · <b>D</b> What's still to be decided.</div>
     <div class="inthis"><div class="eyebrow">In this chapter</div><ul></ul></div>
