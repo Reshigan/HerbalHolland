@@ -11,7 +11,7 @@ import { zar } from "@/lib/money";
 import { fmtDate, fmtDateTime, fmtTime, fmtDay } from "@/lib/format";
 import { fmtPoints } from "@/lib/loyalty-rules";
 import { allocateRefund, allocateRefundAcross } from "@/lib/vouchers";
-import { backHowTheyPaid, cashLeft, describeRefund, isTillManager, lineShare, moneyPartsOf, pointsBack, REFUND_METHODS, type RefundMethod, type RefundPart, type RefundTo } from "@/lib/pos-refund";
+import { backHowTheyPaid, cashLeft, canApproveAtTill, describeRefund, lineShare, moneyPartsOf, pointsBack, REFUND_METHODS, type RefundMethod, type RefundPart, type RefundTo } from "@/lib/pos-refund";
 import { api, errorText } from "./lib/api";
 import { TENDER_LABEL, tenderLine, uuid } from "./lib/rules";
 import { servedBy, tradeTenderLabel } from "./lib/receipt";
@@ -363,7 +363,7 @@ function SaleDetail({ id, onBack, onChanged, onOpen }: { id: string; onBack: () 
 
 function RefundSheet({ sale, onClose, onDone }: { sale: ReceiptDTO; onClose: () => void; onDone: (credit: ReceiptDTO) => void }) {
   const pos = usePos();
-  const manager = isTillManager(pos.me.role);
+  const manager = canApproveAtTill(pos.me.role);
   const trade = sale.channel === "WHOLESALE" ? (sale.trade ?? null) : null;
   // The sale's money tenders and what each has left to give back (a practice receipt carries none: read its payments).
   const parts = sale.money ?? moneyPartsOf({ payments: sale.payments });
