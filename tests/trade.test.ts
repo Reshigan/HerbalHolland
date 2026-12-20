@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   ageing, rangeSearchTerms, caseMultiple, tradeKindPhrase, creditDecision, eftExpired, eftReference, normaliseTradePhone, normaliseRegNumber, normaliseVatNumber, openInvoices, overdueBeyondGrace, previousMonth,
   statementMonth, tradeAccountNumber, tradeAllowed, tradeBuyerBlock, tradeCreditNumber, tradeDelivery, tradeHandling, tradeInvoiceNumber, tradeLine, tradeNumberQuery, tradeOrderNumber,
-  tradeProblem, tradeStatement, tradeTotals, validateTradeApplication, validateTradeBasket, vatHalfUp, TRADE_CLASSES, type LedgerEntryLike,
+  tradeGramsProblem, tradeProblem, tradeStatement, tradeTotals, validateTradeApplication, validateTradeBasket, vatHalfUp, TRADE_CLASSES, type LedgerEntryLike,
 } from "@/lib/trade";
-import { evaluateTradeBasket } from "@/lib/compliance";
+import { evaluateTradeBasket, DEFAULT_COMPLIANCE } from "@/lib/compliance";
 import { listApplies, resolveTradePrice, tradeBreaks, type PriceListRule } from "@/lib/pricing-rules";
 import { vatOf } from "@/lib/money";
 import { tradeApprovedEmail, tradeCodeEmail, tradeInvoiceEmail, tradeOrderEmail, tradeProFormaEmail, tradeReadySms, tradeStatementEmail, type TradeOrderEmailInfo } from "@/server/trade/emails";
@@ -190,6 +190,25 @@ describe("What may be traded", () => {
     expect(r.ok).toBe(false);
     expect(r.blocks).toEqual(["Test Haze is a licensed medicine and isn't available to trade customers", "Old isn't available right now"]);
     expect(evaluateTradeBasket({ items: [{ name: "Calm Oil", regClass: "CBD" }], accountClasses: ["CBD"], sellerLicences: [] })).toEqual({ ok: true, blocks: [] });
+  });
+});
+
+describe("Pilot permit and weight minimum", () => {
+  const base = { accountClasses: ["THC"], sellerLicences: ["THC"], productStatus: "ACTIVE", productClass: "THC" as const };
+  it("trades THC only when HQ switches tradeThc on, and still needs the licence", () => {
+    expect(tradeAllowed(base)).toBe(false);
+    expect(tradeAllowed({ ...base, tradeThc: true })).toBe(true);
+    expect(tradeAllowed({ ...base, tradeThc: true, accountClasses: ["CBD"] })).toBe(false);
+    expect(tradeAllowed({ ...base, tradeThc: true, sellerLicences: [], licensedOnly: ["THC"] })).toBe(false);
+    expect(tradeProblem({ ...base, name: "Haze", tradeThc: true })).toBeNull();
+    expect(evaluateTradeBasket({ items: [{ name: "Haze", regClass: "THC" }], accountClasses: ["THC"], sellerLicences: ["THC"], settings: { ...DEFAULT_COMPLIANCE, tradeThc: true } }).ok).toBe(true);
+  });
+  it("needs 100g by weight when set, ignores lines with no weight", () => {
+    expect(tradeGramsProblem([{ qty: 20, grams: 3.5 }], 100)).toMatch(/at least 100g\. This order is 70g, 30g short/);
+    expect(tradeGramsProblem([{ qty: 20, grams: 3.5 }, { qty: 30, grams: 1 }], 100)).toBeNull();
+    expect(tradeGramsProblem([{ qty: 5, grams: null }], 100)).toBeNull();
+    expect(tradeGramsProblem([{ qty: 1, grams: 1 }], 0)).toBeNull();
+    expect(validateTradeBasket([{ name: "Haze", qty: 10, unitCents: 10_000, grams: 1 }], { minOrderCents: 0, minGrams: 100 })[0]).toMatch(/90g short/);
   });
 });
 

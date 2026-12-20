@@ -318,8 +318,8 @@ async function tradeQuote(opts: QuoteInput): Promise<Quote> {
     .filter((i) => byId.has(i.variantId))
     .map((i) => {
       const v = byId.get(i.variantId)!;
-      // THC is never traded: no price at all (the trade basket rule names the line when someone tries).
-      const thc = v.product.regClass === "THC";
+      // THC is never traded (unless HQ turns on tradeThc): no price at all (the trade basket rule names the line).
+      const thc = v.product.regClass === "THC" && !settings.compliance.tradeThc;
       const price = thc ? { unitCents: 0, rule: "Not available to trade", validUntil: null } : resolveTradePrice({ variantId: v.id, wholesaleCents: v.wholesaleCents, qty: i.qty }, lists, ctx);
       const noPromo = thc || excluded.includes(v.product.regClass);
       return { i, v, price, unit: Math.max(0, price.unitCents), noPromo };
@@ -424,7 +424,7 @@ export async function tradeRange(
   const page = Math.max(1, Math.floor(opts.page ?? 1));
   const pageSize = Math.min(100, Math.max(1, Math.floor(opts.pageSize ?? 24)));
   const [store, lists, settings] = await Promise.all([db.store.findUniqueOrThrow({ where: { id: storeId }, select: { licences: true } }), activePriceLists(at), getSettings()]);
-  const classes = account.classes.filter((c) => tradeAllowed({ accountClasses: account.classes, sellerLicences: asList<string>(store.licences), productClass: c as RegClass, productStatus: "ACTIVE", licensedOnly: settings.compliance.licensedOnly })) as RegClass[];
+  const classes = account.classes.filter((c) => tradeAllowed({ accountClasses: account.classes, sellerLicences: asList<string>(store.licences), productClass: c as RegClass, productStatus: "ACTIVE", licensedOnly: settings.compliance.licensedOnly, tradeThc: settings.compliance.tradeThc })) as RegClass[];
   const empty = { rows: [] as TradeRangeRow[], total: 0, page, pageSize, didYouMean: null as string | null };
   if (!classes.length) return empty;
   const tradeLists = lists.filter((l) => l.kind === "TRADE" && listLive(l, at));

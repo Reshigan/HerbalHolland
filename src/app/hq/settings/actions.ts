@@ -33,6 +33,7 @@ export async function saveTradeSettings(_: ActionState, fd: FormData): Promise<A
   if (!termsVersion) fields.termsVersion = "Required: applicants accept this version";
   const next = {
     minOrderCents: money("minOrder", 100_000_00),
+    minGrams: whole("minGrams", 0, 100_000, "0 to 100,000 grams"),
     deliveryCents: money("courierFee", 10_000_00),
     freeDeliveryOverCents: money("freeCourierOver", 1_000_000_00),
     collectHandlingCents: money("collectHandling", 10_000_00),

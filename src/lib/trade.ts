@@ -75,14 +75,21 @@ export function caseMultiple(qty: number, caseQty: number) {
   return Math.max(1, Math.ceil(q / c)) * c;
 }
 
-export type TradeBasketLine = { name: string; qty: number; unitCents: number; caseQty?: number | null };
+export type TradeBasketLine = { name: string; qty: number; unitCents: number; caseQty?: number | null; grams?: number | null };
+
+/** The trade minimum by weight: when any line is sold by weight (grams per unit), the order's grams must reach `minGrams`. */
+export function tradeGramsProblem(lines: Pick<TradeBasketLine, "qty" | "grams">[], minGrams: number) {
+  if (!(minGrams > 0) || !lines.some((l) => (l.grams ?? 0) > 0)) return null;
+  const total = Math.round(lines.reduce((s, l) => s + Math.max(0, l.qty) * (l.grams ?? 0), 0) * 10) / 10;
+  return total < minGrams ? `Trade orders are at least ${minGrams}g. This order is ${total}g, ${Math.round((minGrams - total) * 10) / 10}g short` : null;
+}
 
 /**
  * Plain-English problems with a trade basket: nothing in it, quantities that aren't whole cases, and an order under
  * the minimum (ex VAT, after any promotion). Empty means it can be placed. `caseQty` in the options stands in for
  * lines that don't say their own.
  */
-export function validateTradeBasket(lines: TradeBasketLine[], opts: { minOrderCents: number; caseQty?: number }) {
+export function validateTradeBasket(lines: TradeBasketLine[], opts: { minOrderCents: number; caseQty?: number; minGrams?: number }) {
   const problems: string[] = [];
   if (!lines.length) return ["The order has no items"];
   for (const l of lines) {
@@ -92,6 +99,8 @@ export function validateTradeBasket(lines: TradeBasketLine[], opts: { minOrderCe
   }
   const subtotal = lines.reduce((s, l) => s + Math.max(0, l.qty) * l.unitCents, 0);
   if (subtotal < opts.minOrderCents) problems.push(`Minimum order is ${zar(opts.minOrderCents)} ex VAT. This order is ${zar(subtotal)}, ${zar(opts.minOrderCents - subtotal)} short`);
+  const g = tradeGramsProblem(lines, opts.minGrams ?? 0);
+  if (g) problems.push(g);
   return problems;
 }
 

@@ -21,6 +21,9 @@ export type ComplianceSettings = {
   // Classes that never get promotions, points or commission. Medicines Act s18A covers every medicine, including
   // Schedule 0 complementary medicines (CBD supplements) until counsel says otherwise. Licensed classes are always out.
   noIncentives: RegClass[];
+  // Pilot permit holders may wholesale THC between licensed businesses (the account must list THC and the seller hold
+  // the THC licence). Off by default: THC is never traded.
+  tradeThc?: boolean;
 };
 
 export const DEFAULT_COMPLIANCE: ComplianceSettings = {
@@ -105,15 +108,15 @@ export function checkCompliance(input: {
 // ── Trade (wholesale) baskets ────────────────────────────────────────────────
 
 export type TradeComplianceItem = { name: string; regClass: RegClass; productStatus?: string };
-export type TradeAllowedInput = { accountClasses: readonly string[]; sellerLicences: readonly string[]; productClass: RegClass; productStatus: string; licensedOnly?: readonly string[] };
+export type TradeAllowedInput = { accountClasses: readonly string[]; sellerLicences: readonly string[]; productClass: RegClass; productStatus: string; licensedOnly?: readonly string[]; tradeThc?: boolean };
 
 /**
  * May this product be sold to this trade account by this seller? The account's allow-list, the seller's licence where
  * the class needs one (`licensedOnly`, THC by default), and the product must be live. THC is never traded, whatever
- * either side holds.
+ * either side holds, unless HQ switches on `tradeThc` (a pilot permit).
  */
 export function tradeAllowed(a: TradeAllowedInput) {
-  if (a.productClass === "THC") return false;
+  if (a.productClass === "THC" && !a.tradeThc) return false;
   if (a.productStatus !== "ACTIVE") return false;
   if (!a.accountClasses.includes(a.productClass)) return false;
   if ((a.licensedOnly ?? ["THC"]).includes(a.productClass) && !a.sellerLicences.includes(a.productClass)) return false;
@@ -122,7 +125,7 @@ export function tradeAllowed(a: TradeAllowedInput) {
 
 /** Why `tradeAllowed` said no, in plain English, or null when it's allowed. */
 export function tradeProblem(a: TradeAllowedInput & { name: string }) {
-  if (a.productClass === "THC") return `${a.name} is a licensed medicine and isn't available to trade customers`;
+  if (a.productClass === "THC" && !a.tradeThc) return `${a.name} is a licensed medicine and isn't available to trade customers`;
   if (a.productStatus !== "ACTIVE") return `${a.name} isn't available right now`;
   if (!a.accountClasses.includes(a.productClass)) return `${a.name} is ${REG_CLASS_LABEL[a.productClass]}, which this account isn't approved to buy`;
   if ((a.licensedOnly ?? ["THC"]).includes(a.productClass) && !a.sellerLicences.includes(a.productClass)) return `${a.name} needs a licence this store doesn't hold`;
@@ -139,7 +142,7 @@ export function evaluateTradeBasket(input: { items: TradeComplianceItem[]; accou
   const s = input.settings ?? DEFAULT_COMPLIANCE;
   const blocks: string[] = [];
   for (const it of input.items) {
-    const problem = tradeProblem({ name: it.name, accountClasses: input.accountClasses, sellerLicences: input.sellerLicences, productClass: it.regClass, productStatus: it.productStatus ?? "ACTIVE", licensedOnly: s.licensedOnly });
+    const problem = tradeProblem({ name: it.name, accountClasses: input.accountClasses, sellerLicences: input.sellerLicences, productClass: it.regClass, productStatus: it.productStatus ?? "ACTIVE", licensedOnly: s.licensedOnly, tradeThc: s.tradeThc });
     if (problem) blocks.push(problem);
   }
   return { ok: blocks.length === 0, blocks };

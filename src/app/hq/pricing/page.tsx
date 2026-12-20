@@ -80,7 +80,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
   const tradeSim = variant && channel === "WHOLESALE" ? (() => {
     const rules = lists as PriceListRule[];
     const ctx = { accountListId: account?.priceListId ?? null, at: simAt };
-    const thc = variant.product.regClass === "THC";
+    const thc = variant.product.regClass === "THC" && !settings.compliance.tradeThc;
     const price = thc ? null : resolveTradePrice({ variantId: variant.id, wholesaleCents: variant.wholesaleCents, qty }, rules, ctx);
     const breaks = thc ? [] : tradeBreaks({ variantId: variant.id, wholesaleCents: variant.wholesaleCents }, rules, ctx);
     const exCents = (price?.unitCents ?? 0) * qty;

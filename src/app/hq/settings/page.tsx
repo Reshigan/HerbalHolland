@@ -71,6 +71,10 @@ export default async function SettingsPage() {
                   <Input id="minOrder" name="minOrder" defaultValue={centsToInput(t.minOrderCents)} inputMode="decimal" />
                   <FieldError name="minOrder" />
                 </Field>
+                <Field label="Minimum by weight (g)" htmlFor="minGrams" hint="Flower and prerolls; 0 = none">
+                  <Input id="minGrams" name="minGrams" defaultValue={String(t.minGrams ?? 0)} inputMode="numeric" />
+                  <FieldError name="minGrams" />
+                </Field>
                 <Field label="Courier fee (R ex VAT)" htmlFor="courierFee" hint="Flat, from the DC">
                   <Input id="courierFee" name="courierFee" defaultValue={centsToInput(t.deliveryCents)} inputMode="decimal" />
                   <FieldError name="courierFee" />
