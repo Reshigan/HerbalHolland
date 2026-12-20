@@ -62,7 +62,7 @@ export async function customerContext(customerId: string | null | undefined, at 
 export async function checkTradeBasket(a: { items: TradeComplianceItem[]; accountClasses: readonly string[]; storeLicences: readonly string[] }) {
   const settings = await getSettings();
   const categoryIds = await tradeCategoryIds(settings.trade.categories);
-  return { ...evaluateTradeBasket({ items: a.items, accountClasses: a.accountClasses, sellerLicences: a.storeLicences, settings: settings.compliance, categoryIds }), settings };
+  return { ...evaluateTradeBasket({ items: a.items, accountClasses: a.accountClasses, sellerLicences: a.storeLicences, settings: settings.compliance, categoryIds, exclude: settings.trade.exclude }), settings };
 }
 
 /** The ids of the categories HQ sells wholesale (`trade.categories`, by slug), or null when every category is. */

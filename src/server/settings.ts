@@ -75,6 +75,7 @@ export const DEFAULT_SETTINGS = {
     // collect at a store) and at the till. Amounts are cents ex VAT; VAT is added per line.
     minOrderCents: 200_000, // R2,000 ex VAT, after any promotion
     categories: [] as string[], // category slugs sold wholesale (e.g. ["flower"]); empty = every category
+    exclude: [] as string[], // words in a product name that keep it off wholesale (e.g. ["poison"] for the Poison range)
     minGrams: 0, // by weight: an order with weighed lines (flower, prerolls) must total at least this many grams (0 = no minimum)
     deliveryCents: 15_000, // courier from the DC: a flat R150 ex VAT…
     freeDeliveryOverCents: 500_000, // …free from R5,000 ex VAT

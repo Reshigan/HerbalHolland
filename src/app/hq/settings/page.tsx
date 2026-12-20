@@ -75,6 +75,10 @@ export default async function SettingsPage() {
                   <Input id="tradeCategories" name="tradeCategories" defaultValue={(t.categories ?? []).join(", ")} />
                   <FieldError name="tradeCategories" />
                 </Field>
+                <Field label="Kept off wholesale" htmlFor="tradeExclude" hint="Words in a product name, comma separated, e.g. poison">
+                  <Input id="tradeExclude" name="tradeExclude" defaultValue={(t.exclude ?? []).join(", ")} />
+                  <FieldError name="tradeExclude" />
+                </Field>
                 <Field label="Minimum by weight (g)" htmlFor="minGrams" hint="Flower and prerolls; 0 = none">
                   <Input id="minGrams" name="minGrams" defaultValue={String(t.minGrams ?? 0)} inputMode="numeric" />
                   <FieldError name="minGrams" />

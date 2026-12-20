@@ -138,12 +138,18 @@ export function tradeProblem(a: TradeAllowedInput & { name: string }) {
  * the product must be live. No member, age-gate or members-only rules (the buyer is a business whose buyers are
  * attested adults) and no quantity limits.
  */
-export function evaluateTradeBasket(input: { items: TradeComplianceItem[]; accountClasses: readonly string[]; sellerLicences: readonly string[]; settings?: ComplianceSettings; categoryIds?: readonly string[] | null }) {
+/** True when a product name contains one of HQ's words kept off wholesale (`trade.exclude`, e.g. "poison"), any case. */
+export function tradeExcludedName(name: string, words: readonly string[] | undefined): boolean {
+  const n = name.toLowerCase();
+  return !!words?.some((w) => w && n.includes(w.toLowerCase()));
+}
+
+export function evaluateTradeBasket(input: { items: TradeComplianceItem[]; accountClasses: readonly string[]; sellerLicences: readonly string[]; settings?: ComplianceSettings; categoryIds?: readonly string[] | null; exclude?: readonly string[] }) {
   const s = input.settings ?? DEFAULT_COMPLIANCE;
   const blocks: string[] = [];
   for (const it of input.items) {
-    // HQ can limit trade to some categories (the pilot: flower only); null = every category.
-    if (input.categoryIds && !input.categoryIds.includes(it.categoryId ?? "")) {
+    // HQ can limit trade to some categories (the pilot: flower only; null = every category) and keep ranges out by name.
+    if ((input.categoryIds && !input.categoryIds.includes(it.categoryId ?? "")) || tradeExcludedName(it.name, input.exclude)) {
       blocks.push(`${it.name} isn't sold wholesale`);
       continue;
     }

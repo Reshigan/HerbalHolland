@@ -10,7 +10,7 @@ import { vatOf } from "@/lib/money";
 import { addDays } from "@/lib/format";
 import type { Channel, Prisma, Promotion } from "@/generated/prisma/client";
 import { asList, inBatches } from "@/lib/json-list";
-import { incentiveExcluded, tradeAllowed, type RegClass } from "@/lib/compliance";
+import { incentiveExcluded, tradeAllowed, tradeExcludedName, type RegClass } from "@/lib/compliance";
 import { rangeSearchTerms, vatHalfUp } from "@/lib/trade";
 import { similarProducts } from "./shop/search";
 import { availability, availKey, OPEN_ORDER_STATUSES } from "./inventory";
@@ -322,7 +322,7 @@ async function tradeQuote(opts: QuoteInput): Promise<Quote> {
       const v = byId.get(i.variantId)!;
       // THC is never traded (unless HQ turns on tradeThc): no price at all (the trade basket rule names the line).
       // …and nothing outside the categories HQ sells wholesale (trade.categories).
-      const thc = (v.product.regClass === "THC" && !settings.compliance.tradeThc) || (!!categoryIds && !categoryIds.includes(v.product.categoryId));
+      const thc = (v.product.regClass === "THC" && !settings.compliance.tradeThc) || (!!categoryIds && !categoryIds.includes(v.product.categoryId)) || tradeExcludedName(v.product.name, settings.trade.exclude);
       const price = thc ? { unitCents: 0, rule: "Not available to trade", validUntil: null } : resolveTradePrice({ variantId: v.id, wholesaleCents: v.wholesaleCents, qty: i.qty }, lists, ctx);
       const noPromo = thc || excluded.includes(v.product.regClass);
       return { i, v, price, unit: Math.max(0, price.unitCents), noPromo };
@@ -446,6 +446,7 @@ export async function tradeRange(
       regClass: { in: classes },
       ...(category ? { category: { OR: [{ slug: category }, { id: category }] } } : {}),
       ...(settings.trade.categories?.length ? { AND: [{ category: { slug: { in: settings.trade.categories } } }] } : {}),
+      ...(settings.trade.exclude?.length ? { NOT: settings.trade.exclude.map((w) => ({ name: { contains: w } })) } : {}),
     },
   };
   // Every word must match somewhere (name, SKU, barcode or product name), or the whole query must (a SKU like "HH-CBD-001").
