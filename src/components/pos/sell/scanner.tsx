@@ -5,6 +5,8 @@
 // has one, and a plain "not supported" state that points at the alternatives. Keyboard-wedge scanners (USB or
 // Bluetooth "keyboard" scanners) work everywhere without this: the till listens for them on every screen.
 // Each till remembers which camera it scans with: a tablet on a stand usually wants the one facing the customer.
+// QR codes (member cards on a phone screen, tickets) also go through jsQR, loaded on first use: it reads in every browser,
+// and it reads screens BarcodeDetector often misses (glare, small codes, a white-on-dark card).
 import { useEffect, useRef, useState } from "react";
 import { Flashlight, FlashlightOff, ScanLine, SwitchCamera } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -16,28 +18,31 @@ type DetectorCtor = (new (opts: { formats: string[] }) => Detector) & { getSuppo
 
 export const WANTED_FORMATS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "qr_code"];
 
-/** Synchronous check: the API exists and a camera can be asked for. The sheet confirms the formats when it opens. */
-export const cameraScanSupported = () => typeof window !== "undefined" && "BarcodeDetector" in window && !!navigator.mediaDevices?.getUserMedia;
+/** Synchronous check: a camera can be asked for (QR codes always scan through jsQR; barcodes need BarcodeDetector). */
+export const cameraScanSupported = () => typeof window !== "undefined" && window.isSecureContext && !!navigator.mediaDevices?.getUserMedia;
 
-export type ScanSupport = "checking" | "ok" | "no-api" | "no-camera" | "insecure" | "no-formats";
+export type ScanSupport = "checking" | "ok" | "no-camera" | "insecure";
 
 async function support(): Promise<ScanSupport> {
   if (typeof window === "undefined") return "checking";
   if (!window.isSecureContext) return "insecure";
   if (!navigator.mediaDevices?.getUserMedia) return "no-camera";
-  if (!("BarcodeDetector" in window)) return "no-api";
-  const Ctor = (window as unknown as { BarcodeDetector: DetectorCtor }).BarcodeDetector;
+  return "ok";
+}
+
+/** The browser's barcode reader for the formats it has, or null (Firefox, iOS Safari, tablets without Play services). */
+async function nativeDetector(): Promise<Detector | null> {
+  if (!("BarcodeDetector" in window)) return null;
   try {
-    const formats = Ctor.getSupportedFormats ? await Ctor.getSupportedFormats() : WANTED_FORMATS;
-    return formats.some((f) => WANTED_FORMATS.includes(f)) ? "ok" : "no-formats";
+    const Ctor = (window as unknown as { BarcodeDetector: DetectorCtor }).BarcodeDetector;
+    const formats = Ctor.getSupportedFormats ? (await Ctor.getSupportedFormats()).filter((f) => WANTED_FORMATS.includes(f)) : WANTED_FORMATS;
+    return formats.length ? new Ctor({ formats }) : null;
   } catch {
-    return "no-api";
+    return null;
   }
 }
 
 const NOT_SUPPORTED: Record<Exclude<ScanSupport, "ok" | "checking">, string> = {
-  "no-api": "Camera scanning isn't supported on this browser. It works in Chrome, Edge and Samsung Internet on Android (and Chrome on ChromeOS and macOS).",
-  "no-formats": "This browser has the scanning API but can't read barcodes on this device.",
   "no-camera": "This device has no camera the browser can use.",
   insecure: "Camera scanning needs a secure (https) connection.",
 };
@@ -77,9 +82,19 @@ export function CameraScanner({ open, title, onResult, onClose }: { open: boolea
       setState(s);
       if (s !== "ok") return;
       try {
-        const Ctor = (window as unknown as { BarcodeDetector: DetectorCtor }).BarcodeDetector;
-        const formats = Ctor.getSupportedFormats ? (await Ctor.getSupportedFormats()).filter((f) => WANTED_FORMATS.includes(f)) : WANTED_FORMATS;
-        const detector = new Ctor({ formats });
+        const [detector, jsQR] = await Promise.all([nativeDetector(), import("jsqr").then((m) => m.default)]);
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        // jsQR on a frame scaled to at most 960px wide: big enough for a phone-screen QR, quick enough at 200 ms.
+        const readQr = (v: HTMLVideoElement) => {
+          if (!ctx || !v.videoWidth) return undefined;
+          const k = Math.min(1, 960 / v.videoWidth);
+          canvas.width = Math.round(v.videoWidth * k);
+          canvas.height = Math.round(v.videoHeight * k);
+          ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+          const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          return jsQR(img.data, img.width, img.height, { inversionAttempts: "attemptBoth" })?.data || undefined;
+        };
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
         if (stopped || !video.current) return;
         video.current.srcObject = stream;
@@ -92,8 +107,8 @@ export function CameraScanner({ open, title, onResult, onClose }: { open: boolea
         let seenAt = 0;
         timer = setInterval(async () => {
           if (!video.current || video.current.readyState < 2 || stopped) return;
-          const codes = await detector.detect(video.current).catch(() => []);
-          const hit = codes.find((c) => c.rawValue)?.rawValue;
+          const codes = detector ? await detector.detect(video.current).catch(() => []) : [];
+          const hit = codes.find((c) => c.rawValue)?.rawValue ?? readQr(video.current);
           if (!hit) return;
           // The same code held in front of the camera fires once, not every 200 ms.
           if (hit === seen && Date.now() - seenAt < 2500) return;
@@ -143,7 +158,7 @@ export function CameraScanner({ open, title, onResult, onClose }: { open: boolea
       ) : state !== "ok" ? (
         <div data-testid="scan-unsupported">
           <Alert tone="warn">
-            <div className="font-semibold">Not supported on this browser</div>
+            <div className="font-semibold">Camera scanning isn&apos;t available</div>
             <div className="mt-1">{NOT_SUPPORTED[state]}</div>
           </Alert>
           <div className="mt-4 rounded-2xl bg-ink-850 p-4 text-sm leading-relaxed text-ink-300 ring-1 ring-ink-800">

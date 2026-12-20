@@ -34,6 +34,7 @@ import { addDays } from "@/lib/format";
 import { vatOf, zar } from "@/lib/money";
 import type { OrderStatus, Province } from "@/generated/prisma/client";
 import { asList } from "@/lib/json-list";
+import { POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 
 export class OrderError extends Error {
   constructor(message: string, public alternatives: { id: string; name: string }[] = []) {
@@ -139,8 +140,8 @@ export async function placeOrder(input: CheckoutInput) {
   const voucher = input.voucherCode?.trim() ? await voucherForCheckout(input.voucherCode) : null;
   if (voucher && !voucher.ok) throw new OrderError(voucher.error);
   if (voucher && input.payMethod !== "ONLINE") throw new OrderError("To use a gift voucher on this order, choose Pay online, or keep the code and pay with it at the counter when you collect");
-  const voucherCents = voucher?.ok ? voucherApply(voucher.voucher.balanceCents, total - points * 100) : 0;
-  const dueCents = total - points * 100 - voucherCents;
+  const voucherCents = voucher?.ok ? voucherApply(voucher.voucher.balanceCents, total - points * POINT_VALUE_CENTS) : 0;
+  const dueCents = total - points * POINT_VALUE_CENTS - voucherCents;
   const status: OrderStatus = input.payMethod === "ONLINE" && dueCents > 0 ? "PENDING_PAYMENT" : "PLACED";
   const events: Event[] = [{ status, at: new Date().toISOString(), note: route.reason }];
 
@@ -474,7 +475,7 @@ export async function advanceOrder(
   // "Gift voucher" tender on the sale). A pay-in-store order may be paid with a voucher at the counter too: the till
   // sends it as a VOUCHER tender, checked here and redeemed with the sale.
   const voucherTender = await voucherTenderOf(o.id);
-  const due = o.totalCents - o.pointsRedeemed * 100 - (voucherTender?.amountCents ?? 0);
+  const due = o.totalCents - o.pointsRedeemed * POINT_VALUE_CENTS - (voucherTender?.amountCents ?? 0);
   const gateway = paidOnlineWith(o);
   const subClaim = isSubscriptionClaim(o);
   let payments: (TenderInput | { method: "ONLINE"; amountCents: number; provider: string; reference?: string })[] = [];
@@ -488,7 +489,7 @@ export async function advanceOrder(
       payments = normaliseVoucherTenders(opts.payments ?? []);
       try {
         const excluded = incentiveExcluded(settings.compliance);
-        const eligibleCents = o.lines.filter((l) => !excluded.includes(l.variant.product.regClass)).reduce((s, l) => s + l.totalCents, 0) - o.pointsRedeemed * 100;
+        const eligibleCents = o.lines.filter((l) => !excluded.includes(l.variant.product.regClass)).reduce((s, l) => s + l.totalCents, 0) - o.pointsRedeemed * POINT_VALUE_CENTS;
         counterVouchers = await checkVoucherTenders(payments, new Date(), { customerId: o.customerId, eligibleCents });
       } catch (e) {
         if (e instanceof SaleError) throw new OrderError(e.message);
@@ -620,7 +621,7 @@ export async function refundOrderAmount(orderId: string, cents: number, reason: 
   if (o.paymentStatus !== "PAID") throw new OrderError(o.paymentStatus === "REFUNDED" ? "This order has already been refunded in full" : "This order hasn't been paid");
   // What was paid in money: the voucher part of a return goes back onto the voucher with the credit note (refundSale),
   // never out through the gateway, so the caller passes only the money part here (returns.refundReturn splits it).
-  const due = o.totalCents - o.pointsRedeemed * 100 - (await voucherCentsOf(o.id));
+  const due = o.totalCents - o.pointsRedeemed * POINT_VALUE_CENTS - (await voucherCentsOf(o.id));
   // The money part of earlier refunds: what those returns refunded less what their credit notes put back onto vouchers.
   const others = await db.returnRequest.findMany({ where: { orderId, status: "REFUNDED", NOT: { id: ret.id } }, select: { id: true, refundCents: true } });
   const toVouchers = others.length ? ((await db.payment.aggregate({ where: { method: "VOUCHER", saleId: { in: others.map((x) => `return-${x.id}`) } }, _sum: { amountCents: true } }))._sum.amountCents ?? 0) : 0;

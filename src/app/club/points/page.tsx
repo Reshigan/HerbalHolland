@@ -7,7 +7,7 @@ import { Container, Pager, Panel } from "@/components/shop/ui";
 import { ButtonLink } from "@/components/ui/button";
 import { pageParam } from "@/components/ui/pagination";
 import { fmtDateTime } from "@/lib/format";
-import { fmtPoints } from "@/lib/loyalty-rules";
+import { fmtPoints, POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 import { zar } from "@/lib/money";
 import { cn } from "@/lib/cn";
 
@@ -62,7 +62,7 @@ export default async function ClubPoints({ searchParams }: { searchParams: Promi
           <Panel className="p-5">
             <div className="text-xs font-semibold text-ink-400">Balance</div>
             <div className="tnum mt-1 font-display text-4xl font-semibold text-white">{fmtPoints(customer.points)}</div>
-            <div className="text-sm text-ink-400">worth {zar(customer.points * 100)}</div>
+            <div className="text-sm text-ink-400">worth {zar(customer.points * POINT_VALUE_CENTS)}</div>
           </Panel>
           <Panel className="p-5 text-sm leading-relaxed text-ink-400">
             <h2 className="font-semibold text-white">Good to know</h2>

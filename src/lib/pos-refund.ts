@@ -1,3 +1,4 @@
+import { POINT_VALUE_CENTS } from "./loyalty-rules";
 // Till refunds: who may approve one, and where its money goes back to. Pure: the server (sales.refundSale) and the
 // till's refund sheet use the same rules, so the sheet shows exactly what will be posted.
 import { zar } from "./money";
@@ -113,6 +114,6 @@ export const lineShare = (lineCents: number, lineQty: number, qty: number, refun
 export function pointsBack(a: { loyaltyPaidCents: number; loyaltyBackCents: number; totalCents: number; refundedCents: number; amountCents: number }) {
   if (a.loyaltyPaidCents <= 0 || a.totalCents <= 0) return 0;
   const after = Math.min(a.totalCents, Math.max(0, a.refundedCents + a.amountCents));
-  const due = Math.floor((after * a.loyaltyPaidCents) / (a.totalCents * 100)) * 100;
+  const due = Math.floor((after * a.loyaltyPaidCents) / (a.totalCents * POINT_VALUE_CENTS)) * POINT_VALUE_CENTS;
   return Math.max(0, Math.min(a.loyaltyPaidCents, due) - a.loyaltyBackCents);
 }

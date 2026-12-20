@@ -179,7 +179,7 @@ describe("What may be traded", () => {
     expect(tradeAllowed({ ...base, productClass: "HEMP" })).toBe(false);
     expect(tradeAllowed({ ...base, productClass: "CBD", productStatus: "DRAFT" })).toBe(false);
     expect(tradeAllowed({ ...base, productClass: "CBD", sellerLicences: [], licensedOnly: ["THC", "CBD"] })).toBe(false);
-    expect(TRADE_CLASSES).not.toContain("THC");
+    expect(TRADE_CLASSES).toContain("THC"); // listed; tradeAllowed still needs tradeThc
     expect(TRADE_CLASSES).toContain("CBD_FOOD");
   });
   it("explains the trade rule per line", () => {
@@ -423,5 +423,13 @@ describe("rangeSearchTerms", () => {
   it("ignores hyphens and stop words", () => {
     expect(rangeSearchTerms("calm-oil for the dog")).toEqual([["calm"], ["oil"], ["dog"]]);
     expect(rangeSearchTerms("  ")).toEqual([]);
+  });
+});
+
+describe("tradeTierPct", () => {
+  it("steps 15/20/25 by order grams", async () => {
+    const { tradeTierPct, tradeTierUnitCents } = await import("@/lib/trade");
+    expect([50, 99, 100, 250, 251].map(tradeTierPct)).toEqual([15, 15, 20, 20, 25]);
+    expect(tradeTierUnitCents(9000, 20)).toBe(6261); // R90 retail incl VAT, less 20%, ex VAT
   });
 });

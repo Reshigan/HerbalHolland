@@ -268,7 +268,8 @@ export const dayOfMonthSA = (now: Date) => Number(new Intl.DateTimeFormat("en-GB
 // ── What may be traded ───────────────────────────────────────────────────────
 
 /** Every class a trade account may be approved for: everything but licensed medicines. */
-export const TRADE_CLASSES: RegClass[] = REG_CLASSES.filter((c) => c !== "THC");
+// THC is listed, but only trades when HQ switches on compliance.tradeThc (pilot permit): tradeAllowed gates every sale.
+export const TRADE_CLASSES: RegClass[] = [...REG_CLASSES];
 
 // The allow-list rule itself lives with the other compliance rules (and evaluateTradeBasket) in ./compliance.
 export { tradeAllowed, tradeProblem } from "./compliance";
@@ -505,3 +506,13 @@ export function rangeSearchTerms(q: string): string[][] {
   const seen = new Set<string>();
   return [...words, ...measures].filter((t) => !seen.has(t[0]) && seen.add(t[0])).slice(0, 8);
 }
+
+// ── Volume tiers (store wholesale) ───────────────────────────────────────────
+
+/** Wholesale discount off retail by the order's total grams: under 100g 15%, 100–250g 20%, over 250g 25%. */
+export function tradeTierPct(totalGrams: number) {
+  return totalGrams > 250 ? 25 : totalGrams >= 100 ? 20 : 15;
+}
+
+/** The ex-VAT trade unit price: retail (VAT inclusive) less the tier discount, VAT taken off. */
+export const tradeTierUnitCents = (retailCents: number, pct: number) => Math.round((retailCents * (100 - pct)) / 100 / 1.15);

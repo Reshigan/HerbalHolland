@@ -7,7 +7,9 @@ import { REG_CLASS_LABEL, type RegClass } from "@/lib/compliance";
 import { bps } from "@/lib/money";
 import { displayPhone, PROVINCES } from "@/lib/sa";
 import { fmtDate, timeAgo } from "@/lib/format";
-import { disableStaffPush, enableStaffPush, revokeDevice, saveHours, saveStoreDetails } from "./actions";
+import { disableStaffPush, enableStaffPush, renameDevice, revokeDevice, saveHours, saveStoreDetails } from "./actions";
+import { InlineEdit } from "@/components/ui/inline-edit";
+import type { ActionState } from "@/server/store/context";
 import { StaffPushToggle } from "@/components/store/push-toggle";
 import { STAFF_PUSH_ROLES, staffDeviceCount, staffVapidKey } from "@/server/staff-push";
 import { HoursEditor } from "./hours-editor";
@@ -147,7 +149,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ code:
             <CardBody className="space-y-2 pt-3">
               {devices.length === 0 && <EmptyState className="py-6" icon={<MonitorSmartphone className="h-5 w-5" />} title="No tills paired">Open Pair a till on the device while signed in as a manager or owner.</EmptyState>}
               {live.map((d) => (
-                <DeviceRow key={d.id} d={d}>
+                <DeviceRow key={d.id} d={d} rename={canManage ? renameDevice.bind(null, store.code, d.id) : undefined}>
                   {canManage ? (
                     <ConfirmAction action={revokeDevice.bind(null, store.code, d.id)} label="Revoke" title={`Revoke ${d.name}?`} confirmLabel="Revoke till" className="min-w-56">
                       It stops trading immediately and signs out whoever is on it. Sync any offline sales on it first.
@@ -181,11 +183,13 @@ export default async function SettingsPage({ params }: { params: Promise<{ code:
   );
 }
 
-function DeviceRow({ d, children }: { d: { name: string; prefix: string; lastSeenAt: Date | null }; children: React.ReactNode }) {
+function DeviceRow({ d, rename, children }: { d: { name: string; prefix: string; lastSeenAt: Date | null }; rename?: (s: ActionState, fd: FormData) => Promise<ActionState>; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-xl border border-ink-150 px-3 py-2.5">
       <div className="min-w-0">
-        <div className="truncate text-sm font-medium text-ink-900">{d.name}</div>
+        <div className="truncate text-sm font-medium text-ink-900">
+          {rename ? <InlineEdit action={rename} fields={[{ name: "name", label: "Till name", value: d.name, maxLength: 60, width: "w-56" }]} display={d.name} editLabel={`Name of till ${d.prefix}`} /> : d.name}
+        </div>
         <div className="text-xs text-ink-500">
           Prefix {d.prefix} · {d.lastSeenAt ? `seen ${timeAgo(d.lastSeenAt)}` : "never used"}
         </div>

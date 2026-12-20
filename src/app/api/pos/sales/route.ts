@@ -9,6 +9,7 @@ import { json, readBody, withStaff, PosError } from "@/server/pos/http";
 import { SaleBody } from "@/server/pos/schemas";
 import { receipt, salesHistory } from "@/server/pos/receipts";
 import { normalisePhone } from "@/lib/sa";
+import { POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 
 export const GET = withStaff(async (req, pos) => {
   const sp = new URL(req.url).searchParams;
@@ -50,7 +51,7 @@ export const POST = withStaff(async (req, pos) => {
   if (!b.offline && !b.trade && b.pointsRedeemed) {
     const q = await quote({ storeId, channel: "POS", items: b.lines, code: b.promoCode, customerId: b.customerId });
     const eligible = q.lines.filter((l) => !l.noEarn).reduce((s, l) => s + l.totalCents, 0);
-    if (b.pointsRedeemed * 100 > eligible) throw new PosError("Points can't be used towards medicines (licensed or CBD supplements)", 422);
+    if (b.pointsRedeemed * POINT_VALUE_CENTS > eligible) throw new PosError("Points can't be used towards medicines (licensed or CBD supplements)", 422);
   }
 
   // A member taken offline by their mobile (not their card): resolved by phone here; member numbers by sales.postPosSale.

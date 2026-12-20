@@ -6,7 +6,7 @@ import { placeOrderAction, type CheckoutState } from "@/app/(shop)/checkout/acti
 import { buttonClass } from "@/components/ui/button";
 import { VoucherCode } from "./voucher-code";
 import { FieldRow, SelectInput, TextInput, inputClass } from "./ui";
-import { fmtPoints } from "@/lib/loyalty-rules";
+import { fmtPoints, POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 import { zar } from "@/lib/money";
 import { cn } from "@/lib/cn";
 
@@ -65,7 +65,7 @@ export function CheckoutForm(props: {
   const pts = usePts ? Math.min(points, opt.maxPoints) : 0;
   const total = props.totalCents + opt.feeCents;
   const payIn = fulfilment === "COLLECT" ? pay : "ONLINE";
-  const afterPoints = total - pts * 100;
+  const afterPoints = total - pts * POINT_VALUE_CENTS;
   // A gift voucher pays after points with online payment; a pay-in-store order keeps the code for the counter, where the till takes it.
   const voucherCents = props.voucher && payIn === "ONLINE" ? Math.min(props.voucher.balanceCents, afterPoints) : 0;
   const due = afterPoints - voucherCents;
@@ -316,7 +316,7 @@ export function CheckoutForm(props: {
                 <span>
                   <span className="block font-semibold text-white">Use my points</span>
                   <span className="block text-xs text-ink-400">
-                    You have {fmtPoints(props.balance)} · 1 point = R1
+                    You have {fmtPoints(props.balance)} · 1 point = 10c
                     {opt.maxPoints ? ` · up to ${fmtPoints(opt.maxPoints)} on this order` : props.balance < props.minRedeem ? ` · redeem from ${props.minRedeem}` : " · not available on this order"}
                   </span>
                 </span>
@@ -325,7 +325,7 @@ export function CheckoutForm(props: {
               {usePts && opt.maxPoints > 0 && (
                 <div className="mt-4 flex items-center gap-4">
                   <input type="range" min={props.minRedeem} max={opt.maxPoints} value={Math.max(props.minRedeem, Math.min(points, opt.maxPoints))} onChange={(e) => setPoints(Number(e.target.value))} className="flex-1 accent-brand-500" aria-label="Points to redeem" />
-                  <span className="tnum w-24 text-right font-semibold text-white">−{zar(pts * 100)}</span>
+                  <span className="tnum w-24 text-right font-semibold text-white">−{zar(pts * POINT_VALUE_CENTS)}</span>
                 </div>
               )}
             </div>
@@ -362,7 +362,7 @@ export function CheckoutForm(props: {
             {pts > 0 && (
               <div className="flex justify-between text-leaf-100">
                 <dt>Points ({fmtPoints(pts)})</dt>
-                <dd className="tnum">−{zar(pts * 100)}</dd>
+                <dd className="tnum">−{zar(pts * POINT_VALUE_CENTS)}</dd>
               </div>
             )}
             {voucherCents > 0 && (

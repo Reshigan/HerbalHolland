@@ -153,7 +153,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         </Card>
 
         <Card>
-          <CardHeader title="Rewards pool" description="Points are a liability at R1 each; issuing stores fund it, redeeming stores are reimbursed" />
+          <CardHeader title="Rewards pool" description="Points are a liability at 10c each; issuing stores fund it, redeeming stores are reimbursed" />
           <CardBody>
             <dl className="divide-y divide-ink-100">
               <Detail label="Issued">+{zar(issued * POINT_VALUE_CENTS)}</Detail>

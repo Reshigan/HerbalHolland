@@ -142,7 +142,7 @@ export function MembershipTerms({ c, s }: { c: Company; s: Settings }) {
       <List
         items={[
           `Instant member savings: your tier takes a percentage off eligible items at the till and online (${TIERS.map((t) => `${t.name} ${l.tierSavingsPct[t.key]}%`).join(", ")}). Your tier follows what you've spent over the last 12 months.`,
-          `Points: ${l.earnPer100} points for every R100 you pay on eligible items. Each point is worth R1 when you use it, from ${l.minRedeem} points and for up to ${l.maxRedeemPct}% of an eligible basket.`,
+          `Points: ${l.earnPer100} points for every R100 you pay on eligible items. Each point is worth 10c when you use it, from ${l.minRedeem} points and for up to ${l.maxRedeemPct}% of an eligible basket.`,
           "Never on medicines: licensed medicines earn no points, get no member savings and can't be paid for with points (Medicines Act s18A).",
           `Bonuses: ${l.signupBonus} points when you join, ${l.birthdayBonus} in your birthday month, and ${l.referralBonus} each for you and a friend you refer, after their first purchase.`,
           "Points and savings have no cash value, can't be transferred or sold, and are taken back if a purchase is refunded.",

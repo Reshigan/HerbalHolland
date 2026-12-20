@@ -9,7 +9,7 @@ import { Building2, ChevronRight, CloudOff, History, Mail, Printer, RotateCcw, S
 import { cn } from "@/lib/cn";
 import { zar } from "@/lib/money";
 import { fmtDate, fmtDateTime, fmtTime, fmtDay } from "@/lib/format";
-import { fmtPoints } from "@/lib/loyalty-rules";
+import { fmtPoints, POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 import { allocateRefund, allocateRefundAcross } from "@/lib/vouchers";
 import { backHowTheyPaid, cashLeft, canApproveAtTill, describeRefund, lineShare, moneyPartsOf, pointsBack, REFUND_METHODS, type RefundMethod, type RefundPart, type RefundTo } from "@/lib/pos-refund";
 import { api, errorText } from "./lib/api";
@@ -34,7 +34,7 @@ const refundedTo = (payments: RefundPayment[]) =>
       p.method === "VOUCHER" ? `${zar(-p.amountCents)} onto gift voucher ${p.reference ?? ""}`.trim()
       : p.method === "ACCOUNT" ? `${zar(-p.amountCents)} credited to the account`
       : p.method === "ONLINE" ? `${zar(-p.amountCents)} through the online payment`
-      : p.method === "LOYALTY" ? `${fmtPoints(Math.round(-p.amountCents / 100))} back`
+      : p.method === "LOYALTY" ? `${fmtPoints(Math.round(-p.amountCents / POINT_VALUE_CENTS))} back`
       : "",
     ),
   ]
@@ -384,7 +384,7 @@ function RefundSheet({ sale, onClose, onDone }: { sale: ReceiptDTO; onClose: () 
   const units = Object.values(qty).reduce((a, b) => a + b, 0);
   const why = reason === "Other" ? other.trim() : reason;
   const loyaltyBack = pointsBack({
-    loyaltyPaidCents: sale.pointsRedeemed * 100,
+    loyaltyPaidCents: sale.pointsRedeemed * POINT_VALUE_CENTS,
     loyaltyBackCents: sale.refunds.flatMap((r) => r.payments ?? []).filter((p) => p.method === "LOYALTY").reduce((s, p) => s - p.amountCents, 0),
     totalCents: sale.totalCents,
     refundedCents: sale.refunds.reduce((s, r) => s - r.totalCents, 0),

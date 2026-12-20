@@ -117,8 +117,9 @@ describe("trading days", () => {
     const card = await memberPrice();
     await sellCoffee([{ method: "CARD", amountCents: card }]);
     const voucher = await db.giftVoucher.create({ data: { code: makeVoucherCode(), amountCents: 50_000, balanceCents: 50_000, status: "ACTIVE", issuedAt: now, expiresAt: voucherExpiry(now), purchasedByCustomerId: w.walkIn.id } });
+    await db.customer.update({ where: { id: w.walkIn.id }, data: { points: { increment: 500 } } }); // enough for R50 at 10c a point
     const third = await memberPrice();
-    await sellCoffee([{ method: "VOUCHER", amountCents: third - 5_000, reference: voucher.code }], { pointsRedeemed: 50 }); // R50 in points, the rest on the voucher
+    await sellCoffee([{ method: "VOUCHER", amountCents: third - 5_000, reference: voucher.code }], { pointsRedeemed: 500 }); // R50 in points (500), the rest on the voucher
     await postTx({ storeId: w.store.id, channel: "ONLINE", lines: [{ variantId: w.coffeeV.id, qty: 1, unit: COFFEE }], extraCents: 5_000, payments: [{ method: "ONLINE", amountCents: COFFEE + 5_000 }] });
     await postTx({ storeId: w.store.id, channel: "WHOLESALE", tradeAccountId: account.id, lines: [{ variantId: w.oilV.id, qty: 2, unit: 28_000, ex: true }], payments: [{ method: "ACCOUNT", amountCents: 64_400 }] });
     const line = await db.saleLine.findFirstOrThrow({ where: { saleId: cash.sale.id } });

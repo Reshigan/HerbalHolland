@@ -102,8 +102,8 @@ describe("the franchise statement", () => {
   let other: { companyId: string; storeId: string };
 
   it("posts a franchisee store's month in both books on its last day: fees and VAT, points issued, My Deals", async () => {
-    // R12,000 net sales, R2,000 of them online (paid online: R2,300), 500 points issued and R100 of My Deals.
-    await stat(w.store.id, `${month}-10`, "POS", { grossCents: 1_150_000, vatCents: 150_000, pointsIssued: 500, offerCents: 10_000 });
+    // R12,000 net sales, R2,000 of them online (paid online: R2,300), 5,000 points issued and R100 of My Deals.
+    await stat(w.store.id, `${month}-10`, "POS", { grossCents: 1_150_000, vatCents: 150_000, pointsIssued: 5_000, offerCents: 10_000 });
     await stat(w.store.id, `${month}-20`, "ONLINE", { grossCents: 230_000, vatCents: 30_000, onlineCents: 230_000 });
     const st = await franchiseStatement(w.store.id, month);
     expect([st.royalty, st.levy, st.ecom, st.feesVat]).toEqual([72_000, 24_000, 20_000, 17_400]);
@@ -128,7 +128,7 @@ describe("the franchise statement", () => {
       data: { code: "TST02", slug: "tst02", name: "Second Store", companyId: company.id, regionId: w.region.id, dcId: w.dc.id, addressLine: "2 Burnett St", suburb: "Hatfield", city: "Pretoria", province: "GP", postalCode: "0083" },
     });
     other = { companyId: company.id, storeId: store.id };
-    await stat(store.id, `${month}-15`, "POS", { grossCents: 500_000, vatCents: 0, pointsIssued: 100 }); // a non-vendor charges no VAT
+    await stat(store.id, `${month}-15`, "POS", { grossCents: 500_000, vatCents: 0, pointsIssued: 1_000 }); // a non-vendor charges no VAT
     await postSource("statement", `${store.id}:${month}`);
     expect(await posted(company.id, { source: "statement" })).toEqual({ "fees.royalty": 30_000, "fees.levy": 10_000, "vat.nonclaimable": 6_000, "points.issued": 10_000, hq: -56_000 });
     expect(await amount(w.hq.id, "vat.output", { source: "statement", storeId: store.id })).toBe(-6_000);
@@ -302,13 +302,13 @@ describe("Rewards points", () => {
     const c = await member();
     const md = today.slice(5);
     await db.customer.update({ where: { id: c.id }, data: { dob: new Date(`1990-${md}T12:00:00Z`) } });
-    await tx((t) => addPoints(t, { customerId: c.id, points: 50, kind: "SIGNUP", note: "Welcome to Herbal Holland Rewards" }));
+    await tx((t) => addPoints(t, { customerId: c.id, points: 500, kind: "SIGNUP", note: "Welcome to Herbal Holland Rewards" }));
     expect(await birthdayPoints(now)).toMatchObject({ done: 1 });
-    await tx((t) => addPoints(t, { customerId: c.id, points: -30, kind: "EXPIRE", note: "Forfeited on POPIA erasure request" }));
+    await tx((t) => addPoints(t, { customerId: c.id, points: -300, kind: "EXPIRE", note: "Forfeited on POPIA erasure request" }));
     expect(await db.ledgerQueue.findUnique({ where: { source_sourceId: { source: "points", sourceId: today } } })).toBeTruthy();
     await processLedgerQueue();
-    // Today: the world's opening balance brought forward (200), the welcome and birthday bonuses; 30 forfeited.
-    const given = (200 + 50 + loyalty.birthdayBonus) * 100;
+    // Today: the world's opening balance brought forward (200), the welcome and birthday bonuses; 300 forfeited.
+    const given = (200 + 500 + loyalty.birthdayBonus) * 10;
     expect(await posted(w.hq.id, { source: "points", sourceId: today })).toEqual({ "points.hq": given, points: -given + 3_000, breakage: -3_000 });
     expect(await journalDays("points", today)).toEqual([today]);
   });
@@ -318,14 +318,14 @@ describe("Rewards points", () => {
     const at = new Date(`${yesterday}T11:00:00+02:00`);
     await db.loyaltyEntry.createMany({
       data: [
-        { customerId: c.id, storeId: w.dc.id, points: 40, kind: "EARN", createdAt: at },
-        { customerId: c.id, storeId: w.store.id, points: 70, kind: "EARN", createdAt: at },
-        { customerId: c.id, storeId: w.store.id, points: -20, kind: "REDEEM", createdAt: at },
-        { customerId: c.id, storeId: w.store.id, points: 20, kind: "REVERSAL", createdAt: at },
+        { customerId: c.id, storeId: w.dc.id, points: 400, kind: "EARN", createdAt: at },
+        { customerId: c.id, storeId: w.store.id, points: 700, kind: "EARN", createdAt: at },
+        { customerId: c.id, storeId: w.store.id, points: -200, kind: "REDEEM", createdAt: at },
+        { customerId: c.id, storeId: w.store.id, points: 200, kind: "REVERSAL", createdAt: at },
       ],
     });
-    await stat(w.dc.id, yesterday, "ONLINE", { grossCents: 46_000, vatCents: 6_000, pointsIssued: 40 });
-    await stat(w.store.id, yesterday, "POS", { grossCents: 80_500, vatCents: 10_500, pointsIssued: 70 });
+    await stat(w.dc.id, yesterday, "ONLINE", { grossCents: 46_000, vatCents: 6_000, pointsIssued: 400 });
+    await stat(w.store.id, yesterday, "POS", { grossCents: 80_500, vatCents: 10_500, pointsIssued: 700 });
     await postSource("points", yesterday);
     expect(await posted(w.hq.id, { source: "points", sourceId: yesterday })).toEqual({ "points.hq": 4_000, points: -4_000 });
     expect(await amount(w.hq.id, "points.hq", { source: "points", sourceId: yesterday, storeId: w.dc.id })).toBe(4_000);

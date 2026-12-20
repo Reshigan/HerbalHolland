@@ -10,6 +10,7 @@ import { maskPhone, parseOrderQr } from "@/components/pos/lib/rules";
 import { PosError } from "./http";
 import type { OrderCard } from "./types";
 import { inBatches } from "@/lib/json-list";
+import { POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 
 type Event = { status: string; at: string; note?: string };
 const firstAt = (events: Event[], status: string) => events.find((e) => e.status === status)?.at ?? null;
@@ -31,7 +32,7 @@ function toCard(o: OrderRow, settings: Settings): OrderCard {
     status: o.status as OrderCard["status"],
     fulfilment: o.fulfilment,
     paid,
-    dueCents: paid ? 0 : o.totalCents - o.pointsRedeemed * 100,
+    dueCents: paid ? 0 : o.totalCents - o.pointsRedeemed * POINT_VALUE_CENTS,
     totalCents: o.totalCents,
     pointsRedeemed: o.pointsRedeemed,
     customer: {

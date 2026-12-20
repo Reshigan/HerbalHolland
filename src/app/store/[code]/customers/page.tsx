@@ -7,7 +7,7 @@ import { segmentWhere } from "@/server/marketing";
 import { SEGMENT_TONE, hrefWith, sp1 } from "@/server/store/rules";
 import { NO_STATS, closeMembersAt, customerSearch, homeMemberTotals, memberAtStore, membersByHere, statsHere } from "@/server/store/members";
 import { SEGMENTS, segmentOf, type SegmentKey } from "@/lib/rfm";
-import { fmtPoints } from "@/lib/loyalty-rules";
+import { fmtPoints, POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 import { displayPhone } from "@/lib/sa";
 import { zar, zarCompact } from "@/lib/money";
 import { timeAgo } from "@/lib/format";
@@ -97,7 +97,7 @@ export default async function MembersPage({ params, searchParams }: { params: Pr
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Members" value={agg._count.toLocaleString()} sub="home store here" />
         <Stat label="Bought here in 30 days" value={here.active.toLocaleString()} sub={agg._count ? `${Math.round((here.active / agg._count) * 100)}% of members` : "—"} />
-        <Stat label="Points outstanding" value={fmtPoints(agg._sum.points ?? 0)} sub={`${zarCompact((agg._sum.points ?? 0) * 100)} liability, network-funded`} />
+        <Stat label="Points outstanding" value={fmtPoints(agg._sum.points ?? 0)} sub={`${zarCompact((agg._sum.points ?? 0) * POINT_VALUE_CENTS)} liability, network-funded`} />
         <Stat label="Average spend here" value={zar(agg._count ? Math.round(here.spendCents / agg._count) : 0)} sub="per member, net of refunds" />
       </div>
 

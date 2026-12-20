@@ -1036,7 +1036,7 @@ try {
   await act(page, "saveStoreDetails · restore", () => page.getByRole("button", { name: "Save details" }).click(), () => status(page, "Store details saved.").waitFor());
   st = await one(`select hours from "Store" where id = $1`, [store.id]);
   assert(["mon", "tue", "wed", "thu", "fri", "sat", "sun"].every((k) => JSON.stringify(st.hours[k] ?? null) === JSON.stringify(hours[k] ?? null)), "hours restored");
-  const devRow = page.getByText(deviceName, { exact: true }).locator("xpath=../..");
+  const devRow = page.locator("div").filter({ has: page.getByText(deviceName, { exact: true }) }).filter({ has: page.getByRole("button", { name: "Revoke" }) }).last();
   await devRow.getByRole("button", { name: "Revoke" }).click();
   await act(page, "revokeDevice", () => page.getByRole("group", { name: `Revoke ${deviceName}?` }).getByRole("button", { name: "Revoke till" }).click(), () => page.getByText(deviceName, { exact: true }).waitFor({ state: "hidden" }));
   assert(!(await one(`select active from "Device" where id = $1`, [device.id])).active, `${deviceName} revoked`);

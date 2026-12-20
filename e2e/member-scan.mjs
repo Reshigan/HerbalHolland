@@ -219,15 +219,19 @@ try {
   assert((await page.getByText(/Nothing on this till matches/).count()) === 0, "no 'nothing matches' toast for keys that weren't a scan");
 
   step("9. A scan during an unrelated sheet is ignored (camera unsupported)");
-  await page.evaluate(() => delete window.BarcodeDetector);
+  // No BarcodeDetector still scans QR codes (jsQR); only a browser with no camera API shows the unsupported state.
+  await page.evaluate(() => {
+    window.__gum0 = navigator.mediaDevices.getUserMedia;
+    navigator.mediaDevices.getUserMedia = undefined;
+  });
   await page.getByRole("button", { name: "Scan member card or event ticket" }).first().click();
   await page.getByTestId("scan-unsupported").waitFor();
-  assert(/Camera scanning isn't supported on this browser/.test(await page.getByTestId("scan-unsupported").textContent()), "no BarcodeDetector: the unsupported message");
+  assert(/no camera the browser can use/.test(await page.getByTestId("scan-unsupported").textContent()), "no camera API: the unsupported message");
   await shot("camera-unsupported");
   await wedge(A.memberNo);
   await back();
   assert(await noMember(), "a scan while the sheet was open did nothing");
-  await page.evaluate(() => (window.BarcodeDetector = window.__FakeDetector));
+  await page.evaluate(() => (navigator.mediaDevices.getUserMedia = window.__gum0));
 
   step("13. Tablet camera: a card read, then camera access blocked");
   await page.evaluate((no) => (window.__qr = no), A.memberNo);

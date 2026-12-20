@@ -260,7 +260,7 @@ function Points({ settings }: { settings: Settings }) {
   return (
     <>
       <P>
-        Herbal Holland Rewards is free and works the same in every store and online. You earn points on what you spend, and every point is worth R1 off a future purchase.
+        Herbal Holland Rewards is free and works the same in every store and online. You earn points on what you spend, and every point is worth 10c off a future purchase.
       </P>
       <H2>Earning</H2>
       <P>

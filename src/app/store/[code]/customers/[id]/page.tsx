@@ -8,7 +8,7 @@ import { getSettings } from "@/server/settings";
 import { SEGMENT_TONE, hrefWith } from "@/server/store/rules";
 import { NO_STATS, memberAtStore, statsHere } from "@/server/store/members";
 import { SEGMENTS, segmentOf } from "@/lib/rfm";
-import { fmtPoints, tierInfo, type TierKey } from "@/lib/loyalty-rules";
+import { fmtPoints, tierInfo, type TierKey, POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 import { holdingGuarantee } from "@/lib/referral-ladder";
 import { ageOn, displayPhone } from "@/lib/sa";
 import { zar } from "@/lib/money";
@@ -87,7 +87,7 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
       />
 
       <div className="hh-tiles grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Stat label="Points balance" value={fmtPoints(c.points)} sub={`worth ${zar(c.points * 100)}`} />
+        <Stat label="Points balance" value={fmtPoints(c.points)} sub={`worth ${zar(c.points * POINT_VALUE_CENTS)}`} />
         <Stat label="Spend here" value={zar(here.spendCents)} sub={`saved ${zar(here.savedCents)} here with Rewards`} />
         <Stat label="Visits here" value={here.visits.toLocaleString()} sub={here.visits ? `avg ${zar(Math.round(here.spendCents / here.visits))} a visit` : "no purchases here yet"} />
         <Stat label="Last visit here" value={here.lastAt ? timeAgo(here.lastAt) : "—"} sub={here.firstAt ? `first ${fmtDate(here.firstAt)}` : "not yet"} />
@@ -141,7 +141,7 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
           </Card>
 
           <Card>
-            <CardHeader title="Points ledger" description={`Latest 15 entries at ${store.name} and network-wide bonuses · 1 point = R1`} />
+            <CardHeader title="Points ledger" description={`Latest 15 entries at ${store.name} and network-wide bonuses · 1 point = 10c`} />
             {ledger.length === 0 ? (
               <EmptyState title="No points activity" />
             ) : (

@@ -2,7 +2,7 @@
 // The till. A client app over /api/pos/* that keeps selling offline: the bootstrap is
 // cached locally, cash sales queue in an outbox and sync (idempotently) when back online.
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Boxes, CloudOff, History, Loader2, Lock, RefreshCw, ShieldCheck, ShoppingBag, Store, UploadCloud, Wallet, Wifi } from "lucide-react";
+import { BookOpen, Boxes, CloudOff, History, Loader2, Lock, RefreshCw, ShieldCheck, ShoppingBag, Store, UploadCloud, Wallet, Wifi } from "lucide-react";
 import { Mark } from "@/components/brand/logo";
 import { AppUpdate } from "./app-update";
 import { useAutoUpdate } from "@/components/ui/auto-update";
@@ -35,6 +35,9 @@ import { StockLookup } from "./stock-lookup";
 import { ShiftPanel } from "./shift-panel";
 import { PrintArea } from "./print";
 import { TrainingBanner, TrainingOutline, TrainingTour } from "./training";
+import { LessonsSheet } from "./lessons";
+import { lessonsDue } from "./lib/lessons";
+import { loadLessons } from "./lib/storage";
 import { QuietScreen } from "./quiet-screen";
 import { Chip, PosButton, Sheet, Alert } from "./ui";
 import type { BootData, BootShift, OrderCard, ReceiptDTO, SessionInfo, StaffTile } from "@/server/pos/types";
@@ -80,6 +83,7 @@ export function PosApp({ deviceId }: { deviceId: string }) {
   const [printer, setPrinterState] = useState<PrinterSettings>(DEFAULT_PRINTER);
   const [training, setTrainingState] = useState<TrainingState | null>(null);
   const [tour, setTour] = useState(false);
+  const [lessonsOpen, setLessonsOpen] = useState(false);
   const [displaySettings, setDisplayState] = useState<DisplaySettings | null>(null);
   const [quiet, setQuiet] = useState(false);
   const [idleMs, setIdleMs] = useState(3 * 60_000);
@@ -99,6 +103,8 @@ export function PosApp({ deviceId }: { deviceId: string }) {
   const sellApi = useRef<SellApi | null>(null);
   const printerRef = useRef(printer);
   printerRef.current = printer;
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
   const trainingRef = useRef(training);
   trainingRef.current = training;
   const displayRef = useRef(displaySettings);
@@ -364,6 +370,9 @@ export function PosApp({ deviceId }: { deviceId: string }) {
         if (then) setTimeout(then, 50);
         // No shift yet: the first thing to do is count the float, so go straight there.
         else if (bootRef.current && !bootRef.current.shift && !trainingRef.current) setTab("shift");
+        // Their own sign-in (not stepping in for a sale): open the till lessons while some are unread.
+        const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Johannesburg" });
+        if (!switchingRef.current && !then && !sessionRef.current?.demo && !trainingRef.current && lessonsDue(me.role, loadLessons(me.id), today)) setTimeout(() => setLessonsOpen(true), 150);
         if (switchingRef.current && h.prev && h.prev.id !== me.id && h.when === "now") setTimeout(() => setHandoff((x) => (x ? { ...x, ask: true } : x)), 120);
       };
       try {
@@ -826,6 +835,10 @@ export function PosApp({ deviceId }: { deviceId: string }) {
               <span className="hidden max-w-32 truncate text-sm font-semibold text-white sm:inline">{auth.me!.name.split(" ")[0]}</span>
               {auth.me!.canDispense && <ShieldCheck className="hidden h-4 w-4 text-brand-400 sm:block" aria-label="Authorised dispenser" />}
             </div>
+            <PosButton variant="ghost" onClick={() => setLessonsOpen(true)} className="px-3" aria-label="Till lessons" data-testid="open-lessons">
+              <BookOpen className="h-4 w-4" />
+              <span className="hidden lg:inline">Lessons</span>
+            </PosButton>
             <PosButton variant="outline" onClick={lock} className="px-3 sm:px-4" aria-label="Lock the till">
               <Lock className="h-4 w-4" />
               <span className="hidden lg:inline">Lock</span>
@@ -909,6 +922,7 @@ export function PosApp({ deviceId }: { deviceId: string }) {
         </div>
       </Sheet>
       {training && <TrainingOutline />}
+      {auth.me && !auth.locked && <LessonsSheet open={lessonsOpen} onClose={() => setLessonsOpen(false)} user={auth.me} />}
       <TrainingTour
         open={tour}
         onClose={() => {

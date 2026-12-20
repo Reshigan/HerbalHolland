@@ -1,6 +1,7 @@
 // Till-local persistence (localStorage): the offline bootstrap, the signed-in staff
 // member, the device receipt sequence, the in-progress cart and the outbox of sales
 // waiting to sync. Everything is namespaced and wiped when the device is re-paired.
+import type { LessonProgress } from "./lessons";
 import type { BootData, SessionInfo, StaffTile, AgeCheckKind, CustomerDetail, TenderMethod, TradeAccountDTO } from "@/server/pos/types";
 
 const NS = "hh-pos:v1:";
@@ -173,3 +174,7 @@ export const saveAuditQueue = (q: QueuedAudit[]) => write("audit-queue", q.lengt
 /** Quiet-hours delay override (ms): a test hook set from ?idleMs= on the till's URL. */
 export const loadIdleMs = () => read<number>("idle-ms");
 export const saveIdleMs = (ms: number | null) => write("idle-ms", ms);
+
+// Till lessons read per person. Not in KEYS: a re-pair keeps them, people don't relearn the till.
+export const loadLessons = (userId: string) => read<LessonProgress>(`lessons:${userId}`);
+export const saveLessons = (userId: string, p: LessonProgress) => write(`lessons:${userId}`, p);

@@ -212,11 +212,11 @@ describe("till rules", () => {
   });
 
   it("caps points redemption", () => {
-    expect(maxRedeemable({ balance: 500, eligibleCents: 30000, dueCents: 45000, minRedeem: 20 })).toBe(300);
+    expect(maxRedeemable({ balance: 5000, eligibleCents: 30000, dueCents: 45000, minRedeem: 20 })).toBe(3000);
     expect(maxRedeemable({ balance: 120, eligibleCents: 30000, dueCents: 45000, minRedeem: 20 })).toBe(120);
     expect(maxRedeemable({ balance: 19, eligibleCents: 30000, dueCents: 45000, minRedeem: 20 })).toBe(0);
     expect(maxRedeemable({ balance: 500, eligibleCents: 0, dueCents: 45000, minRedeem: 20 })).toBe(0);
-    expect(maxRedeemable({ balance: 500, eligibleCents: 30050, dueCents: 20099, minRedeem: 20 })).toBe(200);
+    expect(maxRedeemable({ balance: 5000, eligibleCents: 30050, dueCents: 20099, minRedeem: 20 })).toBe(2009);
   });
 
   it("reads order collection QR codes", () => {

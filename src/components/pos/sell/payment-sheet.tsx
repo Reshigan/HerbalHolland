@@ -10,7 +10,7 @@ import { Banknote, Building2, CreditCard, Gift, Landmark, Nfc, ScanLine, Sparkle
 import { cn } from "@/lib/cn";
 import { zar } from "@/lib/money";
 import { fmtDate } from "@/lib/format";
-import { fmtPoints } from "@/lib/loyalty-rules";
+import { fmtPoints, POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 import { voucherCodeFrom } from "@/lib/vouchers";
 import { usePos } from "../context";
 import { api, errorText, TillError } from "../lib/api";
@@ -93,7 +93,7 @@ export function PaymentSheet({
   // The ShapID the store's bank issued (store settings): no ShapID, no PayShap tender.
   const shapId = usePos().boot.store.payshapId?.trim() || null;
 
-  const paid = tenders.reduce((s, t) => s + t.amountCents, 0) + pts * 100;
+  const paid = tenders.reduce((s, t) => s + t.amountCents, 0) + pts * POINT_VALUE_CENTS;
   const remaining = Math.max(0, dueCents - paid);
   const amount = (amountText != null ? parseRands(amountText) : null) ?? remaining;
   const charge = Math.min(Math.max(0, amount), remaining);
@@ -205,7 +205,7 @@ export function PaymentSheet({
     if (open && dueCents > 0 && remaining === 0 && paid >= dueCents && buyerOk && !error && (tenders.length || pts)) void doneRef.current();
   }, [open, remaining, paid, dueCents, buyerOk, tenders.length, pts, error]);
 
-  const maxPts = points ? maxRedeemable({ balance: points.balance, eligibleCents: points.eligibleCents - pts * 100, dueCents: remaining, minRedeem: points.minRedeem }) : 0;
+  const maxPts = points ? maxRedeemable({ balance: points.balance, eligibleCents: points.eligibleCents - pts * POINT_VALUE_CENTS, dueCents: remaining, minRedeem: points.minRedeem }) : 0;
   /** What's left on a voucher looked up in this sale, less what's already tendered from it here. */
   const voucherLeft = (code: string) => Math.max(0, (balances[code] ?? 0) - tenders.filter((t) => t.method === "VOUCHER" && t.reference === code).reduce((s, t) => s + t.amountCents, 0));
   // The voucher pays up to its balance and up to what's due (or the smaller amount typed above): lowered, never raised.
@@ -304,7 +304,7 @@ export function PaymentSheet({
             {(tenders.length > 0 || pts > 0) && (
               <ul className="mt-4 space-y-2" aria-label="Tenders">
                 {pts > 0 && (
-                  <TenderRow icon={<Sparkles className="h-4 w-4" />} label={`Points · ${fmtPoints(pts)}`} amount={pts * 100} onRemove={busy ? undefined : () => setPts(0)} />
+                  <TenderRow icon={<Sparkles className="h-4 w-4" />} label={`Points · ${fmtPoints(pts)}`} amount={pts * POINT_VALUE_CENTS} onRemove={busy ? undefined : () => setPts(0)} />
                 )}
                 {tenders.map((t) => (
                   <TenderRow
@@ -667,7 +667,7 @@ export function PaymentSheet({
             {panel === "points" && points && (
               <div className="mt-4 rounded-2xl bg-ink-850 p-4 ring-1 ring-ink-800">
                 <p className="text-sm text-ink-300">
-                  {fmtPoints(points.balance)} available · 1 point = R1. Points can&apos;t be used on medicines (licensed or CBD supplements).
+                  {fmtPoints(points.balance)} available · 1 point = 10c. Points can&apos;t be used on medicines (licensed or CBD supplements).
                 </p>
                 <PosButton
                   variant="primary"
@@ -678,7 +678,7 @@ export function PaymentSheet({
                     setPanel(null);
                   }}
                 >
-                  Use {fmtPoints(maxPts)} ({zar(maxPts * 100)})
+                  Use {fmtPoints(maxPts)} ({zar(maxPts * POINT_VALUE_CENTS)})
                 </PosButton>
               </div>
             )}
