@@ -10,6 +10,7 @@ import { tradeActor } from "@/server/trade/accounts";
 import { addTradeLine, casesOf, removeTradeLine, setTradeLine } from "@/lib/trade-cart";
 import { saveTradeCart, updateTradeCart } from "./_lib/cart";
 import { asList } from "@/lib/json-list";
+import { getSettings } from "@/server/settings";
 
 export async function signOutAction() {
   const buyer = await getTradeBuyer();
@@ -25,7 +26,7 @@ async function tradeVariant(variantId: string) {
   const buyer = await getTradeBuyer();
   if (!buyer) return { error: "Your session has ended. Sign in again." as const };
   const v = await db.variant.findUnique({ where: { id: variantId }, select: { id: true, active: true, podSku: true, caseQty: true, product: { select: { status: true, regClass: true, name: true } } } });
-  if (!v?.active || v.podSku || v.product.status !== "ACTIVE" || v.product.regClass === "THC" || !asList(buyer.account.classes).includes(v.product.regClass)) return { error: "That item isn't in your trade range" as const };
+  if (!v?.active || v.podSku || v.product.status !== "ACTIVE" || (v.product.regClass === "THC" && !(await getSettings()).compliance.tradeThc) || !asList(buyer.account.classes).includes(v.product.regClass)) return { error: "That item isn't in your trade range" as const };
   return { buyer, v, caseQty: Math.max(1, v.caseQty) };
 }
 

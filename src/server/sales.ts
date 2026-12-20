@@ -24,7 +24,7 @@ import { promotionProblem } from "./pricing";
 import { queuePosting, queueStoreDay } from "./ledger/core";
 import { addDays, dayKey, fmtDate } from "@/lib/format";
 import { vatOf, zar } from "@/lib/money";
-import { ACCOUNT_STATUS_PROBLEM, tradeBuyerBlock } from "@/lib/trade";
+import { ACCOUNT_STATUS_PROBLEM, tradeBuyerBlock, tradeGramsProblem } from "@/lib/trade";
 import { allocateRefundAcross, maskVoucherCode, normaliseVoucherCode, referralCreditProblem, voucherProblem } from "@/lib/vouchers";
 import { backHowTheyPaid, cashLeft, lineShare, moneyPartsOf, pointsBack } from "@/lib/pos-refund";
 import { netOfVat } from "@/lib/loyalty-rules";
@@ -413,8 +413,10 @@ async function postTradeSale(input: PosSaleInput, ctx: { storeId: string; device
   if (!q.lines.length) throw new SaleError("The sale has no items");
   if (q.codeError) throw new SaleError(q.codeError);
   const store = await db.store.findUniqueOrThrow({ where: { id: ctx.storeId }, select: { code: true, licences: true } });
-  const comp = await checkTradeBasket({ items: q.lines.map((l) => ({ name: l.name, regClass: l.regClass })), accountClasses: asList<string>(account.classes), storeLicences: asList<string>(store.licences) });
+  const comp = await checkTradeBasket({ items: q.lines.map((l) => ({ name: l.name, regClass: l.regClass, categoryId: l.categoryId })), accountClasses: asList<string>(account.classes), storeLicences: asList<string>(store.licences) });
   if (!comp.ok) throw new SaleError(comp.blocks[0]);
+  const short = tradeGramsProblem(q.lines, comp.settings.trade.minGrams ?? 0);
+  if (short) throw new SaleError(short);
 
   const paid = input.payments.reduce((s, p) => s + p.amountCents, 0);
   if (paid !== q.totalCents) throw new SaleError(`Payments (${zar(paid)}) don't match the total (${zar(q.totalCents)})`);

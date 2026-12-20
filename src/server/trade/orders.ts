@@ -195,9 +195,9 @@ export async function placeTradeOrder(input: PlaceTradeOrderInput) {
     const v = byId.get(l.variantId);
     if (!v?.active || v.podSku) throw new TradeOrderError(`${l.name} isn't in the trade range`);
   }
-  const comp = await checkTradeBasket({ items: q.lines.map((l) => ({ name: l.name, regClass: l.regClass, productStatus: byId.get(l.variantId)?.product.status })), accountClasses: asList<string>(account.classes), storeLicences: asList<string>(store.licences) });
+  const comp = await checkTradeBasket({ items: q.lines.map((l) => ({ name: l.name, regClass: l.regClass, productStatus: byId.get(l.variantId)?.product.status, categoryId: l.categoryId })), accountClasses: asList<string>(account.classes), storeLicences: asList<string>(store.licences) });
   if (!comp.ok) throw new TradeOrderError(comp.blocks[0]);
-  const problems = validateTradeBasket(q.lines.map((l) => ({ name: l.name, qty: l.qty, unitCents: l.exCents / l.qty, caseQty: l.caseQty })), { minOrderCents: s.minOrderCents });
+  const problems = validateTradeBasket(q.lines.map((l) => ({ name: l.name, qty: l.qty, unitCents: l.exCents / l.qty, caseQty: l.caseQty, grams: l.grams })), { minOrderCents: s.minOrderCents, minGrams: s.minGrams });
   if (problems.length) throw new TradeOrderError(problems[0]);
 
   const deliveryCents = fulfilment === "COURIER" ? tradeDelivery(q.exCents ?? 0, s) : 0;

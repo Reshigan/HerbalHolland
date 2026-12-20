@@ -26,7 +26,7 @@ export default async function TradeCheckoutPage() {
   const t = settings.trade;
   const lines: CheckoutLine[] = q.lines.map((l) => ({ variantId: l.variantId, name: l.name, sku: l.sku, qty: l.qty, caseQty: l.caseQty, unitCents: l.exCents / l.qty, exCents: l.exCents, vatCents: l.vatCents }));
   // The cart page explains case and minimum-order problems; checkout only opens on a basket that can be placed.
-  if (validateTradeBasket(lines.map((l) => ({ name: l.name, qty: l.qty, unitCents: l.unitCents, caseQty: l.caseQty })), { minOrderCents: t.minOrderCents }).length) redirect("/trade/cart");
+  if (validateTradeBasket(lines.map((l, i) => ({ name: l.name, qty: l.qty, unitCents: l.unitCents, caseQty: l.caseQty, grams: q.lines[i].grams })), { minOrderCents: t.minOrderCents, minGrams: t.minGrams }).length) redirect("/trade/cart");
 
   const lineTotals = lines.map((l) => tradeLine({ unitCents: l.unitCents, qty: l.qty }));
   const totals = {
