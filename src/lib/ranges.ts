@@ -49,3 +49,19 @@ export function previousRange(r: DateRange): DateRange {
 }
 
 export const delta = (cur: number, prev: number) => (prev ? (cur - prev) / Math.abs(prev) : null);
+
+/** Week to date (Monday to `to`) and month to date, each with the same days a week / a month earlier. */
+export function toDateRanges(to: string) {
+  const at = (d: string) => new Date(`${d}T12:00:00+02:00`);
+  const shift = (d: string, n: number) => dayKey(addDays(at(d), n));
+  const monday = shift(to, -((at(to).getUTCDay() + 6) % 7));
+  const day = Number(to.slice(8));
+  const prevMonth = dayKey(addDays(at(`${to.slice(0, 7)}-01`), -1)); // last day of the month before
+  const prevTo = `${prevMonth.slice(0, 8)}${String(Math.min(day, Number(prevMonth.slice(8)))).padStart(2, "0")}`;
+  return {
+    wtd: rangeFromParams({ from: monday, to }),
+    wtdPrev: rangeFromParams({ from: shift(monday, -7), to: shift(to, -7) }),
+    mtd: rangeFromParams({ from: `${to.slice(0, 7)}-01`, to }),
+    mtdPrev: rangeFromParams({ from: `${prevMonth.slice(0, 8)}01`, to: prevTo }),
+  };
+}

@@ -359,6 +359,12 @@ describe("Forecast-driven replenishment and cohort reports", () => {
     expect(month).toMatchObject({ newMembers: 2, buyers: 1, repeatBuyers: 0, repeatRate: 0, retention90: null });
     expect(r.summary?.[0]).toMatchObject({ label: "Repeat purchase rate", value: 0 });
     expect(r.chart?.kind).toBe("area");
+    // Scorecard extras: week/month to date, tenders, banking, repeat members and the daily trend all run.
+    const s = await run("store-scorecard");
+    expect(s.chart?.kind).toBe("area");
+    expect(s.extra?.map((t) => t.title)).toEqual(["Week and month to date", "Cash vs card", "Cash banking, month to date", "Members coming back, month to date", "Daily net sales"]);
+    const back = s.extra![3].rows.find((x) => x.store === s.rows[0].store)!;
+    expect(back).toMatchObject({ members: 1, repeaters: 0 });
     expect(today.slice(0, 4)).toMatch(/^\d{4}$/);
   });
 });
