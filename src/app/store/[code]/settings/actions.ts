@@ -79,6 +79,21 @@ export async function revokeDevice(code: string, deviceId: string, _: ActionStat
   });
 }
 
+/** Renames a till (live or revoked); HQ can do it for any store in scope. */
+export async function renameDevice(code: string, deviceId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  return attempt(async () => {
+    const { store, actor } = await manage(code);
+    const name = str(fd, "name").slice(0, 60);
+    if (!name) return fail("Give the till a name", "name");
+    const d = await db.device.findFirst({ where: { id: deviceId, storeId: store.id } });
+    if (!d) return fail("Device not found");
+    await db.device.update({ where: { id: d.id }, data: { name } });
+    await audit(db, actor, "device.rename", { storeId: store.id, entity: "Device", entityId: d.id, data: { before: d.name, name } });
+    revalidatePath(`/store/${store.code}/settings`);
+    return done(`Renamed to ${name}.`);
+  });
+}
+
 // ── Notify me on this phone (staff Web Push) ─────────────────────────────────
 /** Saves this phone's subscription for the signed-in staff member (managers, owners, area managers and HQ). */
 export async function enableStaffPush(code: string, sub: unknown, userAgent: unknown): Promise<{ error?: string }> {
