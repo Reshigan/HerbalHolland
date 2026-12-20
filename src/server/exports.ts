@@ -4,6 +4,9 @@
 // network-wide report goes to HQ admin and the HQ team only, a region's or a store's to people whose scope includes
 // every store in it (checked again at every run and at download); the link is HMAC-signed, expires after 30 days,
 // works only for them once signed in, and never appears in the message log.
+import { pdfAttachment } from "@/server/pdf";
+import { reportHtml } from "@/server/reports/report-html";
+import { sastStamp } from "@/lib/csv";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
 import { audit, SYSTEM, type Actor } from "./audit";
@@ -161,12 +164,14 @@ export const mySchedules = (userId: string, reportKey: string) => db.scheduledEx
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
 
 export function scheduleLabel(s: { cadence: ExportCadence; dayOfWeek: number | null; dayOfMonth: number | null }) {
+  if (s.cadence === "DAILY") return "Daily";
   return s.cadence === "WEEKLY" ? `Weekly on ${WEEKDAYS[(s.dayOfWeek ?? 1) - 1]}` : `Monthly on the ${ordinal(s.dayOfMonth ?? 1)}`;
 }
 
 /** Due today (SAST) and not yet run today. */
 export function isDue(s: { cadence: ExportCadence; dayOfWeek: number | null; dayOfMonth: number | null; lastRunAt: Date | null }, now = new Date()) {
   if (s.lastRunAt && dayKey(s.lastRunAt) === dayKey(now)) return false;
+  if (s.cadence === "DAILY") return true;
   if (s.cadence === "WEEKLY") return ((weekdaySA(now) + 6) % 7) + 1 === s.dayOfWeek; // 1 = Monday … 7 = Sunday
   return Number(dayKey(now).slice(8, 10)) === s.dayOfMonth;
 }
@@ -223,8 +228,10 @@ export async function runExport(s: ScheduledExport, now = new Date()) {
     cta: { label: "Download CSV", href: url },
     footerHtml: "You received this because a colleague scheduled this report for you in the HQ console.",
   });
+  // The same pack as a PDF, attached (none when the browser or mail isn't set up; the CSV link still goes).
+  const attachments = await pdfAttachment(fileName.replace(/\.csv$/, ""), { html: reportHtml({ title: def.title, scopeLabel: r.scopeLabel, rangeLabel: r.rangeLabel, result, generated: sastStamp(now) }) }).catch(() => []);
   const text = (link: string) => `${def.title}\n${r.scopeLabel} · ${r.rangeLabel}\n${result.rows.length} rows\n\nDownload (valid ${LINK_DAYS} days, sign in first): ${link}`;
-  for (const addr of to) await sendEmail({ to: addr, subject, html, text: text(url), logText: text(`${APP_URL()}/api/exports/${upload.id} (signed link sent; not kept here)`) });
+  for (const addr of to) await sendEmail({ to: addr, subject, html, text: text(url), attachments, logText: text(`${APP_URL()}/api/exports/${upload.id} (signed link sent; not kept here)`) });
   await db.scheduledExport.update({ where: { id: s.id }, data: { lastRunAt: now } });
   await audit(db, SYSTEM, "report.export", {
     storeId: store?.id ?? null, entity: "Report", entityId: def.key,

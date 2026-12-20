@@ -51,6 +51,7 @@ export type BootProduct = {
   strain: string | null;
   tobaccoRelated: boolean;
   featured: boolean;
+  image?: string | null; // main product photo (tills cached before photos have none: generated art shows)
   variants: BootVariant[];
   facts?: BootFacts | null; // food, supplements and skin care (tills cached before product facts have none)
 };

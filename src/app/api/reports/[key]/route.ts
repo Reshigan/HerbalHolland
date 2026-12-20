@@ -11,6 +11,9 @@ import { audit } from "@/server/audit";
 import { db } from "@/server/db";
 import { csvFilename, toCsv } from "@/lib/csv";
 import { dayKey } from "@/lib/format";
+import { sastStamp } from "@/lib/csv";
+import { pdfOf } from "@/server/pdf";
+import { reportHtml } from "@/server/reports/report-html";
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
@@ -26,6 +29,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ key:
 
   const r = await reportContext({ def, scope: hq ? "hq" : "store", user, store, sp, mode: "csv", basePath: hq ? "/hq/reports" : `/store/${store!.code}/reports` });
   const result = await def.run(r.ctx);
+  const pdf = sp.format === "pdf";
   const csv = toCsv([
     { columns: result.columns, rows: result.rows, totals: result.totals },
     ...(result.extra ?? []).map((t) => ({ title: t.title, columns: t.columns, rows: t.rows, totals: t.totals })),
@@ -39,8 +43,16 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ key:
     storeId: store?.id ?? null,
     entity: "Report",
     entityId: def.key,
-    data: { scope: hq ? "hq" : "store", query: r.query, rows: result.rows.length, personal: !!def.personal },
+    data: { scope: hq ? "hq" : "store", query: r.query, rows: result.rows.length, personal: !!def.personal, ...(pdf && { format: "pdf" }) },
   });
+
+  if (pdf) {
+    const bytes = await pdfOf({ html: reportHtml({ title: def.title, scopeLabel: r.scopeLabel, rangeLabel: r.rangeLabel, result, generated: sastStamp(r.ctx.now) }) });
+    if (!bytes) return new Response("PDFs can't be made right now; try the CSV", { status: 503 });
+    return new Response(new Uint8Array(bytes), {
+      headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${filename.replace(/\.csv$/, "")}.pdf"`, "Cache-Control": "private, no-store" },
+    });
+  }
 
   return new Response(csv, {
     headers: {

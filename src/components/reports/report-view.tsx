@@ -84,6 +84,12 @@ export function ReportView({ def, result, controls, query, path, catalogueHref, 
       Download CSV
     </a>
   );
+  const downloadPdf = (
+    <a href={`${csvHref}&format=pdf`} className={buttonClass("outline", "md")} download>
+      <Download className="h-4 w-4" strokeWidth={1.9} aria-hidden />
+      PDF
+    </a>
+  );
   const note = result.note && (
     <p className="flex items-start gap-2 text-sm leading-relaxed text-ink-500">
       <Info className="mt-0.5 h-4 w-4 shrink-0 text-ink-400" strokeWidth={1.9} aria-hidden />
@@ -121,6 +127,7 @@ export function ReportView({ def, result, controls, query, path, catalogueHref, 
             <PrintButton />
             {extraActions}
             {download}
+            {downloadPdf}
           </div>
         }
       />

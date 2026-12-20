@@ -14,7 +14,7 @@ const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Satur
 
 export function ScheduleExport({ me, schedules, schedule }: { me: string; schedules: ScheduleRow[]; schedule: Action }) {
   const [open, setOpen] = useState(false);
-  const [cadence, setCadence] = useState<"WEEKLY" | "MONTHLY">("WEEKLY");
+  const [cadence, setCadence] = useState<"DAILY" | "WEEKLY" | "MONTHLY">("WEEKLY");
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -36,7 +36,7 @@ export function ScheduleExport({ me, schedules, schedule }: { me: string; schedu
           <div className="mb-3 flex items-start justify-between gap-3">
             <div>
               <div className="font-display text-sm font-semibold text-ink-950">Email me this report</div>
-              <p className="mt-0.5 text-xs text-ink-500">With the filters as set now. A signed CSV link goes out after the 03:00 run, never the file itself.</p>
+              <p className="mt-0.5 text-xs text-ink-500">With the filters as set now. A signed CSV link goes out after the 05:00 run, never the file itself.</p>
             </div>
             <button type="button" onClick={() => setOpen(false)} className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-500 hover:bg-ink-100" aria-label="Close">
               <X className="h-4 w-4" aria-hidden />
@@ -63,11 +63,13 @@ export function ScheduleExport({ me, schedules, schedule }: { me: string; schedu
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label htmlFor={`${id}-cadence`}>How often</Label>
-                <Select id={`${id}-cadence`} name="cadence" value={cadence} onChange={(e) => setCadence(e.target.value as "WEEKLY" | "MONTHLY")}>
+                <Select id={`${id}-cadence`} name="cadence" value={cadence} onChange={(e) => setCadence(e.target.value as "DAILY" | "WEEKLY" | "MONTHLY")}>
+                  <option value="DAILY">Daily</option>
                   <option value="WEEKLY">Weekly</option>
                   <option value="MONTHLY">Monthly</option>
                 </Select>
               </div>
+              {cadence !== "DAILY" && (
               <div>
                 <Label htmlFor={`${id}-day`}>{cadence === "WEEKLY" ? "On" : "On the"}</Label>
                 <Select id={`${id}-day`} name="day" defaultValue="1" key={cadence}>
@@ -86,6 +88,7 @@ export function ScheduleExport({ me, schedules, schedule }: { me: string; schedu
                 </Select>
                 <FieldError name="day" />
               </div>
+              )}
             </div>
             <Field label="Send to (staff emails, comma-separated)" htmlFor={`${id}-to`}>
               <Input id={`${id}-to`} name="recipients" defaultValue={me} placeholder="you@herbalholland.com, colleague@…" />

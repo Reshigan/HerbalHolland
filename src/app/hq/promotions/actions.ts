@@ -6,6 +6,7 @@ import { audit } from "@/server/audit";
 import { guard, DENIED, fail, done, flashTo, type ActionState } from "@/server/hq/guard";
 import { str, opt, list, bool, parseNum, parseInt10, parseLocal, parseRand, parseClock } from "@/server/hq/form";
 import { screenCopy } from "@/lib/compliance";
+import { sendCampaign, CampaignError } from "@/server/marketing";
 import type { Channel, PromoKind } from "@/generated/prisma/client";
 
 const KINDS: PromoKind[] = ["PERCENT", "FIXED", "MULTIPLIER", "BUY_X_GET_Y", "MULTIBUY"];
@@ -93,6 +94,18 @@ export async function savePromotion(promoId: string | null, _: ActionState, fd: 
   if (!promoId) {
     const p = await db.promotion.create({ data });
     await audit(db, g.actor, "promotion.create", { entity: "Promotion", entityId: p.id, data: { name, kind, value, code, firstPurchaseOnly: data.firstPurchaseOnly } });
+    // Tell members on their apps: a push campaign to everyone who allowed push. sendCampaign keeps the legal
+    // send window (quiet hours hold it as SCHEDULED) and skips members without push consent.
+    if (bool(fd, "notifyMembers") && data.active) {
+      const body = (description ?? name).slice(0, 140);
+      const c = await db.campaign.create({ data: { name: name.slice(0, 40), channel: "PUSH", segment: "ALL", message: body.length >= 10 ? body : `${name}: new deal in store`, promotionId: p.id } });
+      await audit(db, g.actor, "campaign.create", { entity: "Campaign", entityId: c.id, data: { name: c.name, channel: "PUSH", segment: "ALL", promotionId: p.id } });
+      try {
+        await sendCampaign(c.id, g.actor);
+      } catch (e) {
+        if (!(e instanceof CampaignError)) throw e; // copy flagged: the draft campaign stays in Marketing to fix and send
+      }
+    }
     revalidatePath("/hq/promotions");
     redirect(`/hq/promotions/${p.id}?saved=1`);
   }

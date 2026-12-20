@@ -179,7 +179,12 @@ export const Catalog = forwardRef<HTMLInputElement, Props>(function Catalog({ bo
                       aria-label={`${p.name}, ${p.variants.length > 1 ? `from ${zar(min)}` : zar(min)}, ${stock} in stock${drop ? `, limited drop, ${drop.perMemberLimit} per member` : ""}`}
                     >
                       <div className="relative aspect-[16/10] w-full overflow-hidden">
-                        <ProductArt slug={p.slug} strain={p.strain} regClass={p.regClass} className="h-full w-full transition duration-300 group-hover:scale-105" label="" />
+                        {p.image ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- cached till, plain img keeps working offline from the HTTP cache
+                          <img src={p.image} alt="" loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                        ) : (
+                          <ProductArt slug={p.slug} strain={p.strain} regClass={p.regClass} className="h-full w-full transition duration-300 group-hover:scale-105" label="" />
+                        )}
                         <div className="absolute left-2 top-2 flex flex-wrap gap-1">
                           {licensed && (
                             <Chip tone="orange" className="bg-ink-950/85" icon={<Pill className="h-3 w-3" />}>

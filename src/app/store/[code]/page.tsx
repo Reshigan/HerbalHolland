@@ -203,7 +203,11 @@ export default async function StoreDashboard({ params, searchParams }: { params:
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-lg font-semibold text-ink-900">How {company ? "your stores are" : "the store is"} trading</h2>
-        <RangeTabs path={`/store/${code}`} current={r.preset} params={{ stores: keep.stores }} />
+        <div className="flex flex-wrap items-center gap-2">
+          <ButtonLink href={`/store/${code}/reports/store-scorecard?${reportQS}`} variant="outline" size="sm">Scorecard</ButtonLink>
+          <ButtonLink href={`/store/${code}/reports/thc-product-mix?${reportQS}`} variant="outline" size="sm">THC & product mix</ButtonLink>
+          <RangeTabs path={`/store/${code}`} current={r.preset} params={{ stores: keep.stores }} />
+        </div>
       </div>
       <div className="hh-tiles grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat label="Net sales (ex VAT)" value={zarCompact(c.netCents)} delta={k.deltas.net} trend={k.trend.net.slice(-12)} sub={k.trade ? `of which trade ${zarCompact(k.trade)}` : undefined} className="col-span-2 lg:col-span-1" />
