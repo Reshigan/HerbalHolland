@@ -27,7 +27,7 @@ import { vatOf, zar } from "@/lib/money";
 import { ACCOUNT_STATUS_PROBLEM, tradeBuyerBlock, tradeGramsProblem } from "@/lib/trade";
 import { allocateRefundAcross, maskVoucherCode, normaliseVoucherCode, referralCreditProblem, voucherProblem } from "@/lib/vouchers";
 import { backHowTheyPaid, cashLeft, lineShare, moneyPartsOf, pointsBack } from "@/lib/pos-refund";
-import { netOfVat } from "@/lib/loyalty-rules";
+import { netOfVat, POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 import type { Allocation } from "@/lib/fefo";
 import { compProblem, compQuote } from "@/lib/comp-codes";
 import { claimCompCode } from "@/server/comp-codes";
@@ -152,7 +152,7 @@ export async function postSaleTx(t: Tx, a: PostArgs) {
   }
 
   const payments: PaymentRow[] = [...a.payments];
-  if (a.pointsRedeemed > 0) payments.push({ method: "LOYALTY", amountCents: a.pointsRedeemed * 100 });
+  if (a.pointsRedeemed > 0) payments.push({ method: "LOYALTY", amountCents: a.pointsRedeemed * POINT_VALUE_CENTS });
   if (payments.length) await t.payment.createMany({ data: payments.map((p) => ({ saleId: sale.id, ...p })) });
 
   let pointsEarned = 0;
@@ -161,10 +161,10 @@ export async function postSaleTx(t: Tx, a: PostArgs) {
     if (a.redeemNow && a.pointsRedeemed > 0) await redeemPoints(t, { customerId: a.customerId, points: a.pointsRedeemed, storeId: a.storeId, saleId: sale.id, overdraw: !!a.offline });
     const noEarn = a.quote.lines.filter((l) => l.noEarn || l.noPoints).reduce((s, l) => s + l.totalCents, 0);
     const r = await recordPurchase(t, {
-      customerId: a.customerId, storeId: a.storeId, paidCents: Math.max(0, total - a.pointsRedeemed * 100 - noEarn), totalCents: total,
+      customerId: a.customerId, storeId: a.storeId, paidCents: Math.max(0, total - a.pointsRedeemed * POINT_VALUE_CENTS - noEarn), totalCents: total,
       multiplier: a.quote.pointsMultiplier, saleId: sale.id, orderId: a.orderId, at: a.createdAt,
       earnPer100: settings.loyalty.earnPer100, referralBonus: settings.loyalty.referralBonus,
-      netCents: netOfVat(Math.max(0, total - a.pointsRedeemed * 100 - noEarn), total, vat), affiliatePct: settings.loyalty.affiliatePct,
+      netCents: netOfVat(Math.max(0, total - a.pointsRedeemed * POINT_VALUE_CENTS - noEarn), total, vat), affiliatePct: settings.loyalty.affiliatePct,
     });
     pointsEarned = r.points;
   }
@@ -329,7 +329,7 @@ export async function postPosSale(input: PosSaleInput, ctx: { storeId: string; d
   if (q.totalCents > FULL_TAX_INVOICE_OVER_CENTS && !input.buyer?.name && !offline)
     throw new SaleError("Over R5,000: capture the buyer's name and address for a full tax invoice");
 
-  const paid = input.payments.reduce((s, p) => s + p.amountCents, 0) + points * 100;
+  const paid = input.payments.reduce((s, p) => s + p.amountCents, 0) + points * POINT_VALUE_CENTS;
   if (paid !== q.totalCents && !offline) throw new SaleError(`Payments (${zar(paid)}) don't match the total (${zar(q.totalCents)})`);
 
   const actor: Actor = { type: "USER", id: ctx.staffId, name: ctx.staffName };
@@ -633,7 +633,7 @@ export async function refundSale(a: {
     }
 
     if (orig.customerId) {
-      if (loyaltyBack) await addPoints(t, { customerId: orig.customerId, points: loyaltyBack / 100, kind: "REVERSAL", storeId: orig.storeId, saleId: refund.id, note: "points returned on refund" });
+      if (loyaltyBack) await addPoints(t, { customerId: orig.customerId, points: loyaltyBack / POINT_VALUE_CENTS, kind: "REVERSAL", storeId: orig.storeId, saleId: refund.id, note: "points returned on refund" });
       if (earnedBack) await addPoints(t, { customerId: orig.customerId, points: -earnedBack, kind: "REVERSAL", storeId: orig.storeId, saleId: refund.id, note: "points reversed on refund" });
       // The referrer's affiliate credit comes back in proportion, from what is left in their wallet.
       await clawbackAffiliateTx(t, { origSaleId: orig.id, refundSaleId: refund.id, refundCents: amount, origTotalCents: orig.totalCents });

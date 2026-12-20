@@ -15,6 +15,7 @@ import { checkShifts, raiseAlerts } from "@/server/loss";
 import { queuePosting } from "@/server/ledger/core";
 import { referralPayoutProblem } from "@/lib/vouchers";
 import { zar } from "@/lib/money";
+import { POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 
 const actor = (pos: PosStaff): Actor => ({ type: "USER", id: pos.user.id, name: pos.user.name });
 
@@ -208,7 +209,7 @@ export async function zReport(shiftId: string): Promise<ZReport> {
     tenders: tenders
       .map((t) => ({ method: t.method, label: label(t.method), amountCents: t._sum.amountCents ?? 0, count: t._count._all }))
       .sort((a, b) => b.amountCents - a.amountCents),
-    points: { issued: sum(kinds, (r) => r._sum.pointsEarned ?? 0), redeemed: Math.round(loyalty / 100) },
+    points: { issued: sum(kinds, (r) => r._sum.pointsEarned ?? 0), redeemed: Math.round(loyalty / POINT_VALUE_CENTS) },
     cash: {
       floatCents: shift.openingFloatCents,
       cashNetCents: cash.cashSalesCents,

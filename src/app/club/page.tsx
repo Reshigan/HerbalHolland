@@ -27,7 +27,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { InstallPrompt } from "@/components/ui/install-prompt";
 import { fmtDate, num, timeAgo } from "@/lib/format";
 import { plural } from "@/lib/plural";
-import { fmtPoints, tierBenefits, tierInfo, TIERS, type TierKey } from "@/lib/loyalty-rules";
+import { fmtPoints, tierBenefits, tierInfo, TIERS, type TierKey, POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 import { zar, zarWhole } from "@/lib/money";
 import { BOOST_DAYS, nextRung, windmillCrew } from "@/lib/referral-ladder";
 import { cn } from "@/lib/cn";
@@ -121,7 +121,7 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
       <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-12">
         <div className="hh-enter mx-auto w-full max-w-md space-y-4 md:max-w-none">
           <MemberCard name={name} memberNo={m.customer.memberNo} tierName={m.tier.name} tierIndex={idx} points={m.customer.points} founding={m.customer.foundingNo} firstYear={!m.customer.foundingNo && !!m.floor && !!launch.at && m.customer.createdAt < launch.at} floorUntil={floorUntil} countFrom={countFrom} earned={earned} className={sp.welcome ? "hh-shimmer-once" : undefined} />
-          <p className="text-center text-xs text-ink-400">Scan at the till to earn and spend points · worth {zar(m.customer.points * 100)}</p>
+          <p className="text-center text-xs text-ink-400">Scan at the till to earn and spend points · worth {zar(m.customer.points * POINT_VALUE_CENTS)}</p>
           {/* The invite lives with the card: a friend scans this QR to join with your code, no scrolling. */}
           <Panel className="p-4">
             <div className="flex items-center gap-4">
@@ -328,7 +328,7 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
                       </div>
                       <div className="shrink-0 text-right">
                         <Tag tone={tone}>{label}</Tag>
-                        <div className="tnum mt-1 text-xs text-ink-400">{zar(o.totalCents - o.pointsRedeemed * 100)}</div>
+                        <div className="tnum mt-1 text-xs text-ink-400">{zar(o.totalCents - o.pointsRedeemed * POINT_VALUE_CENTS)}</div>
                       </div>
                     </Link>
                     {o.status === "COMPLETED" && <ReorderButton orderId={o.id} size="sm" variant="ghost-dark" label="Buy again" className="shrink-0" />}
@@ -478,7 +478,7 @@ async function Landing() {
             <span className="text-brand-500">Pay less, earn points.</span>
           </h1>
           <p className="mt-6 max-w-lg text-lg leading-relaxed text-ink-300">
-            Members pay less instantly, {trading.length ? `in ${plural(trading.length, "store")} and in the app` : "in the app"}, and earn {settings.loyalty.earnPer100} points for every R100 to spend like cash. 1 point = R1.
+            Members pay less instantly, {trading.length ? `in ${plural(trading.length, "store")} and in the app` : "in the app"}, and earn {settings.loyalty.earnPer100} points for every R100 to spend like cash. 1 point = 10c.
           </p>
           <ul className="mt-8 grid grid-cols-1 max-w-xl gap-3 sm:grid-cols-2">
             {[

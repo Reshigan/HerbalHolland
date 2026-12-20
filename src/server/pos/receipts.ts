@@ -10,6 +10,7 @@ import { moneyPartsOf } from "@/lib/pos-refund";
 import { normalisePhone } from "@/lib/sa";
 import { memberNoFrom } from "@/components/pos/lib/rules";
 import type { Prisma } from "@/generated/prisma/client";
+import { POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 
 type LineAlloc = { lineId?: string };
 
@@ -95,7 +96,7 @@ export async function receipt(saleId: string, storeId: string): Promise<ReceiptD
     totalCents: s.totalCents,
     vatCents: s.vatCents,
     pointsEarned: s.pointsEarned,
-    pointsRedeemed: Math.round(loyalty / 100),
+    pointsRedeemed: Math.round(loyalty / POINT_VALUE_CENTS),
     payments: s.payments
       .filter((p) => p.method !== "LOYALTY")
       .map((p) => ({

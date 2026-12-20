@@ -1,4 +1,4 @@
-// Herbal Holland Rewards, the loyalty programme. Currency: points (1 point = R1).
+// Herbal Holland Rewards, the loyalty programme. Currency: points (1 point = 10c).
 // Earn on what the member actually pays (not on points redeemed).
 export type TierKey = "SEED" | "SPROUT" | "BLOOM" | "HARVEST";
 
@@ -24,7 +24,7 @@ export const tierBenefits = (key: TierKey, savingsPct: Record<TierKey, number>, 
   ...tierInfo(key).perks,
 ];
 
-export const POINT_VALUE_CENTS = 100;
+export const POINT_VALUE_CENTS = 10;
 export const EARN_PER_100 = 5;
 
 export const tierFor = (spend12mCents: number) => [...TIERS].reverse().find((t) => spend12mCents >= t.minCents)!;

@@ -192,21 +192,21 @@ describe("Reconciliation checks", () => {
     expect(pick(checks, "trial-balance").ok).toBe(true);
     expect(pick(checks, "debtors")).toMatchObject({ ok: true, expected: 10_000, actual: 10_000 }); // the opening balance
     expect(pick(checks, "vouchers")).toMatchObject({ ok: false, expected: 30_000, actual: 0 });
-    expect(pick(checks, "points")).toMatchObject({ ok: false, expected: 20_000, actual: 0 }); // Wally's 200 points
+    expect(pick(checks, "points")).toMatchObject({ ok: false, expected: 2_000, actual: 0 }); // Wally's 200 points
     // The franchisee's Herbal Holland account moved R1,000 (the payment) and HQ's mirror didn't.
     expect(pick(checks, `franchisees:${w.owner.id}`)).toMatchObject({ ok: false, label: "Test Retail: HQ's account vs their books", expected: -100_000, actual: 0 });
     expect(pick(checks, `stock:${w.dc.id}`)).toMatchObject({ ok: false, expected: 3_385_000, actual: 0 });
     expect(pick(checks, "queue")).toMatchObject({ ok: false, actual: 1, href: `/books/${hq}/close#failed` });
 
     await saveJournal(hqAdmin, hq, { date: today, memo: "Vouchers sold before go-live", post: true, lines: pay("1000", "2300", 30_000) });
-    await saveJournal(hqAdmin, hq, { date: today, memo: "Points owed at go-live", post: true, lines: pay("6310", "2310", 20_000) });
+    await saveJournal(hqAdmin, hq, { date: today, memo: "Points owed at go-live", post: true, lines: pay("6310", "2310", 2_000) });
     // HQ's side of the payment, as the statement-payment rules post it (per franchisee and store).
     await tx((t) => syncPosting(t, "test-payment", "p1", hq, { companyId: hq, date: today, memo: "Statement payment", lines: [{ key: "bank", cents: 100_000 }, { key: "franchisees", cents: -100_000, storeId: w.store.id, partyId: w.owner.id }] }));
     checks = await booksChecks(hq, P, later);
     for (const key of ["vouchers", "points", "franchisees", "debtors", "trial-balance", "running-balances"]) expect(pick(checks, key)).toMatchObject({ ok: true });
     // Only the known timing items differ, so they agree and say so.
     expect(pick(checks, "vouchers")).toMatchObject({ expected: 30_000, detail: expect.stringContaining("plus R50.00 taken at checkout for online orders not handed over yet") });
-    expect(pick(checks, "points")).toMatchObject({ expected: 20_000, detail: expect.stringContaining("Members held 150 points") });
+    expect(pick(checks, "points")).toMatchObject({ expected: 2_000, detail: expect.stringContaining("Members held 150 points") });
     expect(pick(checks, "debtors").detail).toContain("Entries for EFT orders are left out");
     await db.tradeLedgerEntry.create({ data: { tradeAccountId: ta.id, kind: "PAYMENT", cents: -4_000, reference: "EFT" } });
     expect(pick(await booksChecks(hq, P, later), `debtors:${ta.id}`)).toMatchObject({ ok: false, expected: 6_000, actual: 10_000 });

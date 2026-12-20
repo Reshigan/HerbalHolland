@@ -24,7 +24,7 @@ import { Callout, Container, Panel, Tag, type TagTone } from "@/components/shop/
 import { ProductArt } from "@/components/product/art";
 import { deliveryEstimate } from "@/lib/delivery";
 import { fmtDate, fmtDateTime, fmtTime } from "@/lib/format";
-import { fmtPoints } from "@/lib/loyalty-rules";
+import { fmtPoints, POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 import { RETURN_STATUS, RETURN_WINDOWS } from "@/lib/returns";
 import { zar } from "@/lib/money";
 import { possessive } from "@/lib/online-payments";
@@ -93,7 +93,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const current = order.status === "CANCELLED" ? -1 : order_.indexOf(order.status);
   const open = !["COMPLETED", "CANCELLED"].includes(order.status);
   const voucherCents = vouchers.reduce((s, v) => s + v.cents, 0);
-  const due = order.totalCents - order.pointsRedeemed * 100 - voucherCents;
+  const due = order.totalCents - order.pointsRedeemed * POINT_VALUE_CENTS - voucherCents;
   const saved = order.lines.reduce((s, l) => s + l.memberSavingsCents, 0);
   const [statusLabel, tone] = STATUS[order.status];
   const holdUntil = new Date(order.createdAt.getTime() + settings.ecommerce.unpaidHoldMinutes * 60_000);
@@ -348,7 +348,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 {order.pointsRedeemed > 0 && (
                   <div className="flex justify-between text-leaf-100">
                     <dt>Points redeemed</dt>
-                    <dd className="tnum">−{zar(order.pointsRedeemed * 100)}</dd>
+                    <dd className="tnum">−{zar(order.pointsRedeemed * POINT_VALUE_CENTS)}</dd>
                   </div>
                 )}
                 {vouchers.map((v) => (

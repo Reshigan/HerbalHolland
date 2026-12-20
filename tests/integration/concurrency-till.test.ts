@@ -252,15 +252,15 @@ describe("refunds back to how they paid", () => {
   });
 
   it("points paid come back in proportion, every point by the last refund", async () => {
-    const customer = await db.customer.create({ data: { memberNo: "HH7799999", phone: "+27827799999", firstName: "Points", referralCode: "PTS999X", ageCheck: "ID_NUMBER", ageVerifiedAt: new Date(), points: 500 } });
+    const customer = await db.customer.create({ data: { memberNo: "HH7799999", phone: "+27827799999", firstName: "Points", referralCode: "PTS999X", ageCheck: "ID_NUMBER", ageVerifiedAt: new Date(), points: 5000 } });
     const lines = [{ variantId: w.coffeeV.id, qty: 3 }];
     const due = await total(customer.id, lines);
-    const { sale } = await postPosSale({ id: randomUUID(), number: number(), shiftId: SHIFT, customerId: customer.id, lines, pointsRedeemed: 100, payments: [{ method: "CASH", amountCents: due - 10_000 }] }, pos());
+    const { sale } = await postPosSale({ id: randomUUID(), number: number(), shiftId: SHIFT, customerId: customer.id, lines, pointsRedeemed: 1000, payments: [{ method: "CASH", amountCents: due - 10_000 }] }, pos());
     const line = await db.saleLine.findFirstOrThrow({ where: { saleId: sale.id } });
     const refunds = [];
     for (let i = 0; i < 3; i++) refunds.push(await refund(sale.id, line.id, 1, "ORIGINAL"));
     const rows = (await db.payment.findMany({ where: { saleId: { in: refunds.map((r) => r.id) } } })).map((p) => [p.method, p.amountCents] as const);
-    expect(rows.filter(([m]) => m === "LOYALTY").reduce((s, [, c]) => s - c, 0)).toBe(10_000); // all 100 points back
+    expect(rows.filter(([m]) => m === "LOYALTY").reduce((s, [, c]) => s - c, 0)).toBe(10_000); // all 1000 points back
     expect(rows.filter(([m]) => m === "CASH").reduce((s, [, c]) => s - c, 0)).toBe(due - 10_000); // and exactly the cash paid
   });
 });

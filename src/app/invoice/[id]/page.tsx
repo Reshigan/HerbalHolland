@@ -14,7 +14,7 @@ import { FULL_TAX_INVOICE_OVER_CENTS } from "@/server/sales";
 import { Mark, Wordmark } from "@/components/brand/logo";
 import { QrCode } from "@/components/shop/qr";
 import { fmtDate, fmtDateTime } from "@/lib/format";
-import { fmtPoints } from "@/lib/loyalty-rules";
+import { fmtPoints, POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 import { zar } from "@/lib/money";
 import { PrintBar } from "./print-bar";
 
@@ -398,7 +398,7 @@ export default async function InvoicePage({ params, searchParams }: Props) {
                         {PAY[p.method] ?? p.method}
                         {p.cardBrand && ` · ${p.cardBrand}`}
                         {p.cardLast4 && <span className="tnum"> •••• {p.cardLast4}</span>}
-                        {p.method === "LOYALTY" && ` (${fmtPoints(abs(p.amountCents) / 100)})`}
+                        {p.method === "LOYALTY" && ` (${fmtPoints(abs(p.amountCents) / POINT_VALUE_CENTS)})`}
                         {p.reference && p.method !== "CASH" && (
                           <span className="tnum text-ink-500">
                             {" "}

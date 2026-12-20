@@ -48,8 +48,8 @@ describe("loyalty guards", () => {
 
   it("floor blocks points but keeps a saving that fits", () => {
     const floor = floorUnitCents(1000, 40); // 1917
-    const g = applyGuarded([line(1, { unitPriceCents: 1950, altUnitCents: 2000, floorCents: floor })], [], null, opts);
-    expect(g.units[0]).toBe(1950);
+    const g = applyGuarded([line(1, { unitPriceCents: 1920, altUnitCents: 2000, floorCents: floor })], [], null, opts);
+    expect(g.units[0]).toBe(1920);
     expect(g.reason[0]).toBe("floor");
   });
 

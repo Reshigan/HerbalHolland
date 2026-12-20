@@ -6,7 +6,7 @@
 // mark (Gmail strips inline SVG), a bulletproof pill button, and everything under 102 KB so Gmail never clips it.
 import { zar } from "@/lib/money";
 import { fmtDate, fmtDateTime, fmtMonth } from "@/lib/format";
-import { fmtPoints } from "@/lib/loyalty-rules";
+import { fmtPoints, POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 import { DENOMINATIONS, denomLabel } from "@/components/pos/lib/rules";
 import { CASH_MOVE_LABEL, type ZReport } from "./pos/types";
 import type { StatementLine } from "@/lib/statement";
@@ -580,7 +580,7 @@ const ORDER_SUBJECT: Record<OrderEvent, (o: OrderEmailInput) => string> = {
 export function orderEmail(kind: OrderEvent, o: OrderEmailInput): Rendered {
   const base = APP_URL();
   const url = `${base}/orders/${o.code}`;
-  const due = o.totalCents - o.pointsRedeemed * 100;
+  const due = o.totalCents - o.pointsRedeemed * POINT_VALUE_CENTS;
   const collect = o.fulfilment === "COLLECT";
   const where = collect ? `Herbal Holland ${o.store.name}${o.store.addressLine ? `, ${[o.store.addressLine, o.store.suburb, o.store.city].filter(Boolean).join(", ")}` : ""}` : (o.address ?? "your delivery address");
   const summary = summaryTable(
@@ -589,7 +589,7 @@ export function orderEmail(kind: OrderEvent, o: OrderEmailInput): Rendered {
       { label: "Subtotal", cents: o.subtotalCents, muted: true },
       ...(o.discountCents > 0 ? [{ label: "Deals & Rewards savings", cents: o.discountCents, muted: true, sign: "-" as const }] : []),
       ...(o.deliveryCents > 0 ? [{ label: "Delivery", cents: o.deliveryCents, muted: true }] : []),
-      ...(o.pointsRedeemed > 0 ? [{ label: `Points used (${fmtPoints(o.pointsRedeemed)})`, cents: o.pointsRedeemed * 100, muted: true, sign: "-" as const }] : []),
+      ...(o.pointsRedeemed > 0 ? [{ label: `Points used (${fmtPoints(o.pointsRedeemed)})`, cents: o.pointsRedeemed * POINT_VALUE_CENTS, muted: true, sign: "-" as const }] : []),
       { label: kind === "cancelled" ? (o.refunded ? "Total refunded" : "Order total") : o.paid ? "Total paid" : "Total to pay", cents: due, strong: true },
     ],
   );

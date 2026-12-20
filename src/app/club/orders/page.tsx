@@ -10,6 +10,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { pageParam } from "@/components/ui/pagination";
 import { fmtDate } from "@/lib/format";
 import { zar } from "@/lib/money";
+import { POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 
 export const metadata = { title: "Orders" };
 
@@ -55,7 +56,7 @@ export default async function ClubOrders({ searchParams }: { searchParams: Promi
                         {fmtDate(o.createdAt)} · {o.fulfilment === "COLLECT" ? `Collect at ${o.store.name}` : o.fulfilment === "SAME_DAY" ? "Same-day delivery" : "Courier delivery"}
                       </p>
                     </div>
-                    <div className="tnum shrink-0 font-display text-lg font-semibold text-white sm:text-right">{zar(o.totalCents - o.pointsRedeemed * 100)}</div>
+                    <div className="tnum shrink-0 font-display text-lg font-semibold text-white sm:text-right">{zar(o.totalCents - o.pointsRedeemed * POINT_VALUE_CENTS)}</div>
                   </Link>
                   {o.status === "COMPLETED" && (
                     <div className="border-t border-ink-800 px-4 py-3">

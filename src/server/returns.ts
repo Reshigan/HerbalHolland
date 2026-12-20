@@ -36,6 +36,7 @@ import {
   type ReturnStatusKey,
 } from "@/lib/returns";
 import type { Prisma, ReturnRequest } from "@/generated/prisma/client";
+import { POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 
 /** An expected, user-facing failure (shown inline). */
 export class ReturnError extends Error {
@@ -205,7 +206,7 @@ export async function receiveReturn(id: string, actor: Actor & { id: string }, s
 
 /** What refunding this return would pay out, and how (gateway, or by hand). `prior`: what earlier refunded returns took. */
 export function refundPlan(r: ReturnRequest, order: OrderRow, prior: { cents: number; units: Map<string, number> }) {
-  const due = order.totalCents - order.pointsRedeemed * 100;
+  const due = order.totalCents - order.pointsRedeemed * POINT_VALUE_CENTS;
   const items = (r.items as ReturnItem[]) ?? [];
   const breakdown = refundBreakdown({
     lines: order.lines.map((l) => ({ variantId: l.variantId, qty: l.qty, totalCents: l.totalCents, returned: prior.units.get(l.variantId) ?? 0 })),

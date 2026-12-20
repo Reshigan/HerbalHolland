@@ -46,7 +46,7 @@ export function withQty(items: CartItem[], variantId: string, qty: number): Cart
 export const cartCount = (items: CartItem[]) => items.reduce((s, i) => s + i.qty, 0);
 
 /**
- * Points a member may redeem on an order: whole points (1 point = R1), at most `maxPct`
+ * Points a member may redeem on an order: whole points (1 point = 10c), at most `maxPct`
  * of the part of the order that may carry incentives (medicines are excluded under
  * Medicines Act s18A), never more than the balance, and nothing below the minimum.
  */

@@ -8,6 +8,7 @@
 // Deals that are close but not yet triggered come back as `suggestions` ("add 1 more pre-roll…")
 // so tills and the web shop can prompt the complementary item.
 import { allocateProportionally } from "./money";
+import { POINT_VALUE_CENTS } from "./loyalty-rules";
 
 export type PromoKind = "PERCENT" | "FIXED" | "MULTIPLIER" | "BUY_X_GET_Y" | "MULTIBUY";
 
@@ -240,7 +241,7 @@ export type GuardedLine = PricedLine & {
  * - Tier saving stops at the floor (never above the walk-in price).
  * - With `noStack`, a line a deal touched (multibuy, buy-x-get-y, a line promo, a My Deal, a quantity break) is repriced
  *   at the walk-in price and earns no points: the deal price is the reward.
- * - A line that would end below the floor once its points are paid (earnPer100 points per R100, 1 point = R1) earns none.
+ * - A line that would end below the floor once its points are paid (earnPer100 points per R100, 1 point = POINT_VALUE_CENTS) earns none.
  * `fixed` keeps the units given (offline till sales, priced on the till) and only decides earn.
  */
 export function applyGuarded(lines: GuardedLine[], promos: PromoInput[], code: string | null | undefined, opts: { noStack: boolean; earnPer100: number; fixed?: boolean }) {
@@ -257,7 +258,7 @@ export function applyGuarded(lines: GuardedLine[], promos: PromoInput[], code: s
     if (l.noPromo) return undefined;
     if (special[i]) return "special";
     const floor = l.floorCents ?? 0;
-    return floor && r.lines[i].totalCents * (1 - opts.earnPer100 / 100) < floor * l.qty ? "floor" : undefined;
+    return floor && r.lines[i].totalCents * (1 - (opts.earnPer100 * POINT_VALUE_CENTS) / 10_000) < floor * l.qty ? "floor" : undefined;
   });
   return { r, units, reason };
 }

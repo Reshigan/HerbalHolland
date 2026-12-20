@@ -8,6 +8,7 @@ import { bool, str } from "@/server/store/rules";
 import { zar } from "@/lib/money";
 import type { OrderStatus } from "@/generated/prisma/client";
 import type { TenderInput } from "@/server/sales";
+import { POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 
 const METHODS = ["CARD", "CASH", "PAYSHAP", "EFT"] as const;
 
@@ -22,7 +23,7 @@ export async function moveOrder(code: string, id: string, _: ActionState, fd: Fo
     if (!nextStatuses(o).includes(to)) return fail(`This order can't move to ${to.toLowerCase().replaceAll("_", " ")} from ${o.status.toLowerCase().replaceAll("_", " ")}`);
 
     const handover = to === "COMPLETED" && o.fulfilment === "COLLECT";
-    const due = o.totalCents - o.pointsRedeemed * 100;
+    const due = o.totalCents - o.pointsRedeemed * POINT_VALUE_CENTS;
     let payments: TenderInput[] | undefined;
     let shiftId: string | null = null;
     if (handover && o.paymentStatus !== "PAID" && due > 0) {

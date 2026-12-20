@@ -203,12 +203,12 @@ export const MARCH: Playbook[] = [
       // ── Week 5 (Family Day, Monday 29 March, stays quiet) and The Windmill No. 6 ───────────────────────────────────
       {
         key: "learn-status", day: 29, time: "07:00", channel: "SOCIAL",
-        text: "Spending your points, simply.\n\nEvery point is worth R1 off a future purchase. At the till, just say you'd like to use them; online, tick Use my points at checkout. Points are personal and can't be exchanged for cash, and they work the same in every store and online.\n\nThe full guide is in Learn: link in bio. Adults 18+.\n#HerbalHolland",
-        short: "Spending your points, simply: every point is worth R1 off a future purchase. At the till, just ask; online, tick Use my points at checkout. The same in every store and online. Learn: link in bio. Adults 18+. #HerbalHolland",
+        text: "Spending your points, simply.\n\nEvery point is worth 10c off a future purchase. At the till, just say you'd like to use them; online, tick Use my points at checkout. Points are personal and can't be exchanged for cash, and they work the same in every store and online.\n\nThe full guide is in Learn: link in bio. Adults 18+.\n#HerbalHolland",
+        short: "Spending your points, simply: every point is worth 10c off a future purchase. At the till, just ask; online, tick Use my points at checkout. The same in every store and online. Learn: link in bio. Adults 18+. #HerbalHolland",
         card: {
           template: "promise",
           headline: "Spending your points",
-          lines: ["Every point is worth R1 off a future purchase", "At the till: just say you'd like to use them", "Online: tick Use my points at checkout", "The same in every store and online"],
+          lines: ["Every point is worth 10c off a future purchase", "At the till: just say you'd like to use them", "Online: tick Use my points at checkout", "The same in every store and online"],
         },
         brief: "A 5-slide carousel: a title slide, then one line a slide, with the Rewards app's points screen (a demo account, no real member's details). No products in shot.",
       },

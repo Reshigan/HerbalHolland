@@ -80,12 +80,12 @@ describe("till refunds", () => {
   });
 
   it("returns points in proportion to what's been refunded so far, every point paid by the last refund", () => {
-    // R100: 30 points + R70 cash, refunded in three goes (R33.33, R33.33, R33.34).
+    // R100: 300 points (R30) + R70 cash, refunded in three goes (R33.33, R33.33, R33.34).
     const a = { loyaltyPaidCents: 3000, totalCents: 10000 };
     const first = pointsBack({ ...a, loyaltyBackCents: 0, refundedCents: 0, amountCents: 3333 });
     const second = pointsBack({ ...a, loyaltyBackCents: first, refundedCents: 3333, amountCents: 3333 });
     const third = pointsBack({ ...a, loyaltyBackCents: first + second, refundedCents: 6666, amountCents: 3334 });
-    expect([first, second, third]).toEqual([900, 1000, 1100]);
+    expect([first, second, third]).toEqual([990, 1000, 1010]);
     expect(3333 - first + (3333 - second) + (3334 - third)).toBe(7000); // the money parts add up to the cash paid
     expect(pointsBack({ ...a, loyaltyBackCents: 3000, refundedCents: 10000, amountCents: 500 })).toBe(0); // never more than paid
     expect(pointsBack({ loyaltyPaidCents: 0, loyaltyBackCents: 0, totalCents: 10000, refundedCents: 0, amountCents: 10000 })).toBe(0);

@@ -557,7 +557,7 @@ export const loyaltyLiability: ReportDef = {
       chart: {
         kind: "area",
         title: "Points issued and redeemed",
-        description: `Daily, 1 point = R1${trend.length < series.length ? " · today excluded until trading closes" : ""}`,
+        description: `Daily, 1 point = 10c${trend.length < series.length ? " · today excluded until trading closes" : ""}`,
         format: "number",
         labels: trend.map((d) => fmtDay(`${d.date}T12:00:00Z`)),
         series: [
@@ -568,7 +568,7 @@ export const loyaltyLiability: ReportDef = {
       extra: hqRows.length
         ? [{ title: "Issued by HQ (not charged to stores)", description: "Sign-up, birthday and other network bonuses", columns: [{ key: "kind", label: "Type" }, { key: "n", label: "Entries", format: "number" }, { key: "points", label: "Points", format: "points" }, { key: "value", label: "Value", format: "zar" }], rows: hqRows, totals: sumRows(hqRows, ["n", "points", "value"], { kind: "Total" }) }]
         : [],
-      note: `1 point = R1. The issuing store funds the points it awards; the store where they're redeemed is reimbursed, and both settle on the monthly franchise statement. Instant savings are the tier-price reductions members got at the till: already in net sales, not a liability and not settled between stores. Outstanding liability is every member's current balance${ctx.networkWide ? " across the network" : " for members whose home store is in this selection"}, as of today.`,
+      note: `1 point = 10c. The issuing store funds the points it awards; the store where they're redeemed is reimbursed, and both settle on the monthly franchise statement. Instant savings are the tier-price reductions members got at the till: already in net sales, not a liability and not settled between stores. Outstanding liability is every member's current balance${ctx.networkWide ? " across the network" : " for members whose home store is in this selection"}, as of today.`,
     };
   },
 };

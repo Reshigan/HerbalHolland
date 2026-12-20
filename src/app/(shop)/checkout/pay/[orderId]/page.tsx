@@ -13,6 +13,7 @@ import { Container, Panel } from "@/components/shop/ui";
 import { Mark } from "@/components/brand/logo";
 import { fmtTime } from "@/lib/format";
 import { zar } from "@/lib/money";
+import { POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 
 export const metadata: Metadata = { title: "Payment", robots: { index: false } };
 
@@ -73,7 +74,7 @@ export default async function PayPage({ params }: { params: Promise<{ orderId: s
               {order.pointsRedeemed > 0 && (
                 <li className="flex justify-between text-leaf-100">
                   <span>Points</span>
-                  <span className="tnum">−{zar(order.pointsRedeemed * 100)}</span>
+                  <span className="tnum">−{zar(order.pointsRedeemed * POINT_VALUE_CENTS)}</span>
                 </li>
               )}
               {vouchers.map((v) => (

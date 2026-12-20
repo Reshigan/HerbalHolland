@@ -435,7 +435,7 @@ export default async function Home() {
               <div className="eyebrow text-brand-500">Herbal Holland Rewards</div>
               <h2 className="mt-3 font-display text-4xl font-semibold tracking-tight text-white sm:text-5xl">Pay less. Earn more.</h2>
               <p className="mt-4 max-w-md text-[1.02rem] leading-relaxed text-ink-300">
-                Members get instant prices ({loyalty.tierSavingsPct.SEED}% off from day one, up to {loyalty.tierSavingsPct.HARVEST}% at Harvest), plus {loyalty.earnPer100} points for every R100, each worth R1. Free to join, with {fmtPoints(loyalty.signupBonus)} to welcome you.
+                Members get instant prices ({loyalty.tierSavingsPct.SEED}% off from day one, up to {loyalty.tierSavingsPct.HARVEST}% at Harvest), plus {loyalty.earnPer100} points for every R100, each worth 10c. Free to join, with {fmtPoints(loyalty.signupBonus)} to welcome you.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <ButtonLink href={customer ? "/club" : "/club/join"} size="lg">

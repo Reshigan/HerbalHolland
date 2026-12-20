@@ -6,7 +6,7 @@ import { scopeOf, scopedStoreIds } from "@/server/scope";
 import { db } from "@/server/db";
 import { can } from "@/server/hq/guard";
 import { segmentOf, SEGMENTS } from "@/lib/rfm";
-import { fmtPoints, tierInfo, tierBenefits, TIERS, type TierKey } from "@/lib/loyalty-rules";
+import { fmtPoints, tierInfo, tierBenefits, TIERS, type TierKey, POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 import { getSettings } from "@/server/settings";
 import { zar } from "@/lib/money";
 import { fmtDate, fmtDateTime, num, timeAgo, addDays } from "@/lib/format";
@@ -95,7 +95,7 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <MiniStat label="Lifetime spend" value={zar(c.lifetimeCents)} sub={`${num(c.visits)} visits`} className="border border-ink-150 bg-white shadow-card" />
         <MiniStat label="Spend · 12 months" value={zar(spend12._sum.totalCents ?? 0)} sub={next ? `${zar(next.remainingCents)} more for ${next.tier.name}` : "Top tier"} className="border border-ink-150 bg-white shadow-card" />
-        <MiniStat label="Points balance" value={fmtPoints(c.points)} sub={`worth ${zar(c.points * 100)}`} className="border border-ink-150 bg-white shadow-card" />
+        <MiniStat label="Points balance" value={fmtPoints(c.points)} sub={`worth ${zar(c.points * POINT_VALUE_CENTS)}`} className="border border-ink-150 bg-white shadow-card" />
         <MiniStat label="Last purchase" value={c.lastPurchaseAt ? timeAgo(c.lastPurchaseAt) : "Never"} sub={c.firstPurchaseAt ? `first ${fmtDate(c.firstPurchaseAt)}` : "Prospect"} className="border border-ink-150 bg-white shadow-card" />
       </div>
 
@@ -145,7 +145,7 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
           </Card>
 
           <Card>
-            <CardHeader title="Points ledger" description="Latest movements · 1 point = R1" />
+            <CardHeader title="Points ledger" description="Latest movements · 1 point = 10c" />
             <Table stickyFirst className="relative mt-4">
               <thead>
                 <tr>

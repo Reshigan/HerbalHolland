@@ -8,7 +8,7 @@ import { orderForStore } from "@/server/store/orders";
 import { FULFIL_LABEL } from "@/server/store/rules";
 import { zar } from "@/lib/money";
 import { fmtDate, fmtDateTime, timeAgo } from "@/lib/format";
-import { fmtPoints } from "@/lib/loyalty-rules";
+import { fmtPoints, POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 import { displayPhone, PROVINCES } from "@/lib/sa";
 import { moveOrder, shipMerch } from "../actions";
 import { OrderActions } from "./order-actions";
@@ -46,7 +46,7 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
   const merch = lines.filter((l) => l.made);
   const merchOnly = merch.length > 0 && merch.length === lines.length;
   const next = nextStatuses(o);
-  const due = o.totalCents - o.pointsRedeemed * 100;
+  const due = o.totalCents - o.pointsRedeemed * POINT_VALUE_CENTS;
   const c = o.customer;
   const base = `/store/${store.code}`;
   const open = ["PLACED", "PICKING", "READY"].includes(o.status);
@@ -180,7 +180,7 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
                 {o.deliveryCents > 0 && <Line label="Delivery" value={zar(o.deliveryCents)} />}
                 <Line label="Total" value={zar(o.totalCents)} strong />
                 <Line label="incl. VAT" value={zar(o.vatCents)} muted />
-                {o.pointsRedeemed > 0 && <Line label="Paid with points" value={`${fmtPoints(o.pointsRedeemed)} (${zar(o.pointsRedeemed * 100)})`} />}
+                {o.pointsRedeemed > 0 && <Line label="Paid with points" value={`${fmtPoints(o.pointsRedeemed)} (${zar(o.pointsRedeemed * POINT_VALUE_CENTS)})`} />}
                 <Line label={o.paymentStatus === "PAID" ? "Paid" : "To pay"} value={zar(due)} strong />
               </div>
             </div>

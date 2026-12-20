@@ -35,7 +35,7 @@ export function applePassJson(m: PassMember, c: AppleConfig, siteUrl: string) {
       ],
       auxiliaryFields: founding,
       backFields: [
-        { key: "about", label: "Herbal Holland Rewards", value: "Show this card at the till to earn and spend points. 1 point = R1. Adults 18+." },
+        { key: "about", label: "Herbal Holland Rewards", value: "Show this card at the till to earn and spend points. 1 point = 10c. Adults 18+." },
         { key: "manage", label: "Manage your card", value: `${siteUrl}/club` },
       ],
     },

@@ -4,6 +4,7 @@ import { voucherCodeFrom } from "@/lib/vouchers";
 import { zar } from "@/lib/money";
 import type { BlockKind, CustomerDetail, TradeAccountDTO } from "@/server/pos/types";
 import type { QueuedTender } from "./storage";
+import { POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 
 /** Device-local receipt number, e.g. PTA01-B00042 (store code · device prefix · sequence). */
 export const receiptNumber = (storeCode: string, prefix: string, seq: number) => `${storeCode}-${prefix}${String(seq).padStart(5, "0")}`;
@@ -59,13 +60,13 @@ export function fmtWait(from: Date | string, to: Date | string): string {
 }
 
 /**
- * Points a member can put towards this sale: whole points (1 point = R1), within their
+ * Points a member can put towards this sale: whole points (1 point = 10c), within their
  * balance, within what's still due, never against medicines, and only once they hold
  * the programme minimum.
  */
 export function maxRedeemable(a: { balance: number; eligibleCents: number; dueCents: number; minRedeem: number }) {
   if (a.balance < a.minRedeem) return 0;
-  const cap = Math.floor(Math.min(a.eligibleCents, a.dueCents) / 100);
+  const cap = Math.floor(Math.min(a.eligibleCents, a.dueCents) / POINT_VALUE_CENTS);
   return Math.max(0, Math.min(a.balance, cap));
 }
 

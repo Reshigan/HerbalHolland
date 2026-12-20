@@ -21,6 +21,7 @@ import {
 } from "@/lib/vouchers";
 import type { GiftVoucher, OrderStatus } from "@/generated/prisma/client";
 import { isEmail } from "@/lib/email";
+import { POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 
 export class VoucherError extends Error {}
 export const VOUCHER_CATEGORY_SLUG = "gift-vouchers";
@@ -245,7 +246,7 @@ export async function voucherCentsOf(orderId: string, t: Tx | typeof db = db) {
 }
 
 /** What's left to pay in money: the total less points and vouchers. */
-export const orderDue = async (o: { id: string; totalCents: number; pointsRedeemed: number }) => o.totalCents - o.pointsRedeemed * 100 - (await voucherCentsOf(o.id));
+export const orderDue = async (o: { id: string; totalCents: number; pointsRedeemed: number }) => o.totalCents - o.pointsRedeemed * POINT_VALUE_CENTS - (await voucherCentsOf(o.id));
 
 /** The voucher part of an order as a "Gift voucher" tender line for the sale posted at handover or dispatch. */
 export async function voucherTenderOf(orderId: string) {

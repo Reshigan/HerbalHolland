@@ -8,7 +8,7 @@ import { nextStatuses } from "@/server/orders";
 import { invoiceUrl } from "@/server/invoices";
 import { zar } from "@/lib/money";
 import { fmtDateTime, num } from "@/lib/format";
-import { fmtPoints } from "@/lib/loyalty-rules";
+import { fmtPoints, POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 import { displayPhone, PROVINCES } from "@/lib/sa";
 import { PageHeader } from "@/components/ui/page";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -104,7 +104,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 <Detail label="Items">{zar(itemsTotal)}</Detail>
                 {order.discountCents > 0 && <Detail label={`Discount${order.promoCode ? ` (${order.promoCode})` : ""}`}>−{zar(order.discountCents)}</Detail>}
                 <Detail label="Delivery">{order.deliveryCents ? zar(order.deliveryCents) : "Free"}</Detail>
-                {order.pointsRedeemed > 0 && <Detail label="Points redeemed">−{zar(order.pointsRedeemed * 100)} ({fmtPoints(order.pointsRedeemed)})</Detail>}
+                {order.pointsRedeemed > 0 && <Detail label="Points redeemed">−{zar(order.pointsRedeemed * POINT_VALUE_CENTS)} ({fmtPoints(order.pointsRedeemed)})</Detail>}
                 <Detail label="Total incl. VAT">
                   <span className="font-display text-base">{zar(order.totalCents)}</span>
                 </Detail>
