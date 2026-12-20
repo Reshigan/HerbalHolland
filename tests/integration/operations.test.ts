@@ -157,7 +157,7 @@ describe("Staff push", () => {
     expect(r).toEqual({ orders: { pushed: 0 }, alerts: { pushed: 0 }, announcements: { pushed: 0 } });
     const ops = (await runJob("operations")).result as { batches: { pushed: number }; exports: { done: number; failed: number }; pruned: { pushEvents: number } };
     expect(ops.batches).toEqual({ pushed: 0 });
-    expect(ops.exports).toEqual({ done: 0, failed: 0 });
+    expect(ops.exports).toBeUndefined(); // report exports run in the 05:00 morning job
   });
 });
 
@@ -297,6 +297,8 @@ describe("Scheduled exports", () => {
     expect(isDue(s)).toBe(true);
     expect(isDue({ ...s, dayOfWeek: (today % 7) + 1 })).toBe(false);
     expect(isDue({ ...s, lastRunAt: new Date() })).toBe(false);
+    expect(isDue({ ...s, cadence: "DAILY", dayOfWeek: (today % 7) + 1 })).toBe(true);
+    expect(isDue({ ...s, cadence: "DAILY", lastRunAt: new Date() })).toBe(false);
 
     const uploadId = await runExport(s);
     expect(uploadId).toBeTruthy();

@@ -11,13 +11,14 @@ import { joinSources, memberAttach, newVsReturning, rewardsSavings, segments } f
 import { cohorts, retention } from "./cohorts";
 import { campaigns, promotions } from "./marketing";
 import { ageChecks, batchTrace, complianceEvents, dispensingRegister, recalls } from "./compliance";
+import { productMix, storeScorecard } from "./scorecard";
 import { tradeAgedBalances, tradeSalesAtStore, tradeSalesReport } from "./trade";
 
 export * from "./types";
 
 export const REPORTS: ReportDef[] = [
   // Sales
-  salesOverview, salesByProduct, salesByCategory, salesByStore, salesByHour, salesByStaff, refunds, payments, onlineOrders, tradeSalesReport, tradeSalesAtStore,
+  salesOverview, storeScorecard, productMix, salesByProduct, salesByCategory, salesByStore, salesByHour, salesByStaff, refunds, payments, onlineOrders, tradeSalesReport, tradeSalesAtStore,
   // Inventory
   stockValuation, stockMovements, shrinkage, expiry, deadStock, sellThrough, lowStock, negativeStock,
   // Purchasing

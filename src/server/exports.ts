@@ -161,12 +161,14 @@ export const mySchedules = (userId: string, reportKey: string) => db.scheduledEx
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
 
 export function scheduleLabel(s: { cadence: ExportCadence; dayOfWeek: number | null; dayOfMonth: number | null }) {
+  if (s.cadence === "DAILY") return "Daily";
   return s.cadence === "WEEKLY" ? `Weekly on ${WEEKDAYS[(s.dayOfWeek ?? 1) - 1]}` : `Monthly on the ${ordinal(s.dayOfMonth ?? 1)}`;
 }
 
 /** Due today (SAST) and not yet run today. */
 export function isDue(s: { cadence: ExportCadence; dayOfWeek: number | null; dayOfMonth: number | null; lastRunAt: Date | null }, now = new Date()) {
   if (s.lastRunAt && dayKey(s.lastRunAt) === dayKey(now)) return false;
+  if (s.cadence === "DAILY") return true;
   if (s.cadence === "WEEKLY") return ((weekdaySA(now) + 6) % 7) + 1 === s.dayOfWeek; // 1 = Monday … 7 = Sunday
   return Number(dayKey(now).slice(8, 10)) === s.dayOfMonth;
 }

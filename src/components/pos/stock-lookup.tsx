@@ -6,6 +6,7 @@ import { ProductArt } from "@/components/product/art";
 import { zar } from "@/lib/money";
 import { api, errorText } from "./lib/api";
 import { usePos } from "./context";
+import { OpeningCount } from "./opening-count";
 import { Alert, Chip, EmptyPanel, PosButton, Spinner, TextInput } from "./ui";
 import type { StockHit } from "@/server/pos/types";
 
@@ -52,6 +53,7 @@ export function StockLookup({ onAdd }: { onAdd: (variantId: string) => void }) {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
         <div className="mx-auto max-w-4xl">
+          <OpeningCount />
           {!pos.online && <Alert tone="warn">Offline: stock lookup needs a connection. The Sell screen still shows this store&apos;s last known stock.</Alert>}
           {error && <Alert>{error}</Alert>}
           {!hits && !loading && pos.online && (

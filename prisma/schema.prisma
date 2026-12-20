@@ -1965,6 +1965,7 @@ model StoreTask {
 }
 
 enum ExportCadence {
+  DAILY
   WEEKLY
   MONTHLY
 }

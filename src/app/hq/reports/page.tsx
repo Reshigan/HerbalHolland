@@ -53,7 +53,7 @@ export default async function HqReports() {
                 <CalendarClock className="h-4 w-4 text-brand-700" aria-hidden /> Your scheduled exports
               </span>
             }
-            description="Reports emailed as a CSV link after the 03:00 run. Stop one here, or add one from any report's “Email me this”."
+            description="Reports emailed as a CSV link after the 05:00 run. Stop one here, or add one from any report's “Email me this”."
           />
           <Table className="mt-3" minWidth="40rem">
             <thead>

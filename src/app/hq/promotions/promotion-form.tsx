@@ -42,6 +42,7 @@ export function PromotionForm({
   stores,
   excluded,
   readOnly,
+  isNew,
 }: {
   action: (s: ActionState, fd: FormData) => Promise<ActionState>;
   values: PromoValues;
@@ -50,6 +51,7 @@ export function PromotionForm({
   stores: PickOption[];
   excluded: string[]; // labels of the classes that never get deals (Medicines Act s18A: incentiveExcluded)
   readOnly?: boolean;
+  isNew?: boolean; // offers the "notify members" push on create
 }) {
   const [v, setV] = useState(values);
   const set = <K extends keyof PromoValues>(k: K, val: PromoValues[K]) => setV((x) => ({ ...x, [k]: val }));
@@ -329,6 +331,14 @@ export function PromotionForm({
                   description="Only for a member with no purchases yet, once identified at the till or signed in online. If the gift isn't in the basket, they see “Free with your basket. Add it…”."
                 />
                 <Checkbox name="active" checked={v.active} onChange={(e) => set("active", e.target.checked)} label="Active" description="Untick to pause without ending it" />
+                {isNew && (
+                  <Checkbox
+                    name="notifyMembers"
+                    defaultChecked
+                    label="Notify members"
+                    description="Sends a push notification to every member who allows them on the app. Title: the deal name (40 characters). Text: the description (140 characters). Held to the next legal send window at quiet hours."
+                  />
+                )}
               </CardBody>
             </Card>
             {!readOnly && (

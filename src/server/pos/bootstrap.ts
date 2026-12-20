@@ -11,6 +11,7 @@ import { addDays } from "@/lib/format";
 import { PRODUCT_FACTS, type RegClass } from "@/lib/compliance";
 import { asList } from "@/lib/json-list";
 import { promotionRow, promoRunsAt } from "@/server/pricing";
+import { mainImages, productImageUrl } from "@/server/shop/images";
 import { staffTiles } from "./session";
 import type { PosDevice } from "./http";
 import type { BootData, BootShift, TierKey } from "./types";
@@ -69,6 +70,7 @@ export async function buildBootstrap(device: PosDevice, origin: string): Promise
     db.device.findUniqueOrThrow({ where: { id: device.id }, select: { seq: true } }),
   ]);
   // The store's next event: the till's quiet-hours dashboard and customer display mention it.
+  const photos = await mainImages(products.map((p) => p.id));
   const nextEvent = await db.storeEvent.findFirst({ where: { storeId: store.id, endsAt: { gte: now } }, orderBy: { startsAt: "asc" }, select: { title: true, startsAt: true, endsAt: true } });
 
   const shelf = new Map(ranged.map((r) => [r.variantId, r.priceCents]));
@@ -88,6 +90,7 @@ export async function buildBootstrap(device: PosDevice, origin: string): Promise
       strain: p.strain,
       tobaccoRelated: p.tobaccoRelated,
       featured: p.featured,
+      image: photos.has(p.id) ? productImageUrl(photos.get(p.id)!.id) : null,
       facts: PRODUCT_FACTS[p.regClass] ? { netContent: p.netContent, netUnit: p.netUnit, ingredients: p.ingredients, allergens: asList<string>(p.allergens) } : null,
       variants: p.variants
         .filter((v) => shelf.has(v.id) || (avail.get(availKey(store.id, v.id))?.onHand ?? 0) !== 0)

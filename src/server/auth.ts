@@ -177,3 +177,22 @@ export async function homeFor(u: { role: Role; storeId: string | null; companyId
   const stores = await db.store.findMany({ where: { companyId: u.companyId ?? "", kind: "RETAIL", status: "ACTIVE" }, orderBy: { code: "asc" }, select: { code: true }, take: 2 });
   return stores.length ? `/store/${stores[0].code}${stores.length > 1 ? "?stores=company" : ""}` : "/login?nostore=1";
 }
+
+/**
+ * Bearer sessions for the mobile app: the same `Session` row a cookie login makes, but the raw token goes back to the
+ * app (kept in the phone's secure store) instead of into a cookie. Revoke with `endSession`'s row delete (sha256 of token).
+ */
+export async function startBearerSession(customerId: string, hours = 24 * 30) {
+  const token = newToken();
+  await db.session.create({ data: { id: sha256(token), customerId, expiresAt: new Date(Date.now() + hours * 3_600_000) } });
+  return token;
+}
+
+export async function customerForToken(token: string | null | undefined) {
+  if (!token) return null;
+  const s = await live(await db.session.findUnique({ where: { id: sha256(token) }, select: { id: true, customerId: true, expiresAt: true, lastSeenAt: true } }), false);
+  return s?.customerId ? db.customer.findUnique({ where: { id: s.customerId } }) : null;
+}
+
+/** The customer behind an `Authorization: Bearer` header, or null. */
+export const bearerCustomer = (req: Request) => customerForToken(req.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1]);

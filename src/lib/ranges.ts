@@ -3,6 +3,7 @@ import { addDays, dayKey, rangeFromParams, type DateRange } from "./format";
 
 export const PRESETS = [
   { key: "today", label: "Today" },
+  { key: "yesterday", label: "Yesterday" },
   { key: "7d", label: "7 days" },
   { key: "30d", label: "30 days" },
   { key: "mtd", label: "Month to date" },
@@ -20,6 +21,8 @@ export function resolveRange(sp: { range?: string; from?: string; to?: string },
     switch (key) {
       case "today":
         return rangeFromParams({ from: today, to: today });
+      case "yesterday":
+        return rangeFromParams({ from: d(-1), to: d(-1) });
       case "7d":
         return rangeFromParams({ from: d(-6), to: today });
       case "30d":
