@@ -66,7 +66,7 @@ export function MemberCard({ name, memberNo, tierName, tierIndex, points, foundi
             {founding ? (
               <span className="text-gold-200">
                 Founding Member{" "}
-                <span className="tnum text-[0.8rem] tracking-[0.14em] text-gold-300 drop-shadow-[0_1px_0_rgb(0_0_0/0.8)]">{foundingLabel(founding)}</span>
+                <span className="tnum text-[0.8rem] tracking-[0.14em] text-gold-400 drop-shadow-[0_1px_0_rgb(0_0_0/0.8)]">{foundingLabel(founding)}</span>
               </span>
             ) : firstYear ? (
               <span className="text-brand-200">First Year Member</span>
