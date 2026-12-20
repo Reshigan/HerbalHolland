@@ -92,6 +92,16 @@ a, button, input, select, textarea, label, summary { touch-action: manipulation;
   --color-series-7: #eda100;
   --color-series-8: #e34948;
 
+  /* Member card: one colour per tier, gold for Founding Members */
+  --color-tier-seed: #2f5f8f;
+  --color-tier-sprout: #2f8a4a;
+  --color-tier-bloom: #a63d72;
+  --color-tier-harvest: #c46a1f;
+  --color-gold-200: #f3e2a6;
+  --color-gold-400: #d9b45a;
+  --color-gold-600: #a67c2e;
+  --color-gold-800: #5c4316;
+
   --radius-xl: 0.9rem;
   --radius-2xl: 1.25rem;
   --radius-3xl: 1.75rem;
@@ -299,6 +309,8 @@ a, button, input, select, textarea, label, summary { touch-action: manipulation;
   html.motion .hh-sheen { position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit; overflow: hidden; --hh-sx: 0px; --hh-sy: 0px; --hh-fx: 50%; }
   html.motion .hh-sheen::before { content: ""; position: absolute; inset: -50%; background: radial-gradient(closest-side, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.05) 45%, transparent 70%); transform: translate(var(--hh-sx), var(--hh-sy)); }
   html.motion .hh-sheen::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 32%, rgb(255 255 255 / 0.06) 44%, rgb(245 145 60 / 0.12) 50%, rgb(255 255 255 / 0.06) 56%, transparent 68%); background-size: 260% 100%; background-position: var(--hh-fx) 0; }
+  /* Founding Member card: gold foil instead of orange, a brighter band. */
+  html.motion .hh-founding .hh-sheen::after { background: linear-gradient(115deg, transparent 30%, rgb(243 226 166 / 0.10) 42%, rgb(217 180 90 / 0.30) 50%, rgb(243 226 166 / 0.10) 58%, transparent 70%); background-size: 260% 100%; background-position: var(--hh-fx) 0; }
   html.motion .hh-sheen:not([data-live])::before { animation: hh-sheen-idle 11s ease-in-out infinite alternate; }
   html.motion .hh-sheen:not([data-live])::after { animation: hh-foil-idle 11s ease-in-out infinite alternate; }
   html.motion .hh-burst { position: absolute; inset: 0; z-index: 2; pointer-events: none; }

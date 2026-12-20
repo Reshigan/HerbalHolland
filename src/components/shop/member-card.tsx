@@ -12,13 +12,16 @@ import { cn } from "@/lib/cn";
 /** Per tier: the photo under the card wash (public/club/tier-*.webp). */
 const TIER_PHOTO = ["seed", "sprout", "bloom", "harvest"];
 
-/** Per tier (SEED, SPROUT, BLOOM, HARVEST): the card wash, the tier pill, the ring and the thin accent line, in the tier's colour (the same mapping as the header's tier dot). */
+/** Per tier (SEED, SPROUT, BLOOM, HARVEST): the card wash, the tier pill, the ring and the thin accent line, each tier in its own colour. */
 export const TIER_STYLE: Record<number, { card: string; chip: string; ring: string; line: string }> = {
-  0: { card: "from-ink-800 via-ink-900 to-ink-950", chip: "bg-ink-200 text-ink-950", ring: "ring-ink-600", line: "via-ink-300" },
-  1: { card: "from-leaf-700 via-ink-900 to-ink-950", chip: "bg-leaf-500 text-ink-950", ring: "ring-leaf-500/60", line: "via-leaf-500" },
-  2: { card: "from-series-4 via-ink-900 to-ink-950", chip: "bg-series-4 text-white", ring: "ring-series-4", line: "via-series-4" },
-  3: { card: "from-brand-600 via-ink-900 to-ink-950", chip: "bg-brand-500 text-ink-950", ring: "ring-brand-500/70", line: "via-brand-500" },
+  0: { card: "from-tier-seed via-tier-seed/40 to-ink-950", chip: "bg-tier-seed text-white", ring: "ring-tier-seed/70", line: "via-tier-seed" },
+  1: { card: "from-tier-sprout via-tier-sprout/40 to-ink-950", chip: "bg-tier-sprout text-white", ring: "ring-tier-sprout/70", line: "via-tier-sprout" },
+  2: { card: "from-tier-bloom via-tier-bloom/40 to-ink-950", chip: "bg-tier-bloom text-white", ring: "ring-tier-bloom/70", line: "via-tier-bloom" },
+  3: { card: "from-tier-harvest via-tier-harvest/40 to-ink-950", chip: "bg-tier-harvest text-ink-950", ring: "ring-tier-harvest/70", line: "via-tier-harvest" },
 };
+
+/** The Founding Member card (the first 2,026 members): black with gold, whatever the tier; the tier pill keeps its colour. */
+const FOUNDING = { card: "from-ink-900 via-ink-950 to-ink-950", ring: "ring-gold-400/60", line: "via-gold-200" };
 
 /**
  * `founding` = Founding Member number; `firstYear` = on the list beyond the founding places; `floorUntil` = the date an
@@ -26,14 +29,16 @@ export const TIER_STYLE: Record<number, { card: string; chip: string; ring: stri
  * `earned` = points that just landed: a burst of dots rises from the card (the page passes it from `?earned=`).
  */
 export function MemberCard({ name, memberNo, tierName, tierIndex, points, founding, firstYear = false, floorUntil, countFrom = points, earned = 0, className }: { name: string; memberNo: string; tierName: string; tierIndex: number; points: number; founding?: number | null; firstYear?: boolean; floorUntil?: Date | null; countFrom?: number; earned?: number; className?: string }) {
-  const s = TIER_STYLE[tierIndex] ?? TIER_STYLE[0];
+  const tier = TIER_STYLE[tierIndex] ?? TIER_STYLE[0];
+  const s = founding ? { ...tier, ...FOUNDING } : tier;
   return (
     <div
-      className={cn("hh-card relative isolate overflow-hidden rounded-[1.6rem] bg-gradient-to-br p-5 shadow-lift ring-1 sm:p-6", s.card, s.ring, className)}
+      className={cn(!!founding && "hh-founding", "hh-card relative isolate overflow-hidden rounded-[1.6rem] bg-gradient-to-br p-5 shadow-lift ring-1 sm:p-6", s.card, s.ring, className)}
       role="group"
       aria-label={`${tierName} Rewards card for ${name}${founding ? `, Founding Member ${foundingLabel(founding)}` : ""}`}
     >
-      <Scene src={`/club/tier-${TIER_PHOTO[tierIndex] ?? TIER_PHOTO[0]}`} eager widths={[640, 960]} sizes="(min-width: 640px) 28rem, 100vw" scrim={cn("bg-gradient-to-br opacity-[0.86]", s.card)} />
+      <Scene src={`/club/tier-${TIER_PHOTO[tierIndex] ?? TIER_PHOTO[0]}`} eager widths={[640, 960]} sizes="(min-width: 640px) 28rem, 100vw" scrim={cn("bg-gradient-to-br", founding ? "opacity-[0.94]" : "opacity-[0.86]", s.card)} />
+      {founding && <span aria-hidden className="pointer-events-none absolute inset-[5px] rounded-[1.35rem] ring-1 ring-gold-400/35" />}
       <Mark aria-hidden className="pointer-events-none absolute -right-10 -top-12 -z-10 h-56 w-56 text-white/[0.06]" />
       <span aria-hidden className={cn("pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent to-transparent", s.line)} />
       <CardSheen />
@@ -44,9 +49,9 @@ export function MemberCard({ name, memberNo, tierName, tierIndex, points, foundi
           ))}
         </span>
       )}
-      {founding && <span aria-hidden className="pointer-events-none absolute inset-x-6 bottom-0 h-px bg-gradient-to-r from-transparent via-brand-300/70 to-transparent" />}
+      {founding && <span aria-hidden className="pointer-events-none absolute inset-x-6 bottom-0 h-px bg-gradient-to-r from-transparent via-gold-400/80 to-transparent" />}
       <div className="flex items-start justify-between gap-4">
-        <span className="inline-flex items-center gap-2 text-brand-500">
+        <span className={cn("inline-flex items-center gap-2", founding ? "text-gold-400" : "text-brand-500")}>
           <Mark className="h-8 w-8" detail={false} />
           <Wordmark className="text-[0.7rem]" />
         </span>
@@ -59,8 +64,9 @@ export function MemberCard({ name, memberNo, tierName, tierIndex, points, foundi
         <div className="min-w-0">
           <div className="text-[0.62rem] font-semibold uppercase tracking-[0.2em] text-ink-300">
             {founding ? (
-              <span className="text-brand-200">
-                Founding Member <span className="tnum tracking-[0.12em]">{foundingLabel(founding)}</span>
+              <span className="text-gold-200">
+                Founding Member{" "}
+                <span className="tnum bg-gradient-to-b from-gold-200 via-gold-400 to-gold-600 bg-clip-text text-[0.8rem] tracking-[0.14em] text-transparent drop-shadow-[0_1px_0_rgb(0_0_0/0.8)]">{foundingLabel(founding)}</span>
               </span>
             ) : firstYear ? (
               <span className="text-brand-200">First Year Member</span>
