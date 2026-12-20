@@ -179,7 +179,7 @@ describe("What may be traded", () => {
     expect(tradeAllowed({ ...base, productClass: "HEMP" })).toBe(false);
     expect(tradeAllowed({ ...base, productClass: "CBD", productStatus: "DRAFT" })).toBe(false);
     expect(tradeAllowed({ ...base, productClass: "CBD", sellerLicences: [], licensedOnly: ["THC", "CBD"] })).toBe(false);
-    expect(TRADE_CLASSES).not.toContain("THC");
+    expect(TRADE_CLASSES).toContain("THC"); // listed; tradeAllowed still needs tradeThc
     expect(TRADE_CLASSES).toContain("CBD_FOOD");
   });
   it("explains the trade rule per line", () => {

@@ -268,7 +268,8 @@ export const dayOfMonthSA = (now: Date) => Number(new Intl.DateTimeFormat("en-GB
 // ── What may be traded ───────────────────────────────────────────────────────
 
 /** Every class a trade account may be approved for: everything but licensed medicines. */
-export const TRADE_CLASSES: RegClass[] = REG_CLASSES.filter((c) => c !== "THC");
+// THC is listed, but only trades when HQ switches on compliance.tradeThc (pilot permit): tradeAllowed gates every sale.
+export const TRADE_CLASSES: RegClass[] = [...REG_CLASSES];
 
 // The allow-list rule itself lives with the other compliance rules (and evaluateTradeBasket) in ./compliance.
 export { tradeAllowed, tradeProblem } from "./compliance";

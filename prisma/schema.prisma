@@ -2317,7 +2317,7 @@ model TradeAccount {
   terms              TradeTerms         @default(PREPAID)
   paymentDays        Int                @default(30)
   creditLimitCents   Int                @default(0) // ACCOUNT terms: open invoices + unshipped on-account orders may not exceed this
-  classes            Json @default("[]") // what the account may buy (∩ the seller's licences; never THC)
+  classes            Json @default("[]") // what the account may buy (∩ the seller's licences; THC only with compliance.tradeThc)
   priceList          PriceList?         @relation(fields: [priceListId], references: [id])
   priceListId        String? // a TRADE price list assigned to this account (null = the active TRADE lists by priority)
   dcId               String? // the warehouse that serves its courier orders (null = the default DC)
