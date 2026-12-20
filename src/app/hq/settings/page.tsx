@@ -71,6 +71,10 @@ export default async function SettingsPage() {
                   <Input id="minOrder" name="minOrder" defaultValue={centsToInput(t.minOrderCents)} inputMode="decimal" />
                   <FieldError name="minOrder" />
                 </Field>
+                <Field label="Categories sold wholesale" htmlFor="tradeCategories" hint="Category slugs, e.g. flower; blank = all">
+                  <Input id="tradeCategories" name="tradeCategories" defaultValue={(t.categories ?? []).join(", ")} />
+                  <FieldError name="tradeCategories" />
+                </Field>
                 <Field label="Minimum by weight (g)" htmlFor="minGrams" hint="Flower and prerolls; 0 = none">
                   <Input id="minGrams" name="minGrams" defaultValue={String(t.minGrams ?? 0)} inputMode="numeric" />
                   <FieldError name="minGrams" />

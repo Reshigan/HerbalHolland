@@ -203,6 +203,12 @@ describe("Pilot permit and weight minimum", () => {
     expect(tradeProblem({ ...base, name: "Haze", tradeThc: true })).toBeNull();
     expect(evaluateTradeBasket({ items: [{ name: "Haze", regClass: "THC" }], accountClasses: ["THC"], sellerLicences: ["THC"], settings: { ...DEFAULT_COMPLIANCE, tradeThc: true } }).ok).toBe(true);
   });
+  it("sells only the categories HQ lists (flower only in the pilot)", () => {
+    const s = { ...DEFAULT_COMPLIANCE, tradeThc: true };
+    const items = [{ name: "Haze", regClass: "THC" as const, categoryId: "flower" }, { name: "Cookies preroll", regClass: "THC" as const, categoryId: "prerolls" }];
+    expect(evaluateTradeBasket({ items, accountClasses: ["THC"], sellerLicences: ["THC"], settings: s, categoryIds: ["flower"] }).blocks).toEqual(["Cookies preroll isn't sold wholesale"]);
+    expect(evaluateTradeBasket({ items, accountClasses: ["THC"], sellerLicences: ["THC"], settings: s, categoryIds: null }).ok).toBe(true);
+  });
   it("needs 100g by weight when set, ignores lines with no weight", () => {
     expect(tradeGramsProblem([{ qty: 20, grams: 3.5 }], 100)).toMatch(/at least 100g\. This order is 70g, 30g short/);
     expect(tradeGramsProblem([{ qty: 20, grams: 3.5 }, { qty: 30, grams: 1 }], 100)).toBeNull();

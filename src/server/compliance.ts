@@ -61,7 +61,14 @@ export async function customerContext(customerId: string | null | undefined, at 
  */
 export async function checkTradeBasket(a: { items: TradeComplianceItem[]; accountClasses: readonly string[]; storeLicences: readonly string[] }) {
   const settings = await getSettings();
-  return { ...evaluateTradeBasket({ items: a.items, accountClasses: a.accountClasses, sellerLicences: a.storeLicences, settings: settings.compliance }), settings };
+  const categoryIds = await tradeCategoryIds(settings.trade.categories);
+  return { ...evaluateTradeBasket({ items: a.items, accountClasses: a.accountClasses, sellerLicences: a.storeLicences, settings: settings.compliance, categoryIds }), settings };
+}
+
+/** The ids of the categories HQ sells wholesale (`trade.categories`, by slug), or null when every category is. */
+export async function tradeCategoryIds(slugs: readonly string[] | undefined): Promise<string[] | null> {
+  if (!slugs?.length) return null;
+  return (await db.category.findMany({ where: { slug: { in: [...slugs] } }, select: { id: true } })).map((c) => c.id);
 }
 
 export async function evaluateBasket(a: {

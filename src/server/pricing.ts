@@ -16,6 +16,7 @@ import { similarProducts } from "./shop/search";
 import { availability, availKey, OPEN_ORDER_STATUSES } from "./inventory";
 import { lockPromotion } from "./locks";
 import { likeTerm } from "@/lib/search";
+import { tradeCategoryIds } from "./compliance";
 
 /** A promotion row with its JSON lists read as arrays, the shape the rules and pages work with. */
 export type PromotionRow = Omit<Promotion, "storeIds" | "channels" | "days" | "categoryIds" | "productIds" | "rewardCategoryIds" | "rewardProductIds"> & {
@@ -313,13 +314,15 @@ async function tradeQuote(opts: QuoteInput): Promise<Quote> {
   const vatRegistered = store ? !!store.company.vatNumber : true;
   const excluded = incentiveExcluded(settings.compliance);
   const ctx = { accountListId: account?.priceListId ?? null, at };
+  const categoryIds = await tradeCategoryIds(settings.trade.categories);
 
   const base = items
     .filter((i) => byId.has(i.variantId))
     .map((i) => {
       const v = byId.get(i.variantId)!;
       // THC is never traded (unless HQ turns on tradeThc): no price at all (the trade basket rule names the line).
-      const thc = v.product.regClass === "THC" && !settings.compliance.tradeThc;
+      // …and nothing outside the categories HQ sells wholesale (trade.categories).
+      const thc = (v.product.regClass === "THC" && !settings.compliance.tradeThc) || (!!categoryIds && !categoryIds.includes(v.product.categoryId));
       const price = thc ? { unitCents: 0, rule: "Not available to trade", validUntil: null } : resolveTradePrice({ variantId: v.id, wholesaleCents: v.wholesaleCents, qty: i.qty }, lists, ctx);
       const noPromo = thc || excluded.includes(v.product.regClass);
       return { i, v, price, unit: Math.max(0, price.unitCents), noPromo };
@@ -442,6 +445,7 @@ export async function tradeRange(
       status: "ACTIVE",
       regClass: { in: classes },
       ...(category ? { category: { OR: [{ slug: category }, { id: category }] } } : {}),
+      ...(settings.trade.categories?.length ? { AND: [{ category: { slug: { in: settings.trade.categories } } }] } : {}),
     },
   };
   // Every word must match somewhere (name, SKU, barcode or product name), or the whole query must (a SKU like "HH-CBD-001").

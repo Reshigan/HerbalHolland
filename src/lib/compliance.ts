@@ -107,7 +107,7 @@ export function checkCompliance(input: {
 
 // ── Trade (wholesale) baskets ────────────────────────────────────────────────
 
-export type TradeComplianceItem = { name: string; regClass: RegClass; productStatus?: string };
+export type TradeComplianceItem = { name: string; regClass: RegClass; productStatus?: string; categoryId?: string };
 export type TradeAllowedInput = { accountClasses: readonly string[]; sellerLicences: readonly string[]; productClass: RegClass; productStatus: string; licensedOnly?: readonly string[]; tradeThc?: boolean };
 
 /**
@@ -138,10 +138,15 @@ export function tradeProblem(a: TradeAllowedInput & { name: string }) {
  * the product must be live. No member, age-gate or members-only rules (the buyer is a business whose buyers are
  * attested adults) and no quantity limits.
  */
-export function evaluateTradeBasket(input: { items: TradeComplianceItem[]; accountClasses: readonly string[]; sellerLicences: readonly string[]; settings?: ComplianceSettings }) {
+export function evaluateTradeBasket(input: { items: TradeComplianceItem[]; accountClasses: readonly string[]; sellerLicences: readonly string[]; settings?: ComplianceSettings; categoryIds?: readonly string[] | null }) {
   const s = input.settings ?? DEFAULT_COMPLIANCE;
   const blocks: string[] = [];
   for (const it of input.items) {
+    // HQ can limit trade to some categories (the pilot: flower only); null = every category.
+    if (input.categoryIds && !input.categoryIds.includes(it.categoryId ?? "")) {
+      blocks.push(`${it.name} isn't sold wholesale`);
+      continue;
+    }
     const problem = tradeProblem({ name: it.name, accountClasses: input.accountClasses, sellerLicences: input.sellerLicences, productClass: it.regClass, productStatus: it.productStatus ?? "ACTIVE", licensedOnly: s.licensedOnly, tradeThc: s.tradeThc });
     if (problem) blocks.push(problem);
   }
