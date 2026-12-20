@@ -79,7 +79,7 @@ export default async function SettingsPage() {
                   <Input id="tradeExclude" name="tradeExclude" defaultValue={(t.exclude ?? []).join(", ")} />
                   <FieldError name="tradeExclude" />
                 </Field>
-                <Field label="Minimum by weight (g)" htmlFor="minGrams" hint="Flower and prerolls; 0 = none">
+                <Field label="Minimum by weight (g)" htmlFor="minGrams" hint="Flower; 0 = none. Price by order weight: under 100g retail less 15%, 100–250g less 20%, over 250g less 25%">
                   <Input id="minGrams" name="minGrams" defaultValue={String(t.minGrams ?? 0)} inputMode="numeric" />
                   <FieldError name="minGrams" />
                 </Field>

@@ -11,7 +11,7 @@ import { addDays } from "@/lib/format";
 import type { Channel, Prisma, Promotion } from "@/generated/prisma/client";
 import { asList, inBatches } from "@/lib/json-list";
 import { incentiveExcluded, tradeAllowed, tradeExcludedName, type RegClass } from "@/lib/compliance";
-import { rangeSearchTerms, vatHalfUp } from "@/lib/trade";
+import { rangeSearchTerms, tradeTierPct, tradeTierUnitCents, vatHalfUp } from "@/lib/trade";
 import { similarProducts } from "./shop/search";
 import { availability, availKey, OPEN_ORDER_STATUSES } from "./inventory";
 import { lockPromotion } from "./locks";
@@ -327,6 +327,16 @@ async function tradeQuote(opts: QuoteInput): Promise<Quote> {
       const noPromo = thc || excluded.includes(v.product.regClass);
       return { i, v, price, unit: Math.max(0, price.unitCents), noPromo };
     });
+  // Volume tiers on weighed lines (flower): the order's grams set the discount off retail. An account's own list wins.
+  if (!account?.priceListId) {
+    const grams = base.reduce((s, b) => s + (b.unit > 0 ? b.i.qty * (b.v.grams ?? 0) : 0), 0);
+    const pct = tradeTierPct(grams);
+    for (const b of base) {
+      if (b.unit <= 0 || !(b.v.grams! > 0) || !(b.v.priceCents > 0)) continue;
+      b.unit = tradeTierUnitCents(b.v.priceCents, pct);
+      b.price = { ...b.price, unitCents: b.unit, rule: `Wholesale: retail less ${pct}%` };
+    }
+  }
   const r = applyPromotions(
     base.map(({ i, v, unit, noPromo }) => ({ key: i.variantId, productId: v.productId, categoryId: v.product.categoryId, qty: i.qty, unitPriceCents: unit, noPromo })),
     promos as PromoInput[],
