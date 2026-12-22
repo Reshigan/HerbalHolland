@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { BadgeCheck, BadgePercent, Bell, Fingerprint, LockKeyhole, LogOut, ShieldCheck } from "lucide-react";
+import { BadgeCheck, LogOut } from "lucide-react";
 import { db } from "@/server/db";
 import { getCustomer, getStaff } from "@/server/auth";
 import { INSIGHT_ROLES } from "@/server/insights";
@@ -65,50 +65,31 @@ export default async function ClubSettings() {
           <Panel className="p-5 sm:p-6" id="marketing">
             <h2 className="font-display text-lg font-semibold text-white">News, drops &amp; offers</h2>
             <p className="mt-1 text-sm leading-relaxed text-ink-400">
-              Choose how we may contact you with marketing. Order updates and invoices are always sent. Messages only go out in legal hours, and every message tells you how to opt out.
+              Choose how we may contact you with marketing. Order updates and invoices are always sent.
             </p>
             <div className="mt-3">
               <ConsentToggles channels={channels} action={setChannelConsent} />
             </div>
+            <div id="notifications" className="mt-3 scroll-mt-28 border-t border-ink-800 pt-4">
+              <PushToggle vapidKey={vapidPublicKey()} devices={devices} enable={enablePush} disable={disablePush} />
+            </div>
           </Panel>
 
-          <Panel className="scroll-mt-28 p-5 sm:p-6" id="notifications">
-            <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
-              <Bell className="h-5 w-5 text-brand-500" /> Notifications
-            </h2>
-            <p className="mb-3 mt-1 text-sm leading-relaxed text-ink-400">
-              A nudge on this phone when a drop you&apos;re watching opens for you, plus member news. Sent only in legal hours. Switch off any time.
-            </p>
-            <PushToggle vapidKey={vapidPublicKey()} devices={devices} enable={enablePush} disable={disablePush} />
-          </Panel>
-
-          <Panel className="scroll-mt-28 p-5 sm:p-6" id="fingerprint">
-            <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
-              <Fingerprint className="h-5 w-5 text-brand-500" /> Fingerprint sign-in
-            </h2>
-            <p className="mb-3 mt-1 text-sm leading-relaxed text-ink-400">
-              Sign in with your fingerprint or face instead of waiting for a code. Works in the app and in your browser on this phone.
-            </p>
+          <Panel className="p-5 sm:p-6">
+            <h2 className="font-display text-lg font-semibold text-white">Signing in</h2>
+            <p className="mb-3 mt-1 text-sm leading-relaxed text-ink-400">Use your fingerprint, face or a password instead of waiting for a code.</p>
             <PasskeyToggle count={passkeys} />
-          </Panel>
-
-          <Panel className="scroll-mt-28 p-5 sm:p-6" id="password">
-            <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
-              <LockKeyhole className="h-5 w-5 text-brand-500" /> Password
-            </h2>
-            <p className="mb-3 mt-1 text-sm leading-relaxed text-ink-400">
-              {customer.passwordHash
-                ? "You can sign in with your mobile number or email and your password. Forgot it? Sign in with a code, then set a new one here."
-                : "Set a password to sign in with your mobile number or email, without waiting for a code."}
-            </p>
-            <PasswordForm hasPassword={!!customer.passwordHash} />
+            <details className="mt-3 border-t border-ink-800">
+              <summary className="flex min-h-11 cursor-pointer items-center pt-3 text-sm font-semibold text-brand-400 hover:underline">{customer.passwordHash ? "Change password" : "Set a password"}</summary>
+              <div className="pt-3">
+                <PasswordForm hasPassword={!!customer.passwordHash} />
+              </div>
+            </details>
           </Panel>
 
           <Panel className="scroll-mt-28 p-5 sm:p-6" id="deals">
-            <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
-              <BadgePercent className="h-5 w-5 text-brand-500" /> My Deals
-            </h2>
-            <p className="mb-2 mt-1 text-sm leading-relaxed text-ink-400">My Deals are personal offers loaded to your card each week, on something you buy often. They apply automatically at the till and in the app.</p>
+            <h2 className="font-display text-lg font-semibold text-white">My Deals</h2>
+            <p className="mb-2 mt-1 text-sm leading-relaxed text-ink-400">A personal offer on something you buy often, loaded to your card each week.</p>
             <PrefSwitch
               label="Personalised deals"
               on={customer.personalisedOffers}
@@ -116,16 +97,14 @@ export default async function ClubSettings() {
               note="We use your purchase history (what you buy, where and when) to pick your deals."
             />
             <p className="mt-3 text-xs leading-relaxed text-ink-450">
-              Turning this off stops new deals; any deal already on your card stays until it ends. It doesn&apos;t change your tier price or points. Medicines are never part of a deal.
+              Switching off stops new deals, and doesn&apos;t change your tier price or points. Medicines are never part of a deal.
             </p>
           </Panel>
         </div>
 
         <aside className="space-y-6">
           <Panel className="p-5">
-            <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
-              <ShieldCheck className="h-5 w-5 text-brand-500" /> Age verification
-            </h2>
+            <h2 className="font-display text-lg font-semibold text-white">Age verification</h2>
             {customer.ageVerifiedAt ? (
               <p className="mt-2 flex items-start gap-2 text-sm text-ink-300">
                 <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-leaf-500" />
@@ -144,7 +123,7 @@ export default async function ClubSettings() {
             <Panel className="p-5">
               <h2 className="font-display text-lg font-semibold text-white">Partner brands</h2>
               <p className="mt-2 text-sm text-ink-400">Join {offers.map((o) => o.name).join(", ")} with your details, or stop sharing them.</p>
-              <Link href="/club/partners" className={buttonClass("outline-dark", "md", "mt-4")}>
+              <Link href="/club/partners" className={buttonClass("outline-dark", "lg", "mt-4")}>
                 Manage partner brands
               </Link>
             </Panel>
@@ -155,7 +134,7 @@ export default async function ClubSettings() {
               <h2 className="font-display text-lg font-semibold text-white">Sales and Members tabs</h2>
               <p className="mt-2 text-sm text-ink-400">Keep these tabs on this card after your staff sign-in ends. The figures still ask for your staff login.</p>
               <form action={linkOwnerCard}>
-                <button className={buttonClass("outline-dark", "md", "mt-4")}>Keep the tabs</button>
+                <button className={buttonClass("outline-dark", "lg", "mt-4")}>Keep the tabs</button>
               </form>
             </Panel>
           )}
@@ -163,21 +142,20 @@ export default async function ClubSettings() {
           <Panel className="p-5 text-sm leading-relaxed text-ink-400">
             <h2 className="font-display text-lg font-semibold text-white">Your data</h2>
             <p className="mt-2">
-              You can ask for a copy of the personal information we hold about you, have it corrected, or close your account. Email our Information Officer at{" "}
+              For a copy of your information or a correction, email our Information Officer at{" "}
               <a href={`mailto:${privacyEmail}?subject=${encodeURIComponent(`Data request: member ${customer.memberNo}`)}`} className="font-semibold text-brand-400 underline">
                 {privacyEmail}
               </a>
               .
             </p>
-            <p className="mt-2">
-              <Link href="/legal/privacy" className="font-semibold text-brand-400 hover:underline">
+            <p className="flex flex-wrap gap-x-4 mt-2">
+              <Link href="/legal/privacy" className="inline-flex min-h-11 items-center font-semibold text-brand-400 hover:underline">
                 Privacy notice
-              </Link>{" "}
-              ·{" "}
-              <Link href="/legal/delete-account" className="font-semibold text-brand-400 hover:underline">
+              </Link>
+              <Link href="/legal/delete-account" className="inline-flex min-h-11 items-center font-semibold text-brand-400 hover:underline">
                 Delete my account
-              </Link>{" "}
-              · <a href="https://herbalholland.com/paia" className="font-semibold text-brand-400 hover:underline">PAIA manual</a>
+              </Link>
+              <a href="https://herbalholland.com/paia" className="inline-flex min-h-11 items-center font-semibold text-brand-400 hover:underline">PAIA manual</a>
             </p>
             <p className="mt-2 text-xs text-ink-450">{legalNameOf(company)} is the responsible party for Rewards.</p>
           </Panel>
@@ -188,11 +166,11 @@ export default async function ClubSettings() {
             </SignOutButton>
           </form>
           {!staff && !cardHolder && (
-            <Link href="/login?next=/club/settings" className="block py-2 text-center text-sm font-semibold text-ink-400 hover:text-white">
+            <Link href="/login?next=/club/settings" className="block py-3 text-center text-sm font-semibold text-ink-400 hover:text-white">
               Staff sign-in
             </Link>
           )}
-          <Link href="/trade/login" className="block py-2 text-center text-sm font-semibold text-ink-400 hover:text-white">
+          <Link href="/trade/login" className="block py-3 text-center text-sm font-semibold text-ink-400 hover:text-white">
             Trade sign-in
           </Link>
         </aside>

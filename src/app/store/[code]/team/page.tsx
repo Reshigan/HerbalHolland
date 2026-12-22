@@ -28,7 +28,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
   const canManage = canManageStore(user);
   const ownerLevel = user.role === "OWNER" || user.role === "HQ_ADMIN";
   const [staff, owners] = await Promise.all([
-    db.user.findMany({ where: { storeId: store.id, role: { in: ["MANAGER", "BUDTENDER"] } }, orderBy: [{ active: "desc" }, { role: "asc" }, { name: "asc" }] }),
+    db.user.findMany({ where: { storeId: store.id, role: { in: ["MANAGER", "BUDTENDER"] } }, orderBy: [{ active: "desc" }, { role: "asc" }, { name: "asc" }], select: { id: true, name: true, email: true, role: true, active: true, canDispense: true, pinHash: true, memberId: true, lastLoginAt: true } }),
     db.user.findMany({ where: { companyId: store.companyId, role: "OWNER" }, select: { id: true, name: true, email: true, lastLoginAt: true } }),
   ]);
   const active = staff.filter((s) => s.active);

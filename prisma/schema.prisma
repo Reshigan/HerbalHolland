@@ -283,6 +283,7 @@ model Product {
   category       Category      @relation(fields: [categoryId], references: [id])
   categoryId     String
   description    String
+  usage          String?
   strain         StrainType?
   thcMin         Float?
   thcMax         Float?
@@ -909,6 +910,7 @@ model Sale {
   @@index([tradeAccountId])
   @@index([createdAt])
   @@index([promotionId]) // promotion usage caps (maxUses) and redemption reporting
+  @@index([campaignId, createdAt]) // sales a campaign brought in, on the marketing pages
 }
 
 model SaleLine {

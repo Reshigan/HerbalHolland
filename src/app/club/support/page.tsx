@@ -31,9 +31,11 @@ export default async function ClubSupport({ searchParams }: { searchParams: Prom
           <h1 className="font-display text-3xl font-semibold tracking-tight text-white">Help &amp; returns</h1>
           <p className="mt-1 text-sm text-ink-400">Your requests to our team, and anything you&apos;re sending back. We reply within one business day.</p>
         </div>
-        <ButtonLink href="/support" size="md" className="self-start sm:self-auto">
-          <LifeBuoy className="h-4 w-4" aria-hidden /> Ask for help
-        </ButtonLink>
+        {rows.length > 0 && (
+          <ButtonLink href="/support" size="lg" className="self-start sm:self-auto">
+            <LifeBuoy className="h-4 w-4" aria-hidden /> Ask for help
+          </ButtonLink>
+        )}
       </div>
 
       {rows.length ? (
@@ -67,7 +69,7 @@ export default async function ClubSupport({ searchParams }: { searchParams: Prom
           <MessageSquare className="mx-auto h-9 w-9 text-ink-600" />
           <h2 className="mt-4 font-display text-xl font-semibold text-white">No requests yet</h2>
           <p className="mx-auto mt-2 max-w-sm text-sm text-ink-400">Something about an order, a product or your points? Ask us and follow the reply here.</p>
-          <ButtonLink href="/support" className="mt-6">
+          <ButtonLink href="/support" size="lg" className="mt-6">
             Ask for help
           </ButtonLink>
         </div>

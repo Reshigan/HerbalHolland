@@ -52,15 +52,17 @@ export function useAutoUpdate(safe: (resumed: boolean) => boolean, enabled = tru
   return useCallback(() => reloadFor(live.current), []);
 }
 
-/** Something on screen would be lost by a reload: an open dialog, or a field with text in it. */
-const formInUse = () =>
-  !!document.querySelector("[role=dialog]") ||
-  [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('textarea, input:not([type=hidden], [type=checkbox], [type=radio])')].some((f) => f.value);
-
 /** Every app but the till, which runs useAutoUpdate itself with its own idea of safe. */
 export function AutoUpdate() {
   const pathname = usePathname();
   const lastInput = useRef(Date.now());
+  // Something the member changed on this page. Prefilled fields don't count, or Profile would never update.
+  const edited = useRef(false);
+  useEffect(() => {
+    const edit = () => (edited.current = true);
+    document.addEventListener("input", edit);
+    return () => document.removeEventListener("input", edit);
+  }, []);
   useEffect(() => {
     const mark = () => (lastInput.current = Date.now());
     const events = ["pointerdown", "keydown", "scroll"] as const;
@@ -69,9 +71,12 @@ export function AutoUpdate() {
   }, []);
   // Left open and untouched for two minutes counts as a resume: the five-minute check then reloads it in place.
   const applyUpdate = useAutoUpdate(
-    (resumed) => isUnattended(pathname) || ((resumed || idleEnough(lastInput.current, Date.now())) && reloadsOnResume(pathname) && !formInUse()),
+    (resumed) => isUnattended(pathname) || ((resumed || idleEnough(lastInput.current, Date.now())) && reloadsOnResume(pathname) && !edited.current && !document.querySelector("[role=dialog], dialog[open]")),
     pathname !== "/pos",
   );
-  useEffect(() => applyUpdate(), [pathname, applyUpdate]);
+  useEffect(() => {
+    edited.current = false;
+    applyUpdate();
+  }, [pathname, applyUpdate]);
   return null;
 }

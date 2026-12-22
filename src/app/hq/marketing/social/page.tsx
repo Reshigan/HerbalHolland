@@ -33,16 +33,18 @@ export default async function SocialPage({ searchParams }: { searchParams: Promi
   const user = await requireStaff(HQ_ROLES);
   const sp = await searchParams;
   const page = pageParam(sp.page);
-  const connected = await socialConnected();
-  const [signedIn, canConnect] = [await accounts(), connectable()];
-  let channels: SocialChannel[] = [];
+  const canConnect = connectable();
   let problem = "";
-  try {
-    channels = await socialChannels();
-  } catch (e) {
-    problem = e instanceof Error ? e.message : String(e);
-  }
-  const [total, posts] = await Promise.all([db.socialPost.count(), db.socialPost.findMany({ orderBy: { createdAt: "desc" }, skip: (page - 1) * 10, take: 10 })]);
+  const [connected, signedIn, channels, total, posts] = await Promise.all([
+    socialConnected(),
+    accounts(),
+    socialChannels().catch((e): SocialChannel[] => {
+      problem = e instanceof Error ? e.message : String(e);
+      return [];
+    }),
+    db.socialPost.count(),
+    db.socialPost.findMany({ orderBy: { createdAt: "desc" }, skip: (page - 1) * 10, take: 10 }),
+  ]);
 
   return (
     <>

@@ -66,9 +66,8 @@ export default async function MembersPage({ params, searchParams }: { params: Pr
 
   const segKeys = ["ALL", "CHAMPION", "LOYAL", "PROMISING", "NEW", "AT_RISK", "LAPSED", "PROSPECT"];
   const order = SORTS[sort];
-  const [segCounts, total, members, agg, here] = await Promise.all([
+  const [segCounts, members, agg, here] = await Promise.all([
     Promise.all(segKeys.map(async (k) => [k, await db.customer.count({ where: { AND: [base, segmentWhere(k)] } })] as const)),
-    db.customer.count({ where }),
     ranked
       ? db.customer.findMany({ where }).then((rows) => inRankOrder(rows, closeIds, (c) => c.id).slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE))
       : order
@@ -82,6 +81,7 @@ export default async function MembersPage({ params, searchParams }: { params: Pr
   ]);
   const stats = await statsHere(store.id, members.map((m) => m.id));
   const count = Object.fromEntries(segCounts);
+  const total = count[seg] ?? 0;
   const keep = { seg: seg === "ALL" ? undefined : seg, sort: sort === "recent" ? undefined : sort, dir: sp1(sp.dir) || undefined };
   const sortHref = (s: string, d: "asc" | "desc") => hrefWith(path, sp, { sort: s === "recent" ? null : s, dir: d, page: null });
 

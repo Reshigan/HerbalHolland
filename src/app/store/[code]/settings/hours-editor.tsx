@@ -18,7 +18,7 @@ export function HoursEditor({ initial, saveDay }: { initial: TradingHours; saveD
   const [week, setWeek] = useState(() => Object.fromEntries(WEEK.map(([k]) => [k, toDay(k)])) as Record<DayKey, Day>);
   const set = (k: DayKey, patch: Partial<Day>) => setWeek((w) => ({ ...w, [k]: { ...w[k], ...patch } }));
   const copyMonday = () => setWeek((w) => ({ ...w, tue: { ...w.mon }, wed: { ...w.mon }, thu: { ...w.mon }, fri: { ...w.mon } }));
-  const input = "tnum h-9 w-36 rounded-xl border border-ink-200 bg-white px-2.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15 disabled:bg-ink-50 disabled:text-ink-500";
+  const input = "tnum h-11 w-30 rounded-xl border border-ink-200 bg-white px-2.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15 disabled:bg-ink-50 disabled:text-ink-500";
   return (
     <fieldset>
       <legend className="mb-1.5 flex w-full items-center justify-between text-[0.78rem] font-semibold text-ink-700">
@@ -33,16 +33,29 @@ export function HoursEditor({ initial, saveDay }: { initial: TradingHours; saveD
           return (
             <div key={k} className="flex flex-wrap items-center gap-3 px-3 py-2">
               <span className="w-24 text-sm font-medium text-ink-850">{name}</span>
-              <label className="flex items-center gap-2 text-xs text-ink-600">
+              <label className="flex min-h-11 items-center gap-2 text-xs text-ink-600">
                 <input type="checkbox" name={`closed:${k}`} checked={d.closed} onChange={(e) => set(k, { closed: e.target.checked })} className="accent-brand-500" />
                 Closed
+              </label>
+              <label className={cn("flex min-h-11 items-center gap-2 text-xs text-ink-600", d.closed && "opacity-40")}>
+                <input type="checkbox" checked={d.close === "late"} disabled={d.closed} onChange={(e) => set(k, { close: e.target.checked ? "late" : "17:00" })} aria-label={`${name}: open till late`} className="accent-brand-500" />
+                Till late
               </label>
               <div className={cn("ml-auto flex items-center gap-2", d.closed && "opacity-40")}>
                 <label className="sr-only" htmlFor={`open-${k}`}>{name} opens</label>
                 <input id={`open-${k}`} type="time" name={`open:${k}`} value={d.open} disabled={d.closed} onChange={(e) => set(k, { open: e.target.value })} className={input} />
-                <span className="text-xs text-ink-500">to</span>
-                <label className="sr-only" htmlFor={`close-${k}`}>{name} closes</label>
-                <input id={`close-${k}`} type="time" name={`close:${k}`} value={d.close} disabled={d.closed} onChange={(e) => set(k, { close: e.target.value })} className={input} />
+                {d.close === "late" ? (
+                  <>
+                    <span className="w-35 text-sm text-ink-700">till late</span>
+                    <input type="hidden" name={`close:${k}`} value="late" disabled={d.closed} />
+                  </>
+                ) : (
+                  <>
+                    <span className="text-xs text-ink-500">to</span>
+                    <label className="sr-only" htmlFor={`close-${k}`}>{name} closes</label>
+                    <input id={`close-${k}`} type="time" name={`close:${k}`} value={d.close} disabled={d.closed} onChange={(e) => set(k, { close: e.target.value })} className={input} />
+                  </>
+                )}
               </div>
               {saveDay?.[k] && <DaySave day={k} name={name} value={d} saved={toDay(k)} action={saveDay[k]!} />}
             </div>

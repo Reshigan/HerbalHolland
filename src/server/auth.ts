@@ -89,7 +89,7 @@ export const getStaffChangingPassword = cache(async () => {
   if (!s?.userId || s.deviceId) return null;
   const user = await db.user.findUnique({
     where: { id: s.userId },
-    include: { company: true, store: true, region: true },
+    include: { region: { select: { name: true } } },
   });
   return user?.active ? user : null;
 });

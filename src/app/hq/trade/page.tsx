@@ -41,8 +41,9 @@ export default async function TradeOverviewPage() {
     s.networkWide ? licencesToCheck({ take: 6 }) : db.tradeAccount.findMany({ where: aw, select: { id: true } }).then((rows) => licencesToCheck({ accountIds: rows.map((r) => r.id), take: 6 })),
   ]);
   const n = (status: string) => accounts.find((a) => a.status === status)?._count ?? 0;
-  const aged = sumAgedBalances(ageTradeLedger(entries).values());
-  const overdueAccounts = [...ageTradeLedger(entries).values()].filter((b) => b.overdue > 0).length;
+  const balances = [...ageTradeLedger(entries).values()];
+  const aged = sumAgedBalances(balances);
+  const overdueAccounts = balances.filter((b) => b.overdue > 0).length;
   const t = settings.trade;
 
   return (

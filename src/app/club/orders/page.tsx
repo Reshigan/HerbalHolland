@@ -37,8 +37,8 @@ export default async function ClubOrders({ searchParams }: { searchParams: Promi
               const [label, tone] = TONE[o.status];
               return (
                 <li key={o.id} className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 transition hover:border-ink-600">
-                  <Link href={`/orders/${o.code}`} className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
-                    <div className="flex -space-x-3">
+                  <Link href={`/orders/${o.code}`} className="flex items-center gap-3 p-4 sm:gap-4">
+                    <div className="flex shrink-0 -space-x-9 sm:-space-x-3">
                       {o.lines.map((l) => (
                         <ProductArt key={l.id} slug={l.variant.product.slug} strain={l.variant.product.strain} regClass={l.variant.product.regClass} label={l.variant.product.name} className="h-14 w-14 rounded-xl ring-2 ring-ink-950" />
                       ))}
@@ -56,7 +56,7 @@ export default async function ClubOrders({ searchParams }: { searchParams: Promi
                         {fmtDate(o.createdAt)} · {o.fulfilment === "COLLECT" ? `Collect at ${o.store.name}` : o.fulfilment === "SAME_DAY" ? "Same-day delivery" : "Courier delivery"}
                       </p>
                     </div>
-                    <div className="tnum shrink-0 font-display text-lg font-semibold text-white sm:text-right">{zar(o.totalCents - o.pointsRedeemed * POINT_VALUE_CENTS)}</div>
+                    <div className="tnum shrink-0 font-display font-semibold text-white sm:text-lg">{zar(o.totalCents - o.pointsRedeemed * POINT_VALUE_CENTS)}</div>
                   </Link>
                   {o.status === "COMPLETED" && (
                     <div className="border-t border-ink-800 px-4 py-3">
@@ -74,7 +74,7 @@ export default async function ClubOrders({ searchParams }: { searchParams: Promi
           <Package className="mx-auto h-9 w-9 text-ink-600" />
           <h2 className="mt-4 font-display text-xl font-semibold text-white">No app orders yet</h2>
           <p className="mx-auto mt-2 max-w-sm text-sm text-ink-400">Order in the app and collect in store, or have it delivered. Your orders will show up here.</p>
-          <ButtonLink href="/shop" className="mt-6">
+          <ButtonLink href="/shop" size="lg" className="mt-6">
             Shop the range
           </ButtonLink>
         </div>

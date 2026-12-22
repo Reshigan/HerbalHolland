@@ -5,6 +5,7 @@ import { db, tx } from "./db";
 import { send } from "./messaging";
 import { APP_URL } from "./invoices";
 import { addPoints } from "./loyalty";
+import { assignFounding } from "./launch";
 import { getSettings } from "./settings";
 import { audit, type Actor } from "./audit";
 import { nextNumber, shortCode } from "./counters";
@@ -61,15 +62,13 @@ export async function requestOtp(raw: string, opts?: { ip: string | null; email?
 export async function sendWelcome(c: { id: string; firstName: string; email: string | null; memberNo: string; referralCode: string; consentEmail: boolean }) {
   if (!c.email) return;
   const url = APP_URL();
-  const { loyalty, launch } = await getSettings();
+  const { loyalty } = await getSettings();
   const invite = `${url}/club/join?ref=${c.referralCode}`;
   // The first thing a new member can do for us and for themselves: bring the people they'd shop with. It's a promotion,
   // so only for a member who said yes to email marketing; the welcome itself stays transactional for everyone.
   const share = !c.consentEmail
     ? null
-    : launch.launchAt && new Date(launch.launchAt) > new Date()
-      ? `You're on the Founding Members list. The first ${launch.foundingCap.toLocaleString("en-US")} get a numbered card, and every friend who joins with your link moves you ${launch.referralBoost} places up. Share it: ${invite}`
-      : `Bring your people: when a friend (18+) joins with your link and makes their first purchase, you each get ${loyalty.referralBonus} points. Your link: ${invite}`;
+    : `Bring your people: when a friend (18+) joins with your link and makes their first purchase, you each get ${loyalty.referralBonus} points. Your link: ${invite}`;
   await send({
     channel: "EMAIL", to: c.email, customerId: c.id, kind: "TRANSACTIONAL",
     subject: `Welcome to Herbal Holland Rewards, ${c.firstName}`,
@@ -175,7 +174,7 @@ export async function createCustomer(a: NewCustomer, actor: Actor) {
   const referrer = a.referralCode ? await db.customer.findUnique({ where: { referralCode: a.referralCode.trim().toUpperCase() } }) : null;
   const channels: MsgChannel[] = ["WHATSAPP", "SMS", "EMAIL", "PUSH"];
 
-  return tx(async (t) => {
+  const made = await tx(async (t) => {
     const n = await nextNumber(t, "MEMBER");
     const c = await t.customer.create({
       data: {
@@ -213,6 +212,13 @@ export async function createCustomer(a: NewCustomer, actor: Actor) {
     await audit(t, actor, "customer.create", { storeId: a.homeStoreId, entity: "Customer", entityId: c.id, data: { source: a.source, ageCheck, termsVersion: TERMS_VERSION } });
     return c;
   });
+  // The founding card is theirs as they join. A failure here never fails the join: the 15 minute job catches up.
+  try {
+    if ((await assignFounding()).assigned) return await db.customer.findUniqueOrThrow({ where: { id: made.id } });
+  } catch (e) {
+    console.error("founding number", e);
+  }
+  return made;
 }
 
 /** Recorded for members who join in store: staff ask DEALS_QUESTION and record the answer. */

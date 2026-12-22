@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { isTrainingNumber, TOUR, trainingAllows, TrainingError, trainingNumber } from "@/components/pos/lib/training";
 import { BRAND_MESSAGES, buildSnapshot, displayKey, displayUrl, idleMessages, idleSnapshot, isSnapshot, LICENSED_LINE_NAME, tenderName } from "@/components/pos/lib/display";
 import { idleDelay, QUIET_AFTER_MS, quietDashboard, saleIsOpen } from "@/components/pos/lib/idle";
-import { parseBatchScan, tenderLine } from "@/components/pos/lib/rules";
+import { memberNoFrom, parseBatchScan, tenderLine } from "@/components/pos/lib/rules";
+import { isInviteLink } from "@/components/pos/sell/scanner";
 import { DEFAULT_COMPLIANCE } from "@/lib/compliance";
 import type { BootData, BootPromotion, CustomerDetail, OrderCard, QuoteDTO, ReceiptDTO, ZReport } from "@/server/pos/types";
 
@@ -223,5 +224,16 @@ describe("tender lines", () => {
     expect(tenderName("points")).toBe("Rewards points");
     expect(tenderName(null)).toBeNull();
     expect(tenderName("nope")).toBeNull();
+  });
+});
+
+describe("invite QR shown in place of the Rewards card", () => {
+  it("is told apart from a member number, and never reads as one", () => {
+    const link = "https://herbalholland.example/club/join?ref=ABC123";
+    expect(isInviteLink(link)).toBe(true);
+    expect(isInviteLink("https://herbalholland.example/club/join?utm=a&ref=ABC123")).toBe(true);
+    expect(memberNoFrom(link)).toBeNull();
+    expect(isInviteLink("HH0100001")).toBe(false);
+    expect(isInviteLink("https://herbalholland.example/club/join?next=/club")).toBe(false);
   });
 });

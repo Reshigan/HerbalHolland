@@ -49,7 +49,8 @@ export function ClubNav({ owner = false, play = false, unread = 0 }: { owner?: b
     return () => watch.disconnect();
   }, [path, hidden]);
   if (hidden) return null;
-  const active = (href: string) => (href === "/club" ? path === "/club" : path.startsWith(href));
+  // Pages without a tab of their own (Profile, Vouchers, Addresses) light Card, which is the way back.
+  const active = (href: string) => (href === "/club" ? ![...tabs, ...OWNER_TABS].some((t) => t.href !== "/club" && path.startsWith(t.href)) : path.startsWith(href));
   return (
     <>
       <nav ref={bar} aria-label="Rewards" data-slide={slide ? "" : undefined} className="scrollbar-none group/nav relative -mx-4 hidden gap-0 overflow-x-auto border-b border-ink-850 px-4 app:flex sm:mx-0 sm:flex sm:gap-1 sm:px-0">
@@ -172,7 +173,7 @@ export function ConsentToggles({ channels, action }: { channels: { key: Channel;
                     }
                   })
                 }
-                className={cn("relative h-7 w-12 shrink-0 rounded-full transition disabled:opacity-40", on ? "bg-brand-500" : "bg-ink-700")}
+                className={cn("relative h-7 w-12 shrink-0 rounded-full transition after:absolute after:-inset-2 disabled:opacity-40", on ? "bg-brand-500" : "bg-ink-700")}
               >
                 <span className={cn("absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-[left]", on ? "left-6" : "left-1")} />
               </button>

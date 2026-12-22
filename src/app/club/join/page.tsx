@@ -14,7 +14,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Mark } from "@/components/brand/logo";
 import { Scene } from "@/components/brand/scene";
 import { fmtPoints, tierInfo } from "@/lib/loyalty-rules";
-import { fmtDate, num } from "@/lib/format";
+import { fmtDate } from "@/lib/format";
 import { safePath } from "@/lib/safe-path";
 import { displayPhone } from "@/lib/sa";
 import { partnerArrival, partnerOffers } from "@/server/partners";
@@ -66,7 +66,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
   const lead =
     pre && places
       ? `${places.lead} ${places.full ? "" : `Founding Members get a numbered card and start at ${tierInfo(launch.foundingTier).name} for ${launch.foundingMonths} months.`}${
-          referrer ? ` Joining with ${referrer.firstName}'s link moves them up ${num(launch.referralBoost)} places, and you'll both get ${fmtPoints(settings.loyalty.referralBonus)} after your first purchase.` : ""
+          referrer ? ` Joining with ${referrer.firstName}'s link means you'll both get ${fmtPoints(settings.loyalty.referralBonus)} after your first purchase.` : ""
         }`
       : referrer
         ? `Join Herbal Holland Rewards free. After your first purchase you'll both get ${fmtPoints(settings.loyalty.referralBonus)}, on top of your ${fmtPoints(settings.loyalty.signupBonus)} welcome bonus.`

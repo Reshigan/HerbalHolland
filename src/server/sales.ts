@@ -272,9 +272,33 @@ export type PosSaleInput = {
 /** SARS: supplies above R5,000 need a full tax invoice (recipient name and address). */
 export const FULL_TAX_INVOICE_OVER_CENTS = 500_000;
 
+/**
+ * D1 runs a transaction's statements one by one and cannot roll back, so a sale that failed part-way leaves its header
+ * (and maybe some stock taken) without its payments. A retry then looked like a duplicate and the sale was lost. This
+ * takes such a remainder back in one batch, so the retry posts the sale properly: true when it did. A sale from the
+ * last minute may still be posting, so that one is left alone and the till is asked to try again.
+ * ponytail: covers a stop before the payments are written; one after that keeps its lines, stock and money, and still
+ * answers as a duplicate.
+ */
+export async function undoHalfSale(id: string): Promise<boolean> {
+  const s = await db.sale.findUnique({ where: { id }, select: { storeId: true, createdAt: true, syncedAt: true, totalCents: true, costCents: true, _count: { select: { lines: true, payments: true } } } });
+  if (!s || s._count.payments || s.costCents || (s._count.lines && !s.totalCents)) return false;
+  if (Date.now() - s.syncedAt.getTime() < 60_000) throw new SaleError("This sale is still being saved. Wait a minute, then try again", "SALE_POSTING");
+  const moves = await db.stockMovement.findMany({ where: { storeId: s.storeId, createdAt: s.createdAt, saleId: id }, select: { id: true, variantId: true, batchId: true, qty: true } });
+  await db.$transaction([
+    ...moves.flatMap((m) => [
+      db.stockLevel.update({ where: { storeId_variantId_batchId: { storeId: s.storeId, variantId: m.variantId, batchId: m.batchId } }, data: { onHand: { decrement: m.qty } } }),
+      db.stockMovement.delete({ where: { id: m.id } }),
+    ]),
+    db.compCode.updateMany({ where: { storeId: s.storeId, saleId: id }, data: { usedAt: null, saleId: null, valueCents: null } }),
+    db.sale.delete({ where: { id } }),
+  ]);
+  return true;
+}
+
 export async function postPosSale(input: PosSaleInput, ctx: { storeId: string; deviceId: string; staffId: string; staffName: string }) {
   const existing = await db.sale.findUnique({ where: { id: input.id } });
-  if (existing) return { sale: existing, duplicate: true };
+  if (existing && !(await undoHalfSale(existing.id))) return { sale: existing, duplicate: true };
   if (input.trade) return postTradeSale(input, ctx);
 
   const offline = !!input.offline;

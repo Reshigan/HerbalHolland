@@ -1,8 +1,8 @@
 // Every word on herbalholland.com, in one place. The static site (./build.ts) renders its pages from here,
 // and tests/site-copy.test.ts runs every string through screenCopy() (no allow-list) and our voice rules, so edit copy
 // here and keep that test green. `{name}` placeholders are filled at build time from ./facts by `fill`.
-// What .com may say (docs/MARKETING-PLAN.md §1, docs/COMPLIANCE.md): brand, standards, the categories we sell (never
-// products), stores, press and careers, and the way into the online shop. No product names, prices, amounts,
+// What .com may say (docs/MARKETING-PLAN.md §1, docs/COMPLIANCE.md): nutraceuticals, CBD and plant-based
+// wellbeing first, then the brand, standards, the categories we sell (never products), stores, press and careers, and the way into the online shop. No product names, prices, amounts,
 // deals or health claims; licensed medicines only as a pharmacist service for registered patients; facts only from
 // ./facts (no invented numbers, founders, partners, awards or dates).
 // In running text, {email}, {privacy}, {terms}, {press} and {regulator} become links (see Rich in ./src/ui).
@@ -35,7 +35,7 @@ export const BRAND = {
   idea: "Holland, meet South Africa.",
   adults: "Adults 18+",
   // Share image (og.png).
-  og: { alt: "Herbal Holland: Dutch heritage. African soil.", sub: "Our story · Stores · Press · Careers", age: "Adults 18+ only" },
+  og: { alt: "Herbal Holland: Dutch heritage. African soil.", sub: "Nutraceuticals · CBD · Stores", age: "Adults 18+ only" },
 } as const;
 
 // ── The 18+ gate: the first scene ────────────────────────────────────────────
@@ -62,6 +62,7 @@ export const CHROME = {
   skip: "Skip to content",
   home: "Herbal Holland home",
   nav: [
+    { key: "#range", label: "Our range" },
     { key: "about", label: "About" },
     { key: "stores", label: "Stores" },
     { key: "press", label: "Press" },
@@ -89,24 +90,25 @@ export const CHROME = {
   },
 } as const;
 
-// ── Home: one journey, from a Dutch polder to the KwaZulu-Natal hills at night ─
+// ── Home: what we sell and how, then the journey from Durban to Holland and back ─
 // Counts, dates, places and provinces come from the stores list in ./facts, filled in at build time. Every way to shop
 // leads to the online shop once FACTS.shop.url is set, and to the early-access sign-up (ACCESS, below) until then.
 export const HOME = {
   meta: {
-    title: "Herbal Holland: Dutch heritage. African soil.",
-    updated: "2026-11-23",
+    title: "Herbal Holland: plant-based wellbeing and CBD",
+    updated: "2026-12-22",
     // The page description, in the same three states as the hero's line (below); {opening} is the day without its weekday.
     description: {
-      soon: "Herbal Holland: members-only cannabis wellness stores for adults 18+. Opening {opening} in {next}, with more towns to come.",
-      both: "Herbal Holland: members-only cannabis wellness stores for adults 18+. Open now in {open}; opening {opening}: {next}.",
-      open: "Herbal Holland: members-only cannabis wellness stores for adults 18+. Open in {open}, with more towns to come.",
+      soon: "Nutraceuticals, CBD and plant-based wellbeing for adults 18+. Herbal Holland opens {opening} in {next}, with more towns to come.",
+      both: "Nutraceuticals, CBD and plant-based wellbeing for adults 18+. Open now in {open}; opening {opening}: {next}.",
+      open: "Nutraceuticals, CBD and plant-based wellbeing for adults 18+. Herbal Holland is open in {open}.",
     },
   },
-  // Scene 1: a Dutch polder at golden hour, one windmill in the wind.
+  // The opening: what we are, over the inside of a store.
   hero: {
-    eyebrow: "Herbal Holland · South Africa",
-    title: ["Holland,", "meet", "South Africa."],
+    eyebrow: "Nutraceuticals and CBD · South Africa",
+    title: ["Wellbeing,", "rooted in", "plants."],
+    lede: "Everyday supplements, CBD, functional food and drink, and skin care. Chosen with care, labelled plainly, for adults 18 and over.",
     // Where we are, from the stores list: before any store is open, with stores open and more opening, and once every
     // store is open. {open} and {next} are towns ("Pietermaritzburg and Durban"), {opening} the next opening day.
     line: {
@@ -114,9 +116,35 @@ export const HOME = {
       both: "Open now in {open}, and opening in {next} on {opening}. More stores to be announced.",
       open: "Open in {open}, with more stores to be announced.",
     },
-    story: "Our story",
+    range: "See the range",
     stores: "Find a store",
     cue: "Scroll",
+  },
+  // The range: categories only, never products. Collagen comes from animals, so the range as a whole is not "plant-based".
+  range: {
+    eyebrow: "Our range",
+    title: "Four shelves, one standard",
+    intro: "Start with what you'd like to add to your day. Our team can talk you through what is in each pack and how to use it.",
+    items: [
+      { key: "supplements", title: "Supplements", body: "Collagen, protein and everyday nutraceuticals, with no cannabis in them." },
+      { key: "cbd", title: "CBD", body: "Oils and softgels that don't intoxicate, within South Africa's Schedule 0 limits." },
+      { key: "food", title: "Food and drink", body: "Functional coffee, tea and protein for the everyday." },
+      { key: "skin", title: "Skin care", body: "Creams and balms made with CBD, for use on the skin." },
+    ],
+    also: "Also in store and online: accessories, grow gear and Herbal Holland apparel.",
+  },
+  // How we sell CBD: the limits are SAHPRA's (Government Notice 586 of 2020); adults only is our own rule.
+  rules: {
+    eyebrow: "CBD, plainly",
+    title: "What the rules say, and what we do",
+    intro: "CBD is a compound in the cannabis plant that doesn't intoxicate. In South Africa it may be sold without a prescription only within set limits.",
+    items: [
+      { key: "cbd", title: "Set limits", body: "A Schedule 0 CBD supplement holds no more than 600 mg of CBD per pack, for no more than 20 mg a day." },
+      { key: "standards", title: "Modest claims", body: "The law allows only general, low-risk claims for these products. We use approved wording and make no medical claims." },
+      { key: "members", title: "Adults only", body: "We sell to members aged 18 and over, and we check ID. That is stricter than Schedule 0 asks." },
+      { key: "advisor", title: "Ask first", body: "Taking medication, pregnant or breastfeeding? Speak to a doctor or a pharmacist before you use CBD." },
+    ],
+    more: "Read our standards",
   },
   // Towns in running text: listed by name up to four, then counted ("12 towns in Gauteng and KwaZulu-Natal").
   towns: "{n} towns in {provinces}",
@@ -154,7 +182,7 @@ export const HOME = {
     // Read after a store's name by screen readers.
     page: "store page",
   },
-  // Scene 4, first half: cannabis and the world. History, landraces and types in plain English; no health claims.
+  // On the About page: cannabis and the world. History, landraces and types in plain English; no health claims.
   world: {
     eyebrow: "Cannabis and the world",
     title: "One plant, many homes",
@@ -185,12 +213,6 @@ export const HOME = {
       { name: "Feminised and autoflowering seed", when: "1990s and 2000s", note: "Seed that grows only flowering female plants, and plants that flower by age, not by day length." },
       { name: "Lab-led breeding", when: "Today", note: "Genetic testing, clean clones from tissue culture, and a lab result for every batch." },
     ],
-    launchTitle: "Our exclusive launch strains",
-    launchIntro: "Two cultivars you'll find only at Herbal Holland, ready for our opening.",
-    launch: [
-      { name: "Herbal Holland Indoor Durban Poison", when: "Sativa · a first", note: "The landrace from the hills behind Durban, grown indoors by us for the first time ever." },
-      { name: "Herbal Holland Passion Poison", when: "Sativa", note: "A sativa with a bright passion-fruit aroma." },
-    ],
     typesTitle: "Types, without the myths",
     types: [
       { key: "shape", title: "Indica, sativa, hybrid", body: "Old names for plant shape: short, broad-leaf mountain plants, or tall, narrow-leaf tropical ones. Almost everything grown today is a hybrid, and the label says little about how it feels." },
@@ -198,16 +220,16 @@ export const HOME = {
       { key: "cannabinoids", title: "THC and CBD", body: "THC is the compound that intoxicates. CBD doesn't intoxicate. Hemp is cannabis with very little THC." },
       { key: "terpenes", title: "Terpenes", body: "The aromatic oils behind a cultivar's smell: myrcene is earthy, limonene citrus, pinene pine and caryophyllene peppery." },
     ],
-    effectsTitle: "Effects and benefits, honestly",
+    effectsTitle: "Effects, honestly",
     effects: [
       "Effects differ from person to person, and with the amount, the cultivar and the setting. THC can affect coordination, memory and judgement, so never drive after using it.",
       "On benefits, the law is strict and we agree with it: we don't make health claims. If you're thinking about cannabis for a health condition, talk to a doctor or a pharmacist.",
     ],
   },
-  // Scene 4: as dusk deepens, the genetics. Lines and how we keep them; no product names, prices or effects.
+  // On the About page, after it: the genetics. Lines and how we keep them; no product names, prices or effects.
   genetics: {
     eyebrow: "Our genetics",
-    title: "The best genetics we can find, kept true",
+    title: "Good genetics, kept true",
     intro: "Good cannabis starts long before a store: with seed that has been chosen, grown out and selected with care. We work with heritage African landraces and established Dutch lines, and we only keep what is stable and clean.",
     pillars: [
       { key: "heritage", title: "Heritage landraces", body: "Lines from the hills of Southern Africa, kept as close to the plants their growers knew as we can." },
@@ -215,8 +237,7 @@ export const HOME = {
       { key: "stable", title: "Selected, then stabilised", body: "We grow lines out over seasons and keep only those that come true, plant after plant." },
       { key: "lab", title: "Tested and traceable", body: "Every batch is lab-tested, and its batch code shows where it came from and what the lab found." },
     ],
-    landracesTitle: "Landraces of Southern Africa",
-    note: "Licensed cannabis is supplied only through lawful channels. Today that means registered patients, through a pharmacist.",
+    note: "Adults may use and grow cannabis in private in South Africa, but that doesn't make it lawful to buy or sell. Licensed cannabis medicines are supplied only to registered patients, through a pharmacist.",
   },
   // Scene 5: night under the Southern Cross. Founding Members, and the one early-access sign-up.
   founding: {
@@ -307,12 +328,12 @@ export const MAP = {
 export const STORES = {
   meta: {
     title: "Stores",
-    updated: "2026-11-23",
+    updated: "2026-12-22",
     // In the same three states as the home page's line; {opening} is the day without its weekday.
     description: {
       soon: "Every Herbal Holland store: opening in {next} on {opening}, with more towns to come. Members only, adults 18+.",
       both: "Every Herbal Holland store: open now in {open}, opening in {next} on {opening}, with more towns to come. Adults 18+.",
-      open: "Every Herbal Holland store: open in {open}, with more towns to come. Members only, for adults 18 and over.",
+      open: "Every Herbal Holland store: open in {open}, with more towns to come. Open 09:00 till late, for adults 18+.",
     },
   },
   hero: {
@@ -332,7 +353,7 @@ export const STORES = {
     label: "Store concept",
     note: "Concept renders: our stores may differ.",
     items: [
-      "Store concept render: the round Herbal Holland sign lit above a mosaic panel in an African geometric pattern, proteas and aloes in terracotta pots, and through the open front, dark oak shelves, a glass counter and cognac leather armchairs.",
+      "Store concept render: the round Herbal Holland sign lit above a mosaic panel in an African geometric pattern, and through the open front, dark oak shelves, a glass counter and cognac leather armchairs.",
       "Store concept render: the round Herbal Holland sign above a panel of orange, cream and charcoal geometric bands, with light oak shelves under track lights, a leather chair and a glass display counter inside.",
     ],
   },
@@ -341,15 +362,15 @@ export const STORES = {
   store: {
     meta: {
       title: "{name}",
-      description: "Herbal Holland {name}, {province}: {status}. A members-only cannabis wellness store for adults 18+, run by Herbal Holland, a VantaX company.",
+      description: "Herbal Holland {name}, {province}: {status}. Nutraceuticals, CBD and plant-based wellbeing for adults 18+, from Herbal Holland, a VantaX company.",
     },
     eyebrow: "Herbal Holland · {province}",
     status: { open: "open now", opens: "opening {opening}" },
     lede: { open: "Open now in {town}, {province}.", opens: "Opening in {town}, {province}, on {opening}." },
     details: { title: "Visiting", address: "Address", phone: "Phone", hours: "Hours" },
     // While we have no address or hours for an open store.
-    pending: "This store's address and hours will appear here as soon as we have them.",
-    pendingOpening: "This store's address and hours will appear here before it opens.",
+    pending: "This store's address will appear here as soon as we have it.",
+    pendingOpening: "This store's address will appear here before it opens.",
     art: "The Herbal Holland storefront, drawn: a charcoal front, the round windmill sign lit above the door and a beadwork panel beside it.",
     photo: "Herbal Holland {name}",
     nearby: { title: "Our other stores", all: "All our stores" },
@@ -361,7 +382,7 @@ export const STORES = {
 export const ABOUT = {
   meta: {
     title: "Our story and standards",
-    updated: "2026-10-07",
+    updated: "2026-12-22",
     description: "Where Herbal Holland comes from and the standards we keep: members only, adults 18+, CBD within Schedule 0, and licensed medicines only through a pharmacist.",
   },
   hero: {
@@ -376,7 +397,7 @@ export const ABOUT = {
       "Our name nods to Amsterdam, where many of Southern Africa's landraces became famous. Our roots, and our growers, are here.",
       "Herbal Holland is wholly owned by VantaX, a South African company.",
       "Dutch heritage is the coffee-shop tradition of hospitality: a warm welcome, and knowing exactly what you're offering. African soil is the bigger half: South African growers, makers and places.",
-      "In store and online, that means CBD wellness, functional coffee, accessories, apparel and grow gear, for members aged 18 and over.",
+      "In store and online, that means nutraceuticals, CBD, functional food and drink, and skin care first, with accessories, apparel and grow gear alongside, for members aged 18 and over.",
     ],
     windmill: {
       label: "The Herbal Holland windmill",
@@ -398,7 +419,7 @@ export const ABOUT = {
       { name: "Mpondo Gold", origin: "Pondoland, Wild Coast", note: "From one of the country's oldest growing traditions. Some growers believe Durban Poison partly descends from Mpondo lines." },
     ],
     quote: "A landrace is a library. Every seed carries a season's worth of decisions made by the people who grew it.",
-    law: "Licensed cannabis is supplied only through lawful channels. Today that means registered patients, through a pharmacist.",
+    law: "Adults may use and grow cannabis in private in South Africa, but that doesn't make it lawful to buy or sell. Licensed cannabis medicines are supplied only to registered patients, through a pharmacist.",
   },
   standards: {
     eyebrow: "How we work",
@@ -417,7 +438,7 @@ export const ABOUT = {
         key: "cbd",
         title: "CBD wellness, within Schedule 0",
         paragraphs: [
-          "Our CBD wellness range is sold under Schedule 0 (Government Notice 586 of 2020): there are limits on strength per pack and per day, and only a short list of modest, approved claims.",
+          "Our CBD wellness range is sold under Schedule 0 (Government Notice 586 of 2020): no more than 600 mg of CBD per pack and 20 mg a day, and only a short list of modest, approved claims.",
           "We use approved wording only and never make medical claims, and our marketing is screened against the advertising code before it's published. We sell CBD to adults 18+ only: our own policy, stricter than Schedule 0 requires.",
         ],
       },
@@ -454,7 +475,7 @@ export const ABOUT = {
 export const PRESS = {
   meta: {
     title: "Press",
-    updated: "2026-11-24",
+    updated: "2026-12-22",
     description: "Herbal Holland's press room: releases, the fact sheet, notes on how to write about us, and the media contact for interviews, our logo and pictures.",
   },
   hero: {
@@ -472,15 +493,15 @@ export const PRESS = {
       {
         slug: "kwazulu-natal-stores-open",
         date: null,
-        title: "Herbal Holland opens in KwaZulu-Natal, with stores in Pietermaritzburg, on the Bluff, in Hillcrest and in Hilton",
+        title: "Herbal Holland opens in KwaZulu-Natal, with stores in Raisethorpe (Pietermaritzburg), on the Bluff, in Hillcrest and in Hilton",
         pageTitle: "Herbal Holland opens in KwaZulu-Natal",
-        description: "Herbal Holland's stores are open in Pietermaritzburg, on the Bluff in Durban, in Hillcrest and in Hilton, for members aged 18+.",
+        description: "Herbal Holland's stores are open in Raisethorpe (Pietermaritzburg), on the Bluff in Durban, in Hillcrest and in Hilton, for members aged 18+.",
         summary:
-          "Herbal Holland, a South African network of members-only cannabis wellness stores for adults 18+, has opened four stores in KwaZulu-Natal, in Pietermaritzburg, on the Bluff in Durban, in Hillcrest and in Hilton.",
+          "Herbal Holland, a South African network of members-only stores for nutraceuticals, CBD and plant-based wellbeing, for adults 18+, has opened four stores in KwaZulu-Natal, in Raisethorpe (Pietermaritzburg), on the Bluff in Durban, in Hillcrest and in Hilton.",
         body: [
-          "Herbal Holland's stores in Pietermaritzburg, on the Bluff in Durban, in Hillcrest and in Hilton are open, for members aged 18 and over. Joining Herbal Holland Rewards is free, takes about a minute in store or on a phone, and gives members their member price from the first visit.",
+          "Herbal Holland's stores in Raisethorpe (Pietermaritzburg), on the Bluff in Durban, in Hillcrest and in Hilton are open, for members aged 18 and over. Joining Herbal Holland Rewards is free, takes about a minute in store or on a phone, and gives members their member price from the first visit.",
           "Hillcrest opened on Sunday 22 November 2026 and Hilton on Friday 27 November 2026. Every Herbal Holland store is owned and run by Herbal Holland, a VantaX company, on one platform for the till, stock and membership.",
-          "The name nods to Amsterdam, where many of Southern Africa's landraces became famous; the roots are here. The stores carry CBD wellness, accessories, grow gear and Herbal Holland apparel.",
+          "The name nods to Amsterdam, where many of Southern Africa's landraces became famous; the roots are here. The stores carry supplements, CBD, functional food and drink, and skin care, with accessories, grow gear and Herbal Holland apparel alongside. All four are open from 09:00 till late, every day.",
           "ID is checked at the till. Licensed medicines are supplied only to registered patients on a doctor's prescription, through a pharmacist, and are never advertised.",
         ],
       },
@@ -492,11 +513,11 @@ export const PRESS = {
         pageTitle: "Online shop opens for adults 18+",
         description: "Herbal Holland's online shop opens nationwide for adults 18+, with its Founding Members list, alongside its four stores in KwaZulu-Natal.",
         summary:
-          "Herbal Holland's online shop opens nationwide today, and so does its Founding Members list: joining Herbal Holland Rewards is free, and the first {cap} people on the list get a numbered Founding Member card. Its four stores in KwaZulu-Natal, in Pietermaritzburg, on the Bluff in Durban, in Hillcrest and in Hilton, are open.",
+          "Herbal Holland's online shop opens nationwide today, and so does its Founding Members list: joining Herbal Holland Rewards is free, and the first {cap} people on the list get a numbered Founding Member card. Its four stores in KwaZulu-Natal, in Raisethorpe (Pietermaritzburg), on the Bluff in Durban, in Hillcrest and in Hilton, are open.",
         body: [
           "Herbal Holland's online shop opens across South Africa today, delivering nationwide to members aged 18 and over, with ID checked at every delivery.",
           "Joining Herbal Holland Rewards is free. The first {cap} members become Founding Members, with a numbered card and the {tier} tier for {months} months.",
-          "Herbal Holland Hilton, in KwaZulu-Natal, opened on Friday 27 November 2026, joining the stores in Pietermaritzburg, on the Bluff in Durban and in Hillcrest. Every Herbal Holland store is owned and run by Herbal Holland, a VantaX company.",
+          "Herbal Holland Hilton, in KwaZulu-Natal, opened on Friday 27 November 2026, joining the stores in Raisethorpe (Pietermaritzburg), on the Bluff in Durban and in Hillcrest. Every Herbal Holland store is owned and run by Herbal Holland, a VantaX company.",
           "Licensed medicines are supplied only to registered patients on a doctor's prescription, through a pharmacist, and are never advertised.",
         ],
       },
@@ -514,6 +535,8 @@ export const PRESS = {
       range: "What's in store",
       line: "Brand line",
       stores: "Stores",
+      hours: "Store hours",
+      distribution: "Distribution",
       provinces: "Provinces",
       model: "Model",
       membership: "Membership",
@@ -526,8 +549,9 @@ export const PRESS = {
     },
     values: {
       owner: "Wholly owned by VantaX.",
-      what: "A South African network of cannabis wellness stores and an online shop, for members aged 18 and over.",
-      range: "CBD wellness, functional coffee, accessories, grow gear and apparel.",
+      what: "A South African network of stores and an online shop for nutraceuticals, CBD and plant-based wellbeing, for members aged 18 and over.",
+      range: "Supplements, CBD, functional food and drink, and skin care, with accessories, grow gear and apparel alongside.",
+      distribution: "One distribution centre, in Durban. It serves our stores and is not open to the public.",
       model: "Company-owned: every store is owned and run by Herbal Holland, a VantaX company, on one platform.",
       membership: "Members only. Herbal Holland Rewards is free to join and works in every store and online.",
       founding: "The first {cap} members of Herbal Holland Rewards get a numbered Founding Member card.",

@@ -61,7 +61,7 @@ export default async function ClubInvoices({ searchParams }: { searchParams: Pro
         <div className="mt-6 rounded-3xl border border-dashed border-ink-800 px-6 py-16 text-center">
           <Receipt className="mx-auto h-9 w-9 text-ink-600" />
           <p className="mt-3 text-sm text-ink-400">No purchases yet. Scan your card at the till and what you buy will appear here, with its invoice.</p>
-          <ButtonLink href="/stores" variant="outline-dark" className="mt-6">
+          <ButtonLink href="/stores" variant="outline-dark" size="lg" className="mt-6">
             Find a store
           </ButtonLink>
         </div>

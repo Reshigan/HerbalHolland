@@ -594,7 +594,7 @@ try {
   await invite.waitFor();
   assert(/Joined with you this month\d+/.test((await invite.textContent()) ?? "") && (await invite.getByRole("img", { name: "Your join QR code" }).locator("svg").count()) === 1, "join QR tile with a count");
 
-  step("Cash in & out (manager): a paid-out, a safe drop and a float top-up, each with a reason");
+  step("Cash in & out (manager): petty cash, a safe drop and a float top-up, each with a reason");
   const moves = page.getByRole("tablist", { name: "Kind of cash movement" });
   const recordMove = async (kind, amount, reason, category) => {
     await moves.getByRole("tab", { name: kind }).click();
@@ -604,7 +604,7 @@ try {
     await page.getByTestId("move-save").click();
     await page.getByText(new RegExp(`^${esc(kind)} of R${esc(amount)}\\.00 recorded`)).waitFor();
   };
-  await recordMove("Paid out", "50", "E2E milk and cleaning cloths", "SUPPLIES");
+  await recordMove("Petty cash", "50", "E2E milk and cleaning cloths", "SUPPLIES");
   await recordMove("Safe drop", "200", "E2E drop to the safe");
   await recordMove("Float top-up", "100", "E2E change from the bank");
   const movesList = page.getByRole("list", { name: "This shift's cash movements" });

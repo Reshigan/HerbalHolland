@@ -103,12 +103,15 @@ main > section ~ section, .ftr { content-visibility: auto; contain-intrinsic-siz
 .link:hover { text-decoration-color: transparent; }
 .link::after, .hdr__link::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 1px; background: var(--brand-500); transform: scaleX(0); transform-origin: right; transition: transform .6s var(--ease); }
 :is(.link, .hdr__link):is(:hover, :focus-visible)::after, .hdr__link[aria-current]::after { transform: scaleX(1); transform-origin: left; }
+/* Links that stand alone: a 44px touch area around the words, without moving the layout. */
+:is(.link--tap, .crumbs a)::before { content: ""; position: absolute; inset: -.8rem -.5rem; }
+.ftr__cols .link::before { content: ""; position: absolute; inset: -9px 0; }
 .mail { font-weight: 600; overflow-wrap: anywhere; }
 /* Where you are, on the inner pages. */
 .crumbs { color: var(--ink-400); }
 .crumbs ol { flex-wrap: wrap; gap: .3em .8em; }
 .crumbs li + li::before { content: "›"; margin-right: .8em; color: var(--brand-500); }
-.crumbs a { display: inline-block; min-height: 24px; }
+.crumbs a { position: relative; }
 .crumbs a:hover, .crumbs [aria-current] { color: var(--ink-100); }
 
 /* ── Sections ──────────────────────────────────────────────────────────── */
@@ -307,7 +310,7 @@ html:not(.motion) .scene--night { background: linear-gradient(#070605, var(--ink
 .hero__in, .phero__in, .nf__in { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 1.4rem; }
 .hero__in { flex: 1; justify-content: center; padding-block: calc(var(--hh) + 2.5rem) 6rem; }
 .hero__in, .phero__in { transform: translateY(calc(var(--p) * 20vh)); opacity: calc(1 - var(--p) * 1.5); }
-.hero__title { font: 600 clamp(3.2rem, min(9.4vw, 15svh), 10rem)/.84 var(--display); letter-spacing: -.055em; color: var(--ink-50); margin-left: -.05em; }
+.hero__title { font: 600 clamp(3.2rem, min(9.4vw, 15svh), 10rem)/.84 var(--display); letter-spacing: -.055em; color: var(--ink-50); margin: 0 0 .12em -.05em; }
 .line { display: block; }
 .line--accent { color: var(--brand-500); }
 .w { display: inline-block; overflow: hidden; vertical-align: top; padding: .02em .04em .12em; margin: -.02em -.04em -.12em; }
@@ -333,6 +336,13 @@ html:not(.motion) .scene--night { background: linear-gradient(#070605, var(--ink
   linear-gradient(color-mix(in oklab, var(--ink-950) 70%, transparent), transparent 22%, transparent 62%, var(--ink-950)); }
 .plate--polder img { object-position: 72% 50%; }
 .plate--store img { object-position: 70% 50%; }
+/* The store picture has a pale wall behind the words, so its scrim is darker and reaches further. */
+@media (min-aspect-ratio: 1 / 1) {
+  .plate--store ~ .phero__in .lede { max-width: 28rem; }
+  .plate--store::after { background:
+    linear-gradient(90deg, color-mix(in oklab, var(--ink-950) 96%, transparent), color-mix(in oklab, var(--ink-950) 90%, transparent) 38%, color-mix(in oklab, var(--ink-950) 50%, transparent) 56%, transparent 82%),
+    linear-gradient(color-mix(in oklab, var(--ink-950) 70%, transparent), transparent 22%, transparent 62%, var(--ink-950)); }
+}
 @media (max-aspect-ratio: 1 / 1) {
   .plate::after { background: linear-gradient(color-mix(in oklab, var(--ink-950) 80%, transparent), color-mix(in oklab, var(--ink-950) 62%, transparent) 55%, color-mix(in oklab, var(--ink-950) 30%, transparent) 75%, var(--ink-950)); }
 }
@@ -602,7 +612,7 @@ html:not(.motion) .scene--night { background: linear-gradient(#070605, var(--ink
 .sf-leaf { fill: none; stroke: var(--brand-300); stroke-width: 3; stroke-linecap: round; }
 .frame--opening .shopfront { --win: var(--ink-800); }
 /* The still-lifes. */
-.frame--cat .frame__media { background: radial-gradient(circle at 50% 56%, color-mix(in oklab, var(--brand-700) 55%, transparent), transparent 42%) var(--ink-900); }
+.frame--cat .frame__media { background: var(--ink-900); }
 .catart { fill: none; stroke: var(--brand-500); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .catart .thin { stroke-width: 1.6; stroke: var(--brand-300); }
 
@@ -669,7 +679,7 @@ html:not(.motion) .scene--night { background: linear-gradient(#070605, var(--ink
 .fcard__label { font-size: clamp(.56rem, 1vw, .68rem); color: rgb(240 226 210 / .55); text-shadow: 0 1px 0 rgb(0 0 0 / .8); }
 .fcard__no { display: flex; align-items: baseline; gap: .5rem; font: 500 clamp(2.1rem, 5.6vw, 3.6rem)/1 var(--display); letter-spacing: .02em; color: #ece2d6; text-shadow: 0 -1px 0 rgb(0 0 0 / .85), 0 1px 0 rgb(255 235 215 / .22), 0 2px 6px rgb(0 0 0 / .4); }
 .fcard__no small { font-size: .28em; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; }
-.fcard__of { font: 500 clamp(.66rem, 1.1vw, .78rem) var(--display); letter-spacing: .14em; text-transform: uppercase; color: rgb(240 226 210 / .5); text-shadow: 0 1px 0 rgb(0 0 0 / .8); }
+.fcard__of { font: 500 clamp(.66rem, 1.1vw, .78rem) var(--display); letter-spacing: .14em; text-transform: uppercase; color: rgb(240 226 210 / .62); text-shadow: 0 1px 0 rgb(0 0 0 / .8); }
 .fcard__beads { position: absolute; inset: auto clamp(1.1rem, 2.8vw, 1.6rem) clamp(1rem, 2.4vw, 1.4rem) auto; width: 30%; height: 9px; background: var(--pat) 0 0 / 9px 9px repeat-x; opacity: .55; filter: saturate(.5) sepia(.6); mix-blend-mode: screen; border-radius: 2px; }
 .fcard__in::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background: linear-gradient(105deg, transparent 30%, rgb(255 230 205 / .09) 45%, transparent 60%); }
 /* Founding gold, like the app's card: an engraved inner hairline, a watermark mark, a chip and a foil that sweeps past. */
@@ -718,7 +728,7 @@ html:not(.motion) .scene--night { background: linear-gradient(#070605, var(--ink
 .landraces { display: grid; gap: 1.25rem; }
 .landrace { display: grid; gap: .3rem; padding-left: 1.1rem; border-left: 2px solid var(--brand-700); }
 .landrace dt { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .8rem; font: 600 1.1rem var(--display); color: var(--ink-50); }
-.landrace dt span { font-size: .62rem; color: var(--brand-500); }
+.landrace dt span { font-size: .75rem; color: var(--brand-500); }
 .landrace dd { font-size: .95rem; color: var(--ink-300); }
 .rules { margin-top: clamp(2.5rem, 5vw, 4.5rem); border-top: 1px solid var(--hair); }
 .rule { display: grid; gap: .8rem 2.5rem; padding-block: clamp(1.75rem, 3vw, 2.75rem); border-bottom: 1px solid var(--hair); }
@@ -838,6 +848,7 @@ html:not(.motion) .scene--night { background: linear-gradient(#070605, var(--ink
 .sec:not(.sheet) :is(.facts, .facts__row) { border-color: var(--line); }
 .facts dt { padding-top: .2rem; color: var(--ink-400); }
 .facts dd { color: var(--ink-100); }
+.sheet .facts dt { color: var(--ink-500); }
 .sheet .facts dd { color: var(--ink-800); }
 .note--warn .eyebrow { color: var(--brand-500); }
 .note .mail { font-size: 1.1rem; }
@@ -862,6 +873,7 @@ html:not(.motion) .scene--night { background: linear-gradient(#070605, var(--ink
 .inbox__ico { margin-bottom: .6rem; }
 .inbox__mail { margin-top: auto; padding-top: .4rem; font-size: 1.05rem; color: var(--ink-950); }
 .inbox__link { gap: .45rem; min-height: 44px; font: 600 .95rem var(--display); color: var(--brand-800); }
+.feat .inbox__link { color: var(--brand-500); }
 .inbox--members { background: transparent; box-shadow: none; border: 1.5px dashed color-mix(in oklab, var(--ink-950) 22%, transparent); }
 .co__note { margin-top: 1.5rem; max-width: 36rem; font-size: .92rem; }
 

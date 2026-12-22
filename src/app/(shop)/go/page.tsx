@@ -59,7 +59,7 @@ export default async function GoPage() {
         </nav>
 
         <p className="mt-8 text-xs leading-relaxed text-ink-450">
-          Herbal Holland Rewards is free to join. The first {num(launch.foundingCap)} members get a numbered Founding card and {tierInfo(launch.foundingTier).name} tier for {launch.foundingMonths} months; every friend you refer moves you up {num(launch.referralBoost)} places.
+          Herbal Holland Rewards is free to join. The first {num(launch.foundingCap)} members get a numbered Founding card and {tierInfo(launch.foundingTier).name} tier for {launch.foundingMonths} months.
         </p>
       </div>
     </Container>

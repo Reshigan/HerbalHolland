@@ -4,6 +4,7 @@
 // poll of /api/pos/display keyed by the paired device + pairing key for a screen on another device. It only ever
 // receives what lib/display.ts lets through: first name, points, lines (licensed medicine anonymised), totals.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useKeepAwake } from "@/components/ui/keep-awake";
 import { CheckCircle2, Nfc, Sparkles } from "lucide-react";
 import { Lockup, Mark } from "@/components/brand/logo";
 import { Scene } from "@/components/brand/scene";
@@ -77,20 +78,7 @@ export function DisplayScreen({ deviceId, feedKey }: { deviceId: string | null; 
     const t = setInterval(() => lastAt.current && Date.now() - lastAt.current > STALE_MS && setStale(true), 10_000);
     return () => clearInterval(t);
   }, []);
-  useEffect(() => {
-    type WakeLock = { request: (t: "screen") => Promise<{ release: () => Promise<void> }> };
-    const wl = (navigator as unknown as { wakeLock?: WakeLock }).wakeLock;
-    if (!wl) return;
-    let lock: { release: () => Promise<void> } | null = null;
-    const grab = () => wl.request("screen").then((l) => (lock = l)).catch(() => undefined);
-    void grab();
-    const onVis = () => document.visibilityState === "visible" && void grab();
-    document.addEventListener("visibilitychange", onVis);
-    return () => {
-      document.removeEventListener("visibilitychange", onVis);
-      void lock?.release();
-    };
-  }, []);
+  useKeepAwake();
   const fullscreen = () => {
     const el = document.documentElement;
     if (document.fullscreenElement) void document.exitFullscreen?.();

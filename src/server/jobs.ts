@@ -38,6 +38,10 @@ import { tradeEftExpiry, tradeOverdueHolds, tradeStatements } from "./trade/jobs
 import { tradeLicenceExpiry } from "./trade/licences";
 import { purgeAuthRecords } from "./auth";
 import { settleStatementInvoices } from "./supplier-invoices";
+import { botSteps } from "./bots";
+import { briefResult } from "@/lib/bots";
+import type { Prisma } from "@/generated/prisma/client";
+import { bookRepeatingBills } from "./bills";
 import { autoMatchAll } from "./ledger/bank";
 import { ledgerNightly, processLedgerQueue } from "./ledger/core";
 
@@ -159,6 +163,7 @@ export const JOBS: Record<string, Steps> = {
     // reminder); unpaid past the grace days lapses and the plan goes past due; cancellations take effect at month end.
     subscriptions: runSubscriptions,
     statementInvoices: settleStatementInvoices, // stock orders from a month that's over: settled on its statement
+    bills: bookRepeatingBills, // stores' monthly bills (rent, electricity...) that fell due, before the books post
     // The books: the day that ended and month-end work (and whatever a missed night in the week before left), queued
     // and posted after everything above; then bank lines still open matched again.
     ledger: ledgerNightly,
@@ -174,7 +179,8 @@ export const JOBS: Record<string, Steps> = {
     pruned: { pushEvents: async () => (await pruneStaffPushEvents()).count, exports: pruneExports },
   },
   // 05:00 SAST: the membership email (MEMBERSHIP_DIGEST_TO) and scheduled report exports, so they are waiting at opening.
-  morning: { membership: sendMembershipDigest, exports: runDueExports },
+  // The back-office bots (/hq/bots) run then too: draft orders and reminders, ready for the day.
+  morning: { membership: sendMembershipDigest, exports: runDueExports, bots: botSteps },
 };
 
 /**
@@ -188,6 +194,7 @@ export async function runJob(job: string) {
   const startedAt = new Date();
   await db.jobRun.upsert({ where: { job }, create: { job, startedAt }, update: { startedAt } });
   const run = await runSteps(steps, (e, step) => reportFailure(e, `cron ${job}: ${step}`));
-  await db.jobRun.update({ where: { job }, data: run.failed.length ? { failedAt: new Date(), error: `Failed: ${run.failed.join(", ")}`.slice(0, 500) } : { okAt: new Date() } });
+  const result = briefResult(run.result) as Prisma.InputJsonObject; // each step's short outcome, for /hq/bots
+  await db.jobRun.update({ where: { job }, data: run.failed.length ? { result, failedAt: new Date(), error: `Failed: ${run.failed.join(", ")}`.slice(0, 500) } : { result, okAt: new Date() } });
   return run;
 }

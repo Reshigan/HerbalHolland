@@ -110,7 +110,7 @@ export default async function ShiftPage({ params, searchParams }: { params: Prom
 
         {movements.length > 0 && (
           <Card className="min-w-0">
-            <CardHeader title="Cash in & out" description="Paid-outs, safe drops and float top-ups recorded at the till by a manager" />
+            <CardHeader title="Cash in & out" description="Petty cash, safe drops and float top-ups recorded at the till by a manager" />
             <Table className="mt-3">
               <thead>
                 <tr>

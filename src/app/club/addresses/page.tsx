@@ -61,7 +61,7 @@ export default async function ClubAddresses() {
                   </div>
                 </div>
                 <details className="mt-3">
-                  <summary className="cursor-pointer text-sm font-semibold text-brand-400 hover:underline">Edit</summary>
+                  <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-brand-400 hover:underline">Edit</summary>
                   <div className="mt-3">
                     <AddressForm compact provinces={provinces} initial={{ id: a.id, label: a.label, line: a.line, suburb: a.suburb, city: a.city, province: a.province, postalCode: a.postalCode, notes: a.notes ?? "", isDefault: a.isDefault }} />
                   </div>

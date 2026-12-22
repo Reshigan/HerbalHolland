@@ -23,10 +23,11 @@ function Progress() {
       if (url.origin !== location.origin || url.href === location.href) return;
       start();
     };
-    document.addEventListener("click", onClick);
+    // Capture phase: a Next link prevents the default action, so by the bubble phase its click would look cancelled.
+    document.addEventListener("click", onClick, true);
     window.addEventListener(NAVIGATE_EVENT, start);
     return () => {
-      document.removeEventListener("click", onClick);
+      document.removeEventListener("click", onClick, true);
       window.removeEventListener(NAVIGATE_EVENT, start);
     };
   }, []);
@@ -39,7 +40,7 @@ function Progress() {
 
   return (
     <div className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5" aria-hidden>
-      <div className={`h-full origin-left bg-brand-500 transition-[transform,opacity] ease-out ${pending ? "scale-x-[0.85] opacity-100 duration-[6000ms]" : "scale-x-100 opacity-0 duration-300"}`} />
+      <div className={`h-full origin-left bg-brand-500 transition-[transform,opacity] ease-out motion-reduce:transition-none ${pending ? "scale-x-[0.85] opacity-100 duration-[6000ms]" : "scale-x-100 opacity-0 duration-300"}`} />
     </div>
   );
 }

@@ -3,6 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, tx } from "@/server/db";
 import { saveSetting, DEFAULT_SETTINGS } from "@/server/settings";
 import { assignFounding, expireTierFloors, FOUNDER_MEMBER_NO, waitlistPlace } from "@/server/launch";
+import { nextNumber } from "@/server/counters";
+import { createCustomer } from "@/server/customers";
 import { recordPurchase } from "@/server/loyalty";
 import { postPosSale, refundSale } from "@/server/sales";
 import { placeOrder } from "@/server/orders";
@@ -39,39 +41,68 @@ afterAll(async () => {
 });
 
 describe("Founding Members list", () => {
-  it("ranks the list with referral boosts, numbers Founding Members when it closes and holds their tier", async () => {
-    const launchAt = new Date(Date.now() - 86_400_000);
-    await saveSetting("launch", { ...DEFAULT_SETTINGS.launch, phase: "STORES", launchAt: launchAt.toISOString(), foundingCap: 3, referralBoost: 3 });
-    const t0 = Date.now() - 10 * 86_400_000;
+  const DAY = 86_400_000;
+  const list = (closes: number, foundingCap: number) =>
+    saveSetting("launch", { ...DEFAULT_SETTINGS.launch, phase: "STORES", launchAt: new Date(Date.now() + closes).toISOString(), foundingCap });
+  const get = (id: string) => db.customer.findUniqueOrThrow({ where: { id } });
+  const join = (i: number, referralCode?: string) =>
+    createCustomer(
+      { phone: `+2782555${String(i).padStart(4, "0")}`, firstName: `Join${i}`, dob: new Date("1990-01-01"), termsAccepted: true, consents: {}, source: "WEB", referralCode },
+      { type: "SYSTEM" },
+    );
+
+  it("numbers members in join order as they join, for good, and holds their tier", async () => {
+    await db.customer.updateMany({ data: { createdAt: new Date(Date.now() - DAY) } }); // whoever the world made joins after a, b and c
+    const t0 = Date.now() - 10 * DAY;
     const a = await member(1, { createdAt: new Date(t0) });
     const b = await member(2, { createdAt: new Date(t0 + 1000) });
-    const c = await member(3, { createdAt: new Date(t0 + 2000) });
-    await member(4, { createdAt: new Date(t0 + 3000), referredById: c.id }); // c moves up three places
-    const founderCard = await member(5, { memberNo: FOUNDER_MEMBER_NO, createdAt: new Date(t0 + 4000) }); // joins last, still first
-    expect((await waitlistPlace(founderCard.id))!.place).toBe(1);
-    // Places (existing world members joined earlier): c jumps ahead of a and b.
-    const [pa, pc] = [await waitlistPlace(a.id), await waitlistPlace(c.id)];
-    expect(pc!.place).toBeLessThan(pa!.place);
-    expect(pc!.referrals).toBe(1);
+    const c = await member(3, { createdAt: new Date(t0 + 2000), tier: "HARVEST" });
+    const founder = await member(5, { memberNo: FOUNDER_MEMBER_NO, createdAt: new Date(t0 + 4000) }); // joined after them, still first
+    await tx((t) => nextNumber(t, "MEMBER")); // the founder's member number is taken
+    const all = await db.customer.count();
+    await list(DAY, all + 6);
 
-    expect(await assignFounding()).toMatchObject({ assigned: 3, firstYear: 2 }); // #4 joined before the close but beyond the cap: a First Year Member
-    expect((await assignFounding()).assigned).toBe(0); // idempotent
-    expect((await db.customer.findMany({ where: { foundingNo: null, tierFloor: "SPROUT" } })).length).toBe(2);
-    expect((await db.customer.findUniqueOrThrow({ where: { id: founderCard.id } })).foundingNo).toBe(1);
-    const founders = await db.customer.findMany({ where: { foundingNo: { not: null } }, orderBy: { foundingNo: "asc" } });
-    expect(founders.map((f) => f.tier)).toEqual(["SPROUT", "SPROUT", "SPROUT"]);
-    const founder = founders[0];
+    // The backfill: everyone who joined before numbers were given out.
+    expect(await assignFounding()).toEqual({ assigned: all, firstYear: 0 });
+    expect(await assignFounding()).toEqual({ assigned: 0, firstYear: 0 });
+    expect(await Promise.all([founder, a, b, c].map(async (m) => (await get(m.id)).foundingNo))).toEqual([1, 2, 3, 4]);
+    expect(await get(a.id)).toMatchObject({ tier: "SPROUT", tierFloor: "SPROUT" });
+    expect((await get(c.id)).tier).toBe("HARVEST"); // never lowered
 
-    // A small purchase would re-tier to Seed; the floor keeps Sprout.
+    // A new member has their number as they join, and bringing a friend moves nobody.
+    const friend = await join(1, a.referralCode);
+    expect(friend).toMatchObject({ foundingNo: all + 1, tier: "SPROUT", referredById: a.id });
+    expect((await waitlistPlace(a.id))!.place).toBe(2);
+
+    // Joins at the same moment, with fewer places than people: no number twice, none skipped, none past the cap.
+    const crowd = await Promise.all([2, 3, 4, 5, 6, 7, 8].map((i) => join(i)));
+    const nos = (await db.customer.findMany({ where: { id: { in: crowd.map((m) => m.id) } } })).map((m) => m.foundingNo);
+    expect(nos.filter((x) => x != null).sort((x, y) => x! - y!)).toEqual([2, 3, 4, 5, 6].map((i) => all + i));
+    expect(nos.filter((x) => x == null)).toHaveLength(2);
+
+    // A small purchase would re-tier to Seed; the floor keeps Sprout. When it lapses the tier goes, the number stays.
     await tx((t) =>
-      recordPurchase(t, { customerId: founder.id, storeId: w.store.id, paidCents: 1000, totalCents: 1000, multiplier: 1, saleId: randomUUID(), at: new Date(), earnPer100: 5, referralBonus: 0 }),
+      recordPurchase(t, { customerId: a.id, storeId: w.store.id, paidCents: 1000, totalCents: 1000, multiplier: 1, saleId: randomUUID(), at: new Date(), earnPer100: 5, referralBonus: 0 }),
     );
-    expect((await db.customer.findUniqueOrThrow({ where: { id: founder.id } })).tier).toBe("SPROUT");
-    // When the floor lapses, the member drops to the tier their spend earns.
-    await db.customer.update({ where: { id: founder.id }, data: { tierFloorUntil: new Date(Date.now() - 1000) } });
+    expect((await get(a.id)).tier).toBe("SPROUT");
+    await db.customer.update({ where: { id: a.id }, data: { tierFloorUntil: new Date(Date.now() - 1000) } });
     expect((await expireTierFloors()).expired).toBe(1);
-    expect(await db.customer.findUniqueOrThrow({ where: { id: founder.id } })).toMatchObject({ tier: "SEED", tierFloor: null });
-    void b;
+    await assignFounding();
+    expect(await get(a.id)).toMatchObject({ tier: "SEED", tierFloor: null, foundingNo: 2 });
+  });
+
+  it("makes the members past the last place First Year Members when the list closes, once", async () => {
+    const closed = Date.now() + 2 * DAY;
+    const left = await db.customer.findMany({ where: { foundingNo: null } });
+    expect(left).toHaveLength(2);
+    expect(await assignFounding(new Date(closed))).toEqual({ assigned: 0, firstYear: 2 });
+    expect(await get(left[0].id)).toMatchObject({ foundingNo: null, tierFloor: "SPROUT", tier: "SPROUT" });
+    expect(await assignFounding(new Date(closed))).toEqual({ assigned: 0, firstYear: 0 });
+    // Their first year over and the floor cleared: not given again.
+    const later = new Date(Date.now() + 300 * DAY);
+    await expireTierFloors(later);
+    expect(await assignFounding(later)).toEqual({ assigned: 0, firstYear: 0 });
+    expect(await get(left[0].id)).toMatchObject({ tierFloor: null, tier: "SEED" });
   });
 
   it("keeps the shop open while the Founding Members list runs", async () => {

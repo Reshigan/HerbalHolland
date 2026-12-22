@@ -114,7 +114,7 @@ export default async function Home() {
                 </span>
               </h1>
               <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-300">
-                Join Herbal Holland Rewards free. The first {num(launch.foundingCap)} members on the list get a numbered Founding Member card and start at {tierInfo(launch.foundingTier).name} ({loyalty.tierSavingsPct[launch.foundingTier]}% off instantly) for {launch.foundingMonths} months. Every friend who joins with your link moves you up {num(launch.referralBoost)} places. Adults 18+.
+                Join Herbal Holland Rewards free. The first {num(launch.foundingCap)} members on the list get a numbered Founding Member card and start at {tierInfo(launch.foundingTier).name} ({loyalty.tierSavingsPct[launch.foundingTier]}% off instantly) for {launch.foundingMonths} months. Adults 18+.
               </p>
               <Countdown to={pre} variant="blocks" label={`List closes ${fmtWhen(pre)}`} className="mt-8" />
               <div className="mt-8 flex flex-wrap gap-3">
@@ -179,7 +179,7 @@ export default async function Home() {
           </div>
           )}
           <div className="hidden sm:block">
-            <div className="hh-bead-frame relative mx-auto flex aspect-[4/5] w-full max-w-[15rem] items-center justify-center p-6 shadow-glow sm:max-w-sm sm:p-10 lg:max-w-md">
+            <div className="hh-bead-frame relative mx-auto flex aspect-[4/5] w-full max-w-[15rem] items-center justify-center p-6 sm:max-w-sm sm:p-10 lg:max-w-md">
               <Lockup spin className="hh-draw h-full w-full justify-center text-[1.6rem] sm:text-[2.6rem] lg:text-[3rem] [&>svg]:h-[54%]" />
             </div>
           </div>

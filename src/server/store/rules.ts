@@ -199,7 +199,7 @@ export type TradingHours = Record<DayKey, { open: string; close: string } | null
 
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-/** Store.hours JSON ({ mon: ["09:00", "20:00"], sun: null }) → a full week. Unknown days are closed. */
+/** Store.hours JSON ({ mon: ["09:00", "20:00"], sat: ["09:00", "late"], sun: null }) → a full week. Unknown days are closed. */
 export function readHours(json: unknown): TradingHours {
   const src = (json && typeof json === "object" ? json : {}) as Record<string, unknown>;
   const out = {} as TradingHours;
@@ -210,7 +210,7 @@ export function readHours(json: unknown): TradingHours {
   return out;
 }
 
-/** Validates a week of hours and returns the JSON shape stored on Store.hours. */
+/** Validates a week of hours and returns the JSON shape stored on Store.hours. A close is a time or "late". */
 export function hoursJson(week: TradingHours): { json: Record<DayKey, [string, string] | null> } | { error: string } {
   const json = {} as Record<DayKey, [string, string] | null>;
   for (const [k, name] of WEEK) {
@@ -219,8 +219,8 @@ export function hoursJson(week: TradingHours): { json: Record<DayKey, [string, s
       json[k] = null;
       continue;
     }
-    if (!CLOCK.test(d.open) || !CLOCK.test(d.close)) return { error: `${name}: use 24-hour times like 09:00` };
-    if (d.close <= d.open) return { error: `${name}: closing time must be after opening time` };
+    if (!CLOCK.test(d.open) || (d.close !== "late" && !CLOCK.test(d.close))) return { error: `${name}: use 24-hour times like 09:00` };
+    if (d.close !== "late" && d.close <= d.open) return { error: `${name}: closing time must be after opening time` };
     json[k] = [d.open, d.close];
   }
   return { json };

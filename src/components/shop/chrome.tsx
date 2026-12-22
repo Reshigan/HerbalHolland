@@ -85,7 +85,7 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
     ? [
         { text: `Founding Members close ${fmtDate(launch.at)}. Join free`, href: customer ? "/club" : "/club/join" },
         { text: foundingPlaces({ cap: launch.foundingCap, taken, firstYearMonths: launch.firstYearMonths, tierName: tierInfo(launch.foundingTier).name, closes: fmtDate(launch.at) }).strip, href: customer ? "/club" : "/club/join" },
-        { text: "Every friend you bring moves you up the list", href: customer ? "/club#founding" : "/club/join" },
+        { text: "Founding numbers go out in joining order", href: customer ? "/club#founding" : "/club/join" },
       ]
     : phase === "BRAND"
       ? [
@@ -133,7 +133,7 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
                 }
               />
             </div>
-            <Link href="/" className="shrink-0 rounded-lg" aria-label="Herbal Holland home">
+            <Link href="/" className="flex min-h-11 shrink-0 items-center rounded-lg" aria-label="Herbal Holland home">
               {/* Under 400px the row (menu, logo, search, profile, bag) is wider than the screen: show the mark alone there. */}
               <Logo markClassName="h-9 w-9 lg:h-10 lg:w-10" className="[&>span]:max-[399px]:hidden" />
             </Link>
@@ -226,7 +226,7 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
             <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
               {!play && <FooterCol title="Shop" links={[["CBD wellness", "/shop?category=wellness"], ["Accessories", "/shop?category=accessories"], ["Grow", "/shop?category=grow"], ["Apparel", "/shop?category=apparel"], ["Gift vouchers", "/gift"], ["Dispensary (patients)", "/dispensary"]]} />}
               <FooterCol title="Help" links={[["Store finder", "/stores"], ...(play ? [] : [["Track an order", "/club/orders"]] as [string, string][]), ["Learn", "/learn"], ["Contact us", `mailto:${contactEmailOf(company)}`]]} />
-              <FooterCol title="Rewards" links={[...(customer ? [["Your card", "/club"], ["Profile", "/club/settings"]] as [string, string][] : [["Join free", "/club/join"], ["Sign in", "/club"]] as [string, string][]), ["How points work", "/learn/points"], ["Refer a friend", "/club#refer"], ...(play ? [] : [["Wishlist", "/club/wishlist"], ["Reorder reminders", "/club/reminders"]] as [string, string][])]} />
+              <FooterCol title="Rewards" links={[...(customer ? [["Your card", "/club"], ["Profile", "/club/settings"]] as [string, string][] : [["Join free", "/club/join"], ["Sign in", "/club"]] as [string, string][]), ["How points work", "/learn/points"], ["Refer a friend", "/club/invite"], ...(play ? [] : [["Wishlist", "/club/wishlist"], ["Reorder reminders", "/club/reminders"]] as [string, string][])]} />
               <FooterCol title="Legal" links={[["Membership terms", "/legal/terms"], ["Privacy notice (POPIA)", "/legal/privacy"], ["Returns & refunds", "/legal/returns"], ["Delivery", "/legal/delivery"], ["Referral rules", "/legal/referrals"], ["PAIA manual", `${SITE}/paia`], ["Responsible use", "/learn/responsible-use"]]} />
               {/* The corporate site (sites/herbalholland.com, on Cloudflare) */}
               <FooterCol title="About Herbal Holland" links={[["About us", `${SITE}/about`], ["Own a store", `${SITE}/franchise`], ["Press", `${SITE}/press`], ["Careers", `${SITE}/careers`]]} />

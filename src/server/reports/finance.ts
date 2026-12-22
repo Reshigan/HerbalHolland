@@ -6,6 +6,7 @@ import { receivedValue } from "../stock-orders";
 import { getSettings } from "../settings";
 import { sastDay } from "../sql";
 import { delta, previousRange } from "@/lib/ranges";
+import { EXPENSE_LABEL } from "@/lib/expenses";
 import { applyBps, zar } from "@/lib/money";
 import { addDays, dayKey, fmtDay, fmtMonth } from "@/lib/format";
 import { lastDueDay } from "@/lib/banking";
@@ -16,11 +17,6 @@ import { bounds, completeDays, count, eachDay, isoDay, mapLimit, multi, n, ratio
 
 /** A list of ids as one JSON parameter (any length under D1's 100 bound values): `col IN (${inList(ids)})`. */
 const inList = (ids: readonly string[]) => Prisma.sql`SELECT value FROM json_each(${JSON.stringify(ids)})`;
-
-const EXPENSE_LABEL: Record<string, string> = {
-  RENT: "Rent", SALARIES: "Salaries & wages", UTILITIES: "Electricity & water", SECURITY: "Security", MARKETING: "Local marketing",
-  SUPPLIES: "Store supplies", BANK_FEES: "Bank & card fees", OTHER: "Other expenses",
-};
 
 // ── Profit & loss ───────────────────────────────────────────────────────────
 export const pnl: ReportDef = {
@@ -46,7 +42,7 @@ export const pnl: ReportDef = {
       line("Cost of sales", -cur.cogs, -prev.cogs),
       line("Gross profit", cur.grossProfit, prev.grossProfit, "strong"),
       section("Operating expenses (ex VAT)"),
-      ...cats.map((c) => line(EXPENSE_LABEL[c] ?? c, -exp(cur, c), -exp(prev, c))),
+      ...cats.map((c) => line(EXPENSE_LABEL[c], -exp(cur, c), -exp(prev, c))),
       line("Total operating expenses", -cur.opex, -prev.opex, "strong"),
       section("Franchise fees (ex VAT)"),
       line("Royalty", -cur.fees.royalty, -prev.fees.royalty),

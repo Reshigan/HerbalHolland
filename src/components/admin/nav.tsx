@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -11,6 +11,7 @@ import {
 import { cn } from "@/lib/cn";
 import { switchStorePath } from "@/lib/admin-ui";
 import type { NavGroup } from "./nav-config";
+import { NAVIGATE_EVENT } from "./nav-progress";
 
 // Explicit map (not `import *`) so the client bundle carries only the icons the nav uses.
 const ICONS: Record<string, LucideIcon> = {
@@ -23,6 +24,17 @@ const ICONS: Record<string, LucideIcon> = {
 function Icon({ name, className }: { name: string; className?: string }) {
   const C = ICONS[name] ?? Circle;
   return <C className={className} strokeWidth={1.9} />;
+}
+
+/** A dot on the link just tapped, until its page arrives. Always in the layout, so nothing shifts; the short delay keeps fast pages quiet. */
+function LinkPending() {
+  const { pending } = useLinkStatus();
+  return (
+    <span
+      aria-hidden
+      className={cn("ml-auto h-2 w-2 shrink-0 rounded-full bg-current transition-opacity", pending ? "animate-pulse opacity-100 delay-100 motion-reduce:animate-none" : "opacity-0")}
+    />
+  );
 }
 
 export function SideNav({ groups }: { groups: NavGroup[] }) {
@@ -48,15 +60,17 @@ export function SideNav({ groups }: { groups: NavGroup[] }) {
                 <li key={i.href}>
                   <Link
                     href={i.href}
+                    prefetch={false} // these pages are dynamic with no loading.tsx, so a prefetch renders nothing yet costs the Worker one request per link
                     aria-current={active ? "page" : undefined}
                     {...(i.external && { target: "_blank", rel: "noopener" })}
                     className={cn(
-                      "group flex items-center gap-3 rounded-xl px-3 py-1.5 text-[0.84rem] font-medium transition-colors",
+                      "group flex items-center gap-3 rounded-xl px-3 py-1.5 max-lg:min-h-11 text-[0.84rem] font-medium transition-colors",
                       active ? "bg-brand-500 text-ink-950" : "text-ink-300 hover:bg-ink-850 hover:text-white",
                     )}
                   >
                     <Icon name={i.icon} className={cn("h-[18px] w-[18px]", active ? "text-ink-950" : "text-ink-400 group-hover:text-brand-400")} />
                     {i.label}
+                    <LinkPending />
                   </Link>
                 </li>
               );
@@ -94,8 +108,11 @@ export function StoreSwitcher({ current, stores }: { current: string; stores: { 
     <select
       aria-label="Switch store"
       value={current}
-      onChange={(e) => router.push(switchStorePath(path, window.location.search, e.target.value))}
-      className="h-9 w-full cursor-pointer rounded-xl border border-ink-700 bg-ink-900 px-3 text-sm font-medium text-ink-100 focus:border-brand-500 focus:outline-none"
+      onChange={(e) => {
+        window.dispatchEvent(new Event(NAVIGATE_EVENT));
+        router.push(switchStorePath(path, window.location.search, e.target.value));
+      }}
+      className="h-11 w-full cursor-pointer lg:h-9 rounded-xl border border-ink-700 bg-ink-900 px-3 text-sm font-medium text-ink-100 focus:border-brand-500 focus:outline-none"
     >
       {stores.map((s) => (
         <option key={s.code} value={s.code}>
@@ -113,14 +130,14 @@ export function MobileNav({ children }: { children: React.ReactNode }) {
   useEffect(() => setOpen(false), [path]);
   return (
     <>
-      <button onClick={() => setOpen(true)} className="grid h-10 w-10 place-items-center rounded-xl text-ink-200 hover:bg-ink-800 lg:hidden" aria-label="Open menu">
+      <button onClick={() => setOpen(true)} className="grid h-11 w-11 place-items-center rounded-xl text-ink-200 hover:bg-ink-800 lg:hidden" aria-label="Open menu">
         <Menu className="h-5 w-5" />
       </button>
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-ink-950/70" onClick={() => setOpen(false)} />
           <div className="absolute inset-y-0 left-0 w-72 overflow-y-auto hh-metal p-4 shadow-lift">
-            <button onClick={() => setOpen(false)} className="mb-3 ml-auto grid h-9 w-9 place-items-center rounded-xl text-ink-300 hover:bg-ink-800" aria-label="Close menu">
+            <button onClick={() => setOpen(false)} className="mb-3 ml-auto grid h-11 w-11 place-items-center rounded-xl text-ink-300 hover:bg-ink-800" aria-label="Close menu">
               <X className="h-5 w-5" />
             </button>
             {children}

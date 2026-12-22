@@ -5,7 +5,7 @@ import { getCustomer } from "@/server/auth";
 import { listReminders } from "@/server/shop/reminders";
 import { cancelReminderForm } from "@/server/shop/feature-actions";
 import { ProductArt } from "@/components/product/art";
-import { Callout, Container } from "@/components/shop/ui";
+import { Container } from "@/components/shop/ui";
 import { ButtonLink } from "@/components/ui/button";
 import { fmtDate } from "@/lib/format";
 import { isHiddenCategory } from "@/lib/range";
@@ -21,7 +21,7 @@ export default async function ClubReminders() {
     <Container className="pt-8">
       <h1 className="font-display text-3xl font-semibold tracking-tight text-white">Reorder reminders</h1>
       <p className="mt-1 max-w-2xl text-sm text-ink-400">
-        For the things you use every day: coffee, collagen, oils. On the day, we send one message with a one-tap link that puts the item in your bag. Nothing is charged, and you can stop a reminder any time.
+        One message on the day, with a link that puts the item in your bag. Nothing is charged, and you can stop any time.
       </p>
       {rows.length ? (
         <ul className="mt-6 grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -54,14 +54,11 @@ export default async function ClubReminders() {
           <BellRing className="mx-auto h-9 w-9 text-ink-600" />
           <h2 className="mt-4 font-display text-xl font-semibold text-white">No reminders yet</h2>
           <p className="mx-auto mt-2 max-w-sm text-sm text-ink-400">Choose &ldquo;Remind me to reorder&rdquo; on a product page, or on an order you&apos;d like to repeat.</p>
-          <ButtonLink href="/shop?category=coffee-drinks" className="mt-6">
+          <ButtonLink href="/shop?category=coffee-drinks" size="lg" className="mt-6">
             Coffee &amp; drinks
           </ButtonLink>
         </div>
       )}
-      <Callout tone="info" className="mt-8 max-w-2xl">
-        Reminders are messages you asked for, not marketing: they go out on the channel you chose, whatever your marketing preferences. Your card is never charged, because there&apos;s no card on file.
-      </Callout>
     </Container>
   );
 }

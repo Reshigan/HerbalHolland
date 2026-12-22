@@ -73,11 +73,11 @@ function FoundingMembers() {
       </P>
       <H2>What the first places get</H2>
       <P>
-        When the list closes, the first 2,026 places get a numbered Founding Member card. Those members also hold at least a set tier for a set time, whatever they spend. <To href="/club/join">The join page</To> shows which tier and how long while the list is open.
+        The first 2,026 people to join before the list closes get a numbered Founding Member card. Those members also hold at least a set tier for a set time, whatever they spend. <To href="/club/join">The join page</To> shows which tier and how long while the list is open.
       </P>
-      <H2>Moving up the list</H2>
+      <H2>Your number</H2>
       <P>
-        Each friend who joins with your link before the list closes moves you up. The app shows how many places a friend is worth, and your invite link is on your <To href="/club">Rewards page</To>. Share it only with adults 18+. Fake or duplicate accounts and referrals don&apos;t count, and we may remove them.
+        Numbers go out in joining order, and yours never changes. Your invite link is on your <To href="/club/invite">invite page</To>. Share it only with adults 18+. Fake or duplicate accounts and referrals don&apos;t count, and we may remove them.
       </P>
       <P>
         Joining takes about a minute. The full wording is in the <To href="/legal/terms">membership terms</To>.

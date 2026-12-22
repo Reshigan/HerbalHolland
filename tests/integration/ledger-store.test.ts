@@ -294,7 +294,7 @@ describe("cash, expenses and outside suppliers", () => {
     // Without a choice: other expenses. The list names the account.
     const other = await captureSupplierInvoice({ ...at, number: "TS-2", file: png() }, mia);
     const list = await supplierInvoiceList({ storeIds: [w.store.id] }, 1, 10);
-    expect(list.rows.map((r) => [r.number, r.account])).toEqual(expect.arrayContaining([["TS-1", "Utilities"], ["TS-2", "Other expenses"]]));
+    expect(list.rows.map((r) => [r.number, r.account])).toEqual(expect.arrayContaining([["TS-1", "Other utilities"], ["TS-2", "Other expenses"]]));
     await drain();
     expect((await shown("supplier-invoice", other.id))[w.owner.id]).toMatchObject({ [`exp.OTHER#${w.store.id}`]: 100_000 });
 

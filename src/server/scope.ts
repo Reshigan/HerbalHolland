@@ -1,6 +1,7 @@
 // Row-level access scoping. Every back-office and report query goes through here:
 // HQ sees the network, area managers their region, owners their company's stores,
 // managers and member advisors their own store.
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import { db } from "./db";
 import type { Prisma } from "@/generated/prisma/client";
@@ -50,23 +51,29 @@ export async function scopedStoreIds(scope: Scope, extra: Prisma.StoreWhereInput
   return rows.map((r) => r.id);
 }
 
-export function accessibleStores(u: Staff) {
-  return db.store.findMany({
+/** The retail stores a person may see. Read once per request: the shell and the page inside it both ask. */
+export const accessibleStores = cache((u: Staff) =>
+  db.store.findMany({
     where: { AND: [storeWhere(scopeOf(u)), { kind: "RETAIL" }] },
-    select: { id: true, code: true, name: true, city: true, status: true },
+    select: { id: true, code: true, name: true, city: true, status: true, companyId: true },
     orderBy: { name: "asc" },
-  });
-}
+  }),
+);
+
+/** A store by code within the person's scope, or null. Read once per request, for the shell and the page. */
+const findStoreFor = cache((u: Staff, code: string) =>
+  db.store.findFirst({
+    where: { AND: [{ code }, storeWhere(scopeOf(u))] },
+    include: { company: true, region: true, dc: true },
+  }),
+);
 
 /**
  * Loads a store by code and asserts the user may see it. A store outside their scope is a not-found, like a code that
  * doesn't exist (so codes can't be probed): back-office pages show it inside the shell (store/[code]/not-found.tsx).
  */
 export async function storeForUser(u: Staff, code: string) {
-  const store = await db.store.findFirst({
-    where: { AND: [{ code }, storeWhere(scopeOf(u))] },
-    include: { company: true, region: true, dc: true },
-  });
+  const store = await findStoreFor(u, code);
   if (!store) notFound();
   return store;
 }
@@ -77,11 +84,13 @@ export async function storeForUser(u: Staff, code: string) {
  * the page's storeForUser answers 404. Authorises nothing: every page loads its store through storeForUser.
  */
 export async function shellStoreFor(u: Staff, code: string) {
-  const mine = storeWhere(scopeOf(u));
-  const select = { code: true, name: true, slug: true, companyId: true } as const;
   return (
-    (await db.store.findFirst({ where: { AND: [{ code }, mine] }, select })) ??
-    (await db.store.findFirst({ where: { AND: [mine, { kind: "RETAIL" }] }, orderBy: { code: "asc" }, select }))
+    (await findStoreFor(u, code)) ??
+    (await db.store.findFirst({
+      where: { AND: [storeWhere(scopeOf(u)), { kind: "RETAIL" }] },
+      orderBy: { code: "asc" },
+      select: { code: true, name: true, slug: true, companyId: true },
+    }))
   );
 }
 

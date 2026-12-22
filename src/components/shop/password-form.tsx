@@ -13,7 +13,7 @@ export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
         <TextInput id="pw-new" name="password" type="password" autoComplete="new-password" minLength={10} maxLength={200} required aria-invalid={!!state.error} />
       </FieldRow>
       <div className="flex flex-wrap items-center gap-4">
-        <button disabled={pending} className={buttonClass("primary", "lg")}>
+        <button disabled={pending} className={buttonClass("outline-dark", "lg")}>
           {pending ? "Saving…" : hasPassword ? "Change password" : "Set password"}
         </button>
         {hasPassword && (

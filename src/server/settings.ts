@@ -1,3 +1,4 @@
+import { DEFAULT_BOTS } from "@/lib/bots";
 import type { LaunchPhase } from "@/lib/launch-phase";
 import { cache } from "react";
 import { db } from "./db";
@@ -33,7 +34,6 @@ export const DEFAULT_SETTINGS = {
     foundingCap: 2_026, // the first N waitlist places become numbered Founding Members
     foundingTier: "SPROUT" as TierKey, // …who hold at least this tier
     foundingMonths: 14, // …for this long after launch
-    referralBoost: 250, // waitlist places gained per friend who joins before launch
     firstYearMonths: 6, // First Year Members: everyone on the list beyond the founding places holds the founding tier this long (0 = off)
   },
   offers: {
@@ -57,6 +57,8 @@ export const DEFAULT_SETTINGS = {
     shortToleranceCents: 5_000, // a deposit more than this under its cash-ups raises an alert
   },
   loss: DEFAULT_LOSS,
+  // The back-office bots HQ can switch off (/hq/bots); a bot missing from a saved value is on.
+  bots: DEFAULT_BOTS,
   commission: {
     // Basis points of net sales ex VAT, by product class. Classes in compliance.noIncentives and licensed medicines never
     // earn commission (s18A), whatever is set.

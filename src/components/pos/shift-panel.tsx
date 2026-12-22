@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CloudOff, LogOut, Printer, RefreshCw, Tablet, Wallet } from "lucide-react";
 import { InstallPrompt } from "@/components/ui/install-prompt";
 import { cn } from "@/lib/cn";
+import { EXPENSE_CATEGORIES, EXPENSE_LABEL } from "@/lib/expenses";
 import { parseRand, zar } from "@/lib/money";
 import { fmtDateTime, fmtTime } from "@/lib/format";
 import { fmtPoints } from "@/lib/loyalty-rules";
@@ -340,20 +341,13 @@ function Figure({ label, value, tone = "ok", testId, className }: { label: strin
 }
 
 const MOVE_KINDS = [
-  { value: "PAID_OUT", label: "Paid out" },
+  { value: "PAID_OUT", label: "Petty cash" },
   { value: "DROP", label: "Safe drop" },
   { value: "CASH_IN", label: "Float top-up" },
 ] as const;
 type MoveKind = (typeof MOVE_KINDS)[number]["value"];
-const PAID_OUT_CATEGORIES = [
-  ["SUPPLIES", "Supplies"],
-  ["UTILITIES", "Utilities"],
-  ["SECURITY", "Security"],
-  ["MARKETING", "Marketing"],
-  ["OTHER", "Other"],
-] as const;
 const MOVE_HINT: Record<MoveKind, string> = {
-  PAID_OUT: "Cash taken out to pay for something (petty cash, an emergency). It is booked as a store expense and lowers what the drawer should hold. Keep the slip.",
+  PAID_OUT: "Cash taken out to pay for something for the store. It is booked as a store expense and lowers what the drawer should hold. Keep the slip.",
   DROP: "Cash moved from the drawer to the safe. The cash-up adds it back to the count, so don't count it again.",
   CASH_IN: "Extra change put into the drawer. It is added to the float.",
 };
@@ -405,9 +399,9 @@ function CashMovements({ shiftId, x, onDone }: { shiftId: string; x: ZReport; on
         {kind === "PAID_OUT" && (
           <Field label="Category" htmlFor="move-category">
             <SelectInput id="move-category" value={category} onChange={(e) => setCategory(e.target.value)}>
-              {PAID_OUT_CATEGORIES.map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
+              {EXPENSE_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {EXPENSE_LABEL[c]}
                 </option>
               ))}
             </SelectInput>

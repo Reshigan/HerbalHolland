@@ -1,4 +1,5 @@
-// The digital Rewards card: member number as a scannable QR for the till, tier colour, points. The motion (foil sheen,
+// The digital Rewards card: the artwork with tier colour and points, and below it a plain white panel with the member
+// number as a large QR for the till. Nothing may sit over or behind that QR: scanners need the clean white. The motion (foil sheen,
 // points count-up, the burst of dots when points land) lives in client children; the card stays a server component.
 import { Mark, Wordmark } from "@/components/brand/logo";
 import { Scene } from "@/components/brand/scene";
@@ -33,41 +34,41 @@ export function MemberCard({ name, memberNo, tierName, tierIndex, points, foundi
   const s = founding ? { ...tier, ...FOUNDING } : tier;
   return (
     <div
-      className={cn(!!founding && "hh-founding", "hh-card relative isolate overflow-hidden rounded-[1.6rem] bg-gradient-to-br p-5 shadow-lift ring-1 sm:p-6", s.card, s.ring, className)}
+      className={cn(!!founding && "hh-founding", "hh-card overflow-hidden rounded-[1.6rem] bg-white shadow-lift ring-1", s.ring, className)}
       role="group"
       aria-label={`${tierName} Rewards card for ${name}${founding ? `, Founding Member ${foundingLabel(founding)}` : ""}`}
     >
-      <Scene src={founding ? "/club/founding" : `/club/tier-${TIER_PHOTO[tierIndex] ?? TIER_PHOTO[0]}`} eager widths={[640, 960]} sizes="(min-width: 640px) 28rem, 100vw" scrim={founding ? "bg-gradient-to-r from-ink-950/90 via-ink-950/55 to-ink-950/10" : "bg-gradient-to-r from-ink-950/85 via-ink-950/45 to-transparent"} />
-      {founding && <span aria-hidden className="pointer-events-none absolute inset-[5px] rounded-[1.35rem] ring-1 ring-gold-800" />}
-      <span aria-hidden className={cn("pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent to-transparent", s.line)} />
-      <CardSheen />
-      {earned > 0 && (
-        <span aria-hidden className="hh-burst">
-          {Array.from({ length: 12 }, (_, i) => (
-            <i key={i} style={{ "--i": i } as React.CSSProperties} />
-          ))}
-        </span>
-      )}
-      {founding && <span aria-hidden className="pointer-events-none absolute inset-x-6 bottom-0 h-px bg-gradient-to-r from-transparent via-gold-400/80 to-transparent" />}
-      {founding && (
-        <div className="mb-4 flex items-center gap-3 border-b border-gold-600/50 pb-3">
-          <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-transparent to-gold-400/70" />
-          <span className="font-display text-[0.8rem] font-semibold uppercase tracking-[0.42em] text-gold-200 sm:text-sm">Founding Member</span>
-          <span aria-hidden className="h-px flex-1 bg-gradient-to-l from-transparent to-gold-400/70" />
+      <div className={cn("relative isolate overflow-hidden bg-gradient-to-br p-5 sm:p-6", s.card)}>
+        <Scene src={founding ? "/club/founding" : `/club/tier-${TIER_PHOTO[tierIndex] ?? TIER_PHOTO[0]}`} eager widths={[640, 960]} sizes="(min-width: 640px) 28rem, 100vw" scrim={founding ? "bg-gradient-to-r from-ink-950/90 via-ink-950/55 to-ink-950/10" : "bg-gradient-to-r from-ink-950/85 via-ink-950/45 to-transparent"} />
+        {founding && <span aria-hidden className="pointer-events-none absolute inset-[5px] rounded-t-[1.35rem] rounded-b-md ring-1 ring-gold-800" />}
+        <span aria-hidden className={cn("pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent to-transparent", s.line)} />
+        <CardSheen />
+        {earned > 0 && (
+          <span aria-hidden className="hh-burst">
+            {Array.from({ length: 12 }, (_, i) => (
+              <i key={i} style={{ "--i": i } as React.CSSProperties} />
+            ))}
+          </span>
+        )}
+        {founding && <span aria-hidden className="pointer-events-none absolute inset-x-6 bottom-0 h-px bg-gradient-to-r from-transparent via-gold-400/80 to-transparent" />}
+        {founding && (
+          <div className="mb-4 flex items-center gap-3 border-b border-gold-600/50 pb-3">
+            <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-transparent to-gold-400/70" />
+            <span className="font-display text-[0.8rem] font-semibold uppercase tracking-[0.42em] text-gold-200 sm:text-sm">Founding Member</span>
+            <span aria-hidden className="h-px flex-1 bg-gradient-to-l from-transparent to-gold-400/70" />
+          </div>
+        )}
+        <div className="flex items-start justify-between gap-4">
+          <span className={cn("inline-flex items-center gap-2", founding ? "text-gold-400" : "text-brand-500")}>
+            <Mark className="h-8 w-8" detail={false} />
+            <Wordmark className="text-[0.7rem]" />
+          </span>
+          <span className="flex flex-col items-end gap-1">
+            <span className={cn("rounded-full px-2.5 py-0.5 text-[0.7rem] font-semibold uppercase tracking-wider", s.chip)}>{tierName}</span>
+            {floorUntil && <span className="text-[0.66rem] font-medium text-ink-300">{tierName} until {fmtDate(floorUntil)}</span>}
+          </span>
         </div>
-      )}
-      <div className="flex items-start justify-between gap-4">
-        <span className={cn("inline-flex items-center gap-2", founding ? "text-gold-400" : "text-brand-500")}>
-          <Mark className="h-8 w-8" detail={false} />
-          <Wordmark className="text-[0.7rem]" />
-        </span>
-        <span className="flex flex-col items-end gap-1">
-          <span className={cn("rounded-full px-2.5 py-0.5 text-[0.7rem] font-semibold uppercase tracking-wider", s.chip)}>{tierName}</span>
-          {floorUntil && <span className="text-[0.66rem] font-medium text-ink-300">{tierName} until {fmtDate(floorUntil)}</span>}
-        </span>
-      </div>
-      <div className="mt-6 flex items-end justify-between gap-4 sm:mt-8">
-        <div className="min-w-0">
+        <div className="mt-6 min-w-0 sm:mt-8">
           <div className="text-[0.62rem] font-semibold uppercase tracking-[0.2em] text-ink-300">
             {founding ? (
               <span className="text-gold-400">
@@ -82,15 +83,15 @@ export function MemberCard({ name, memberNo, tierName, tierIndex, points, foundi
             )}
           </div>
           <div className="mt-1 truncate font-display text-2xl font-semibold text-white">{name}</div>
-          <div className="tnum mt-0.5 text-sm tracking-[0.18em] text-ink-300">{memberNo}</div>
           <div className="mt-4 text-[0.62rem] font-semibold uppercase tracking-[0.2em] text-ink-300">Balance</div>
           <div className="tnum font-display text-3xl font-semibold text-white">
             <CountUp value={points} from={Math.max(0, countFrom)} /> pts
           </div>
         </div>
-        <div className="relative z-10 w-28 shrink-0 rounded-2xl bg-white p-2 sm:w-32">
-          <QrCode value={memberNo} label={`Member number ${memberNo} as a QR code`} margin={2} />
-        </div>
+      </div>
+      <div className="flex flex-col items-center bg-white px-4 pb-4 pt-2">
+        <QrCode value={memberNo} label={`Member number ${memberNo} as a QR code`} margin={4} className="w-56" />
+        <div className="tnum text-xl font-semibold tracking-[0.14em] text-ink-950">{memberNo}</div>
       </div>
     </div>
   );

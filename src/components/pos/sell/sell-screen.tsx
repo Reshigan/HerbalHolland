@@ -28,7 +28,7 @@ import { TradeSheet } from "./trade-sheet";
 import { ComplianceSheet } from "./compliance-sheet";
 import { PaymentSheet, FULL_INVOICE_OVER_CENTS, type PaymentResult, type VoucherScan } from "./payment-sheet";
 import { ReceiptSheet } from "./receipt-sheet";
-import { CameraScanner } from "./scanner";
+import { CameraScanner, INVITE_LINK_TEXT, isInviteLink } from "./scanner";
 import { BatchSheet } from "./batch-sheet";
 import type { BatchLookup } from "@/server/pos/batch";
 import type { BootDrop, CheckInDTO, ComplianceDTO, CustomerDetail, CustomerHit, QuoteDTO, ReceiptDTO, TradeAccountDTO } from "@/server/pos/types";
@@ -192,6 +192,10 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
     (raw: string, viaScanner = false) => {
       const code = raw.trim();
       if (!code) return;
+      if (isInviteLink(code)) {
+        pos.toast(INVITE_LINK_TEXT, "warn");
+        return;
+      }
       if (cartRef.current.trade && (memberNoFrom(code) || rsvpTicketFrom(code) || voucherCodeFrom(code))) {
         // A basket is retail or trade, never both: members, tickets and vouchers (consumer money) wait for retail mode.
         pos.toast(voucherCodeFrom(code) ? "Gift vouchers can't pay for a trade sale. Leave trade mode first." : "Leave trade mode to add a member. A sale is retail or trade, never both.", "warn");

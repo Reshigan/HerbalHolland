@@ -20,11 +20,10 @@ export default async function PlaceTradeOrderPage({ params }: { params: Promise<
   const { id } = await params;
   const s = await tradeScope();
   if (!s.canEdit) redirect(`/hq/trade/accounts/${id}`);
-  const summary = await tradeAccountSummary(id);
+  const [summary, settings] = await Promise.all([tradeAccountSummary(id), getSettings()]);
   if (!summary) notFound();
   const { availableCents } = summary;
   const a = { ...summary.account, classes: asList(summary.account.classes) };
-  const settings = await getSettings();
   const dc = (a.dcId ? await db.store.findFirst({ where: { id: a.dcId, kind: "WAREHOUSE", status: { not: "CLOSED" } } }) : null) ?? (await defaultDc().catch(() => null));
   const initial = dc && a.status === "APPROVED" ? await tradeRange(dc.id, a, { pageSize: 24 }) : null;
   const t = settings.trade;

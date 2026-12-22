@@ -39,7 +39,7 @@ export default async function PurchasingPage({ params, searchParams }: { params:
     stockOrderList({ buyerId: store.id, status: { in: PO_TABS[tab].statuses } }, page, PAGE_SIZE),
     stockAlerts([store.id]),
     db.stockOrder.aggregate({ where: { buyerId: store.id, status: { in: ["SUBMITTED", "APPROVED", "SHIPPED"] } }, _sum: { totalCents: true } }),
-    db.stockOrder.findMany({ where: { buyerId: store.id, status: "RECEIVED", receivedAt: { gte: monthStart } }, include: { lines: true } }),
+    db.stockOrder.findMany({ where: { buyerId: store.id, status: "RECEIVED", receivedAt: { gte: monthStart } }, select: { lines: { select: { receivedQty: true, unitCostCents: true } } } }),
   ]);
   const n = (statuses: string[]) => counts.filter((c) => statuses.includes(c.status)).reduce((s, c) => s + c._count, 0);
   const inTransit = n(["SHIPPED"]);

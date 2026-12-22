@@ -12,6 +12,7 @@ import { DEALS_QUESTION, KEY_TERMS, TERMS_LABEL } from "@/lib/terms";
 import { INTERESTS, type InterestKey } from "@/lib/rfm";
 import { Alert, CheckRow, Chip, Field, PosButton, Segmented, Sheet, Spinner, TextInput, TIER_CHIP, tierName } from "../ui";
 import { visitDate } from "./cart-panel";
+import { INVITE_LINK_TEXT, isInviteLink } from "./scanner";
 import type { CustomerDetail, CustomerHit } from "@/server/pos/types";
 import { isEmail } from "@/lib/email";
 
@@ -88,6 +89,12 @@ function FindMember({ onPick, initialQuery, onSignUp }: { onPick: (c: CustomerDe
       return;
     }
     const n = ++seq.current;
+    if (isInviteLink(term)) {
+      setHits(null);
+      setLoading(false);
+      setError(INVITE_LINK_TEXT);
+      return;
+    }
     setLoading(true);
     const t = setTimeout(async () => {
       try {

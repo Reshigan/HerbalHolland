@@ -53,14 +53,17 @@ export default async function TradeAccountPage({ params, searchParams }: { param
   const tab = TABS.some((t) => t.key === sp.tab) ? sp.tab! : "overview";
   const base = `/hq/trade/accounts/${a.id}`;
   const edit = s.canEdit && a.status !== "CLOSED";
-  const [lists, dcs, approver] = await Promise.all([
+  const [lists, dcs, approver, { standing, others, licences, reviewers }] = await Promise.all([
     db.priceList.findMany({ where: { kind: "TRADE" }, select: { id: true, name: true, active: true }, orderBy: [{ active: "desc" }, { priority: "desc" }, { name: "asc" }] }),
     db.store.findMany({ where: { kind: "WAREHOUSE", status: { not: "CLOSED" } }, select: { id: true, code: true, name: true }, orderBy: { code: "asc" } }),
     a.approvedById ? db.user.findUnique({ where: { id: a.approvedById }, select: { name: true } }) : null,
+    licenceOverview(a).then(async ({ standing, others, records: licences }) => {
+      const ids = [...new Set(licences.flatMap((l) => (l.reviewedById ? [l.reviewedById] : [])))];
+      const users = ids.length ? await db.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } }) : [];
+      return { standing, others, licences, reviewers: new Map(users.map((u) => [u.id, u.name])) };
+    }),
   ]);
   const dc = dcs.find((d) => d.id === a.dcId);
-  const { standing, others, records: licences } = await licenceOverview(a);
-  const reviewers = new Map((await db.user.findMany({ where: { id: { in: [...new Set(licences.flatMap((l) => (l.reviewedById ? [l.reviewedById] : [])))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
 
   return (
     <>

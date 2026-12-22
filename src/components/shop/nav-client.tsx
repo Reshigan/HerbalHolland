@@ -279,7 +279,7 @@ export function StorePicker({ current, variant = "pill", className }: { current:
         onClick={open}
         className={cn(
           variant === "pill"
-            ? "flex h-10 max-w-[14rem] items-center gap-2 rounded-full border border-ink-800 pl-3 pr-2.5 text-sm text-ink-200 transition hover:border-ink-600 hover:text-white"
+            ? "relative flex h-10 max-w-[14rem] after:absolute after:-inset-y-0.5 after:inset-x-0 items-center gap-2 rounded-full border border-ink-800 pl-3 pr-2.5 text-sm text-ink-200 transition hover:border-ink-600 hover:text-white"
             : "flex min-h-11 w-full items-center gap-2 py-2 text-left text-[0.8rem] text-ink-300",
           className,
         )}
@@ -310,7 +310,7 @@ export function StorePicker({ current, variant = "pill", className }: { current:
                 <h2 className="font-display text-xl font-semibold text-white">Choose your store</h2>
                 <p className="mt-1 text-sm text-ink-400">We&apos;ll show what&apos;s in stock there and use it for click &amp; collect.</p>
               </div>
-              <button onClick={() => ref.current?.close()} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-300 hover:bg-ink-850" aria-label="Close">
+              <button onClick={() => ref.current?.close()} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-300 hover:bg-ink-850" aria-label="Close">
                 <X className="h-5 w-5" />
               </button>
             </div>

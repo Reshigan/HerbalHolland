@@ -1,6 +1,6 @@
-// herbalholland.com/about: our story, why a windmill (the mark draws itself), our heritage, the standards we keep
-// and the way in. No partners, strains or claims beyond ./facts and the approved copy.
-import { ABOUT, fill } from "../../content";
+// herbalholland.com/about: our story, why a windmill (the mark draws itself), our heritage, the standards we keep,
+// the plant's history and genetics, and the way in. No partners, products or claims beyond ./facts and the approved copy.
+import { ABOUT, HOME, fill } from "../../content";
 import { openStores } from "../../facts";
 import { Mark } from "../art";
 import { Page } from "../layout";
@@ -10,6 +10,7 @@ import { PageHero } from "./parts";
 
 export function AboutPage() {
   const { story, heritage, standards, visit } = ABOUT;
+  const { world: w, genetics: g } = HOME;
   const open = openStores();
   const crumbs = [{ label: ABOUT.meta.title, path: "/about" }];
   return (
@@ -92,6 +93,79 @@ export function AboutPage() {
               </li>
             ))}
           </ol>
+        </div>
+      </section>
+
+      <section className="sec" id="genetics" aria-labelledby="world-title">
+        <div className="wrap">
+          <Head id="world-title" eyebrow={w.eyebrow} title={w.title} intro={w.intro} />
+          <ol className="timeline" data-rs="">
+            {w.timeline.map((t) => (
+              <li key={t.where} className="timeline__i" data-r="">
+                <span className="eyebrow">{t.when}</span>
+                <h3 className="h3 pillar__t">{t.where}</h3>
+                <p className="pillar__b">{t.body}</p>
+              </li>
+            ))}
+          </ol>
+          <div className="genetics__lr">
+            <h3 className="h3" data-r="">{w.landracesTitle}</h3>
+            <dl className="landraces landraces--world" data-rs="">
+              {w.landraces.map((l) => (
+                <div key={l.name} className="landrace" data-r="">
+                  <dt>
+                    {l.name} <span>{l.origin}</span>
+                  </dt>
+                  <dd>{l.note}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <div className="genetics__lr">
+            <div data-r="">
+              <h3 className="h3">{w.modernTitle}</h3>
+              <p className="muted">{w.modernIntro}</p>
+            </div>
+            <dl className="landraces landraces--world" data-rs="">
+              {w.modern.map((l) => (
+                <div key={l.name} className="landrace" data-r="">
+                  <dt>
+                    {l.name} <span>{l.when}</span>
+                  </dt>
+                  <dd>{l.note}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <h3 className="h3 genetics__h" data-r="">{w.typesTitle}</h3>
+          <ul className="pillars" data-rs="">
+            {w.types.map((t) => (
+              <li key={t.key} className="pillar" data-r="">
+                <h4 className="h3 pillar__t">{t.title}</h4>
+                <p className="pillar__b">{t.body}</p>
+              </li>
+            ))}
+          </ul>
+          <div className="effects" data-r="">
+            <h3 className="h3">{w.effectsTitle}</h3>
+            {w.effects.map((e) => (
+              <p key={e}>{e}</p>
+            ))}
+          </div>
+          <div className="genetics__break" />
+          <Head id="genetics-title" eyebrow={g.eyebrow} title={g.title} intro={g.intro} />
+          <ol className="pillars" data-rs="">
+            {g.pillars.map((p, i) => (
+              <li key={p.key} className="pillar" data-r="">
+                <Index n={i + 1} className="pillar__n" />
+                <h3 className="h3 pillar__t">{p.title}</h3>
+                <p className="pillar__b">{p.body}</p>
+              </li>
+            ))}
+          </ol>
+          <p className="range__note muted" data-r="">
+            <Icon name="medicines" size={16} /> {g.note}
+          </p>
         </div>
       </section>
 

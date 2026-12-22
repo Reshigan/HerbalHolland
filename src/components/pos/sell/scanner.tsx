@@ -21,6 +21,10 @@ export const WANTED_FORMATS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", 
 /** Synchronous check: a camera can be asked for (QR codes always scan through jsQR; barcodes need BarcodeDetector). */
 export const cameraScanSupported = () => typeof window !== "undefined" && window.isSecureContext && !!navigator.mediaDevices?.getUserMedia;
 
+/** A member's "Invite a friend" QR (the join link), shown at the till in place of their Rewards card. */
+export const isInviteLink = (code: string) => /\/club\/join\?(.*&)?ref=/i.test(code);
+export const INVITE_LINK_TEXT = "That is an invite code for a friend, not a Rewards card. Ask the member to open their Rewards card and scan the QR on it.";
+
 export type ScanSupport = "checking" | "ok" | "no-camera" | "insecure";
 
 async function support(): Promise<ScanSupport> {
@@ -64,6 +68,7 @@ export function CameraScanner({ open, title, onResult, onClose }: { open: boolea
   const [error, setError] = useState<string | null>(null);
   const [torch, setTorch] = useState<null | boolean>(null); // null = the camera has no torch
   const [last, setLast] = useState<string | null>(null);
+  const [invite, setInvite] = useState(false);
   const [facing, setFacing] = useState<Facing>(savedFacing);
   const done = useRef(onResult);
   done.current = onResult;
@@ -76,6 +81,7 @@ export function CameraScanner({ open, title, onResult, onClose }: { open: boolea
     setError(null);
     setTorch(null);
     setLast(null);
+    setInvite(false);
     (async () => {
       const s = await support();
       if (stopped) return;
@@ -114,8 +120,10 @@ export function CameraScanner({ open, title, onResult, onClose }: { open: boolea
           if (hit === seen && Date.now() - seenAt < 2500) return;
           seen = hit;
           seenAt = Date.now();
-          setLast(hit);
           if (navigator.vibrate) navigator.vibrate(30);
+          setInvite(isInviteLink(hit));
+          if (isInviteLink(hit)) return; // say so and keep looking for the card
+          setLast(hit);
           stopped = true;
           done.current(hit);
         }, 200);
@@ -174,26 +182,29 @@ export function CameraScanner({ open, title, onResult, onClose }: { open: boolea
       ) : error ? (
         <Alert>{error}</Alert>
       ) : (
-        <div className="relative overflow-hidden rounded-2xl bg-black" data-testid="viewfinder">
-          <video ref={video} className={cn("aspect-[4/3] w-full object-cover", facing === "user" && "-scale-x-100")} muted playsInline />
-          {/* Viewfinder: a darkened surround, corner marks and a sweeping line (still when motion is reduced). */}
-          <div className="pointer-events-none absolute inset-[14%] rounded-2xl shadow-[0_0_0_999px_rgb(0_0_0/0.45)]">
-            {(["top-0 left-0 border-t-4 border-l-4 rounded-tl-2xl", "top-0 right-0 border-t-4 border-r-4 rounded-tr-2xl", "bottom-0 left-0 border-b-4 border-l-4 rounded-bl-2xl", "bottom-0 right-0 border-b-4 border-r-4 rounded-br-2xl"] as const).map((c) => (
-              <span key={c} className={cn("absolute h-8 w-8 border-brand-500", c)} />
-            ))}
-            <span className="absolute inset-x-3 top-1/2 h-0.5 bg-brand-500/80 motion-safe:animate-[scan_2.2s_ease-in-out_infinite]" />
-          </div>
-          <PosButton variant="secondary" className="absolute top-3 right-3" onClick={flipCamera} aria-label={facing === "user" ? "Use the back camera" : "Use the front camera"}>
-            <SwitchCamera className="h-5 w-5" />
-          </PosButton>
-          {torch != null && (
-            <PosButton variant={torch ? "primary" : "secondary"} className="absolute bottom-3 right-3" onClick={() => void toggleTorch()} aria-pressed={torch} aria-label={torch ? "Turn the torch off" : "Turn the torch on"}>
-              {torch ? <FlashlightOff className="h-5 w-5" /> : <Flashlight className="h-5 w-5" />} Torch
+        <>
+          {invite && <div className="mb-3" role="alert"><Alert tone="warn">{INVITE_LINK_TEXT}</Alert></div>}
+          <div className="relative overflow-hidden rounded-2xl bg-black" data-testid="viewfinder">
+            <video ref={video} className={cn("aspect-[4/3] w-full object-cover", facing === "user" && "-scale-x-100")} muted playsInline />
+            {/* Viewfinder: a darkened surround, corner marks and a sweeping line (still when motion is reduced). */}
+            <div className="pointer-events-none absolute inset-[14%] rounded-2xl shadow-[0_0_0_999px_rgb(0_0_0/0.45)]">
+              {(["top-0 left-0 border-t-4 border-l-4 rounded-tl-2xl", "top-0 right-0 border-t-4 border-r-4 rounded-tr-2xl", "bottom-0 left-0 border-b-4 border-l-4 rounded-bl-2xl", "bottom-0 right-0 border-b-4 border-r-4 rounded-br-2xl"] as const).map((c) => (
+                <span key={c} className={cn("absolute h-8 w-8 border-brand-500", c)} />
+              ))}
+              <span className="absolute inset-x-3 top-1/2 h-0.5 bg-brand-500/80 motion-safe:animate-[scan_2.2s_ease-in-out_infinite]" />
+            </div>
+            <PosButton variant="secondary" className="absolute top-3 right-3" onClick={flipCamera} aria-label={facing === "user" ? "Use the back camera" : "Use the front camera"}>
+              <SwitchCamera className="h-5 w-5" />
             </PosButton>
-          )}
-          {last && <div className="absolute bottom-3 left-3 rounded-full bg-ink-950/80 px-3 py-1 font-mono text-xs text-white">{last}</div>}
-          <style>{`@keyframes scan{0%,100%{transform:translateY(-38%)}50%{transform:translateY(38%)}}`}</style>
-        </div>
+            {torch != null && (
+              <PosButton variant={torch ? "primary" : "secondary"} className="absolute bottom-3 right-3" onClick={() => void toggleTorch()} aria-pressed={torch} aria-label={torch ? "Turn the torch off" : "Turn the torch on"}>
+                {torch ? <FlashlightOff className="h-5 w-5" /> : <Flashlight className="h-5 w-5" />} Torch
+              </PosButton>
+            )}
+            {last && <div className="absolute bottom-3 left-3 rounded-full bg-ink-950/80 px-3 py-1 font-mono text-xs text-white">{last}</div>}
+            <style>{`@keyframes scan{0%,100%{transform:translateY(-38%)}50%{transform:translateY(38%)}}`}</style>
+          </div>
+        </>
       )}
     </Sheet>
   );

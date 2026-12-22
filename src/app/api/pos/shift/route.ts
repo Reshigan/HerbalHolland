@@ -4,6 +4,7 @@ import { z } from "zod";
 import { json, PosError, readBody, withStaff } from "@/server/pos/http";
 import { currentShift } from "@/server/pos/bootstrap";
 import { blindReport, cashMovement, closeShift, openShift, referralPayout, zReport } from "@/server/pos/shift";
+import { EXPENSE_CATEGORIES } from "@/lib/expenses";
 import { canApproveAtTill, isTillManager } from "@/lib/pos-refund";
 import { countCash, DENOMINATIONS } from "@/components/pos/lib/rules";
 
@@ -28,7 +29,7 @@ const Body = z.discriminatedUnion("action", [
     kind: z.enum(["PAID_OUT", "DROP", "CASH_IN"]),
     amountCents: z.number().int().min(1).max(5_000_000),
     reason: z.string().trim().min(1).max(200),
-    category: z.enum(["RENT", "SALARIES", "UTILITIES", "SECURITY", "MARKETING", "SUPPLIES", "BANK_FEES", "OTHER"]).optional(),
+    category: z.enum(EXPENSE_CATEGORIES).optional(),
   }),
   z.object({ action: z.literal("referral_payout"), shiftId: z.string().min(1), customerId: z.string().min(1), amountCents: z.number().int().min(1).max(200_000) }),
 ]);

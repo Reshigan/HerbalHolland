@@ -153,7 +153,7 @@ export function MembershipTerms({ c, s }: { c: Company; s: Settings }) {
       <P>
         <b className="text-white">Founding Members.</b>{" "}
         {f.launchAt
-          ? `Members who join before ${fmtDateTime(new Date(f.launchAt))} are on the Founding Members list. When it closes, the first ${num(f.foundingCap)} places get a numbered Founding Member card and at least the ${tierInfo(f.foundingTier).name} tier for ${f.foundingMonths} months. Your place is your joining order, and each friend who joins with your link before the list closes moves you up ${f.referralBoost} places.`
+          ? `Members who join before ${fmtDateTime(new Date(f.launchAt))} are on the Founding Members list. The first ${num(f.foundingCap)} of them get a numbered Founding Member card and at least the ${tierInfo(f.foundingTier).name} tier for ${f.foundingMonths} months. Numbers are given in joining order and do not change.`
           : "When we run a Founding Members list, its closing date, number of places and benefits are shown in the Rewards app."}{" "}
         No purchase is needed. Fake or duplicate accounts and referrals don&apos;t count, and we may remove them.
       </P>
