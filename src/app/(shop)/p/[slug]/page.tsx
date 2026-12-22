@@ -325,25 +325,25 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
             {(potency.length > 0 || product.cbdMgPerPack != null) && (
               <dl className="mt-4 hidden grid-cols-2 lg:grid gap-3 sm:grid-cols-4">
                 {potency.map((p) => (
-                  <div key={p.label} className="rounded-2xl border border-ink-800 bg-ink-900/60 p-3">
+                  <div key={p.label} className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-3">
                     <dt className="text-xs font-semibold text-ink-400">{p.label}</dt>
                     <dd className="tnum mt-1 font-display text-lg font-semibold text-white">{p.value}</dd>
                   </div>
                 ))}
                 {product.strain && product.regClass === "THC" && (
-                  <div className="rounded-2xl border border-ink-800 bg-ink-900/60 p-3">
+                  <div className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-3">
                     <dt className="text-xs font-semibold text-ink-400">Type</dt>
                     <dd className="mt-1 font-display text-lg font-semibold capitalize text-white">{product.strain.toLowerCase()}</dd>
                   </div>
                 )}
                 {product.cbdMgPerPack != null && (
-                  <div className="rounded-2xl border border-ink-800 bg-ink-900/60 p-3">
+                  <div className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-3">
                     <dt className="text-xs font-semibold text-ink-400">CBD per pack</dt>
                     <dd className="tnum mt-1 font-display text-lg font-semibold text-white">{product.cbdMgPerPack} mg</dd>
                   </div>
                 )}
                 {tested && batch && (
-                  <div className="rounded-2xl border border-ink-800 bg-ink-900/60 p-3">
+                  <div className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-3">
                     <dt className="text-xs font-semibold text-ink-400">Batch</dt>
                     <dd className="mt-1 break-all font-display text-base font-semibold text-white">
                       <a href="#lab" className="hover:text-brand-300">
@@ -473,25 +473,25 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
             {(potency.length > 0 || product.cbdMgPerPack != null) && (
               <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:hidden">
                 {potency.map((p) => (
-                  <div key={p.label} className="rounded-2xl border border-ink-800 bg-ink-900/60 p-3">
+                  <div key={p.label} className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-3">
                     <dt className="text-xs font-semibold text-ink-400">{p.label}</dt>
                     <dd className="tnum mt-1 font-display text-lg font-semibold text-white">{p.value}</dd>
                   </div>
                 ))}
                 {product.strain && product.regClass === "THC" && (
-                  <div className="rounded-2xl border border-ink-800 bg-ink-900/60 p-3">
+                  <div className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-3">
                     <dt className="text-xs font-semibold text-ink-400">Type</dt>
                     <dd className="mt-1 font-display text-lg font-semibold capitalize text-white">{product.strain.toLowerCase()}</dd>
                   </div>
                 )}
                 {product.cbdMgPerPack != null && (
-                  <div className="rounded-2xl border border-ink-800 bg-ink-900/60 p-3">
+                  <div className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-3">
                     <dt className="text-xs font-semibold text-ink-400">CBD per pack</dt>
                     <dd className="tnum mt-1 font-display text-lg font-semibold text-white">{product.cbdMgPerPack} mg</dd>
                   </div>
                 )}
                 {tested && batch && (
-                  <div className="rounded-2xl border border-ink-800 bg-ink-900/60 p-3">
+                  <div className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-3">
                     <dt className="text-xs font-semibold text-ink-400">Batch</dt>
                     <dd className="mt-1 break-all font-display text-base font-semibold text-white">
                       <a href="#lab" className="hover:text-brand-300">
@@ -812,7 +812,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                     </div>
                     <ul className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                       {reviews.rows.map((r) => (
-                        <li key={r.id} className="flex flex-col rounded-2xl border border-ink-800 bg-ink-900/60 p-5">
+                        <li key={r.id} className="flex flex-col hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <Stars value={r.rating} />
                             <span className="text-xs text-ink-450">{fmtDate(r.createdAt)}</span>

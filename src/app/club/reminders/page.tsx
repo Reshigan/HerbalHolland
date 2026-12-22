@@ -26,7 +26,7 @@ export default async function ClubReminders() {
       {rows.length ? (
         <ul className="mt-6 grid grid-cols-1 gap-3 md:grid-cols-2">
           {rows.map((r) => (
-            <li key={r.id} className="flex gap-4 rounded-2xl border border-ink-800 bg-ink-900/60 p-4">
+            <li key={r.id} className="flex gap-4 hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-4">
               <Link href={isHiddenCategory(r.variant.product.category.slug) ? "/shop" : `/p/${r.variant.product.slug}?v=${r.variantId}`} className="shrink-0">
                 <ProductArt slug={r.variant.product.slug} strain={r.variant.product.strain} regClass={r.variant.product.regClass} label={r.variant.product.name} className="h-20 w-20 rounded-xl" />
               </Link>

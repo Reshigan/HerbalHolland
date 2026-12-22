@@ -34,7 +34,7 @@ function Steps({ items }: { items: { icon: React.ReactNode; title: string; body:
   return (
     <ol className="my-10 space-y-4">
       {items.map((s, i) => (
-        <li key={s.title} className="flex gap-4 rounded-2xl border border-ink-800 bg-ink-900/60 p-5">
+        <li key={s.title} className="flex gap-4 hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-5">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-500/10 text-brand-400">{s.icon}</span>
           <div>
             <div className="text-xs font-semibold text-ink-450">Step {i + 1}</div>
@@ -233,7 +233,7 @@ function Responsible() {
       <P>These are the basics we ask every member to live by.</P>
       <ul className="my-10 grid grid-cols-1 gap-3 sm:grid-cols-2">
         {rules.map((r) => (
-          <li key={r.title} className="rounded-2xl border border-ink-800 bg-ink-900/60 p-5">
+          <li key={r.title} className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-5">
             <span className="grid h-10 w-10 place-items-center rounded-full bg-brand-500/10 text-brand-400">{r.icon}</span>
             <h3 className="mt-4 font-display text-lg font-semibold text-white">{r.title}</h3>
             <p className="mt-1 text-sm leading-relaxed text-ink-300">{r.body}</p>
@@ -287,7 +287,7 @@ function Points({ settings }: { settings: Settings }) {
           [fmtPoints(l.birthdayBonus), "on your birthday"],
           [fmtPoints(l.referralBonus), "each, when a friend you invite makes their first purchase"],
         ].map(([v, t]) => (
-          <li key={t} className="rounded-2xl border border-ink-800 bg-ink-900/60 p-5">
+          <li key={t} className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-5">
             <div className="font-display text-3xl font-semibold text-white">{v}</div>
             <div className="mt-1 text-sm text-ink-400">{t}</div>
           </li>

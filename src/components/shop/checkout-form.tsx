@@ -311,7 +311,7 @@ export function CheckoutForm(props: {
           </div>
 
           {props.balance > 0 && (
-            <div className="mt-4 rounded-2xl border border-ink-800 bg-ink-900/60 p-4">
+            <div className="mt-4 hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-4">
               <label className="flex cursor-pointer items-center justify-between gap-4">
                 <span>
                   <span className="block font-semibold text-white">Use my points</span>
@@ -336,7 +336,7 @@ export function CheckoutForm(props: {
 
       {/* Summary */}
       <aside className="lg:sticky lg:top-28 lg:self-start">
-        <div className="rounded-2xl border border-ink-800 bg-ink-900/70 p-5">
+        <div className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/70 p-5">
           <h2 className="font-display text-lg font-semibold text-white">Order summary</h2>
           <ul className="mt-4 space-y-2.5 text-sm">
             {props.lines.map((l) => (

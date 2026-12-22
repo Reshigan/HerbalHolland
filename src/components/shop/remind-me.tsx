@@ -78,7 +78,7 @@ export function RemindMe({ variantId, signedIn, next, existing, days, channels, 
       </button>
     );
   return (
-    <form action={action} className={cn("rounded-2xl border border-ink-800 bg-ink-900/70 p-4", className)}>
+    <form action={action} className={cn("hh-surface rounded-2xl border border-ink-800 bg-ink-900/70 p-4", className)}>
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="font-display text-base font-semibold text-white">Remind me to reorder</h3>

@@ -41,7 +41,7 @@ export default async function ClubSupport({ searchParams }: { searchParams: Prom
           <ul className="mt-6 space-y-3">
             {rows.map((t) => (
               <li key={t.id}>
-                <Link href={`/club/support/${t.id}`} className="flex flex-col gap-2 rounded-2xl border border-ink-800 bg-ink-900/60 p-4 transition hover:border-ink-600 sm:flex-row sm:items-center sm:gap-4">
+                <Link href={`/club/support/${t.id}`} className="flex flex-col gap-2 hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-4 transition hover:border-ink-600 sm:flex-row sm:items-center sm:gap-4">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-white">{t.subject}</span>
@@ -81,7 +81,7 @@ export default async function ClubSupport({ searchParams }: { searchParams: Prom
           <ul className="mt-3 space-y-2">
             {returns.rows.map((r) => (
               <li key={r.id}>
-                <Link href={`/club/orders/${r.orderCode}/return`} className="flex items-center justify-between gap-3 rounded-2xl border border-ink-800 bg-ink-900/60 px-4 py-3 text-sm transition hover:border-ink-600">
+                <Link href={`/club/orders/${r.orderCode}/return`} className="flex items-center justify-between gap-3 hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 px-4 py-3 text-sm transition hover:border-ink-600">
                   <span>
                     <span className="font-semibold text-white">{r.number}</span> <span className="text-ink-400">· order {r.orderCode}</span>
                   </span>

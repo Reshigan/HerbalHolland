@@ -7,14 +7,14 @@ import { cn } from "@/lib/cn";
 export function ProductGallery({ photos, art, name, badges, className }: { photos: ProductPhoto[]; art: React.ReactNode; name: string; badges?: React.ReactNode; className?: string }) {
   if (!photos.length)
     return (
-      <div className={cn("hh-beads-foot relative overflow-hidden rounded-[2rem] border border-ink-800 bg-ink-900", className)}>
+      <div className={cn("hh-beads-foot relative overflow-hidden hh-surface rounded-[2rem] border border-ink-800 bg-ink-900", className)}>
         {art}
         {badges && <div className="absolute left-4 top-4 flex flex-wrap gap-2">{badges}</div>}
       </div>
     );
   return (
     <div className={className}>
-      <div className="hh-beads-foot relative overflow-hidden rounded-[2rem] border border-ink-800 bg-ink-900">
+      <div className="hh-beads-foot relative overflow-hidden hh-surface rounded-[2rem] border border-ink-800 bg-ink-900">
         <ul className="scrollbar-none flex snap-x snap-mandatory overflow-x-auto [scroll-behavior:smooth]" aria-label={`${name}: photos`} tabIndex={0}>
           {photos.map((p, i) => (
             <li key={p.id} id={`photo-${i + 1}`} className="relative aspect-square w-full shrink-0 snap-center scroll-mt-28">

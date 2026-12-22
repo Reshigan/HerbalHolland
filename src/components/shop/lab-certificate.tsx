@@ -34,7 +34,7 @@ export function LabCertificate({ batch, lab, potency, className }: { batch: Cert
               {potency
                 .filter((p) => p.value)
                 .map((p) => (
-                  <div key={p.label} className="rounded-2xl border border-ink-800 bg-ink-900/70 p-3">
+                  <div key={p.label} className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/70 p-3">
                     <dt className="text-xs font-semibold text-ink-400">{p.label}</dt>
                     <dd className="tnum mt-1 font-display text-xl font-semibold text-white">{p.value}</dd>
                   </div>

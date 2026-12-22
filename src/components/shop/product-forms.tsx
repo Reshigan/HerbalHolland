@@ -72,7 +72,7 @@ export function ReviewForm({ action }: { action: (s: ReviewState, f: FormData) =
       </p>
     );
   return (
-    <form action={submit} ref={syncFiles} className="space-y-4 rounded-2xl border border-ink-800 bg-ink-900/70 p-5">
+    <form action={submit} ref={syncFiles} className="space-y-4 hh-surface rounded-2xl border border-ink-800 bg-ink-900/70 p-5">
       <div>
         <h3 className="font-display text-lg font-semibold text-white">Write a review</h3>
         <p className="mt-1 text-sm text-ink-400">You bought this, so your review will show as a verified purchase. Keep it to taste, aroma, quality and experience.</p>

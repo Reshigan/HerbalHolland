@@ -201,7 +201,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
 
         {/* Why this category */}
         {cat && !licensedCategory && cat.blurb && catClasses.length > 0 && (
-          <section aria-labelledby="why" className="hh-beads-foot relative mt-8 overflow-hidden rounded-[2rem] border border-ink-800 bg-ink-900/60">
+          <section aria-labelledby="why" className="hh-beads-foot relative mt-8 overflow-hidden hh-surface rounded-[2rem] border border-ink-800 bg-ink-900/60">
             {categoryImage(cat.slug) && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={categoryImage(cat.slug)!} alt={`${cat.name} from Herbal Holland`} width={1440} height={900} fetchPriority="high" decoding="async" className="aspect-[16/7] w-full object-cover" />
