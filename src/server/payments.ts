@@ -78,6 +78,13 @@ const YOCO_API = "https://payments.yoco.com/api";
 /** Test keys: Yoco doesn't refund test payments, and they never reach the sales history. */
 export const yocoTestMode = () => (process.env.YOCO_SECRET_KEY ?? "").startsWith("sk_test_");
 
+/**
+ * Whether customers can pay online. In production it needs live keys: with none, or with Yoco test keys, an order could
+ * look paid with no money taken, so checkout offers pay in store only until the live key is set.
+ */
+export const onlinePaymentLive = () =>
+  simulationAllowed() || (onlineGateway() === "YOCO" ? !!process.env.YOCO_SECRET_KEY && !yocoTestMode() : onlineGateway() === "PEACH" && peachMode() === "live");
+
 async function yocoPost<T>(path: string, body: unknown, idempotencyKey: string): Promise<T> {
   const key = process.env.YOCO_SECRET_KEY;
   if (!key) throw new PaymentError("Yoco isn't set up (YOCO_SECRET_KEY)");

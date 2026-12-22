@@ -6,6 +6,8 @@ import type { PrinterSettings } from "./lib/print";
 import type { TrainingState } from "./lib/training";
 import type { DisplaySnapshot } from "./lib/display";
 
+export type OrderScan = string | { order: OrderCard; memberNo: string };
+
 /** `drawer`: kick the cash drawer with the receipt (cash sales on a paired printer). */
 export type PrintDoc = { kind: "receipt"; receipt: ReceiptDTO; changeCents?: number; drawer?: boolean } | { kind: "z"; report: ZReport };
 
@@ -41,9 +43,9 @@ export type PosCtx = {
   print: (doc: PrintDoc) => void;
   setBusy: (busy: boolean) => void;
   goTo: (tab: PosTab) => void;
-  /** A scanned order collection QR ("HHORDER:…") waiting for the Orders board to open its handover. */
-  orderScan: string | null;
-  openOrderScan: (text: string) => void;
+  /** A scanned order collection QR ("HHORDER:…") waiting for the Orders board to open its handover, or an order picked from a scanned member's list. */
+  orderScan: OrderScan | null;
+  openOrderScan: (scan: OrderScan) => void;
   clearOrderScan: () => void;
   toast: (msg: string, tone?: "ok" | "warn" | "error") => void;
   // ── Till hardware & modes ──

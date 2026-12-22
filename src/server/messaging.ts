@@ -15,6 +15,7 @@ import { gsmSafe, orderSms, shortLink } from "@/lib/sms";
 import type { MsgChannel } from "@/generated/prisma/client";
 import { appSecret } from "./secret";
 import { safeEqual } from "./crypto";
+import { pickupLabel } from "./shop/hours";
 import { addDays } from "@/lib/format";
 
 export type OutboundMessage = {
@@ -131,6 +132,7 @@ export type OrderForNotice = {
   code: string;
   fulfilment: "COLLECT" | "SAME_DAY" | "COURIER";
   collectionCode: string;
+  pickupAt?: Date | null;
   paymentStatus: string;
   subtotalCents: number;
   discountCents: number;
@@ -168,6 +170,7 @@ export async function notifyOrder(o: OrderForNotice, kind: OrderEvent, extra: { 
     totalCents: o.totalCents,
     paid,
     collectionCode: o.collectionCode,
+    pickup: o.pickupAt ? pickupLabel(o.pickupAt) : null,
     address: [o.addressLine, o.suburb, o.city, o.postalCode].filter(Boolean).join(", ") || null,
     courier: extra.courier,
     trackingNo: extra.trackingNo,

@@ -18,7 +18,7 @@ import { getCart, getPreferredStore, getPromoCode, getRetailStores, getVoucherCo
 import { listAddresses } from "@/server/shop/addresses";
 import { voucherForCheckout } from "@/server/shop/vouchers";
 import { deliveryEstimate } from "@/lib/delivery";
-import { collectReady, openState, parseHours } from "@/server/shop/hours";
+import { collectReady, openState, parseHours, pickupSlots } from "@/server/shop/hours";
 import { redeemablePoints } from "@/server/shop/cart-codec";
 import { tierMeta } from "@/server/shop/club";
 import { readableDropBlock } from "@/server/shop/launch-rules";
@@ -27,7 +27,7 @@ import { PhoneAuth } from "@/components/shop/phone-auth";
 import { VerifyAge } from "@/components/shop/verify-age";
 import { fmtWhen } from "@/components/shop/launch-cards";
 import { Callout, Container, Panel } from "@/components/shop/ui";
-import { onlineGateway } from "@/server/payments";
+import { onlineGateway, onlinePaymentLive } from "@/server/payments";
 import { distanceKm, offeredFulfilment } from "@/lib/routing";
 import { PROVINCES, type ProvinceCode } from "@/lib/sa";
 import { zar } from "@/lib/money";
@@ -113,6 +113,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
     const blocks = comps[i].blocks.filter((b) => !AGE_BLOCK.test(b));
     // Made-to-order merch is couriered by the merch partner, so a bag with merch goes by courier.
     if (made.size && k !== "COURIER") blocks.unshift("Made-to-order merch ships by courier");
+    if (!onlinePaymentLive() && k !== "COLLECT") blocks.unshift("Opens when online payment is on");
     return {
       key: k as FulfilOption["key"],
       ok: blocks.length === 0,
@@ -138,7 +139,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
       const missing = q.lines.filter((l) => (c.available[l.variantId] ?? 0) < l.qty).length;
       const hours = parseHours(s.hours);
       const o = openState(hours, now);
-      return { id: c.id, name: s.name, suburb: s.suburb, city: s.city, hasAll: missing === 0, missing, km: origin && c.lat != null && c.lng != null ? distanceKm(origin, { lat: c.lat, lng: c.lng }) : null, openLabel: o.label, open: o.open, ready: collectReady(hours, now).label };
+      return { id: c.id, slots: pickupSlots(hours, now), name: s.name, suburb: s.suburb, city: s.city, hasAll: missing === 0, missing, km: origin && c.lat != null && c.lng != null ? distanceKm(origin, { lat: c.lat, lng: c.lng }) : null, openLabel: o.label, open: o.open, ready: collectReady(hours, now).label };
     })
     // The shopper's own store first (even if it's short, so they see why), then stores that have everything, nearest first.
     .sort((a, b) => Number(b.id === store?.id) - Number(a.id === store?.id) || Number(b.hasAll) - Number(a.hasAll) || (a.km ?? 1e9) - (b.km ?? 1e9) || a.city.localeCompare(b.city));
@@ -187,7 +188,8 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
       <CheckoutForm
         options={options}
         deliveryOnly={offered.deliveryOnly}
-        payInStoreOnly={required.length > 0}
+        payInStoreOnly={required.length > 0 || !onlinePaymentLive()}
+        onlineOff={!onlinePaymentLive()}
         onlineNote={onlineGateway() === "PEACH" ? "Card and more, secured by Peach Payments" : onlineGateway() === "YOCO" ? "Card or Instant EFT, secured by Yoco" : "Card, Instant EFT or PayShap"}
         stores={collect}
         defaultStoreId={defaultStore?.id ?? null}

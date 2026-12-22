@@ -10,6 +10,7 @@ import { Bike, Building2, Clock, IdCard, Package, PackageCheck, Pill, QrCode, Re
 import { cn } from "@/lib/cn";
 import { zar } from "@/lib/money";
 import { fmtTime } from "@/lib/format";
+import { pickupLabel } from "@/server/shop/hours";
 import { api, errorText } from "./lib/api";
 import { fmtWait, orderSla, parseOrderQr } from "./lib/rules";
 import { usePos } from "./context";
@@ -54,25 +55,28 @@ export function OrdersBoard() {
   const { orderScan, clearOrderScan, toast } = pos;
   useEffect(() => {
     if (!orderScan) return;
+    const show = (order: OrderCard, code: string) => {
+      clearOrderScan();
+      setCol(COLUMNS.find((c) => c.statuses.includes(order.status))?.key ?? "ready");
+      setScannedCode(code);
+      setOpen(order);
+      if (order.status === "READY") setAction(order.fulfilment === "COLLECT" ? "handover" : "dispatch");
+      else {
+        setAction(null);
+        toast(
+          order.status === "COMPLETED" ? `${order.code} has already been collected` : order.status === "OUT_FOR_DELIVERY" ? `${order.code} is out for delivery` : `${order.code} isn't ready yet. Finish picking, then hand it over.`,
+          "warn",
+        );
+      }
+    };
+    if (typeof orderScan === "object") return show(orderScan.order, orderScan.memberNo);
     const qr = parseOrderQr(orderScan);
     if (!qr) return clearOrderScan();
     // Cancellable (React may run effects twice in development); the scan is cleared once handled.
     let live = true;
     api<{ order: OrderCard }>(`/api/pos/orders?scan=${encodeURIComponent(orderScan)}`)
       .then(({ order }) => {
-        if (!live) return;
-        clearOrderScan();
-        setCol(COLUMNS.find((c) => c.statuses.includes(order.status))?.key ?? "ready");
-        setScannedCode(qr.collectionCode);
-        setOpen(order);
-        if (order.status === "READY") setAction(order.fulfilment === "COLLECT" ? "handover" : "dispatch");
-        else {
-          setAction(null);
-          toast(
-            order.status === "COMPLETED" ? `${order.code} has already been collected` : order.status === "OUT_FOR_DELIVERY" ? `${order.code} is out for delivery` : `${order.code} isn't ready yet. Finish picking, then hand it over.`,
-            "warn",
-          );
-        }
+        if (live) show(order, qr.collectionCode);
       })
       .catch((e) => {
         if (!live) return;
@@ -167,6 +171,11 @@ export function OrdersBoard() {
             <Chip tone="neutral" icon={<F.icon className="h-3 w-3" />}>
               {F.label}
             </Chip>
+            {o.pickupAt && (
+              <Chip tone="blue" icon={<Clock className="h-3 w-3" />}>
+                Pick-up {pickupLabel(o.pickupAt)}
+              </Chip>
+            )}
             {o.trade ? <Chip tone="green">{o.trade.payMethod === "ACCOUNT" ? "On account" : "Paid by EFT"}</Chip> : o.paid ? <Chip tone="green">Paid</Chip> : <Chip tone="amber">Pay {zar(o.dueCents)} in store</Chip>}
             {o.licensed && (
               <Chip tone="orange" icon={<Pill className="h-3 w-3" />}>

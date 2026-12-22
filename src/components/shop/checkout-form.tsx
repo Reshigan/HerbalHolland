@@ -12,7 +12,7 @@ import { cn } from "@/lib/cn";
 
 export type Fulfil = "COLLECT" | "SAME_DAY" | "COURIER";
 export type FulfilOption = { key: Fulfil; ok: boolean; reason?: string; feeCents: number; maxPoints: number };
-export type CollectStore = { id: string; name: string; suburb: string; city: string; hasAll: boolean; missing: number; km: number | null; openLabel: string; open: boolean; ready?: string /* "Usually ready within 2 hours", "Ready tomorrow from 09:00" */ };
+export type CollectStore = { id: string; slots: { value: string; label: string }[]; name: string; suburb: string; city: string; hasAll: boolean; missing: number; km: number | null; openLabel: string; open: boolean; ready?: string /* "Usually ready within 2 hours", "Ready tomorrow from 09:00" */ };
 export type SummaryLine = { variantId: string; name: string; variant: string; qty: number; totalCents: number };
 export type AddressFields = { addressLine: string; suburb: string; city: string; province: string; postalCode: string; notes?: string };
 export type SavedAddress = AddressFields & { id: string; label: string; isDefault: boolean };
@@ -29,6 +29,7 @@ export function CheckoutForm(props: {
   options: FulfilOption[]; // only what some store can serve (never an empty list: courier is always there)
   deliveryOnly: boolean; // no store trading yet
   payInStoreOnly?: boolean; // licensed medicines in the bag: no online payment provider accepts them
+  onlineOff?: boolean; // no live payment keys yet: every order is paid at the counter
   onlineNote: string; // how "Pay online now" pays
   stores: CollectStore[];
   defaultStoreId: string | null;
@@ -177,6 +178,16 @@ export function CheckoutForm(props: {
               })}
             </ul>
             {state.fields?.storeId && <p className="mt-2 text-sm text-rose-100">{state.fields.storeId}</p>}
+            {!!chosen?.slots.length && (
+              <div className="mt-4">
+                <FieldRow label="Pick-up time" htmlFor="co-pickup" error={state.fields?.pickupAt}>
+                  <SelectInput id="co-pickup" name="pickupAt" key={chosen.id} required defaultValue="" aria-invalid={!!state.fields?.pickupAt}>
+                    <option value="" disabled>Choose a time</option>
+                    {chosen.slots.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                  </SelectInput>
+                </FieldRow>
+              </div>
+            )}
           </section>
         ) : (
           <section aria-labelledby="co-where">
@@ -303,7 +314,7 @@ export function CheckoutForm(props: {
                   <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-full", on ? "bg-brand-500 text-ink-950" : "bg-ink-850 text-brand-400")}>{icon}</span>
                   <span>
                     <span className="block font-semibold text-white">{l}</span>
-                    <span className="block text-xs text-ink-400">{disabled ? (k === "ONLINE" ? "Licensed medicines are paid for at the counter" : "Only for click & collect") : sub}</span>
+                    <span className="block text-xs text-ink-400">{disabled ? (k === "ONLINE" ? props.onlineOff ? "Not open yet: order now, pay at the store" : "Licensed medicines are paid for at the counter" : "Only for click & collect") : sub}</span>
                   </span>
                 </button>
               );

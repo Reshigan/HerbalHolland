@@ -1,6 +1,6 @@
 // When a click & collect order will be ready, from the store's hours (SAST).
 import { describe, expect, it } from "vitest";
-import { collectReady, hoursLine, openState, parseHours, weekRows } from "@/server/shop/hours";
+import { collectReady, hoursLine, openState, parseHours, pickupSlots, weekRows } from "@/server/shop/hours";
 
 const hours = parseHours({ mon: ["09:00", "18:00"], tue: ["09:00", "18:00"], sat: ["09:00", "13:00"] });
 // 2026-10-05 is a Monday. SAST is UTC+2.
@@ -15,6 +15,22 @@ describe("collectReady", () => {
     expect(collectReady(hours, at("2026-10-05T17:00:00")).label).toBe("Ready tomorrow from 09:00");
     expect(collectReady(hours, at("2026-10-06T21:00:00")).label).toBe("Ready Saturday from 09:00");
     expect(collectReady({}, at("2026-10-05T10:00:00")).label).toBe("Ready when the store reopens");
+  });
+});
+
+describe("pickupSlots", () => {
+  const labels = (iso: string) => pickupSlots(hours, at(iso)).map((s) => s.label);
+  it("starts 2 hours ahead and ends an hour before closing", () => {
+    const today = labels("2026-10-05T10:00:00").filter((l) => l.startsWith("Today"));
+    expect(today).toEqual(["Today 12:00", "Today 13:00", "Today 14:00", "Today 15:00", "Today 16:00", "Today 17:00"]);
+    expect(pickupSlots(hours, at("2026-10-05T10:00:00"))[0].value).toBe("2026-10-05T10:00:00.000Z");
+  });
+  it("moves to the next open day late in the day, and skips closed days", () => {
+    expect(labels("2026-10-05T17:30:00")[0]).toBe("Tomorrow 09:00");
+    expect(labels("2026-10-06T17:30:00").every((l) => !/Wednesday|Thursday|Tomorrow/.test(l))).toBe(true);
+  });
+  it("has none for a store without hours", () => {
+    expect(pickupSlots({}, at("2026-10-05T10:00:00"))).toEqual([]);
   });
 });
 

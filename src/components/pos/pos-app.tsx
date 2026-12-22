@@ -27,7 +27,7 @@ import { TRAINING_SHIFT, trainingNumber, type TrainingState } from "./lib/traini
 import { DISPLAY_CHANNEL, DISPLAY_HEARTBEAT_MS, idleMessages as buildIdleMessages, idleSnapshot, type DisplaySnapshot } from "./lib/display";
 import { idleDelay, saleIsOpen } from "./lib/idle";
 import { incentiveExcluded } from "@/lib/compliance";
-import { PosContext, type PosCtx, type PosTab, type PrintDoc } from "./context";
+import { PosContext, type OrderScan, type PosCtx, type PosTab, type PrintDoc } from "./context";
 import { LockScreen, initials } from "./lock-screen";
 import { SellScreen, type SellApi } from "./sell/sell-screen";
 import { OrdersBoard } from "./orders-board";
@@ -81,7 +81,7 @@ export function PosApp({ deviceId }: { deviceId: string }) {
   const [printDoc, setPrintDoc] = useState<{ doc: PrintDoc; n: number } | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [outboxOpen, setOutboxOpen] = useState(false);
-  const [orderScan, setOrderScan] = useState<string | null>(null);
+  const [orderScan, setOrderScan] = useState<OrderScan | null>(null);
   // Till hardware & modes (device-local): printer, training sandbox, customer display, quiet hours.
   const [printer, setPrinterState] = useState<PrinterSettings>(DEFAULT_PRINTER);
   const [training, setTrainingState] = useState<TrainingState | null>(null);
@@ -648,8 +648,8 @@ export function PosApp({ deviceId }: { deviceId: string }) {
     };
   }, [postRemote]);
 
-  const openOrderScan = useCallback((text: string) => {
-    setOrderScan(text);
+  const openOrderScan = useCallback((scan: OrderScan) => {
+    setOrderScan(scan);
     setTab("orders");
   }, []);
   const clearOrderScan = useCallback(() => setOrderScan(null), []);

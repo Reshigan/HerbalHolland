@@ -451,6 +451,7 @@ export type OrderCard = {
   licensed: boolean;
   ageRestricted: boolean;
   placedAt: string;
+  pickupAt?: string | null;
   readyAt: string | null;
   doneAt: string | null;
   address: string | null;

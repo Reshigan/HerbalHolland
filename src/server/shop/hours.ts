@@ -108,3 +108,33 @@ export function hoursLine(hours: Hours) {
   if (runs.length === 1 && runs[0].v === "closed") return "";
   return runs.map((r) => `${SHORT[r.from]}${r.from === r.to ? "" : `–${SHORT[r.to]}`} ${r.v}`).join(", ");
 }
+
+export type PickupSlot = { value: string; label: string };
+
+/** How long a store needs before the first pick-up it offers, in minutes. */
+const PICKUP_LEAD = 120;
+
+/**
+ * Hourly click & collect times: from two hours ahead, only while the store is open, today and the next `days` days.
+ * South Africa has no daylight saving, so a slot is a whole number of minutes from now. No published hours, no slots.
+ */
+export function pickupSlots(hours: Hours, at = new Date(), days = 3): PickupSlot[] {
+  const { day, minute } = sastNow(at);
+  const midnight = Math.floor(at.getTime() / 60_000) - minute;
+  const out: PickupSlot[] = [];
+  for (let i = 0; i <= days; i++) {
+    const k = DAY_KEYS[(day + i) % 7];
+    const h = hours[k];
+    if (!h) continue;
+    const from = Math.max(toMin(h[0]), i === 0 ? minute + PICKUP_LEAD : 0);
+    for (let m = Math.ceil(from / 60) * 60; m + 60 <= closeMin(h); m += 60) {
+      const name = i === 0 ? "Today" : i === 1 ? "Tomorrow" : DAY_NAME[k];
+      out.push({ value: new Date((midnight + i * 1440 + m) * 60_000).toISOString(), label: `${name} ${String(m / 60).padStart(2, "0")}:00` });
+    }
+  }
+  return out;
+}
+
+/** "Tue 23 Dec, 14:00" for an agreed pick-up time. */
+export const pickupLabel = (at: Date | string) =>
+  new Intl.DateTimeFormat("en-ZA", { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(at));

@@ -549,6 +549,8 @@ export type OrderEvent = "placed" | "ready" | "dispatched" | "delivered" | "coll
 export type OrderEmailInput = {
   code: string;
   fulfilment: "COLLECT" | "SAME_DAY" | "COURIER";
+  /** When the member said they will come ("Tue 23 Dec, 14:00"), for click & collect. */
+  pickup?: string | null;
   store: { name: string; addressLine?: string | null; suburb?: string | null; city?: string | null };
   customer: { firstName: string };
   lines: { name: string; variant: string; qty: number; totalCents: number }[];
@@ -612,11 +614,12 @@ export function orderEmail(kind: OrderEvent, o: OrderEmailInput): Rendered {
         facts([
           ["Order", `<span style="${TNUM}">${esc(o.code)}</span>`],
           [collect ? "Collect from" : "Deliver to", esc(where)],
+          ...(o.pickup ? ([["Pick-up time", esc(o.pickup)]] as [string, string][]) : []),
           ...(collect && o.collectionCode ? ([["Collection code", `<span style="font-family:${DISPLAY};font-size:20px;letter-spacing:0.12em;${TNUM}">${esc(o.collectionCode)}</span>`]] as [string, string][]) : []),
           ["Payment", o.paid ? "Paid online, so there's nothing more to pay" : `Pay ${zar(due)} at the counter when you collect`],
         ]) +
         summary;
-      intro = [lead, "", `Order ${o.code} · ${collect ? "Collect from" : "Deliver to"} ${where}`, collect && o.collectionCode ? `Collection code: ${o.collectionCode}` : null, o.paid ? "Paid online, so there's nothing more to pay." : `Pay ${zar(due)} at the counter when you collect.`, "", textSummary].filter((x): x is string => x !== null);
+      intro = [lead, "", `Order ${o.code} · ${collect ? "Collect from" : "Deliver to"} ${where}`, o.pickup ? `Pick-up time: ${o.pickup}` : null, collect && o.collectionCode ? `Collection code: ${o.collectionCode}` : null, o.paid ? "Paid online, so there's nothing more to pay." : `Pay ${zar(due)} at the counter when you collect.`, "", textSummary].filter((x): x is string => x !== null);
       break;
     case "ready":
       heading = `Ready to collect at ${o.store.name}`;
@@ -626,11 +629,12 @@ export function orderEmail(kind: OrderEvent, o: OrderEmailInput): Rendered {
         facts([
           ["Collection code", `<span style="font-family:${DISPLAY};font-size:24px;letter-spacing:0.14em;${TNUM}">${esc(o.collectionCode ?? "")}</span>`],
           ["Collect from", esc(where)],
+          ...(o.pickup ? ([["Pick-up time", esc(o.pickup)]] as [string, string][]) : []),
           ["Order", `<span style="${TNUM}">${esc(o.code)}</span>`],
         ]) +
         summary;
       cta = { label: "Order details", href: url };
-      intro = [lead, "", `Collection code: ${o.collectionCode ?? ""}`, `Collect from ${where}`, "", textSummary];
+      intro = [lead, "", `Collection code: ${o.collectionCode ?? ""}`, `Collect from ${where}`, ...(o.pickup ? [`Pick-up time: ${o.pickup}`] : []), "", textSummary];
       break;
     case "dispatched":
       heading = "Your order is on its way";
