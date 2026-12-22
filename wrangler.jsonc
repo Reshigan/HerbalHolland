@@ -16,9 +16,9 @@
   // on it). No workers.dev address: the per-IP limits trust cf-connecting-ip, so there must be no other way in.
   "routes": [{ "pattern": "shop.herbalholland.com", "custom_domain": true }],
   "workers_dev": false,
-  // Smart placement runs the Worker near D1 (Western Europe: `wrangler d1 create herbal-holland --location weur`, which
-  // serves South Africa best) instead of at the edge, so a page's dozen queries don't each cross the world.
-  "placement": { "mode": "smart" },
+  // Runs the Worker in London, beside D1's primary (Western Europe: `wrangler d1 create herbal-holland --location weur`),
+  // so a page's dozen queries don't each cross the world. Named, not "smart": smart left it in Durban on this traffic.
+  "placement": { "region": "aws:eu-west-2" },
   "d1_databases": [
     // database_id: the placeholder stays in git. deploy-shop.yml reads the real id (`wrangler d1 info herbal-holland --json`)
     // and writes it in at run time; for a deploy by hand do the same (RUNBOOK → Releases). Local dev needs none.
