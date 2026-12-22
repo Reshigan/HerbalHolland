@@ -293,6 +293,7 @@ export function CartPanel({
   quote,
   priced,
   licensedClasses,
+  medical,
   vatRegistered,
   drops,
   hideSuggestions = [],
@@ -318,6 +319,8 @@ export function CartPanel({
   /** Where the prices came from: the server, the till's offline price book, or, in trade mode, not yet (the server prices every trade basket). */
   priced: "server" | "local" | "pending";
   licensedClasses: string[];
+  /** MEDICAL mode: patient authorisation + dispenser. Otherwise adult use: ID check and a daily limit. */
+  medical: boolean;
   vatRegistered: boolean;
   drops: Map<string, BootDrop>;
   hideSuggestions?: string[]; // promo ids shown elsewhere (the welcome gift)
@@ -500,7 +503,7 @@ export function CartPanel({
                         {drop && !trade && <DropChip drop={drop} detail />}
                         {licensed && (
                           <Chip tone="orange" icon={<Pill className="h-3 w-3" />}>
-                            Medicine · no incentives
+                            {medical ? "Medicine · no incentives" : "Licensed THC · 18+"}
                           </Chip>
                         )}
                         {!licensed && !trade && q?.noEarn && <Chip tone="neutral">No deals or points · s18A</Chip>}
@@ -648,7 +651,7 @@ export function CartPanel({
           )}
           {hasLicensed && (
             <div className="flex items-center gap-1.5 pt-1 text-xs text-ink-400">
-              <ShieldAlert className="h-3.5 w-3.5 text-brand-400" /> Licensed medicine: patient authorisation + dispenser at payment
+              <ShieldAlert className="h-3.5 w-3.5 text-brand-400" /> {medical ? "Licensed medicine: patient authorisation + dispenser at payment" : "Licensed THC: ID check (18+) and daily limit at payment"}
             </div>
           )}
         </dl>

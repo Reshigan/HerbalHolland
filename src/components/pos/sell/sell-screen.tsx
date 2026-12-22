@@ -85,6 +85,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
   onlineRef.current = online;
 
   const licensedClasses = boot.settings.compliance.licensedOnly;
+  const medical = boot.settings.compliance.thcMode === "MEDICAL";
   const index: VariantIndex = useMemo(() => {
     const m: VariantIndex = new Map();
     for (const p of boot.products) for (const v of p.variants) m.set(v.id, { product: p, variant: v });
@@ -179,12 +180,12 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
         return { ...c, lines: ex ? c.lines.map((l) => (l.variantId === variantId ? { ...l, qty: l.qty + 1 } : l)) : [...c.lines, { variantId, qty: 1 }] };
       });
       if (e.variant.available <= 0) pos.toast(`${e.product.name} shows none on hand here. Check the shelf.`, "warn");
-      else if (!me.canDispense && licensedClasses.includes(e.product.regClass) && !licensedToldRef.current) {
+      else if (medical && !me.canDispense && licensedClasses.includes(e.product.regClass) && !licensedToldRef.current) {
         licensedToldRef.current = true; // once per sign-in: the compliance step says it again at Charge
         pos.toast("Licensed: a dispenser must complete this sale", "warn");
       }
     },
-    [index, drops, setCart, pos, me.canDispense, licensedClasses],
+    [index, drops, setCart, pos, me.canDispense, licensedClasses, medical],
   );
 
   const scan = useCallback(
@@ -323,7 +324,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
       });
       const blocks = r.blocks.map((message) => ({ kind: classifyBlock(message), message }));
       if (items.some((i) => licensedClasses.includes(i.regClass)))
-        blocks.push({ kind: "OTHER", message: "Licensed medicines need a connection to check the patient's authorisation. Remove them or wait until you're back online." });
+        blocks.push({ kind: "OTHER", message: medical ? "Licensed medicines need a connection to check the patient's authorisation. Remove them or wait until you're back online." : "Licensed THC needs a connection to check the member's daily limit. Remove it or wait until you're back online." });
       for (const d of new Set(c.lines.map((l) => drops.get(l.variantId)).filter((d): d is BootDrop => !!d)))
         blocks.push({ kind: "DROP", message: `${d.name} is a limited drop: member limits can't be checked offline. Remove it, or sell it when the till is back online.` });
       return { ok: blocks.length === 0, blocks, needsAgeCheck: r.needsAgeCheck, needsPrescription: r.needsPrescription, gramsInCart: r.gramsInCart, staffCanDispense: me.canDispense };
@@ -729,6 +730,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
       quote={quote}
       priced={cart.trade ? (fresh ? "server" : "pending") : fresh || !cart.lines.length ? "server" : "local"}
       licensedClasses={licensedClasses}
+      medical={medical}
       vatRegistered={boot.store.vatRegistered}
       drops={drops}
       hideSuggestions={welcome ? [welcome.promoId] : []}
