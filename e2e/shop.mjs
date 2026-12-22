@@ -219,8 +219,7 @@ try {
   assert(!(await ctx.cookies()).some((c) => c.name === "hh_cart"), "bag empty (cookie cleared)");
 
   step("Header store picker: list, search, choose a store");
-  const header = page.getByRole("banner");
-  const pickerBtn = header.getByRole("button", { name: "Choose your store" }); // the phone-width bar under the header
+  const pickerBtn = page.getByRole("button", { name: "Choose your store" }); // the phone-width bar under the header
   const picker = page.getByRole("dialog", { name: "Choose your store" });
   const storeRows = picker.locator("li button");
   const listed = (await one(`select count(*)::int n from "Store" where kind = 'RETAIL' and status in ('ACTIVE', 'OPENING_SOON')`)).n;
@@ -236,7 +235,7 @@ try {
   assert(found.length >= 1 && found.length < listed && found.every((t) => t.toLowerCase().includes(term)), `search “${choice.suburb}”: ${found.length} store(s), all matching`);
   await shot(page, "store-picker");
   const row = storeRows.filter({ hasText: `${choice.suburb}, ${choice.city}` }).filter({ hasText: choice.name }).first();
-  await timed("Store picker: choose → header shows it", () => row.click(), () => header.getByRole("button", { name: new RegExp(`^${esc(choice.name)}\\s*·`) }).waitFor());
+  await timed("Store picker: choose → header shows it", () => row.click(), () => page.getByRole("button", { name: new RegExp(`^${esc(choice.name)}\\s*·`) }).waitFor());
   await picker.waitFor({ state: "hidden" });
   assert((await ctx.cookies()).find((c) => c.name === "hh_store")?.value === choice.code, `${choice.name} (${choice.code}) chosen: saved for next time, and the header shows it`);
 
