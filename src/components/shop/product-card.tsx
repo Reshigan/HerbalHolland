@@ -37,9 +37,9 @@ export async function ProductGrid({ items, buyable, className, eager = false }: 
             art={
               photo ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={productImageUrl(photo.id)} alt={photo.alt || p.name} width={600} height={600} loading={eager && i < 4 ? "eager" : "lazy"} fetchPriority={eager && i === 0 ? "high" : undefined} decoding="async" className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.04]" />
+                <img key="art" src={productImageUrl(photo.id)} alt={photo.alt || p.name} width={600} height={600} loading={eager && i < 4 ? "eager" : "lazy"} fetchPriority={eager && i === 0 ? "high" : undefined} decoding="async" className="h-full w-full object-cover transition duration-700 group-hover:scale-[1.04]" />
               ) : (
-                <ProductArt slug={p.slug} strain={p.strain} regClass={p.regClass} label={p.name} className="h-full w-full transition duration-700 group-hover:scale-[1.04]" />
+                <ProductArt key="art" slug={p.slug} strain={p.strain} regClass={p.regClass} label={p.name} className="h-full w-full transition duration-700 group-hover:scale-[1.04]" />
               )
             }
           />

@@ -307,7 +307,7 @@ export default async function Home() {
         <Suspense>
         <Container className="pt-20">
           <SectionHead eyebrow="Shop by mood" title="How do you want to feel?" description="Everyday CBD and hemp products, grouped by the moment they're made for." />
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <div className={cn("grid grid-cols-2 gap-3 sm:gap-4", moods.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4")}>
             {moods.slice(0, 4).map((m) => {
               const meta = MOODS[m.key];
               return (
