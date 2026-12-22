@@ -202,15 +202,20 @@ export async function buildCards(products: CatalogueProduct[], who: Shopper): Pr
     });
 }
 
-/** Cards for arbitrary products, restricted to the given classes. */
-export async function cardsWhere(where: Prisma.ProductWhereInput, classes: RegClass[], who: Shopper, take?: number) {
+/** Online we only show what we can sell: nothing with no stock anywhere (made-to-order merch always counts). */
+const sellable = (c: ProductCard) => c.stock.kind !== "out";
+
+/** Cards for arbitrary products, restricted to the given classes. Out-of-stock products are left out unless `withOut`
+ *  (the wishlist keeps them, so a saved item can say it is back). */
+export async function cardsWhere(where: Prisma.ProductWhereInput, classes: RegClass[], who: Shopper, take?: number, withOut = false) {
   const products = await db.product.findMany({
     where: { AND: [where, { status: "ACTIVE", regClass: { in: classes }, ...SHOWN_RANGE }] },
     include: PRODUCT_INCLUDE,
     orderBy: [{ featured: "desc" }, { heritage: "desc" }, { name: "asc" }],
     take,
   });
-  return buildCards(products, who);
+  const cards = await buildCards(products, who);
+  return withOut ? cards : cards.filter(sellable);
 }
 
 // ── Listing ──────────────────────────────────────────────────────────────────
@@ -233,7 +238,7 @@ export async function listCatalogue(scope: "public" | "licensed", q: ListQuery, 
     where: { status: "ACTIVE", regClass: { in: scope === "public" ? classes.public : classes.licensed }, ...SHOWN_RANGE },
     include: PRODUCT_INCLUDE,
   });
-  const all = await buildCards(products, who);
+  const all = (await buildCards(products, who)).filter(sellable);
 
   const categories = [...new Map(all.map((c) => [c.category.slug, c.category])).values()]
     .sort((a, b) => a.sortOrder - b.sortOrder)

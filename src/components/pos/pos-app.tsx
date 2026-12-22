@@ -31,6 +31,7 @@ import { LockScreen, initials } from "./lock-screen";
 import { SellScreen, type SellApi } from "./sell/sell-screen";
 import { OrdersBoard } from "./orders-board";
 import { SalesHistory } from "./sales-history";
+import { OpeningCount } from "./opening-count";
 import { StockLookup } from "./stock-lookup";
 import { ShiftPanel } from "./shift-panel";
 import { PrintArea } from "./print";
@@ -861,6 +862,8 @@ export function PosApp({ deviceId }: { deviceId: string }) {
             </button>
           </div>
         )}
+
+        {tab !== "stock" && !training && <OpeningCount strip />}
 
         <main className="relative min-h-0 flex-1">
           <div className={cn("h-full", tab !== "sell" && "hidden")}>

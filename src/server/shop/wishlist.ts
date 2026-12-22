@@ -38,7 +38,7 @@ export async function listWishlist(customerId: string, who: Shopper, now = new D
   const variants = await inBatches(rows.map((r) => r.variantId), (part) => db.variant.findMany({ where: { id: { in: part } }, select: { id: true, name: true, active: true, podSku: true, productId: true, product: { select: { name: true, regClass: true, status: true, _count: { select: { variants: { where: { active: true } } } } } } } }));
   const byId = new Map(variants.map((v) => [v.id, v]));
   const [classes, net] = await Promise.all([getClasses(), getNetwork()]);
-  const [cards, avail] = await Promise.all([inBatches([...new Set(variants.map((v) => v.productId))], (part) => cardsWhere({ id: { in: part } }, [...classes.public, ...classes.licensed], who)), availability(net.all, variants.map((v) => v.id))]);
+  const [cards, avail] = await Promise.all([inBatches([...new Set(variants.map((v) => v.productId))], (part) => cardsWhere({ id: { in: part } }, [...classes.public, ...classes.licensed], who, undefined, true)), availability(net.all, variants.map((v) => v.id))]);
   const cardOf = new Map(cards.map((c) => [c.id, c]));
   // Stock is the variant's own (a card speaks for the whole product).
   const inStock = (v: (typeof variants)[number]) => !!v.podSku || net.all.some((storeId) => (avail.get(availKey(storeId, v.id))?.available ?? 0) > 0);

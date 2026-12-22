@@ -111,15 +111,17 @@ export function CustomerCard({
         <div className="mt-3 grid grid-cols-2 gap-2">
           <PosButton variant="secondary" onClick={onFind} className="px-3">
             <UserRound className="h-4 w-4" /> Find member
-            <kbd className="hidden rounded border border-ink-600 px-1 text-[0.6rem] text-ink-400 xl:inline">F4</kbd>
+            <kbd className="hidden rounded border border-ink-600 px-1 text-[0.6rem] text-ink-400 pointer-fine:xl:inline">F4</kbd>
           </PosButton>
           <PosButton variant="secondary" onClick={onNew} className="px-3">
             <UserPlus className="h-4 w-4" /> New member
           </PosButton>
         </div>
+        {/* Rare actions share one row, so the basket starts higher on a 10-inch tablet. */}
+        <div className="mt-2 flex gap-2">
         {onScan && (
-          <button type="button" onClick={onScan} className="mt-2 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full text-[0.8rem] font-semibold text-ink-300 hover:bg-ink-850">
-            <ScanLine className="h-4 w-4" /> Scan member card or event ticket
+          <button type="button" onClick={onScan} className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-[0.8rem] font-semibold text-ink-300 hover:bg-ink-850">
+            <ScanLine className="h-4 w-4" /> Scan card or ticket
           </button>
         )}
         {onTrade && (
@@ -128,12 +130,13 @@ export function CustomerCard({
             onClick={onTrade}
             disabled={!online}
             title={online ? "A business buying on its trade account" : "Trade sales need a connection"}
-            className="mt-1 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full text-[0.8rem] font-semibold text-[#8fbdf2] ring-1 ring-inset ring-sky-500/30 hover:bg-sky-500/10 disabled:opacity-50"
+            className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-[0.8rem] font-semibold text-[#8fbdf2] ring-1 ring-inset ring-sky-500/30 hover:bg-sky-500/10 disabled:opacity-50"
             data-testid="trade-sale"
           >
-            <Building2 className="h-4 w-4" /> Trade sale{online ? "" : " · needs a connection"}
+            <Building2 className="h-4 w-4" /> Trade sale{online ? "" : " · offline"}
           </button>
         )}
+        </div>
       </div>
     );
   const p = customer.patient;
@@ -679,7 +682,7 @@ export function CartPanel({
             {payDisabledReason ?? (
               <>
                 Charge {zar(quote.totalCents)}
-                <kbd className="hidden rounded-md border border-ink-950/30 px-1.5 text-[0.65rem] font-semibold lg:inline">F9</kbd>
+                <kbd className="hidden rounded-md border border-ink-950/30 px-1.5 text-[0.65rem] font-semibold pointer-fine:lg:inline">F9</kbd>
               </>
             )}
           </PosButton>

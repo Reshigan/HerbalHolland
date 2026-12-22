@@ -126,7 +126,7 @@ export const Catalog = forwardRef<HTMLInputElement, Props>(function Catalog({ bo
                 <X className="h-4 w-4" />
               </button>
             ) : (
-              <kbd className="absolute right-4 top-1/2 hidden -translate-y-1/2 rounded-md border border-ink-700 px-1.5 py-0.5 text-[0.65rem] font-semibold text-ink-400 lg:block">F2</kbd>
+              <kbd className="absolute right-4 top-1/2 hidden -translate-y-1/2 rounded-md border border-ink-700 px-1.5 py-0.5 text-[0.65rem] font-semibold text-ink-400 pointer-fine:lg:block">F2</kbd>
             )}
           </div>
           {onScanCamera && (
