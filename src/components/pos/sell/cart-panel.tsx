@@ -120,7 +120,7 @@ export function CustomerCard({
         {/* Rare actions share one row, so the basket starts higher on a 10-inch tablet. */}
         <div className="mt-2 flex gap-2">
         {onScan && (
-          <button type="button" onClick={onScan} className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-[0.8rem] font-semibold text-ink-300 hover:bg-ink-850">
+          <button type="button" onClick={onScan} aria-label="Scan member card or event ticket" className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-[0.8rem] font-semibold text-ink-300 hover:bg-ink-850">
             <ScanLine className="h-4 w-4" /> Scan card or ticket
           </button>
         )}
