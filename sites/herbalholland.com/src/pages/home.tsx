@@ -347,26 +347,43 @@ function Night() {
               <p className="muted">{f.soon}</p>
             )}
           </div>
-          <div className="fcard" data-tilt="" data-r="scale" aria-hidden="true">
-            <div className="fcard__in">
-              <div className="fcard__top">
-                <Mark className="fcard__mark" use />
-                <span className="fcard__brand">
-                  {BRAND.name}
-                  <b>{f.card.brand}</b>
+          <h3 className="night__app" data-r="">{f.appTitle}</h3>
+          <ul className="perks" role="list">
+            {f.app.map((a) => (
+              <li key={a.key} data-r="">
+                <Icon name={a.key} size={20} />
+                <span>
+                  <b>{a.title}</b>
+                  {a.body}
                 </span>
-              </div>
-              <div className="fcard__mid">
-                <span className="fcard__label">{f.card.label}</span>
-                <span className="fcard__no">
-                  <small>{f.card.no}</small>
-                  <Reel value="0001" />
-                </span>
-                <span className="fcard__of">{fill(f.card.of, v)}</span>
-              </div>
-              <span className="fcard__beads" />
-              <span className="glare" />
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="fcard" data-tilt="" data-r="scale" aria-hidden="true">
+          <div className="fcard__in">
+            <Mark className="fcard__wm" use />
+            <div className="fcard__top">
+              <Mark className="fcard__mark" use />
+              <span className="fcard__brand">
+                {BRAND.name}
+                <b>{f.card.brand}</b>
+              </span>
             </div>
+            <div className="fcard__mid">
+              <span className="fcard__chip" />
+              <span className="fcard__label">{f.card.label}</span>
+              <span className="fcard__no">
+                <small>{f.card.no}</small>
+                <Reel value="0001" />
+              </span>
+              <span className="fcard__of">
+                {fill(f.card.of, v)} <i>{fill(f.card.tier, v)}</i>
+              </span>
+            </div>
+            <span className="fcard__beads" />
+            <span className="fcard__foil" />
+            <span className="glare" />
           </div>
         </div>
       </div>

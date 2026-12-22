@@ -633,7 +633,18 @@ html:not(.motion) .scene--night { background: linear-gradient(#070605, var(--ink
 .night__in { display: grid; gap: clamp(2.5rem, 5vw, 4.5rem); align-items: start; }
 .night__in { max-width: 44rem; }
 .night__join { margin-top: 1.5rem; font-size: .95rem; }
-.fcard { width: min(100%, 26rem); margin-top: 2.25rem; }
+.fcard { width: min(100%, 26rem); }
+@media (min-width: 64rem) {
+  .night__in { max-width: none; grid-template-columns: minmax(0, 1fr) minmax(0, 30rem); align-items: center; }
+  .fcard { width: 100%; }
+}
+/* The members app, beside the card: three hairline rows. */
+.night__app { margin: 2.75rem 0 0; font: 600 1.05rem/1.3 var(--display); color: var(--ink-50); }
+.perks { display: grid; gap: 0; margin: .9rem 0 0; padding: 0; list-style: none; max-width: 34rem; border-top: 1px solid var(--line); }
+.perks li { display: grid; grid-template-columns: auto 1fr; gap: .9rem; align-items: start; padding: .95rem 0; border-bottom: 1px solid var(--line); }
+.perks .ico { margin-top: .1rem; color: var(--brand-400); }
+.perks span { display: grid; gap: .15rem; color: var(--ink-300); font-size: .95rem; line-height: 1.5; }
+.perks b { font: 600 1rem/1.3 var(--display); color: var(--ink-100); }
 /* After night: the latest Instagram posts, three across (two on a phone). */
 .gram { position: relative; z-index: 1; padding-block: clamp(4rem, 9vw, 7rem); background: var(--ink-950); border-top: 1px solid var(--line); }
 .gram__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(.5rem, 1.2vw, 1rem); margin: 2.5rem 0 0; padding: 0; list-style: none; max-width: 60rem; }
@@ -654,13 +665,27 @@ html:not(.motion) .scene--night { background: linear-gradient(#070605, var(--ink
 .fcard__mark { width: clamp(2rem, 4.2vw, 2.7rem); height: auto; color: #e9a46b; filter: drop-shadow(0 1px 0 rgb(0 0 0 / .7)) drop-shadow(0 -.5px 0 rgb(255 220 190 / .35)); }
 .fcard__brand { display: grid; text-align: right; font-size: clamp(.56rem, 1vw, .68rem); font-weight: 300; color: rgb(240 226 210 / .62); text-shadow: 0 1px 0 rgb(0 0 0 / .8); }
 .fcard__brand b, .fcard__no small { font-weight: 700; background: linear-gradient(100deg, #f7c79a, #c9773a 40%, #f6b783 60%, #9a4f1e); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 1px 0 rgb(0 0 0 / .8)); }
-.fcard__mid { display: grid; gap: .3rem; padding-top: 9%; }
+.fcard__mid { display: grid; justify-items: start; gap: .3rem; padding-top: 5%; }
 .fcard__label { font-size: clamp(.56rem, 1vw, .68rem); color: rgb(240 226 210 / .55); text-shadow: 0 1px 0 rgb(0 0 0 / .8); }
 .fcard__no { display: flex; align-items: baseline; gap: .5rem; font: 500 clamp(2.1rem, 5.6vw, 3.6rem)/1 var(--display); letter-spacing: .02em; color: #ece2d6; text-shadow: 0 -1px 0 rgb(0 0 0 / .85), 0 1px 0 rgb(255 235 215 / .22), 0 2px 6px rgb(0 0 0 / .4); }
 .fcard__no small { font-size: .28em; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; }
 .fcard__of { font: 500 clamp(.66rem, 1.1vw, .78rem) var(--display); letter-spacing: .14em; text-transform: uppercase; color: rgb(240 226 210 / .5); text-shadow: 0 1px 0 rgb(0 0 0 / .8); }
 .fcard__beads { position: absolute; inset: auto clamp(1.1rem, 2.8vw, 1.6rem) clamp(1rem, 2.4vw, 1.4rem) auto; width: 30%; height: 9px; background: var(--pat) 0 0 / 9px 9px repeat-x; opacity: .55; filter: saturate(.5) sepia(.6); mix-blend-mode: screen; border-radius: 2px; }
 .fcard__in::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; background: linear-gradient(105deg, transparent 30%, rgb(255 230 205 / .09) 45%, transparent 60%); }
+/* Founding gold, like the app's card: an engraved inner hairline, a watermark mark, a chip and a foil that sweeps past. */
+.fcard__in::before { content: ""; position: absolute; inset: .5rem; z-index: 1; pointer-events: none; border-radius: .75rem; border: 1px solid rgb(247 199 154 / .22); box-shadow: inset 0 1px 0 rgb(0 0 0 / .35); }
+.fcard__wm { position: absolute; right: -14%; bottom: -26%; width: 70%; height: auto; color: rgb(247 199 154 / .07); pointer-events: none; filter: drop-shadow(0 1px 0 rgb(0 0 0 / .5)); }
+.fcard__chip { display: block; width: 11%; margin-bottom: .35rem; aspect-ratio: 1.3; border-radius: .3rem;
+  background: linear-gradient(90deg, transparent 32%, rgb(60 30 10 / .45) 33% 35%, transparent 36% 64%, rgb(60 30 10 / .45) 65% 67%, transparent 68%), linear-gradient(transparent 46%, rgb(60 30 10 / .45) 47% 53%, transparent 54%), linear-gradient(135deg, #f7d3a8, #c98a4e 45%, #f1c08c 60%, #8f5424);
+  box-shadow: inset 0 0 0 1px rgb(255 230 200 / .3), 0 1px 2px rgb(0 0 0 / .6); }
+.fcard__of i { font-style: normal; margin-left: .6em; padding-left: .7em; border-left: 1px solid rgb(247 199 154 / .3); color: #e9a46b; }
+.fcard__foil { position: absolute; inset: -50% auto -50% -60%; width: 45%; pointer-events: none; transform: translateX(-40%) skewX(-18deg); opacity: .7; mix-blend-mode: screen;
+  background: linear-gradient(90deg, transparent, rgb(255 214 170 / .05) 25%, rgb(255 236 214 / .22) 48%, rgb(190 230 255 / .1) 58%, transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  .fcard__foil { animation: foil 7s var(--ease-io) 1.5s infinite; }
+  @keyframes foil { 0% { transform: translateX(-40%) skewX(-18deg); } 35%, 100% { transform: translateX(480%) skewX(-18deg); } }
+}
+@media (prefers-reduced-motion: reduce) { .fcard__foil { display: none; } }
 .glare { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at var(--gx) var(--gy), rgb(255 255 255 / .3), transparent 55%); transition: opacity .5s; }
 .tilting .glare { opacity: 1; }
 .reel, .reel__v { display: inline-flex; align-items: flex-start; }
