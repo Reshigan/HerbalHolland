@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import { isHiddenCategory } from "@/lib/range";
 import Link from "next/link";
@@ -44,11 +45,14 @@ const CLASS_STORY: Partial<Record<RegClass, string>> = {
 };
 const CLASS_GUIDE: Partial<Record<RegClass, string>> = { CBD: "cbd-schedule-0", CBD_FOOD: "cbd-schedule-0", CBD_TOPICAL: "cbd-schedule-0", HEMP: "reading-lab-results", SUPPLEMENT: "reading-lab-results", GROW: "responsible-use" };
 
+// generateMetadata and the page share one lookup per request.
+const categoryBySlug = cache((slug: string) => db.category.findUnique({ where: { slug } }));
+
 /** One indexable URL per category (or mood); searches and filtered/sorted views canonicalise to it and stay out of the index. */
 export async function generateMetadata({ searchParams }: { searchParams: Promise<SP> }): Promise<Metadata> {
   const sp = await searchParams;
   if (sp.category && isHiddenCategory(sp.category)) notFound();
-  const cat = sp.category ? await db.category.findUnique({ where: { slug: sp.category }, select: { name: true, blurb: true } }) : null;
+  const cat = sp.category ? await categoryBySlug(sp.category) : null;
   const mood = !cat && sp.mood && /^[a-z]{1,20}$/.test(sp.mood) ? sp.mood : null;
   const title = cat ? cat.name : mood ? `For ${mood}` : "Shop the range";
   const description = cat ? metaDescription(cat.blurb, `${cat.name} from ${SITE_NAME}: ${RANGE}`) : mood ? metaDescription(`Everyday CBD and hemp products for ${mood}, grouped by the moment they're made for.`, RANGE) : RANGE;
@@ -74,7 +78,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   if (query.category && isHiddenCategory(query.category)) notFound();
   const [res, cat] = await Promise.all([
     listCatalogue("public", query, { tier: customer?.tier ?? null, storeId: store?.id, storeName: store?.name }),
-    query.category ? db.category.findUnique({ where: { slug: query.category } }) : null,
+    query.category ? categoryBySlug(query.category) : null,
   ]);
   // Nothing found: perhaps it's a licensed medicine (said without naming it), or a store's name.
   const [inDispensary, storeHit] = q && !res.total ? await Promise.all([getClasses().then((c) => dispensaryHasMatch(q, c)), storeMatching(q)]) : [false, null];
@@ -189,11 +193,11 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
               {res.total} result{res.total === 1 ? "" : "s"} for
             </span>
             {active.map((a) => (
-              <Link key={a.label} href={a.clear} scroll={false} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-ink-850 py-1 pl-3.5 pr-3 text-ink-100 hover:bg-ink-800 lg:min-h-8" aria-label={`Remove filter ${a.label}`}>
+              <Link key={a.label} href={a.clear} scroll={false} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-ink-850 py-1 pl-3.5 pr-3 text-ink-100 hover:bg-ink-800" aria-label={`Remove filter ${a.label}`}>
                 {a.label} <X className="h-3.5 w-3.5 text-ink-400" />
               </Link>
             ))}
-            <Link href="/shop" scroll={false} className="ml-1 inline-flex min-h-11 items-center px-2 text-xs font-semibold text-brand-400 hover:underline lg:min-h-8">
+            <Link href="/shop" scroll={false} className="ml-1 inline-flex min-h-11 items-center px-2 text-xs font-semibold text-brand-400 hover:underline">
               Clear all
             </Link>
           </div>
@@ -328,23 +332,23 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
           {query.mood && <input type="hidden" name="mood" value={query.mood} />}
           {q && <input type="hidden" name="q" value={q} />}
           <details className="group relative" open={!!(sp.min || sp.max)}>
-            <summary className="flex h-10 cursor-pointer list-none items-center gap-1.5 rounded-full border border-ink-800 px-4 text-sm font-medium text-ink-200 transition hover:border-ink-600 group-open:border-brand-500/60 [&::-webkit-details-marker]:hidden">
+            <summary className="flex h-11 cursor-pointer list-none items-center gap-1.5 rounded-full border border-ink-800 px-4 text-sm font-medium text-ink-200 transition hover:border-ink-600 group-open:border-brand-500/60 [&::-webkit-details-marker]:hidden">
               Price{sp.min || sp.max ? `: R${sp.min || res.priceBounds.min}–R${sp.max || res.priceBounds.max}` : ""}
             </summary>
             <div className="mt-2 flex items-end gap-2 lg:absolute lg:right-0 lg:z-20 lg:rounded-2xl lg:border lg:border-ink-800 lg:bg-ink-900 lg:p-3 lg:shadow-2xl">
               <label className="flex w-24 flex-col text-xs font-semibold text-ink-400">
                 From R
-                <input name="min" type="number" inputMode="numeric" min={0} step={10} defaultValue={sp.min} placeholder={String(res.priceBounds.min)} className={cn(inputClass, "mt-1 h-10")} />
+                <input name="min" type="number" inputMode="numeric" min={0} step={10} defaultValue={sp.min} placeholder={String(res.priceBounds.min)} className={cn(inputClass, "mt-1 h-11")} />
               </label>
               <label className="flex w-24 flex-col text-xs font-semibold text-ink-400">
                 To R
-                <input name="max" type="number" inputMode="numeric" min={0} step={10} defaultValue={sp.max} placeholder={String(res.priceBounds.max)} className={cn(inputClass, "mt-1 h-10")} />
+                <input name="max" type="number" inputMode="numeric" min={0} step={10} defaultValue={sp.max} placeholder={String(res.priceBounds.max)} className={cn(inputClass, "mt-1 h-11")} />
               </label>
-              <button className={buttonClass("primary", "md", "h-10")}>Show</button>
+              <button className={buttonClass("primary", "md", "h-11")}>Show</button>
             </div>
           </details>
           <label className="sr-only" htmlFor="shop-sort">Sort</label>
-          <AutoSubmitSelect id="shop-sort" name="sort" defaultValue={sort} className={cn(inputClass, "h-10 w-auto cursor-pointer rounded-full pr-9 text-sm")}>
+          <AutoSubmitSelect id="shop-sort" name="sort" defaultValue={sort} className={cn(inputClass, "h-11 w-auto cursor-pointer rounded-full pr-9 text-sm")}>
             {SORTS.filter((s) => q || s.key !== "relevance").map((s) => (
               <option key={s.key} value={s.key}>
                 {s.label}

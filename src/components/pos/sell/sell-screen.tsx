@@ -31,7 +31,7 @@ import { ReceiptSheet } from "./receipt-sheet";
 import { CameraScanner, INVITE_LINK_TEXT, isInviteLink } from "./scanner";
 import { BatchSheet } from "./batch-sheet";
 import type { BatchLookup } from "@/server/pos/batch";
-import type { BootDrop, CheckInDTO, ComplianceDTO, CustomerDetail, CustomerHit, QuoteDTO, ReceiptDTO, TradeAccountDTO } from "@/server/pos/types";
+import type { BootDrop, CheckInDTO, ComplianceDTO, CustomerDetail, QuoteDTO, ReceiptDTO, TradeAccountDTO } from "@/server/pos/types";
 
 /** Trade mode before the server has priced the basket: nothing to show but the lines (retail prices would mislead). */
 const UNPRICED: QuoteDTO = { lines: [], subtotalCents: 0, discountCents: 0, offerCents: 0, totalCents: 0, vatCents: 0, pointsMultiplier: 1, applied: [], suggestions: [], pointsEstimate: 0, memberSavingsCents: 0, joinSavingsCents: 0, exCents: 0 };
@@ -40,7 +40,7 @@ export type SellApi = { focusSearch: () => void; openCustomer: () => void; pay: 
 
 export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c: Cart | ((c: Cart) => Cart)) => void; apiRef: React.RefObject<SellApi | null> }) {
   const pos = usePos();
-  const { boot, me, online, soldBy } = pos;
+  const { boot, me, online, soldBy, toast } = pos;
   const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>({ kind: "all" });
@@ -172,20 +172,20 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
       if (!e) return;
       const drop = drops.get(variantId);
       if (drop && !onlineRef.current) {
-        pos.toast(`${drop.name} is a limited drop: member limits can't be checked offline. Sell it when the till is back online.`, "warn");
+        toast(`${drop.name} is a limited drop: member limits can't be checked offline. Sell it when the till is back online.`, "warn");
         return;
       }
       setCart((c) => {
         const ex = c.lines.find((l) => l.variantId === variantId);
         return { ...c, lines: ex ? c.lines.map((l) => (l.variantId === variantId ? { ...l, qty: l.qty + 1 } : l)) : [...c.lines, { variantId, qty: 1 }] };
       });
-      if (e.variant.available <= 0) pos.toast(`${e.product.name} shows none on hand here. Check the shelf.`, "warn");
+      if (e.variant.available <= 0) toast(`${e.product.name} shows none on hand here. Check the shelf.`, "warn");
       else if (medical && !me.canDispense && licensedClasses.includes(e.product.regClass) && !licensedToldRef.current) {
         licensedToldRef.current = true; // once per sign-in: the compliance step says it again at Charge
-        pos.toast("Licensed: a dispenser must complete this sale", "warn");
+        toast("Licensed: a dispenser must complete this sale", "warn");
       }
     },
-    [index, drops, setCart, pos, me.canDispense, licensedClasses, medical],
+    [index, drops, setCart, toast, me.canDispense, licensedClasses, medical],
   );
 
   const scan = useCallback(
@@ -368,6 +368,9 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
       setChecking(true);
       setCompError(null);
       try {
+        // Price and rules are asked for together (both only read); a trade sale's rules need its price first.
+        const check = c.trade ? null : runCompliance(c);
+        check?.catch(() => {}); // awaited below; a quote that fails first must not leave this one unhandled
         let q: QuoteDTO;
         if (c.trade) {
           // Priced, checked and invoiced by the server: no cached price book stands in for trade prices.
@@ -388,7 +391,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
           pos.toast(q.codeError, "error");
           return;
         }
-        const result = c.trade ? tradeCompliance(c, q) : await runCompliance(c);
+        const result = check ? await check : tradeCompliance(c, q);
         setPayQuote(q);
         setComp(result);
         if (!result.ok) {
@@ -654,16 +657,14 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
     }
     const seq = ++attachSeq.current; // two cards scanned back to back: the last one wins, however the lookups land
     try {
-      const r = await api<{ customers: CustomerHit[] }>(`/api/pos/customers?q=${encodeURIComponent(memberNo)}`);
+      const r = await api<{ detail: CustomerDetail | null }>(`/api/pos/customers?attach=1&q=${encodeURIComponent(memberNo)}`);
       if (seq !== attachSeq.current) return;
-      if (r.customers.length !== 1) {
+      if (!r.detail) {
         setCustQuery(memberNo);
         setCustSheet("find");
         return;
       }
-      const d = await api<{ customer: CustomerDetail }>(`/api/pos/customers/${r.customers[0].id}`);
-      if (seq !== attachSeq.current) return;
-      pickCustomer(d.customer, undefined, "ok", scanned);
+      pickCustomer(r.detail, undefined, "ok", scanned);
     } catch (e) {
       pos.toast(errorText(e), "error");
     }

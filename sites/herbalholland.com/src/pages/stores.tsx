@@ -5,7 +5,7 @@
 // once we have them, its address, phone and hours.
 import { PROVINCES } from "@/lib/sa";
 import { HOME, STORES, fill, plural } from "../../content";
-import { FACTS, longDate, openStores, openingStores, shopLink, type Store } from "../../facts";
+import { FACTS, hoursText, longDate, openStores, openingStores, shopLink, type Store } from "../../facts";
 import { cx } from "../art";
 import { Page, abs, site } from "../layout";
 import { ZaMap } from "../map";
@@ -132,7 +132,9 @@ export function StorePage({ store }: { store: Store }) {
     address: { "@type": "PostalAddress", addressLocality: store.city, addressRegion: province, addressCountry: "ZA", ...(store.address ? { streetAddress: store.address } : {}) },
     geo: { "@type": "GeoCoordinates", latitude: store.lat, longitude: store.lon },
     ...(store.phone ? { telephone: store.phone } : {}),
-    // No openingHours: "till late" has no closing time, and schema.org needs one.
+    ...(store.hours
+      ? { openingHoursSpecification: store.hours.map((h) => ({ "@type": "OpeningHoursSpecification", dayOfWeek: h.days, opens: h.opens, closes: h.closes })) }
+      : {}),
     ...(store.opens ? { openingDate: store.opens } : {}),
     ...(store.photo ? { image: abs(site.assets.stores[store.key]) } : {}),
   };
@@ -177,7 +179,7 @@ export function StorePage({ store }: { store: Store }) {
                 {store.hours && (
                   <div className="facts__row" data-r="">
                     <dt>{s.details.hours}</dt>
-                    <dd>{store.hours.join(" · ")}</dd>
+                    <dd>{hoursText(store.hours)}</dd>
                   </div>
                 )}
               </dl>

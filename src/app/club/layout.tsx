@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { getCustomer, getStaff } from "@/server/auth";
 import { db } from "@/server/db";
@@ -23,20 +24,39 @@ export const metadata: Metadata = {
 // Edge to edge in the installed app: the offers bar and the tab bar pad themselves for the notch and home indicator.
 export const viewport: Viewport = { viewportFit: "cover" };
 
-export default async function ClubLayout({ children }: { children: React.ReactNode }) {
+type Member = NonNullable<Awaited<ReturnType<typeof getCustomer>>>;
+
+/** The section tabs with what needs the database: the owner's tab and the unread count. */
+async function MemberNav({ customer, play }: { customer: Member; play: boolean }) {
+  const [staff, linked, unread] = await Promise.all([
+    getStaff(),
+    db.user.findUnique({ where: { memberId: customer.id }, select: { role: true, active: true, mustChangePassword: true } }),
+    unreadCount(customer),
+  ]);
+  return <ClubNav owner={(!!staff && INSIGHT_ROLES.includes(staff.role)) || cardHolderMayView(linked)} play={play} unread={unread} />;
+}
+
+/** Inside the chrome, so its reads and the session run together; the tabs never hold the page back. */
+async function ClubBody({ children }: { children: React.ReactNode }) {
   const customer = await getCustomer();
-  const [staff, linked] = await Promise.all([getStaff(), customer ? db.user.findUnique({ where: { memberId: customer.id }, select: { role: true, active: true, mustChangePassword: true } }) : null]);
-  const owner = (!!staff && INSIGHT_ROLES.includes(staff.role)) || cardHolderMayView(linked);
+  if (!customer) return <div>{children}</div>;
+  const play = (await cookies()).has("hh_play");
+  return (
+    <>
+      <Container className="pt-2 sm:pt-6">
+        <Suspense fallback={<ClubNav play={play} />}>
+          <MemberNav customer={customer} play={play} />
+        </Suspense>
+      </Container>
+      <div className="pb-20 app:pb-0 sm:pb-0">{children}</div>
+    </>
+  );
+}
+
+export default function ClubLayout({ children }: { children: React.ReactNode }) {
   return (
     <ShopChrome compact>
-      {customer && (
-        <Container className="pt-2 sm:pt-6">
-          <ClubNav owner={owner} play={(await cookies()).has("hh_play")} unread={await unreadCount(customer)} />
-        </Container>
-      )}
-      <div className={customer ? "pb-20 app:pb-0 sm:pb-0" : undefined}>
-        {children}
-      </div>
+      <ClubBody>{children}</ClubBody>
       {appOnly() && <AppOnlyWall />}
       <AnalyticsBeacon />
     </ShopChrome>

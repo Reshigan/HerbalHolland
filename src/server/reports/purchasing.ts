@@ -4,7 +4,7 @@ import { db, type Prisma } from "../db";
 import { receivedValue } from "../stock-orders";
 import { zar } from "@/lib/money";
 import type { ReportDef, Row } from "./types";
-import { bounds, multi, n, ratio, storeCols, storeVals, sumRows } from "./util";
+import { bounds, multi, n, ratio, storeCols, storeVals, sumRows, variantMap } from "./util";
 
 const supplierLabel = (s: { name: string; kind: string }) => (s.kind === "WAREHOUSE" ? s.name : `${s.name} (network store)`);
 const KIND_LABEL: Record<string, string> = { WHOLESALE: "Wholesale", NETWORK: "Network trade" };
@@ -117,14 +117,18 @@ export const receiving: ReportDef = {
   filters: ["range"],
   params: [{ key: "show", label: "Show", options: [{ value: "issues", label: "Discrepancies only" }, { value: "all", label: "All received lines" }], default: "issues" }],
   async run(ctx) {
-    const orders = await db.stockOrder.findMany({
-      where: receivedWhere(ctx),
-      orderBy: { receivedAt: "desc" },
-      include: {
-        seller: { select: { name: true, kind: true } },
-        lines: { include: { variant: { select: { sku: true, name: true, product: { select: { name: true } } } } } },
-      },
-    });
+    const [orders, info] = await Promise.all([
+      db.stockOrder.findMany({
+        where: receivedWhere(ctx),
+        orderBy: { receivedAt: "desc" },
+        select: {
+          receivedAt: true, number: true, buyerId: true,
+          seller: { select: { name: true, kind: true } },
+          lines: { select: { variantId: true, qty: true, shipped: true, receivedQty: true, unitCostCents: true } },
+        },
+      }),
+      variantMap(),
+    ]);
     let ordered = 0, shipped = 0, received = 0, lostValue = 0, lines = 0;
     const all: Row[] = [];
     for (const o of orders)
@@ -136,7 +140,7 @@ export const receiving: ReportDef = {
         const issue = l.qty !== s || s !== r;
         if (ctx.params.show !== "all" && !issue) continue;
         all.push({
-          received: o.receivedAt, number: o.number, ...storeVals(ctx, o.buyerId), supplier: supplierLabel(o.seller), product: `${l.variant.product.name} · ${l.variant.name}`, sku: l.variant.sku,
+          received: o.receivedAt, number: o.number, ...storeVals(ctx, o.buyerId), supplier: supplierLabel(o.seller), product: info.get(l.variantId)!.name, sku: info.get(l.variantId)!.sku,
           ordered: l.qty, shipped: s, got: r, short: l.qty - s, lost: s - r, value: Math.max(0, s - r) * l.unitCostCents,
           status: s - r > 0 ? "Lost in transit" : r > s ? "Over-received" : l.qty > s ? "Short-shipped" : "Complete",
         });

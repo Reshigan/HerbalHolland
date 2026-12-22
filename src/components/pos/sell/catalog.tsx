@@ -1,7 +1,7 @@
 "use client";
 // Catalogue: category rail, instant search + barcode entry, camera scan, product grid
 // (with licensed / markdown / deal / limited-drop badges).
-import { forwardRef, useMemo, useState } from "react";
+import { forwardRef, memo, useCallback, useDeferredValue, useMemo, useState } from "react";
 import { Camera, Pill, Search, Sparkles, Tag, X, LayoutGrid } from "lucide-react";
 import { ProductArt } from "@/components/product/art";
 import { incentiveExcluded } from "@/lib/compliance";
@@ -42,6 +42,65 @@ type Props = {
   search: (q: string) => BootProduct[];
 };
 
+type GridProps = { products: BootProduct[]; licensedClasses: string[]; drops: Map<string, BootDrop>; isDeal: (p: BootProduct) => boolean; onPick: (p: BootProduct) => void };
+
+/** Memoised: a tap, a quote or a background refresh changes the basket or the header, not these tiles. Keep the props stable. */
+const ProductGrid = memo(function ProductGrid({ products, licensedClasses, drops, isDeal, onPick }: GridProps) {
+  return (
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" aria-label="Products">
+      {products.map((p) => {
+        const prices = p.variants.map(shelfPrice);
+        const min = Math.min(...prices);
+        const stock = p.variants.reduce((s, v) => s + Math.max(0, v.available), 0);
+        const markdown = p.variants.some((v) => v.markdownPct > 0);
+        const licensed = licensedClasses.includes(p.regClass);
+        const deal = isDeal(p);
+        const drop = p.variants.map((v) => drops.get(v.id)).find(Boolean);
+        return (
+          <li key={p.id}>
+            <button
+              type="button"
+              onClick={() => onPick(p)}
+              className="group flex h-full w-full flex-col overflow-hidden rounded-2xl bg-ink-900 text-left ring-1 ring-ink-800 transition hover:ring-brand-500/60 active:scale-[0.98]"
+              aria-label={`${p.name}, ${p.variants.length > 1 ? `from ${zar(min)}` : zar(min)}, ${stock} in stock${drop ? `, limited drop, ${drop.perMemberLimit} per member` : ""}`}
+            >
+              <div className="relative aspect-[16/10] w-full overflow-hidden">
+                {p.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- cached till, plain img keeps working offline from the HTTP cache
+                  <img src={p.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                ) : (
+                  <ProductArt slug={p.slug} strain={p.strain} regClass={p.regClass} className="h-full w-full transition duration-300 group-hover:scale-105" label="" />
+                )}
+                <div className="absolute left-2 top-2 flex flex-wrap gap-1">
+                  {licensed && (
+                    <Chip tone="orange" className="bg-ink-950/85" icon={<Pill className="h-3 w-3" />}>
+                      Licensed
+                    </Chip>
+                  )}
+                  {/* One badge per tile, most important first: a busy tile is a slow tile. */}
+                  {!licensed && drop && <DropChip drop={drop} className="bg-ink-950/85" />}
+                  {!licensed && !drop && markdown && <Chip tone="amber" className="bg-ink-950/85">Markdown</Chip>}
+                  {!licensed && !drop && !markdown && deal && <Chip tone="green" className="bg-ink-950/85">Deal</Chip>}
+                </div>
+              </div>
+              <div className="flex flex-1 flex-col gap-1.5 p-3">
+                <div className="line-clamp-2 font-display text-[1rem] font-semibold leading-snug text-white">{p.name}</div>
+                <div className="mt-auto flex items-end justify-between gap-2">
+                  <div className="font-display text-lg font-semibold leading-none text-white tnum">
+                    {p.variants.length > 1 && <span className="mr-1 text-xs font-medium text-ink-400">from</span>}
+                    {zarWhole(min)}
+                  </div>
+                  {stock <= 3 && <span className={cn("text-[0.72rem] font-semibold tnum", stock <= 0 ? "text-[#f29b9b]" : "text-[#f3c65a]")}>{stock <= 0 ? "None here" : `${stock} left`}</span>}
+                </div>
+              </div>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+});
+
 export const Catalog = forwardRef<HTMLInputElement, Props>(function Catalog({ boot, filter, setFilter, query, setQuery, onSubmitSearch, onAdd, onScanCamera, licensedClasses, drops, notice, search }, searchRef) {
   const [wedge] = useState(wedgeBurst);
   const [picking, setPicking] = useState<BootProduct | null>(null);
@@ -56,17 +115,20 @@ export const Catalog = forwardRef<HTMLInputElement, Props>(function Catalog({ bo
     return { has, any: boot.products.some(has) };
   }, [boot.promotions, boot.products, boot.settings.compliance]);
 
+  // The search box and the rail answer at once; the grid follows as soon as the tablet has time. Enter uses the real query.
+  const shownQuery = useDeferredValue(query);
+  const shownFilter = useDeferredValue(filter);
   const products = useMemo(() => {
-    if (query.trim()) return search(query);
+    if (shownQuery.trim()) return search(shownQuery);
     return boot.products.filter((p) => {
-      if (filter.kind === "category") return p.categoryId === filter.id;
-      if (filter.kind === "deals") return deals.has(p);
-      if (filter.kind === "suggestion") return filter.productIds.includes(p.id) || filter.categoryIds.includes(p.categoryId);
+      if (shownFilter.kind === "category") return p.categoryId === shownFilter.id;
+      if (shownFilter.kind === "deals") return deals.has(p);
+      if (shownFilter.kind === "suggestion") return shownFilter.productIds.includes(p.id) || shownFilter.categoryIds.includes(p.categoryId);
       return true;
     });
-  }, [boot.products, query, filter, deals, search]);
+  }, [boot.products, shownQuery, shownFilter, deals, search]);
 
-  const pick = (p: BootProduct) => (p.variants.length === 1 ? onAdd(p.variants[0].id) : setPicking(p));
+  const pick = useCallback((p: BootProduct) => (p.variants.length === 1 ? onAdd(p.variants[0].id) : setPicking(p)), [onAdd]);
 
   const railItem = (active: boolean, onClick: () => void, icon: React.ReactNode, label: string, key: string) => (
     <button
@@ -152,8 +214,8 @@ export const Catalog = forwardRef<HTMLInputElement, Props>(function Catalog({ bo
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 lg:px-4">
           {products.length === 0 ? (
             <div className="py-16 text-center text-ink-400">
-              <p className="font-semibold text-ink-200">{query ? <>No products match “{query}”.</> : "Nothing here on this till right now."}</p>
-              <p className="mt-1 text-sm">{query ? "Check the spelling, or scan the barcode." : "Try another category, or search the whole range."}</p>
+              <p className="font-semibold text-ink-200">{shownQuery ? <>No products match “{shownQuery}”.</> : "Nothing here on this till right now."}</p>
+              <p className="mt-1 text-sm">{shownQuery ? "Check the spelling, or scan the barcode." : "Try another category, or search the whole range."}</p>
               {(query || filter.kind !== "all") && (
                 <PosButton variant="secondary" className="mt-4" onClick={() => (setFilter({ kind: "all" }), setQuery(""))}>
                   Show everything
@@ -161,57 +223,7 @@ export const Catalog = forwardRef<HTMLInputElement, Props>(function Catalog({ bo
               )}
             </div>
           ) : (
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" aria-label="Products">
-              {products.map((p) => {
-                const prices = p.variants.map(shelfPrice);
-                const min = Math.min(...prices);
-                const stock = p.variants.reduce((s, v) => s + Math.max(0, v.available), 0);
-                const markdown = p.variants.some((v) => v.markdownPct > 0);
-                const licensed = licensedClasses.includes(p.regClass);
-                const deal = deals.has(p);
-                const drop = p.variants.map((v) => drops.get(v.id)).find(Boolean);
-                return (
-                  <li key={p.id}>
-                    <button
-                      type="button"
-                      onClick={() => pick(p)}
-                      className="group flex h-full w-full flex-col overflow-hidden rounded-2xl bg-ink-900 text-left ring-1 ring-ink-800 transition hover:ring-brand-500/60 active:scale-[0.98]"
-                      aria-label={`${p.name}, ${p.variants.length > 1 ? `from ${zar(min)}` : zar(min)}, ${stock} in stock${drop ? `, limited drop, ${drop.perMemberLimit} per member` : ""}`}
-                    >
-                      <div className="relative aspect-[16/10] w-full overflow-hidden">
-                        {p.image ? (
-                          // eslint-disable-next-line @next/next/no-img-element -- cached till, plain img keeps working offline from the HTTP cache
-                          <img src={p.image} alt="" loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
-                        ) : (
-                          <ProductArt slug={p.slug} strain={p.strain} regClass={p.regClass} className="h-full w-full transition duration-300 group-hover:scale-105" label="" />
-                        )}
-                        <div className="absolute left-2 top-2 flex flex-wrap gap-1">
-                          {licensed && (
-                            <Chip tone="orange" className="bg-ink-950/85" icon={<Pill className="h-3 w-3" />}>
-                              Licensed
-                            </Chip>
-                          )}
-                          {/* One badge per tile, most important first: a busy tile is a slow tile. */}
-                          {!licensed && drop && <DropChip drop={drop} className="bg-ink-950/85" />}
-                          {!licensed && !drop && markdown && <Chip tone="amber" className="bg-ink-950/85">Markdown</Chip>}
-                          {!licensed && !drop && !markdown && deal && <Chip tone="green" className="bg-ink-950/85">Deal</Chip>}
-                        </div>
-                      </div>
-                      <div className="flex flex-1 flex-col gap-1.5 p-3">
-                        <div className="line-clamp-2 font-display text-[1rem] font-semibold leading-snug text-white">{p.name}</div>
-                        <div className="mt-auto flex items-end justify-between gap-2">
-                          <div className="font-display text-lg font-semibold leading-none text-white tnum">
-                            {p.variants.length > 1 && <span className="mr-1 text-xs font-medium text-ink-400">from</span>}
-                            {zarWhole(min)}
-                          </div>
-                          {stock <= 3 && <span className={cn("text-[0.72rem] font-semibold tnum", stock <= 0 ? "text-[#f29b9b]" : "text-[#f3c65a]")}>{stock <= 0 ? "None here" : `${stock} left`}</span>}
-                        </div>
-                      </div>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+            <ProductGrid products={products} licensedClasses={licensedClasses} drops={drops} isDeal={deals.has} onPick={pick} />
           )}
         </div>
       </div>

@@ -48,17 +48,20 @@ const STATUS: Record<OrderStatus, [string, TagTone]> = {
 
 export default async function OrderPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ placed?: string; paid?: string; pay?: string; status?: string }> }) {
   const [{ code }, sp] = await Promise.all([params, searchParams]);
-  const order = await db.order.findUnique({
-    where: { code: code.toUpperCase() },
-    include: {
-      store: { select: { name: true, slug: true, addressLine: true, suburb: true, city: true, phone: true, hours: true, lat: true, lng: true } },
-      lines: { include: { variant: { include: { product: { select: { id: true, name: true, slug: true, strain: true, regClass: true, category: { select: { slug: true } } } } } } } },
-      sale: { select: { id: true, number: true, pointsEarned: true } },
-    },
-  });
+  const [order, customer, settings] = await Promise.all([
+    db.order.findUnique({
+      where: { code: code.toUpperCase() },
+      include: {
+        store: { select: { name: true, slug: true, addressLine: true, suburb: true, city: true, phone: true, hours: true, lat: true, lng: true } },
+        lines: { include: { variant: { include: { product: { select: { id: true, name: true, slug: true, strain: true, regClass: true, category: { select: { slug: true } } } } } } } },
+        sale: { select: { id: true, number: true, pointsEarned: true } },
+      },
+    }),
+    getCustomer(),
+    getSettings(),
+  ]);
   // An order-specific "not found" (the shop's 404 talks about products).
   if (!order) return <OrderNotFound code={code.toUpperCase().slice(0, 12)} />;
-  const [customer, settings] = await Promise.all([getCustomer(), getSettings()]);
   const mine = customer?.id === order.customerId;
   const gift = isVoucherOrder(order.lines);
   // The member's own delivered order can be returned (or a problem reported) from here.

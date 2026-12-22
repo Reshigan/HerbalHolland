@@ -13,7 +13,9 @@ rendered or shot, follows the same lines:
 - **Adults 18+** on every end card and in every caption block, last. Anyone on camera is over 25 and has signed a
   release; no one who looks under 25, no children in frame, no school uniforms.
 - **One call to action**: "Join free: herbalholland.com/join". The first 2,026 members get a numbered
-  Founding card; every friend who joins with your link moves you up 250 places. Nothing else is promised.
+  Founding card, and the number is theirs from the moment they join. Bring a friend and you both get 50 points after
+  their first purchase; it does not change your number. Nothing else is promised. A video rendered before 22 December
+  2026 may still show the old "250 places" line: render it again before posting it.
 - **Silent-safe.** Captions burned in; music optional. No voice-over that says what captions don't.
 - Tone: warm, plain English, confident. No exclamation marks, no emoji, three hashtags at most, one of them local.
 
@@ -36,7 +38,7 @@ the website) at 30 fps, H.264, under 4 MB each. Every one ends on the end card: 
 |---|---|---|
 | 0–7 | FOUNDING MEMBERS; a hero number counts 0 → 2,026 (slow expo ease); "numbered cards". | The first 2,026 members get a numbered Founding card. |
 | 8–11 | A Founding Member card slides in from the right and settles at a slight tilt: mark, FOUNDING MEMBER, #0292, Herbal Holland Rewards, Hillcrest · 2026. A sheen crosses it. | Your card. Your number. Yours from day one. |
-| 12–16 | A pill pops above the card, "↑ 1 friend = 250 places up"; the number counts down 0292 → 0043. | Every friend who joins with your link moves you up 250 places. |
+| 12–16 | A pill pops above the card, "Bring a friend: 50 points each"; the number on the card stays 0292. | Bring a friend: you both get 50 points after their first purchase. |
 | 16–20 | End card. | |
 
 ### rewards · 22 s · "How Rewards works"

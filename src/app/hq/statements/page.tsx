@@ -3,6 +3,7 @@ import { ExternalLink, Mail, Send } from "lucide-react";
 import { requireStaff, HQ_ROLES } from "@/server/auth";
 import { scopeOf, scopedStoreIds } from "@/server/scope";
 import { db } from "@/server/db";
+import { franchiseStatements } from "@/server/reports/statements";
 import { franchiseFees, franchiseStatement, monthRange, salesSummary } from "@/server/finance";
 import { can } from "@/server/hq/guard";
 import { qs } from "@/server/hq/form";
@@ -166,7 +167,7 @@ export default async function StatementsPage({ searchParams }: { searchParams: P
   const stores = await db.store.findMany({ where: { id: { in: ids } }, select: { id: true, code: true, name: true, company: { select: { name: true, email: true } } }, orderBy: { name: "asc" } });
   const slice = stores.slice((page - 1) * pageSize, page * pageSize);
   const [statements, fees, sum, wholesale, paid] = await Promise.all([
-    Promise.all(slice.map((s) => franchiseStatement(s.id, month))),
+    franchiseStatements(slice.map((s) => s.id), month),
     franchiseFees(ids, r),
     salesSummary(ids, r),
     db.$queryRaw<{ ex: number }[]>`

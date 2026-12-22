@@ -3,7 +3,7 @@
 // write about us.
 import { num } from "@/lib/format";
 import { BRAND, EMAIL, PRESS, fill, releasesOn, type Release } from "../../content";
-import { FACTS, listOf, longDate, nextOpening, openStores, openingStores, provinceNames, storeProvinces } from "../../facts";
+import { FACTS, hoursText, listOf, longDate, nextOpening, openStores, openingStores, provinceNames, storeProvinces } from "../../facts";
 import { AgeBadge } from "../art";
 import { Page, abs, site } from "../layout";
 import { Btn, Head, Icon, MailTo } from "../ui";
@@ -35,7 +35,7 @@ function FactSheet({ id }: { id: string }) {
     [facts.rows.range, facts.values.range],
     [facts.rows.line, BRAND.line],
     [facts.rows.stores, storesLine() || facts.values.storesNone],
-    ...(openStores().length ? [[facts.rows.hours, listOf([...new Set(openStores().flatMap((s) => s.hours ?? []))])] as [string, string]] : []),
+    ...(openStores().length ? [[facts.rows.hours, openStores().flatMap((s) => (s.hours ? `${s.name}: ${hoursText(s.hours)}` : [])).join(" · ")] as [string, string]] : []),
     [facts.rows.distribution, facts.values.distribution],
     [facts.rows.provinces, provinceNames(storeProvinces())],
     [facts.rows.model, facts.values.model],

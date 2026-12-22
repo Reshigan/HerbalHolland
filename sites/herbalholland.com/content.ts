@@ -127,20 +127,21 @@ export const HOME = {
     intro: "Start with what you'd like to add to your day. Our team can talk you through what is in each pack and how to use it.",
     items: [
       { key: "supplements", title: "Supplements", body: "Collagen, protein and everyday nutraceuticals, with no cannabis in them." },
-      { key: "cbd", title: "CBD", body: "Oils and softgels that don't intoxicate, within South Africa's Schedule 0 limits." },
+      { key: "cbd", title: "CBD", body: "Oils and softgels made with CBD." },
       { key: "food", title: "Food and drink", body: "Functional coffee, tea and protein for the everyday." },
       { key: "skin", title: "Skin care", body: "Creams and balms made with CBD, for use on the skin." },
     ],
     also: "Also in store and online: accessories, grow gear and Herbal Holland apparel.",
   },
-  // How we sell CBD: the limits are SAHPRA's (Government Notice 586 of 2020); adults only is our own rule.
+  // The rules on CBD: the limits are SAHPRA's (Government Notice 586 of 2020), stated as the law and never as something our whole
+  // range meets; adults only is our own rule.
   rules: {
     eyebrow: "CBD, plainly",
     title: "What the rules say, and what we do",
     intro: "CBD is a compound in the cannabis plant that doesn't intoxicate. In South Africa it may be sold without a prescription only within set limits.",
     items: [
-      { key: "cbd", title: "Set limits", body: "A Schedule 0 CBD supplement holds no more than 600 mg of CBD per pack, for no more than 20 mg a day." },
-      { key: "standards", title: "Modest claims", body: "The law allows only general, low-risk claims for these products. We use approved wording and make no medical claims." },
+      { key: "cbd", title: "Set limits", body: "By law, a Schedule 0 CBD supplement may hold no more than 600 mg of CBD per pack, for no more than 20 mg a day." },
+      { key: "standards", title: "No medical advice", body: "The law allows only general, low-risk claims for these products. Nothing on this site is medical advice: for that, speak to a doctor or pharmacist." },
       { key: "members", title: "Adults only", body: "We sell to members aged 18 and over, and we check ID. That is stricter than Schedule 0 asks." },
       { key: "advisor", title: "Ask first", body: "Taking medication, pregnant or breastfeeding? Speak to a doctor or a pharmacist before you use CBD." },
     ],
@@ -223,7 +224,7 @@ export const HOME = {
     effectsTitle: "Effects, honestly",
     effects: [
       "Effects differ from person to person, and with the amount, the cultivar and the setting. THC can affect coordination, memory and judgement, so never drive after using it.",
-      "On benefits, the law is strict and we agree with it: we don't make health claims. If you're thinking about cannabis for a health condition, talk to a doctor or a pharmacist.",
+      "On benefits, the law is strict and we agree with it. Nothing on this site is medical advice: if you're thinking about cannabis for a health condition, talk to a doctor or a pharmacist.",
     ],
   },
   // On the About page, after it: the genetics. Lines and how we keep them; no product names, prices or effects.
@@ -333,7 +334,7 @@ export const STORES = {
     description: {
       soon: "Every Herbal Holland store: opening in {next} on {opening}, with more towns to come. Members only, adults 18+.",
       both: "Every Herbal Holland store: open now in {open}, opening in {next} on {opening}, with more towns to come. Adults 18+.",
-      open: "Every Herbal Holland store: open in {open}, with more towns to come. Open 09:00 till late, for adults 18+.",
+      open: "Every Herbal Holland store: open in {open}, with more towns to come. Each store's opening hours, for adults 18+.",
     },
   },
   hero: {
@@ -383,7 +384,7 @@ export const ABOUT = {
   meta: {
     title: "Our story and standards",
     updated: "2026-12-22",
-    description: "Where Herbal Holland comes from and the standards we keep: members only, adults 18+, CBD within Schedule 0, and licensed medicines only through a pharmacist.",
+    description: "Where Herbal Holland comes from and the standards we keep: members only, adults 18+, no medical advice, and licensed medicines only through a pharmacist.",
   },
   hero: {
     eyebrow: "About Herbal Holland",
@@ -436,10 +437,10 @@ export const ABOUT = {
       },
       {
         key: "cbd",
-        title: "CBD wellness, within Schedule 0",
+        title: "CBD wellness, for adults only",
         paragraphs: [
-          "Our CBD wellness range is sold under Schedule 0 (Government Notice 586 of 2020): no more than 600 mg of CBD per pack and 20 mg a day, and only a short list of modest, approved claims.",
-          "We use approved wording only and never make medical claims, and our marketing is screened against the advertising code before it's published. We sell CBD to adults 18+ only: our own policy, stricter than Schedule 0 requires.",
+          "Schedule 0 (Government Notice 586 of 2020) sets how much CBD a supplement may hold when it's sold without a prescription, and allows only a short list of modest claims.",
+          "Nothing on this site is medical advice, and our marketing is screened against the advertising code before it's published. We sell CBD to adults 18+ only: our own policy, stricter than Schedule 0 requires.",
         ],
       },
       {
@@ -501,7 +502,7 @@ export const PRESS = {
         body: [
           "Herbal Holland's stores in Raisethorpe (Pietermaritzburg), on the Bluff in Durban, in Hillcrest and in Hilton are open, for members aged 18 and over. Joining Herbal Holland Rewards is free, takes about a minute in store or on a phone, and gives members their member price from the first visit.",
           "Hillcrest opened on Sunday 22 November 2026 and Hilton on Friday 27 November 2026. Every Herbal Holland store is owned and run by Herbal Holland, a VantaX company, on one platform for the till, stock and membership.",
-          "The name nods to Amsterdam, where many of Southern Africa's landraces became famous; the roots are here. The stores carry supplements, CBD, functional food and drink, and skin care, with accessories, grow gear and Herbal Holland apparel alongside. All four are open from 09:00 till late, every day.",
+          "The name nods to Amsterdam, where many of Southern Africa's landraces became famous; the roots are here. The stores carry supplements, CBD, functional food and drink, and skin care, with accessories, grow gear and Herbal Holland apparel alongside. Each store's opening hours are on herbalholland.com.",
           "ID is checked at the till. Licensed medicines are supplied only to registered patients on a doctor's prescription, through a pharmacist, and are never advertised.",
         ],
       },
@@ -584,7 +585,7 @@ export const PRESS = {
     items: [
       { key: "members", title: "Members", body: "We sell to members only, and joining Herbal Holland Rewards is free. Please call the people who buy from us members." },
       { key: "adults", title: "Adults 18+", body: "Everything we do is for adults 18 and older. We check ID at the till and at every collection and delivery." },
-      { key: "cbd", title: "CBD wellness", body: "Our CBD wellness range is sold under Schedule 0, with approved wording only. Please don't describe it as medicine or attach health claims to it." },
+      { key: "cbd", title: "CBD wellness", body: "Please don't describe our CBD wellness range as medicine or attach health claims to it." },
       { key: "medicines", title: "Licensed medicines", body: "Licensed medicines are only for registered patients on a doctor's prescription, supplied through a pharmacist. They aren't for sale to the public." },
       { key: "pictures", title: "Pictures", body: "No consumption imagery, please: no smoking, no smoke and no cannabis leaves. Our brand is the windmill and the orange frame, and everyone in our pictures is over 25." },
       { key: "name", title: "Our name", body: "Herbal Holland, two words. Herbal Holland is wholly owned by VantaX. Our membership is Herbal Holland Rewards, and every store is owned and run by Herbal Holland." },

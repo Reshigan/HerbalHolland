@@ -64,11 +64,12 @@ export const storeScorecard: ReportDef = {
     const ids = retailIds(ctx);
     const prevR = previousRange(ctx.range);
     const where = { ...statWhere(ctx), storeId: { in: ids } };
-    const [cur, before, mix, health] = await Promise.all([
+    const [cur, before, mix, health, extras] = await Promise.all([
       db.dailyStoreStat.groupBy({ by: ["storeId"], where, _sum: STAT_SUMS }),
       db.dailyStoreStat.groupBy({ by: ["storeId"], where: { ...statWhere(ctx, prevR), storeId: { in: ids } }, _sum: { grossCents: true, vatCents: true } }),
       ids.length ? classMix(ids, ctx.range.fromDate, ctx.range.toDate) : Promise.resolve([]),
       stockHealth(ids),
+      scorecardExtras(ctx, ids),
     ]);
     const now = new Map(cur.map((x) => [x.storeId, summaryOf(x._sum)]));
     const prev = new Map(before.map((x) => [x.storeId, (x._sum.grossCents ?? 0) - (x._sum.vatCents ?? 0)]));
@@ -97,7 +98,7 @@ export const storeScorecard: ReportDef = {
     const thcNet = [...thc.values()].reduce((s, x) => s + x.net, 0);
     const thcGrams = [...thc.values()].reduce((s, x) => s + x.grams, 0);
     const outTotal = health ? [...health.values()].reduce((s, x) => s + x.out, 0) : null;
-    const { extra, chart } = await scorecardExtras(ctx, ids, list.map((x) => x.id));
+    const { extra, chart } = extras(cur, list.map((x) => x.id));
     return {
       title: "Scorecard",
       columns: [
@@ -271,12 +272,13 @@ export const productMix: ReportDef = {
 type Ctx = ReportCtx;
 const sumOf = (rows: { storeId: string; _sum: Record<string, number | null> }[]) => new Map(rows.map((x) => [x.storeId, summaryOf(x._sum)]));
 
-async function scorecardExtras(ctx: Ctx, ids: string[], order: string[]) {
+/** Loads the extra tables; call the result with the range totals and the store order to build them. */
+async function scorecardExtras(ctx: Ctx, ids: string[]) {
   const p = toDateRanges(ctx.range.to);
   const trendR = ctx.range.days >= 7 ? ctx.range : rangeFromParams({ from: dayKey(addDays(ctx.range.toDate, -13)), to: ctx.range.to });
   const grp = (r: DateRange) => db.dailyStoreStat.groupBy({ by: ["storeId"], where: { ...statWhere(ctx, r), storeId: { in: ids } }, _sum: STAT_SUMS });
-  const [wtd, wtdPrev, mtd, mtdPrev, range, daily, shifts, deps, waiting, repeat] = await Promise.all([
-    grp(p.wtd), grp(p.wtdPrev), grp(p.mtd), grp(p.mtdPrev), grp(ctx.range),
+  const [wtd, wtdPrev, mtd, mtdPrev, daily, shifts, deps, waiting, repeat] = await Promise.all([
+    grp(p.wtd), grp(p.wtdPrev), grp(p.mtd), grp(p.mtdPrev),
     db.dailyStoreStat.groupBy({ by: ["storeId", "date"], where: { ...statWhere(ctx, trendR), storeId: { in: ids } }, _sum: { grossCents: true, vatCents: true } }),
     db.$queryRaw<{ storeId: string; cash: number }[]>`
       SELECT "storeId", cast(SUM(MAX("countedCashCents" - "openingFloatCents", 0)) AS real) AS cash FROM "Shift"
@@ -300,116 +302,118 @@ async function scorecardExtras(ctx: Ctx, ids: string[], order: string[]) {
           AND b."createdAt" >= ${addDays(p.mtd.start, -90)} AND b."createdAt" < ${p.mtd.start}) THEN 1 ELSE 0 END) AS real) AS "returners"
       FROM m GROUP BY 1`,
   ]);
-  const W = sumOf(wtd), WP = sumOf(wtdPrev), M = sumOf(mtd), MP = sumOf(mtdPrev), R = sumOf(range);
-  const S = new Map(shifts.map((x) => [x.storeId, x.cash]));
-  const D = new Map(deps.map((x) => [x.storeId, x]));
-  const Wt = new Map(waiting.map((x) => [x.storeId, x]));
-  const Rp = new Map(repeat.map((x) => [x.storeId, x]));
-  const none = summaryOf(null);
-  const name = (id: string) => storeLabel(ctx, id);
-  const rangeOf = (r: { from: string; to: string }) => `${r.from} to ${r.to}`;
+  return (range: Parameters<typeof sumOf>[0], order: string[]) => {
+    const W = sumOf(wtd), WP = sumOf(wtdPrev), M = sumOf(mtd), MP = sumOf(mtdPrev), R = sumOf(range);
+    const S = new Map(shifts.map((x) => [x.storeId, x.cash]));
+    const D = new Map(deps.map((x) => [x.storeId, x]));
+    const Wt = new Map(waiting.map((x) => [x.storeId, x]));
+    const Rp = new Map(repeat.map((x) => [x.storeId, x]));
+    const none = summaryOf(null);
+    const name = (id: string) => storeLabel(ctx, id);
+    const rangeOf = (r: { from: string; to: string }) => `${r.from} to ${r.to}`;
 
-  const periods = order.map((id) => {
-    const w = W.get(id) ?? none, m = M.get(id) ?? none;
-    return {
-      store: name(id), wtd: w.netCents, wtdGrowth: delta(w.netCents, (WP.get(id) ?? none).netCents),
-      mtd: m.netCents, mtdGrowth: delta(m.netCents, (MP.get(id) ?? none).netCents), baskets: m.sales,
-      atv: m.sales ? m.atvCents : null, members: m.sales ? m.memberRate : null, margin: m.netCents ? m.marginPct : null,
-      refunds: m.refunds, discount: ratio(m.discountCents, m.grossCents + m.discountCents),
-    };
-  });
-  const tenders = order.map((id) => {
-    const r = R.get(id) ?? none, m = M.get(id) ?? none;
-    const other = r.loyaltyCents + r.onlineCents + r.accountCents;
-    const money = r.cashCents + r.cardCents + r.payshapCents + r.eftCents + other;
-    return {
-      store: name(id), cash: r.cashCents, card: r.cardCents, payshap: r.payshapCents + r.eftCents, other,
-      cashShare: ratio(r.cashCents, money), cardShare: ratio(r.cardCents, money), mtdCash: m.cashCents, mtdCard: m.cardCents,
-    };
-  });
-  const deposits = order.map((id) => {
-    const d = D.get(id), w = Wt.get(id);
-    return {
-      store: name(id), counted: S.get(id) ?? 0, banked: d?.banked ?? 0, diff: d?.diff ?? 0,
-      pending: d?.pending ?? 0, queried: d?.queried ?? 0, waiting: w?.cash ?? 0, overdue: w?.overdue ?? 0, last: d?.last ?? null,
-    };
-  });
-  const repeats = order.map((id) => {
-    const x = Rp.get(id);
-    return {
-      store: name(id), members: x?.members ?? 0, repeaters: x?.repeaters ?? 0, repeatRate: x ? ratio(x.repeaters, x.members) : null,
-      returning: x?.returners ?? 0, returnRate: x ? ratio(x.returners, x.members) : null, newMembers: x ? x.members - x.returners : 0,
-    };
-  });
-  const days = eachDay(trendR);
-  const byDay = new Map(daily.map((x) => [`${x.storeId}|${isoDay(x.date)}`, (x._sum.grossCents ?? 0) - (x._sum.vatCents ?? 0)]));
-  const trendRows = days.map((d) => ({ day: d, ...Object.fromEntries(order.map((id) => [id, byDay.get(`${id}|${d}`) ?? 0])), total: order.reduce((s, id) => s + (byDay.get(`${id}|${d}`) ?? 0), 0) }));
-  const tot = <T extends Record<string, unknown>>(rows: T[], keys: (keyof T)[]) => Object.fromEntries(keys.map((k) => [k, rows.reduce((s, r) => s + (Number(r[k]) || 0), 0)]));
+    const periods = order.map((id) => {
+      const w = W.get(id) ?? none, m = M.get(id) ?? none;
+      return {
+        store: name(id), wtd: w.netCents, wtdGrowth: delta(w.netCents, (WP.get(id) ?? none).netCents),
+        mtd: m.netCents, mtdGrowth: delta(m.netCents, (MP.get(id) ?? none).netCents), baskets: m.sales,
+        atv: m.sales ? m.atvCents : null, members: m.sales ? m.memberRate : null, margin: m.netCents ? m.marginPct : null,
+        refunds: m.refunds, discount: ratio(m.discountCents, m.grossCents + m.discountCents),
+      };
+    });
+    const tenders = order.map((id) => {
+      const r = R.get(id) ?? none, m = M.get(id) ?? none;
+      const other = r.loyaltyCents + r.onlineCents + r.accountCents;
+      const money = r.cashCents + r.cardCents + r.payshapCents + r.eftCents + other;
+      return {
+        store: name(id), cash: r.cashCents, card: r.cardCents, payshap: r.payshapCents + r.eftCents, other,
+        cashShare: ratio(r.cashCents, money), cardShare: ratio(r.cardCents, money), mtdCash: m.cashCents, mtdCard: m.cardCents,
+      };
+    });
+    const deposits = order.map((id) => {
+      const d = D.get(id), w = Wt.get(id);
+      return {
+        store: name(id), counted: S.get(id) ?? 0, banked: d?.banked ?? 0, diff: d?.diff ?? 0,
+        pending: d?.pending ?? 0, queried: d?.queried ?? 0, waiting: w?.cash ?? 0, overdue: w?.overdue ?? 0, last: d?.last ?? null,
+      };
+    });
+    const repeats = order.map((id) => {
+      const x = Rp.get(id);
+      return {
+        store: name(id), members: x?.members ?? 0, repeaters: x?.repeaters ?? 0, repeatRate: x ? ratio(x.repeaters, x.members) : null,
+        returning: x?.returners ?? 0, returnRate: x ? ratio(x.returners, x.members) : null, newMembers: x ? x.members - x.returners : 0,
+      };
+    });
+    const days = eachDay(trendR);
+    const byDay = new Map(daily.map((x) => [`${x.storeId}|${isoDay(x.date)}`, (x._sum.grossCents ?? 0) - (x._sum.vatCents ?? 0)]));
+    const trendRows = days.map((d) => ({ day: d, ...Object.fromEntries(order.map((id) => [id, byDay.get(`${id}|${d}`) ?? 0])), total: order.reduce((s, id) => s + (byDay.get(`${id}|${d}`) ?? 0), 0) }));
+    const tot = <T extends Record<string, unknown>>(rows: T[], keys: (keyof T)[]) => Object.fromEntries(keys.map((k) => [k, rows.reduce((s, r) => s + (Number(r[k]) || 0), 0)]));
 
-  const extra: Table[] = [
-    {
-      title: "Week and month to date",
-      description: `Week ${rangeOf(p.wtd)} against the same days last week; month ${rangeOf(p.mtd)} against the same days last month.`,
-      position: "before",
-      columns: [
-        { key: "store", label: "Store" },
-        { key: "wtd", label: "Week to date", format: "zar" }, { key: "wtdGrowth", label: "vs last week", format: "pct" },
-        { key: "mtd", label: "Month to date", format: "zar" }, { key: "mtdGrowth", label: "vs last month", format: "pct" },
-        { key: "baskets", label: "Baskets", format: "number" }, { key: "atv", label: "Avg basket", format: "zar" },
-        { key: "members", label: "Member sales", format: "pct" }, { key: "margin", label: "Margin", format: "pct" },
-        { key: "refunds", label: "Refunds", format: "number" }, { key: "discount", label: "Discount rate", format: "pct" },
-      ],
-      rows: periods,
-      totals: { store: "Total", ...tot(periods, ["wtd", "mtd", "baskets", "refunds"]) },
-    },
-    {
-      title: "Cash vs card",
-      description: `Takings by tender, ${ctx.range.from} to ${ctx.range.to} (VAT incl.), with month to date cash and card.`,
-      columns: [
-        { key: "store", label: "Store" },
-        { key: "cash", label: "Cash", format: "zar" }, { key: "card", label: "Card", format: "zar" },
-        { key: "payshap", label: "PayShap / EFT", format: "zar" }, { key: "other", label: "Points, online, account", format: "zar" },
-        { key: "cashShare", label: "Cash share", format: "pct" }, { key: "cardShare", label: "Card share", format: "pct" },
-        { key: "mtdCash", label: "Cash MTD", format: "zar" }, { key: "mtdCard", label: "Card MTD", format: "zar" },
-      ],
-      rows: tenders,
-      totals: { store: "Total", ...tot(tenders, ["cash", "card", "payshap", "other", "mtdCash", "mtdCard"]) },
-    },
-    {
-      title: "Cash banking, month to date",
-      description: "Cash counted at cash-up (less float) against deposits banked this month. Waiting is cash counted but not yet on a deposit, as of now.",
-      columns: [
-        { key: "store", label: "Store" },
-        { key: "counted", label: "Cash counted", format: "zar" }, { key: "banked", label: "Banked", format: "zar" },
-        { key: "diff", label: "Short / over", format: "zar" }, { key: "pending", label: "To verify", format: "number" },
-        { key: "queried", label: "Queried", format: "number" }, { key: "waiting", label: "Waiting to bank", format: "zar" },
-        { key: "overdue", label: "Overdue", format: "zar" }, { key: "last", label: "Last deposit", format: "date" },
-      ],
-      rows: deposits,
-      totals: { store: "Total", ...tot(deposits, ["counted", "banked", "diff", "pending", "queried", "waiting", "overdue"]) },
-    },
-    {
-      title: "Members coming back, month to date",
-      description: "Members who bought at the store this month; repeat = 2+ baskets this month; returning = also bought there in the 90 days before the month.",
-      columns: [
-        { key: "store", label: "Store" },
-        { key: "members", label: "Members buying", format: "number" }, { key: "repeaters", label: "Repeat buyers", format: "number" },
-        { key: "repeatRate", label: "Repeat rate", format: "pct" }, { key: "returning", label: "Returning", format: "number" },
-        { key: "returnRate", label: "Return rate", format: "pct" }, { key: "newMembers", label: "New to store", format: "number" },
-      ],
-      rows: repeats,
-      totals: { store: "Total", ...tot(repeats, ["members", "repeaters", "returning", "newMembers"]) },
-    },
-    {
-      title: "Daily net sales",
-      description: `Net sales (ex VAT) per day, ${rangeOf(trendR)}.`,
-      columns: [{ key: "day", label: "Day", format: "day" }, ...order.map((id) => ({ key: id, label: name(id), format: "zar" as const })), { key: "total", label: "Total", format: "zar" }],
-      rows: trendRows,
-    },
-  ];
-  const chart: ReportChart = {
-    kind: "area", title: "Daily net sales by store", format: "zar", labels: days,
-    series: order.map((id) => ({ name: name(id), values: days.map((d) => byDay.get(`${id}|${d}`) ?? 0) })),
+    const extra: Table[] = [
+      {
+        title: "Week and month to date",
+        description: `Week ${rangeOf(p.wtd)} against the same days last week; month ${rangeOf(p.mtd)} against the same days last month.`,
+        position: "before",
+        columns: [
+          { key: "store", label: "Store" },
+          { key: "wtd", label: "Week to date", format: "zar" }, { key: "wtdGrowth", label: "vs last week", format: "pct" },
+          { key: "mtd", label: "Month to date", format: "zar" }, { key: "mtdGrowth", label: "vs last month", format: "pct" },
+          { key: "baskets", label: "Baskets", format: "number" }, { key: "atv", label: "Avg basket", format: "zar" },
+          { key: "members", label: "Member sales", format: "pct" }, { key: "margin", label: "Margin", format: "pct" },
+          { key: "refunds", label: "Refunds", format: "number" }, { key: "discount", label: "Discount rate", format: "pct" },
+        ],
+        rows: periods,
+        totals: { store: "Total", ...tot(periods, ["wtd", "mtd", "baskets", "refunds"]) },
+      },
+      {
+        title: "Cash vs card",
+        description: `Takings by tender, ${ctx.range.from} to ${ctx.range.to} (VAT incl.), with month to date cash and card.`,
+        columns: [
+          { key: "store", label: "Store" },
+          { key: "cash", label: "Cash", format: "zar" }, { key: "card", label: "Card", format: "zar" },
+          { key: "payshap", label: "PayShap / EFT", format: "zar" }, { key: "other", label: "Points, online, account", format: "zar" },
+          { key: "cashShare", label: "Cash share", format: "pct" }, { key: "cardShare", label: "Card share", format: "pct" },
+          { key: "mtdCash", label: "Cash MTD", format: "zar" }, { key: "mtdCard", label: "Card MTD", format: "zar" },
+        ],
+        rows: tenders,
+        totals: { store: "Total", ...tot(tenders, ["cash", "card", "payshap", "other", "mtdCash", "mtdCard"]) },
+      },
+      {
+        title: "Cash banking, month to date",
+        description: "Cash counted at cash-up (less float) against deposits banked this month. Waiting is cash counted but not yet on a deposit, as of now.",
+        columns: [
+          { key: "store", label: "Store" },
+          { key: "counted", label: "Cash counted", format: "zar" }, { key: "banked", label: "Banked", format: "zar" },
+          { key: "diff", label: "Short / over", format: "zar" }, { key: "pending", label: "To verify", format: "number" },
+          { key: "queried", label: "Queried", format: "number" }, { key: "waiting", label: "Waiting to bank", format: "zar" },
+          { key: "overdue", label: "Overdue", format: "zar" }, { key: "last", label: "Last deposit", format: "date" },
+        ],
+        rows: deposits,
+        totals: { store: "Total", ...tot(deposits, ["counted", "banked", "diff", "pending", "queried", "waiting", "overdue"]) },
+      },
+      {
+        title: "Members coming back, month to date",
+        description: "Members who bought at the store this month; repeat = 2+ baskets this month; returning = also bought there in the 90 days before the month.",
+        columns: [
+          { key: "store", label: "Store" },
+          { key: "members", label: "Members buying", format: "number" }, { key: "repeaters", label: "Repeat buyers", format: "number" },
+          { key: "repeatRate", label: "Repeat rate", format: "pct" }, { key: "returning", label: "Returning", format: "number" },
+          { key: "returnRate", label: "Return rate", format: "pct" }, { key: "newMembers", label: "New to store", format: "number" },
+        ],
+        rows: repeats,
+        totals: { store: "Total", ...tot(repeats, ["members", "repeaters", "returning", "newMembers"]) },
+      },
+      {
+        title: "Daily net sales",
+        description: `Net sales (ex VAT) per day, ${rangeOf(trendR)}.`,
+        columns: [{ key: "day", label: "Day", format: "day" }, ...order.map((id) => ({ key: id, label: name(id), format: "zar" as const })), { key: "total", label: "Total", format: "zar" }],
+        rows: trendRows,
+      },
+    ];
+    const chart: ReportChart = {
+      kind: "area", title: "Daily net sales by store", format: "zar", labels: days,
+      series: order.map((id) => ({ name: name(id), values: days.map((d) => byDay.get(`${id}|${d}`) ?? 0) })),
+    };
+    return { extra, chart };
   };
-  return { extra, chart };
 }

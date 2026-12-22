@@ -1,7 +1,7 @@
 // Finance reports: P&L, VAT201 working, cash-ups, cash banking, franchise statements and the
 // Rewards points liability. Built on the finance domain service so every screen agrees.
 import { db, Prisma } from "../db";
-import { expensesFor, franchiseFees, franchiseStatement, monthRange, profitAndLoss, salesByStore, vatReport } from "../finance";
+import { expensesFor, franchiseFees, profitAndLoss, salesByStore, vatReport } from "../finance";
 import { receivedValue } from "../stock-orders";
 import { getSettings } from "../settings";
 import { sastDay } from "../sql";
@@ -11,9 +11,10 @@ import { applyBps, zar } from "@/lib/money";
 import { addDays, dayKey, fmtDay, fmtMonth } from "@/lib/format";
 import { lastDueDay } from "@/lib/banking";
 import { POINT_VALUE_CENTS, fmtPoints } from "@/lib/loyalty-rules";
+import { franchiseStatements } from "./statements";
 import type { Column, Option, ReportCtx, ReportDef, Row } from "./types";
 import { MANAGERS } from "./types";
-import { bounds, completeDays, count, eachDay, isoDay, mapLimit, multi, n, ratio, retailIds, storeCols, storeLabel, storeVals, sumRows, summaryOf, userNames } from "./util";
+import { bounds, completeDays, count, eachDay, isoDay, multi, n, ratio, retailIds, storeCols, storeLabel, storeVals, sumRows, summaryOf, userNames } from "./util";
 
 /** A list of ids as one JSON parameter (any length under D1's 100 bound values): `col IN (${inList(ids)})`. */
 const inList = (ids: readonly string[]) => Prisma.sql`SELECT value FROM json_each(${JSON.stringify(ids)})`;
@@ -423,18 +424,13 @@ export const statements: ReportDef = {
   async run(ctx) {
     const month = ctx.params.month;
     const stores = [...ctx.stores.values()].filter((s) => s.kind === "RETAIL" && s.status !== "OPENING_SOON").sort((a, b) => a.name.localeCompare(b.name));
-    const r = monthRange(month);
-    const [list, saved] = await Promise.all([
-      mapLimit(stores, 6, (s) => franchiseStatement(s.id, month)),
-      db.dailyStoreStat.groupBy({ by: ["storeId"], where: { storeId: { in: stores.map((s) => s.id) }, date: { gte: r.fromDate, lte: r.toDate } }, _sum: { memberSavingsCents: true } }),
-    ]);
-    const savedBy = new Map(saved.map((x) => [x.storeId, x._sum.memberSavingsCents ?? 0]));
+    const list = await franchiseStatements(stores.map((s) => s.id), month);
     const rows: Row[] = list.map((st) => {
       const i = st.input;
       return {
         store: st.store.name, code: st.store.code, company: ctx.stores.get(st.store.id)?.company ?? "", sales: i.netSalesExVatCents, trade: i.tradeSalesExVatCents ?? 0, fees: st.royalty + st.levy + st.ecom,
         online: i.onlineCollectedCents, redeemed: i.pointsRedeemedCents, netSold: i.networkSoldCents,
-        royalty: st.royalty, levy: st.levy, ecom: st.ecom, feesVat: st.feesVat, issued: i.pointsIssuedCents, savings: savedBy.get(st.store.id) ?? 0, wholesale: i.wholesaleCents, netBought: i.networkBoughtCents,
+        royalty: st.royalty, levy: st.levy, ecom: st.ecom, feesVat: st.feesVat, issued: i.pointsIssuedCents, savings: st.memberSavingsCents, wholesale: i.wholesaleCents, netBought: i.networkBoughtCents,
         credits: st.credits, debits: st.debits, net: st.net, position: st.net >= 0 ? "HQ pays store" : "Store pays HQ",
         _href: `/store/${st.store.code}/statement?month=${month}`,
       };

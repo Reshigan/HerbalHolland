@@ -1,5 +1,5 @@
 // Small helpers shared by the report modules.
-import { db } from "../db";
+import { db, Prisma } from "../db";
 import { derived, type Totals } from "../finance";
 import { dayKey, type DateRange } from "@/lib/format";
 import type { Column, ReportCtx, Row } from "./types";
@@ -88,23 +88,14 @@ export type VariantInfo = {
   grams: number | null;
 };
 
-/** Catalogue lookup for variant ids (the catalogue is small: one query). */
+/** Catalogue lookup for variant ids: one joined query with one parameter, however long the list. */
 export async function variantMap(ids?: string[]) {
-  const select = {
-    id: true, sku: true, name: true, priceCents: true, wholesaleCents: true, grams: true,
-    product: { select: { name: true, regClass: true, category: { select: { name: true, slug: true } } } },
-  };
-  const vs = ids ? await inBatches(ids, (part) => db.variant.findMany({ where: { id: { in: part } }, select })) : await db.variant.findMany({ select });
-  return new Map<string, VariantInfo>(
-    vs.map((v) => [
-      v.id,
-      {
-        id: v.id, sku: v.sku, name: `${v.product.name} · ${v.name}`, product: v.product.name, variant: v.name,
-        category: v.product.category.name, categorySlug: v.product.category.slug, regClass: v.product.regClass,
-        priceCents: v.priceCents, wholesaleCents: v.wholesaleCents, grams: v.grams,
-      },
-    ]),
-  );
+  const vs = await db.$queryRaw<Omit<VariantInfo, "name">[]>`
+    SELECT v.id, v.sku, v.name AS variant, cast(v."priceCents" AS real) AS "priceCents", cast(v."wholesaleCents" AS real) AS "wholesaleCents", cast(v.grams AS real) AS grams,
+      p.name AS product, p."regClass", c.name AS category, c.slug AS "categorySlug"
+    FROM "Variant" v JOIN "Product" p ON p.id = v."productId" JOIN "Category" c ON c.id = p."categoryId"
+    ${ids ? Prisma.sql`WHERE v.id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))` : Prisma.empty}`;
+  return new Map<string, VariantInfo>(vs.map((v) => [v.id, { ...v, name: `${v.product} · ${v.variant}` }]));
 }
 
 /** Variant ids in the category filter, or undefined when no category is chosen. */
@@ -119,20 +110,6 @@ export async function userNames(ids: (string | null | undefined)[]) {
   if (!list.length) return new Map<string, { name: string; role: string; canDispense: boolean }>();
   const us = await inBatches(list, (part) => db.user.findMany({ where: { id: { in: part } }, select: { id: true, name: true, role: true, canDispense: true } }));
   return new Map(us.map((u) => [u.id, u]));
-}
-
-/** Runs `fn` over items with at most `limit` in flight (keeps the connection pool healthy). */
-export async function mapLimit<T, R>(items: T[], limit: number, fn: (t: T) => Promise<R>) {
-  const out: R[] = new Array(items.length);
-  let i = 0;
-  const worker = async () => {
-    while (i < items.length) {
-      const k = i++;
-      out[k] = await fn(items[k]);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-  return out;
 }
 
 export const ROLE_LABEL: Record<string, string> = {

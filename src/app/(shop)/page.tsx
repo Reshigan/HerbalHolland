@@ -9,7 +9,7 @@ import { getSettings } from "@/server/settings";
 import { canBuyOnline } from "@/lib/launch-phase";
 import { launchState, waitlistPlace } from "@/server/launch";
 import { getClasses } from "@/server/shop/access";
-import { cardsWhere, listCatalogue } from "@/server/shop/catalogue";
+import { cardsWhere, moodCounts } from "@/server/shop/catalogue";
 import { getFranchisor, getPreferredStore, getStoreFootprint } from "@/server/shop/context";
 import { featuredDrop, upcomingEvents } from "@/server/shop/launch";
 import { Lockup, Mark, PETAL } from "@/components/brand/logo";
@@ -73,10 +73,8 @@ export default async function Home() {
   ];
   const who = { tier: customer?.tier ?? null, storeId: store?.id, storeName: store?.name };
   const pre = launch.preLaunch ? launch.at : null;
-  const [featured, heritage, facets, categories, events, drop, place, listSize] = await Promise.all([
+  const [featured, categories, events, drop, place, listSize] = await Promise.all([
     cardsWhere({}, classes.public, who),
-    cardsWhere({ heritage: true }, classes.public, who, 3),
-    listCatalogue("public", { page: 1 }, who),
     db.category.findMany({ where: { slug: { notIn: HIDDEN_CATEGORIES } }, orderBy: { sortOrder: "asc" }, include: { _count: { select: { products: { where: { status: "ACTIVE", regClass: { in: classes.public } } } } } } }),
     upcomingEvents({ take: 3 }),
     featuredDrop((customer?.tier ?? null) as TierKey | null),
@@ -93,7 +91,8 @@ export default async function Home() {
   const opening = !trading; // no store trades yet: the network is opening
   // Where the stores are, from the data: the province while there's one ("KwaZulu-Natal"), then "3 provinces".
   const where = provinces.length === 1 ? PROVINCES[provinces[0].code as ProvinceCode] : plural(provinces.length, "province");
-  const moods = facets.moods.filter((m) => MOODS[m.key]);
+  const heritage = featured.filter((p) => p.heritage);
+  const moods = moodCounts(featured).filter((m) => MOODS[m.key]);
   const publicCats = categories.filter((c) => c._count.products > 0);
   const loyalty = settings.loyalty;
 
@@ -475,7 +474,7 @@ export default async function Home() {
             </p>
             <div className="mt-6 flex flex-wrap gap-2">
               {provinces.map((p) => (
-                <Link key={p.code} href={`/stores?province=${p.code}#${p.code}`} className="rounded-full border border-ink-700 px-3.5 py-1.5 text-sm text-ink-200 hover:border-brand-500 hover:text-white">
+                <Link key={p.code} href={`/stores?province=${p.code}#${p.code}`} className="rounded-full border border-ink-700 inline-flex min-h-11 items-center gap-1 px-3.5 text-sm text-ink-200 hover:border-brand-500 hover:text-white">
                   {PROVINCES[p.code as ProvinceCode]} <span className="tnum text-ink-450">{p.stores}</span>
                 </Link>
               ))}

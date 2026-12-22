@@ -4,7 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, tx } from "@/server/db";
 import { takeStock } from "@/server/inventory";
 import { quote } from "@/server/pricing";
-import { postPosSale, type PosSaleInput } from "@/server/sales";
+import { postPosSale, postSaleTx, undoHalfSale, type PosSaleInput } from "@/server/sales";
+import { postLedgerEntry } from "@/server/trade/ledger";
 import { buildWorld, onHand, resetDb } from "./world";
 
 let w: Awaited<ReturnType<typeof buildWorld>>;
@@ -50,6 +51,20 @@ describe("first sale of an item with no batch", () => {
   });
 });
 
+describe("taking stock", () => {
+  it("leaves the count alone when the movement cannot be written, on a client without rollback as on D1", async () => {
+    const batch = await db.batch.findUniqueOrThrow({ where: { code: `OPEN-${w.store.code}-NEW-ITEM` } });
+    const before = await onHand(w.store.id, batch.id);
+    const take = { storeId: w.store.id, variantId: bare.id, qty: 1, type: "SALE" as const, allowNegative: true };
+    await db.$executeRawUnsafe(`CREATE TRIGGER stop_movement BEFORE INSERT ON "StockMovement" WHEN NEW.note = 'stops here' BEGIN SELECT RAISE(ABORT, 'stopped'); END`);
+    await expect(takeStock(db, { ...take, note: "stops here" })).rejects.toThrow().finally(() => db.$executeRawUnsafe("DROP TRIGGER stop_movement"));
+    expect(await onHand(w.store.id, batch.id)).toBe(before);
+    await takeStock(db, take);
+    expect(await onHand(w.store.id, batch.id)).toBe(before - 1);
+    await expect(takeStock(db, { ...take, allowNegative: false })).rejects.toThrow("Only 0 available");
+  });
+});
+
 describe("retrying a sale that stopped half-way", () => {
   const half = async (age: number) => {
     const input = sale();
@@ -70,6 +85,30 @@ describe("retrying a sale that stopped half-way", () => {
     expect(await db.stockMovement.count({ where: { saleId: input.id } })).toBe(1);
     expect(await onHand(w.store.id, batch.id)).toBe(before);
     expect((await postPosSale(input, pos())).duplicate).toBe(true);
+  });
+
+  it("writes lines, payment, cost and trade invoice together, so a stop at any of them leaves a sale that can be retried", async () => {
+    const account = await db.tradeAccount.create({ data: { number: "TA-HALF", name: "Half Way", legalName: "Half Way (Pty) Ltd", kind: "PHARMACY", email: "half@example.com", addressLine: "1 Long St", city: "Pretoria", province: "GP", postalCode: "0001", status: "APPROVED", terms: "ACCOUNT", dcId: w.dc.id } });
+    const q = await quote({ storeId: w.store.id, channel: "WHOLESALE", items: [{ variantId: bare.id, qty: 1 }], tradeAccountId: account.id });
+    const [id, createdAt] = [randomUUID(), new Date(Date.now() - 5 * 60_000)];
+    const post = () =>
+      postSaleTx(db, {
+        id, number: "HALF-TRADE", storeId: w.store.id, channel: "WHOLESALE", tradeAccountId: account.id, quote: q, payments: [{ method: "ACCOUNT", amountCents: q.totalCents }],
+        pointsRedeemed: 0, redeemNow: true, ageCheck: "NONE", offline: false, createdAt,
+        alongside: [postLedgerEntry(db, { accountId: account.id, kind: "INVOICE", cents: q.totalCents, saleId: id, actor: { type: "SYSTEM" } })],
+      });
+    const written = async () => ({
+      lines: await db.saleLine.count({ where: { saleId: id } }), payments: await db.payment.count({ where: { saleId: id } }),
+      invoices: await db.tradeLedgerEntry.count({ where: { saleId: id } }), moves: await db.stockMovement.count({ where: { saleId: id } }),
+    });
+    await db.$executeRawUnsafe(`CREATE TRIGGER stop_invoice BEFORE INSERT ON "TradeLedgerEntry" BEGIN SELECT RAISE(ABORT, 'stopped'); END`);
+    await expect(post()).rejects.toThrow().finally(() => db.$executeRawUnsafe("DROP TRIGGER stop_invoice"));
+    expect(await written()).toEqual({ lines: 0, payments: 0, invoices: 0, moves: 1 });
+    await db.sale.update({ where: { id }, data: { syncedAt: createdAt } });
+    expect(await undoHalfSale(id)).toBe(true);
+    await post();
+    expect(await written()).toEqual({ lines: 1, payments: 1, invoices: 1, moves: 1 });
+    expect(await undoHalfSale(id)).toBe(false);
   });
 
   it("leaves one that may still be posting alone and asks for another try", async () => {

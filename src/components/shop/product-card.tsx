@@ -1,5 +1,5 @@
 import { getCustomer } from "@/server/auth";
-import { mainImages, productImageUrl } from "@/server/shop/images";
+import { productImageUrl } from "@/server/shop/images";
 import { wishlistVariantIds } from "@/server/shop/wishlist";
 import { shopPhase } from "@/server/shop/context";
 import { canBuyOnline } from "@/lib/launch-phase";
@@ -22,11 +22,11 @@ export async function ProductGrid({ items, buyable, className, eager = false }: 
   const online = canBuyOnline(await shopPhase());
   if (buyable !== false && !online) buyable = false;
   const customer = await getCustomer();
-  const [wished, photos] = await Promise.all([customer ? wishlistVariantIds(customer.id) : null, mainImages(items.map((p) => p.id))]);
+  const wished = customer ? await wishlistVariantIds(customer.id) : null;
   return (
     <Reveal stagger className={cn("grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4", className)}>
       {items.map((p, i) => {
-        const photo = photos.get(p.id);
+        const photo = p.photo;
         return (
           <ProductCardView
             key={p.id}

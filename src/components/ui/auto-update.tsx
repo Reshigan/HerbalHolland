@@ -59,9 +59,20 @@ export function AutoUpdate() {
   // Something the member changed on this page. Prefilled fields don't count, or Profile would never update.
   const edited = useRef(false);
   useEffect(() => {
-    const edit = () => (edited.current = true);
+    const edit = () => void (edited.current = true);
+    // Steppers and choice buttons in a form change a value without an input event. Capture runs before the button's own
+    // handler, which may remove the button from the form.
+    const press = (e: Event) => {
+      if (e.target instanceof Element && e.target.closest("form")) edit();
+    };
     document.addEventListener("input", edit);
-    return () => document.removeEventListener("input", edit);
+    document.addEventListener("change", edit);
+    document.addEventListener("click", press, true);
+    return () => {
+      document.removeEventListener("input", edit);
+      document.removeEventListener("change", edit);
+      document.removeEventListener("click", press, true);
+    };
   }, []);
   useEffect(() => {
     const mark = () => (lastInput.current = Date.now());
