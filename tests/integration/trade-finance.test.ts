@@ -115,7 +115,7 @@ describe("finance", () => {
     const trade = await salesSummary([w.store.id], range, "WHOLESALE");
     expect(trade).toMatchObject({ sales: 1, grossCents: tillSale.totalCents, netCents: tillSale.totalCents - tillSale.vatCents, accountCents: tillSale.totalCents });
     const channels = await salesByChannel([w.store.id], range);
-    expect(channels.map((c) => [c.channel, c.label])).toEqual([["POS", "In store"], ["ONLINE", "Online"], ["WHOLESALE", "Trade"]]);
+    expect(channels.map((c) => [c.channel, c.label])).toEqual([["POS", "In store"], ["ONLINE", "Online orders (click & collect)"], ["WHOLESALE", "Trade"]]);
     expect(channels[1].netCents).toBe(0);
     expect(channels[2].netCents).toBe(tillSale.totalCents - tillSale.vatCents);
   });
