@@ -166,6 +166,7 @@ try {
   await page.waitForURL(`${BASE}/store/${CODE}`);
   await page.getByRole("heading", { level: 1, name: new RegExp(`, ${esc(me.name.split(" ")[0])}$`) }).waitFor();
   ok(`${me.name} lands on the ${store.name} overview`);
+  await page.locator("summary", { hasText: "More" }).first().click(); // rarely used screens fold away under More
   const menuLink = page.getByRole("link", { name: "Menu board" });
   assert((await menuLink.getAttribute("href")) === `/menu/${store.slug}` && (await menuLink.getAttribute("target")) === "_blank", `sidebar “Menu board” → /menu/${store.slug} in a new tab`);
   const [tv] = await Promise.all([mgr.ctx.waitForEvent("page"), menuLink.click()]);
