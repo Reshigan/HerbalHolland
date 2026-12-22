@@ -34,7 +34,7 @@ env:
 jobs:
   staging:
     runs-on: ubuntu-latest
-    timeout-minutes: 180 # the crawl alone takes over an hour on staging
+    timeout-minutes: 180 # the journeys and the crawl take about 85 minutes together on staging, longer on a slow day
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
