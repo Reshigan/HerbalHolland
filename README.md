@@ -83,7 +83,7 @@ black on cream). The browser only offers installs on HTTPS (or localhost) with `
 - **POS:** phone and tablet (portrait and landscape), Yoco card machines, tap on glass (Halo Dot SoftPOS adapter; simulated in demo), cash, PayShap, split tenders,
   points, bonus-buy prompts, compliance checks (18+, patient authorisations, dispensers), offline selling (cash and card
   machines) with idempotent sync, click & collect handover (order QR), member card QR, refunds, shifts and Z-reports.
-- **Omnichannel:** one national shop (Vantax (Pty) Ltd takes the online payments); orders routed to the right store or
+- **Omnichannel:** one national shop (Herbal Holland (Pty) Ltd takes the online payments); orders routed to the right store or
   DC, where the sale posts; nationwide courier for non-medicinal items; click & collect, usually ready within 2 hours.
 - **Pricing & deals:** RRP, zones, scheduled changes, franchisee shelf prices, instant Rewards prices by tier and weekly
   member deals (Checkers Xtra Savings style), quantity breaks,

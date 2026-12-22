@@ -53,7 +53,7 @@ One platform for a multi-owner cannabis and wellness retail network in South Afr
 - Brand book at `/brand` and the design tokens in `src/app/globals.css` are binding for brand identity.
 - Voice: warm, plain English, confident. Say "adults 18+". No stoner clichés, no medical claims. Marketing copy runs through `screenCopy`.
 - Product imagery is `ProductArt`; no stock photos.
-- Legal name and contact come from `legalNameOf` / `contactEmailOf` (`@/lib/contact`); Vantax (Pty) Ltd takes online payments.
+- Legal name and contact come from `legalNameOf` / `contactEmailOf` (`@/lib/contact`); Herbal Holland (Pty) Ltd takes online payments.
 
 ## Evidence on Hand
 

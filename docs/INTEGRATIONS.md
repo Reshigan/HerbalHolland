@@ -23,7 +23,7 @@ Yoco's published prohibited-business list names cannabis and CBD products, and c
 and pharmacies. Peach lists CBD, drug stores and pharmacies as restricted, needing its prior written approval, and
 doesn't permit cannabis products and dispensaries. Describe the business honestly (**SAHPRA-licensed medical dispensary
 + CBD/wellness retail; licensed THC is collect-only, never couriered**) and get written approval for each account
-before taking live payments: Peach for Vantax (Pty) Ltd online, and Yoco for every store's account in store. Never
+before taking live payments: Peach for Herbal Holland (Pty) Ltd online, and Yoco for every store's account in store. Never
 mis-code the MCC. For reference: PayFast allows CBD only via EFT; Paystack bans drugs and paraphernalia.
 
 Env: `NEXT_PUBLIC_TAP_PROVIDER`; for Halo also `HALO_API_URL`, `HALO_API_KEY` and `HALO_MERCHANT_ID` (or a store's own `HALO_MERCHANT_ID_<STORECODE>`, which wins).
@@ -32,7 +32,7 @@ Env: `NEXT_PUBLIC_TAP_PROVIDER`; for Halo also `HALO_API_URL`, `HALO_API_KEY` an
 
 `ONLINE_GATEWAY` picks the gateway: `PEACH` (Peach Payments, the owner's choice), `YOCO` (built and kept working, but
 Yoco's policy bans CBD) or `SIMULATED` (the default: the demo pay page for demos and tests). Either way there's one
-account for the online shop: **Vantax (Pty) Ltd is the merchant**, and the pay page names the HQ company record (the
+account for the online shop: **Herbal Holland (Pty) Ltd is the merchant**, and the pay page names the HQ company record (the
 `FRANCHISOR` company's legal name) as the payee. The sale posts at the fulfilling location on dispatch (the
 distribution centre at launch) with an `ONLINE` payment: provider `PEACH` or `YOCO`, reference = the gateway's checkout
 id (`Order.paymentRef`).

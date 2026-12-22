@@ -61,7 +61,7 @@ export const FACTS = {
   /** Herbal Holland's own profiles elsewhere, linked in the footer and listed in the Organization's sameAs. Each one also gets a block on /press. Add Facebook once the owner supplies its URL. */
   social: [{ label: "Instagram", url: "https://www.instagram.com/herbalhollandza" }] as readonly { label: string; url: string }[],
 
-  company: { legalName: "Vantax (Pty) Ltd", regNumber: null, vatNumber: null, address: null, phone: null } as Company,
+  company: { legalName: "Herbal Holland (Pty) Ltd", regNumber: null, vatNumber: null, address: null, phone: null } as Company,
   /** The Information Officer (POPIA, and PAIA requests), reached at email.hello. */
   officer: "Reshigan Govender",
 

@@ -24,7 +24,7 @@ A fresh database starts in step 1 (the demo seed starts at step 3); the shop, it
 
 ## Money
 - [ ] Each store onboarded with Yoco for its card machine (honest description, written approval for the product mix); tills on `NEXT_PUBLIC_TAP_PROVIDER=YOCO`, cashiers trained to key in the machine's reference
-- [ ] Online payments on Peach Payments (Vantax (Pty) Ltd): Peach's written approval for the product mix (CBD is restricted; licensed THC is always paid in store, and the app enforces it), only refundable payment methods on, live key, hash key and webhook set, a live payment and a refund tested ([RUNBOOK → Peach Payments go-live](RUNBOOK.md#peach-payments-go-live-online-payments))
+- [ ] Online payments on Peach Payments (Herbal Holland (Pty) Ltd): Peach's written approval for the product mix (CBD is restricted; licensed THC is always paid in store, and the app enforces it), only refundable payment methods on, live key, hash key and webhook set, a live payment and a refund tested ([RUNBOOK → Peach Payments go-live](RUNBOOK.md#peach-payments-go-live-online-payments))
 - [ ] VAT numbers per franchisee captured (non-vendors marked); invoice templates checked against SARS requirements
 - [ ] PayShap: each store's ShapID from its bank entered under Store → Settings (the till offers PayShap only where one is set), and one test payment received
 - [ ] Royalty / levy / e-commerce commission rates confirmed per store; first statement dry-run reconciled
@@ -45,7 +45,7 @@ A fresh database starts in step 1 (the demo seed starts at step 3); the shop, it
 
 ## Devices & people
 - [ ] 10-inch Android tablets (12+, so the till app updates itself with no taps; Chrome, Google services, no developer options) paired per till, held in landscape; camera reads a member QR on the stand, or a USB/Bluetooth scanner is fitted; printers tested; barcode scanners tested
-- [ ] Till hardware per counter ([RUNBOOK → Till hardware](RUNBOOK.md#till-hardware)): BLE/USB receipt printer paired and a test page printed on the right paper width, drawer pulse confirmed on a cash sale, scanner (keyboard-wedge or camera) checked on a member QR and a batch code, customer display window or separate screen paired, a manager has run training mode with each new cashier
+- [ ] Till hardware per counter: no receipt printer and no handheld scanner. Tax invoices go by email (members see theirs in the app), the tablet camera reads member QR codes, and each store's existing Yoco machine takes card. Confirm one emailed invoice and one camera scan per till; a manager has run training mode with each new cashier
 - [ ] Staff accounts with PINs; managers with passwords; area managers assigned to regions
 - [ ] Training: POS (sale, split tenders, offline, refunds), handover with ID checks, stock takes, receiving, recalls
 

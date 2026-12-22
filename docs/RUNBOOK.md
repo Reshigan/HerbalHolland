@@ -171,14 +171,14 @@ PDF and Studio card), and the 30-day D1 Time Travel window. Set a billing alert 
 
 How it works: [INTEGRATIONS.md → Online payments](INTEGRATIONS.md#online-payments-peach-payments-chosen-and-yoco).
 
-**Before anything else:** Peach's **written approval** of the business and product mix for Vantax (Pty) Ltd. Peach
+**Before anything else:** Peach's **written approval** of the business and product mix for Herbal Holland (Pty) Ltd. Peach
 restricts CBD, drug stores and pharmacies (prior written approval) and doesn't permit cannabis dispensaries. Describe
 the business honestly and ask explicitly about licensed medicinal THC on click & collect. THC orders are paid in store
 (the app enforces it: no online payment for baskets with licensed products). Don't take live payments without
 the approval.
 
 1. **Set up the sandbox** (staging, or production before launch):
-   - HQ company record (the `FRANCHISOR` company): legal name **Vantax (Pty) Ltd**. The pay page names it as the payee.
+   - HQ company record (the `FRANCHISOR` company): legal name **Herbal Holland (Pty) Ltd**. The pay page names it as the payee.
    - Sandbox Dashboard → **Peach Orchestration**: copy the secret API key (`snd_…`) into `PEACH_API_KEY`.
    - Set `PEACH_ENV=test` and `ONLINE_GATEWAY=PEACH`. If the account has more than one business profile, also set
      `PEACH_PROFILE_ID=pro_…`.
@@ -224,10 +224,10 @@ the approval.
 How it works: [INTEGRATIONS.md → Yoco Checkout API](INTEGRATIONS.md#yoco-checkout-api-built-kept-but-yocos-policy-bans-cbd).
 Online payments go through Peach (above): steps 1–4 apply only if the shop is switched back to Yoco online. First,
 Yoco's **written approval** of the business and product mix for every account (each store's own account in store, and
-Vantax (Pty) Ltd if online). See the acceptable-use note in INTEGRATIONS.md. Don't take live payments without it.
+Herbal Holland (Pty) Ltd if online). See the acceptable-use note in INTEGRATIONS.md. Don't take live payments without it.
 
 1. **Test mode** (staging, or production before launch):
-   - HQ company record (the `FRANCHISOR` company): legal name **Vantax (Pty) Ltd**. The pay page names it as the payee.
+   - HQ company record (the `FRANCHISOR` company): legal name **Herbal Holland (Pty) Ltd**. The pay page names it as the payee.
    - Yoco app → Checkout API integration → **How to connect** → Test keys. Set `YOCO_SECRET_KEY=sk_test_…` and
      `ONLINE_GATEWAY=YOCO`. `APP_URL` must be the public HTTPS address (Yoco sends members back to it).
    - Register the webhook with the same test key and keep the `secret` it returns (shown once) as
