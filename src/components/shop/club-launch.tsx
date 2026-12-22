@@ -139,7 +139,7 @@ export function DealsPanel({ deals, personalised }: { deals: Deal[]; personalise
           })}
         </ul>
       ) : personalised ? (
-        <p className="mt-4 rounded-xl bg-ink-850 px-4 py-3 text-sm text-ink-300">No deals on your card right now. New ones land every Monday, picked from what you buy most.</p>
+        <p className="mt-4 rounded-xl border border-dashed border-ink-700 bg-ink-950/40 px-4 py-3 text-sm text-ink-300">No deals on your card right now. New ones land every Monday, picked from what you buy most.</p>
       ) : (
         <p className="mt-4 rounded-xl bg-ink-850 px-4 py-3 text-sm text-ink-300">
           Personalised deals are off.{" "}

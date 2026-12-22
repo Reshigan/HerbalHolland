@@ -481,6 +481,9 @@ export async function advanceOrder(
   let payments: (TenderInput | { method: "ONLINE"; amountCents: number; provider: string; reference?: string })[] = [];
   let counterVouchers: VoucherTender[] = [];
   if (handover || dispatch) {
+    // Yoco test mode: the "payment" was a test card, so no money moved. Never release stock against it.
+    if (o.paymentStatus === "PAID" && gateway === "YOCO" && yocoTestMode())
+      throw new OrderError("Paid in Yoco test mode: no real money was taken. Don't hand over; cancel the order instead");
     if (o.paymentStatus === "PAID") payments = due > 0 ? [{ method: "ONLINE", amountCents: due, provider: gateway ?? "GATEWAY", reference: o.paymentRef ?? undefined }] : [];
     else {
       if (dispatch) throw new OrderError("Delivery orders must be paid before dispatch");

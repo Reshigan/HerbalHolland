@@ -97,10 +97,10 @@ export function AdminShell({
       </a>
       <NavProgress />
       {area !== "books" && <AdminShortcuts groups={nav} area={area} storeCode={store?.code} userKey={user.id} extra={[...reports, ...storeItems]} />}
-      <aside className="sticky top-0 hidden h-screen overflow-y-auto bg-ink-950 p-4 lg:block" aria-label="Sidebar">
+      <aside className="sticky top-0 hidden h-screen overflow-y-auto hh-metal p-4 lg:block" aria-label="Sidebar">
         {sidebar}
       </aside>
-      <header className="sticky top-0 z-40 bg-ink-950 lg:hidden">
+      <header className="sticky top-0 z-40 hh-metal hh-edge-b lg:hidden">
         <div className="flex items-center justify-between px-4 py-2">
           <MobileNav>{sidebar}</MobileNav>
           <Logo />

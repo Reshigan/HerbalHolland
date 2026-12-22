@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { BookOpen, Check, ChevronDown, CreditCard, House, LocateFixed, MapPin, Menu, Search, ShoppingBag, Store, X } from "lucide-react";
+import { Check, ChevronDown, CreditCard, LocateFixed, MapPin, Menu, Search, ShoppingBag, Store, Tag, X } from "lucide-react";
 import { choosePreferredStore, pickerStores } from "@/server/shop/actions";
 import { cn } from "@/lib/cn";
 
@@ -33,22 +33,24 @@ export function useTappedPath() {
 
 /**
  * The installed app's tab bar (display-mode standalone only; a browser tab keeps the website footer). `bag` is the
- * item count while online shopping is open, or null, when Learn takes its place.
+ * item count while online shopping is open (a badge on Shop), or null. Five tabs: Shop, Deals, My card, Orders, Stores.
  */
 export function AppTabBar({ bag, play = false }: { bag: number | null; play?: boolean }) {
   const [path, setTap] = useTappedPath();
   const tabs = [
-    { href: "/", label: "Home", icon: House },
     { href: "/shop", label: "Shop", icon: Store },
+    { href: "/specials", label: "Deals", icon: Tag },
+    { href: "/club", label: "My card", icon: CreditCard },
+    { href: "/club/orders", label: "Orders", icon: ShoppingBag },
     { href: "/stores", label: "Stores", icon: MapPin },
-    { href: "/club", label: "Rewards", icon: CreditCard },
-    bag === null ? { href: "/learn", label: "Learn", icon: BookOpen } : { href: "/cart", label: "Bag", icon: ShoppingBag },
-  ].filter((t) => !play || (t.href !== "/" && t.href !== "/shop"));
+  ].filter((t) => !play || !["/shop", "/specials", "/club/orders"].includes(t.href));
+  // The longest matching tab wins, so /club/orders lights Orders and not My card.
+  const current = tabs.filter((t) => isActive(path, t.href)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
   return (
-    <nav aria-label="App" className="fixed inset-x-0 bottom-0 z-40 hidden border-t border-white/[0.06] bg-ink-950/80 pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_32px_rgb(0_0_0/0.45)] backdrop-blur-xl backdrop-saturate-150 app:block">
+    <nav aria-label="App" className="fixed inset-x-0 bottom-0 z-40 hidden hh-edge-t bg-ink-950/80 pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_32px_rgb(0_0_0/0.45)] backdrop-blur-xl backdrop-saturate-150 app:block">
       <ul className="mx-auto grid max-w-xl auto-cols-fr grid-flow-col">
         {tabs.map((t) => {
-          const on = isActive(path, t.href);
+          const on = t.href === current;
           return (
             <li key={t.href}>
               <Link href={t.href} onClick={() => setTap(t.href)} aria-current={on ? "page" : undefined} className={cn("group relative flex h-16 select-none flex-col items-center justify-center gap-1 text-[0.68rem] font-semibold transition-colors", on ? "text-brand-300" : "text-ink-400 active:text-ink-200")}>
@@ -56,7 +58,7 @@ export function AppTabBar({ bag, play = false }: { bag: number | null; play?: bo
                   <t.icon className="h-5 w-5 transition-transform motion-safe:group-active:scale-90" strokeWidth={on ? 2.3 : 1.9} />
                 </span>
                 {t.label}
-                {t.href === "/cart" && !!bag && <span className="tnum absolute left-1/2 top-2 ml-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-brand-500 px-1 text-[0.6rem] font-semibold text-ink-950">{bag}</span>}
+                {t.href === "/shop" && !!bag && <span className="tnum absolute left-1/2 top-2 ml-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-brand-500 px-1 text-[0.6rem] font-semibold text-ink-950">{bag}</span>}
               </Link>
             </li>
           );

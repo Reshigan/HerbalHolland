@@ -111,15 +111,17 @@ export function CustomerCard({
         <div className="mt-3 grid grid-cols-2 gap-2">
           <PosButton variant="secondary" onClick={onFind} className="px-3">
             <UserRound className="h-4 w-4" /> Find member
-            <kbd className="hidden rounded border border-ink-600 px-1 text-[0.6rem] text-ink-400 xl:inline">F4</kbd>
+            <kbd className="hidden rounded border border-ink-600 px-1 text-[0.6rem] text-ink-400 pointer-fine:xl:inline">F4</kbd>
           </PosButton>
           <PosButton variant="secondary" onClick={onNew} className="px-3">
             <UserPlus className="h-4 w-4" /> New member
           </PosButton>
         </div>
+        {/* Rare actions share one row, so the basket starts higher on a 10-inch tablet. */}
+        <div className="mt-2 flex gap-2">
         {onScan && (
-          <button type="button" onClick={onScan} className="mt-2 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full text-[0.8rem] font-semibold text-ink-300 hover:bg-ink-850">
-            <ScanLine className="h-4 w-4" /> Scan member card or event ticket
+          <button type="button" onClick={onScan} aria-label="Scan member card or event ticket" className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-[0.8rem] font-semibold text-ink-300 hover:bg-ink-850">
+            <ScanLine className="h-4 w-4" /> Scan card or ticket
           </button>
         )}
         {onTrade && (
@@ -128,12 +130,13 @@ export function CustomerCard({
             onClick={onTrade}
             disabled={!online}
             title={online ? "A business buying on its trade account" : "Trade sales need a connection"}
-            className="mt-1 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full text-[0.8rem] font-semibold text-[#8fbdf2] ring-1 ring-inset ring-sky-500/30 hover:bg-sky-500/10 disabled:opacity-50"
+            className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-[0.8rem] font-semibold text-[#8fbdf2] ring-1 ring-inset ring-sky-500/30 hover:bg-sky-500/10 disabled:opacity-50"
             data-testid="trade-sale"
           >
-            <Building2 className="h-4 w-4" /> Trade sale{online ? "" : " · needs a connection"}
+            <Building2 className="h-4 w-4" /> Trade sale{online ? "" : " · offline"}
           </button>
         )}
+        </div>
       </div>
     );
   const p = customer.patient;
@@ -290,6 +293,7 @@ export function CartPanel({
   quote,
   priced,
   licensedClasses,
+  medical,
   vatRegistered,
   drops,
   hideSuggestions = [],
@@ -315,6 +319,8 @@ export function CartPanel({
   /** Where the prices came from: the server, the till's offline price book, or, in trade mode, not yet (the server prices every trade basket). */
   priced: "server" | "local" | "pending";
   licensedClasses: string[];
+  /** MEDICAL mode: patient authorisation + dispenser. Otherwise adult use: ID check and a daily limit. */
+  medical: boolean;
   vatRegistered: boolean;
   drops: Map<string, BootDrop>;
   hideSuggestions?: string[]; // promo ids shown elsewhere (the welcome gift)
@@ -497,7 +503,7 @@ export function CartPanel({
                         {drop && !trade && <DropChip drop={drop} detail />}
                         {licensed && (
                           <Chip tone="orange" icon={<Pill className="h-3 w-3" />}>
-                            Medicine · no incentives
+                            {medical ? "Medicine · no incentives" : "Licensed THC · 18+"}
                           </Chip>
                         )}
                         {!licensed && !trade && q?.noEarn && <Chip tone="neutral">No deals or points · s18A</Chip>}
@@ -645,7 +651,7 @@ export function CartPanel({
           )}
           {hasLicensed && (
             <div className="flex items-center gap-1.5 pt-1 text-xs text-ink-400">
-              <ShieldAlert className="h-3.5 w-3.5 text-brand-400" /> Licensed medicine: patient authorisation + dispenser at payment
+              <ShieldAlert className="h-3.5 w-3.5 text-brand-400" /> {medical ? "Licensed medicine: patient authorisation + dispenser at payment" : "Licensed THC: ID check (18+) and daily limit at payment"}
             </div>
           )}
         </dl>
@@ -679,7 +685,7 @@ export function CartPanel({
             {payDisabledReason ?? (
               <>
                 Charge {zar(quote.totalCents)}
-                <kbd className="hidden rounded-md border border-ink-950/30 px-1.5 text-[0.65rem] font-semibold lg:inline">F9</kbd>
+                <kbd className="hidden rounded-md border border-ink-950/30 px-1.5 text-[0.65rem] font-semibold pointer-fine:lg:inline">F9</kbd>
               </>
             )}
           </PosButton>

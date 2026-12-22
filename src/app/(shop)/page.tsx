@@ -286,7 +286,7 @@ export default async function Home() {
                 </span>
               </Link>
             )}
-            {open && <Link href="/gift" className="hh-beads-foot group relative flex flex-col justify-between overflow-hidden rounded-[2rem] border border-ink-800 bg-ink-900/70 p-6 pb-8 transition hover:border-brand-500/60 sm:p-8 sm:pb-10">
+            {open && <Link href="/gift" className="hh-beads-foot group relative flex flex-col justify-between overflow-hidden hh-surface rounded-[2rem] border border-ink-800 bg-ink-900/70 p-6 pb-8 transition hover:border-brand-500/60 sm:p-8 sm:pb-10">
               <div>
                 <div className="eyebrow flex items-center gap-2 text-brand-500">
                   <Gift className="h-4 w-4" /> Gift vouchers
@@ -307,7 +307,7 @@ export default async function Home() {
         <Suspense>
         <Container className="pt-20">
           <SectionHead eyebrow="Shop by mood" title="How do you want to feel?" description="Everyday CBD and hemp products, grouped by the moment they're made for." />
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <div className={cn("grid grid-cols-2 gap-3 sm:gap-4", moods.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4")}>
             {moods.slice(0, 4).map((m) => {
               const meta = MOODS[m.key];
               return (
@@ -340,7 +340,7 @@ export default async function Home() {
             const Icon = categoryIcon(c.icon, Leaf);
             const img = categoryImage(c.slug);
             return (
-              <Link key={c.id} href={`/shop?category=${c.slug}`} className="hh-beads-foot group relative flex flex-col overflow-hidden rounded-2xl border border-ink-800 bg-ink-900/60 p-5 pb-7 transition hover:border-brand-500/60 hover:bg-ink-900">
+              <Link key={c.id} href={`/shop?category=${c.slug}`} className="hh-beads-foot group relative flex flex-col overflow-hidden hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-5 pb-7 transition hover:border-brand-500/60 hover:bg-ink-900">
                 {img ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={img} alt="" width={1440} height={900} loading="lazy" decoding="async" className="-mx-5 -mt-5 mb-1 aspect-[16/10] w-[calc(100%+2.5rem)] max-w-none object-cover transition duration-700 group-hover:scale-[1.03]" />
@@ -395,7 +395,7 @@ export default async function Home() {
           <div>
             <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {LANDRACES.map((l, i) => (
-                <li key={l.name} className="relative overflow-hidden rounded-2xl border border-ink-800 bg-ink-900/70 p-5">
+                <li key={l.name} className="relative overflow-hidden hh-surface rounded-2xl border border-ink-800 bg-ink-900/70 p-5">
                   <span className="tnum font-display text-sm font-semibold text-brand-500">0{i + 1}</span>
                   <h3 className="mt-2 font-display text-xl font-semibold text-white">{l.name}</h3>
                   <p className="text-xs font-medium text-ink-400">{l.origin}</p>
@@ -427,7 +427,7 @@ export default async function Home() {
       {/* ── Rewards ─────────────────────────────────────────── */}
       <Suspense>
       <Container className="pt-24">
-        <div className="relative isolate overflow-hidden rounded-[2rem] border border-ink-800 bg-ink-900 p-6 sm:p-10 lg:p-14">
+        <div className="relative isolate overflow-hidden hh-surface rounded-[2rem] border border-ink-800 bg-ink-900 p-6 sm:p-10 lg:p-14">
           <Scene src="/scenes/rewards" widths={[800, 1600]} sizes="(min-width: 1280px) 80rem, 100vw" scrim="bg-gradient-to-r from-ink-900 via-ink-900/85 to-ink-900/55" />
           <Mark aria-hidden className="pointer-events-none absolute -bottom-24 -right-16 h-80 w-80 text-brand-500/[0.07]" />
           <div className="relative grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-center">
@@ -509,7 +509,7 @@ export default async function Home() {
         <SectionHead eyebrow="Learn" title="Know what you're buying" action={<ButtonLink href="/learn" variant="ghost-dark" size="sm">All guides <ArrowRight className="h-4 w-4" /></ButtonLink>} />
         <Reveal stagger className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {liveArticles().slice(0, 3).map((a) => (
-            <Link key={a.slug} href={`/learn/${a.slug}`} className="hh-lift hh-press group overflow-hidden rounded-2xl border border-ink-800 bg-ink-900/60 hover:border-brand-500/60">
+            <Link key={a.slug} href={`/learn/${a.slug}`} className="hh-lift hh-press group overflow-hidden hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 hover:border-brand-500/60">
               <ArticlePicture a={a} className="aspect-[16/10]" />
               <div className="p-5">
                 <div className="eyebrow text-brand-500">{a.kicker}</div>

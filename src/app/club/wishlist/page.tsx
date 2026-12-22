@@ -36,7 +36,7 @@ export default async function ClubWishlist() {
             const c = i.card;
             const photo = c ? photos.get(c.id) : undefined;
             return (
-              <li key={i.id} className="flex gap-4 rounded-2xl border border-ink-800 bg-ink-900/60 p-4">
+              <li key={i.id} className="flex gap-4 hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-4">
                 {c ? (
                   <Link href={`/p/${c.slug}?v=${i.variantId}`} className="shrink-0">
                     {photo ? (

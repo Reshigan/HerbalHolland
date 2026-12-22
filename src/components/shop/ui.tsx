@@ -13,7 +13,12 @@ export function SectionHead({ eyebrow, title, description, action, className, as
   return (
     <div className={cn("mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-end sm:justify-between", className)}>
       <div className="min-w-0 max-w-2xl">
-        {eyebrow && <div className="eyebrow mb-2 text-brand-500">{eyebrow}</div>}
+        {eyebrow && (
+          <div className="eyebrow mb-2 flex items-center gap-2.5 text-brand-500">
+            <span aria-hidden className="h-px w-6 shrink-0 bg-gradient-to-r from-gold-400 to-brand-500" />
+            {eyebrow}
+          </div>
+        )}
         <H className={cn("font-display font-semibold tracking-tight text-white", H === "h1" ? "text-3xl sm:text-4xl" : "text-2xl sm:text-3xl")}>{title}</H>
         {description && <p className="mt-2 text-[0.95rem] leading-relaxed text-ink-300">{description}</p>}
       </div>
@@ -23,7 +28,7 @@ export function SectionHead({ eyebrow, title, description, action, className, as
 }
 
 export function Panel({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("rounded-2xl border border-ink-800 bg-ink-900/70", className)} {...props} />;
+  return <div className={cn("hh-surface rounded-2xl border border-ink-800 bg-ink-900/70", className)} {...props} />;
 }
 
 export type TagTone = "orange" | "green" | "amber" | "red" | "neutral" | "violet" | "solid";
@@ -88,8 +93,8 @@ export function Price({ cents, was, from, className, size = "md" }: { cents: num
 export function Meter({ value, max, className, label }: { value: number; max: number; className?: string; label?: string }) {
   const pct = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
   return (
-    <div className={cn("h-2 w-full overflow-hidden rounded-full bg-ink-800", className)} role="meter" aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={Math.round(max)} aria-label={label}>
-      <div className="h-full rounded-full bg-brand-500 transition-[width] duration-700" style={{ width: `${pct * 100}%` }} />
+    <div className={cn("h-2 w-full overflow-hidden rounded-full bg-ink-800 shadow-[inset_0_1px_2px_rgb(0_0_0/0.5)]", className)} role="meter" aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={Math.round(max)} aria-label={label}>
+      <div className="h-full rounded-full bg-gradient-to-r from-brand-600 via-brand-500 to-gold-400 transition-[width] duration-700" style={{ width: `${pct * 100}%` }} />
     </div>
   );
 }
@@ -200,7 +205,7 @@ export function Chip({ href, active, children, className, count }: { href: strin
       aria-current={active ? "page" : undefined}
       className={cn(
         "inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition lg:h-9 lg:px-3.5",
-        active ? "border-brand-500 bg-brand-500 text-ink-950" : "border-ink-700 text-ink-200 hover:border-ink-500 hover:text-white",
+        active ? "border-brand-400 bg-gradient-to-b from-brand-400 to-brand-500 text-ink-950 shadow-[inset_0_1px_0_rgb(255_255_255/0.35)]" : "border-ink-700 text-ink-200 hover:border-ink-500 hover:text-white",
         className,
       )}
     >

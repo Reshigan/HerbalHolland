@@ -429,7 +429,7 @@ function RegisterStep({ state, action, pending, hidden, stores, defaultStoreId, 
         </SelectInput>
       </FieldRow>
 
-      <fieldset className="rounded-2xl border border-ink-800 bg-ink-900/60 p-4">
+      <fieldset className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-4">
         <legend className="px-1 text-[0.8rem] font-semibold text-ink-200">News, drops &amp; offers (optional)</legend>
         <p className="mb-2 text-xs leading-relaxed text-ink-400">{consentWording}</p>
         <div className="grid grid-cols-2 gap-x-4">
@@ -446,7 +446,7 @@ function RegisterStep({ state, action, pending, hidden, stores, defaultStoreId, 
       </fieldset>
 
       {!!shareOffers?.length && (
-        <fieldset className="rounded-2xl border border-ink-800 bg-ink-900/60 p-4">
+        <fieldset className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-4">
           <legend className="px-1 text-[0.8rem] font-semibold text-ink-200">Partner brands (optional)</legend>
           {shareOffers.map((o) => (
             <div key={o.id}>

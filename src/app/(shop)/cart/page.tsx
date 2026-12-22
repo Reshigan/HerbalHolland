@@ -170,7 +170,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
               ))}
             </div>
           )}
-          <ul className="divide-y divide-ink-800 rounded-2xl border border-ink-800 bg-ink-900/60">
+          <ul className="divide-y divide-ink-800 hh-surface rounded-2xl border border-ink-800 bg-ink-900/60">
             {q.lines.map((l) => {
               const v = byId.get(l.variantId);
               const stock = stockOf(l.variantId);

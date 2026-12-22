@@ -108,7 +108,7 @@ export default async function Article({ params }: { params: Promise<{ slug: stri
                 action={completeQuestAction.bind(null, a.slug)}
               />
             )}
-            <Link href={`/learn/${next.slug}`} className="group mt-16 flex items-center gap-5 overflow-hidden rounded-3xl border border-ink-800 bg-ink-900/60 p-4 pr-6 transition hover:border-brand-500/60">
+            <Link href={`/learn/${next.slug}`} className="group mt-16 flex items-center gap-5 overflow-hidden hh-surface rounded-3xl border border-ink-800 bg-ink-900/60 p-4 pr-6 transition hover:border-brand-500/60">
               <ArticlePicture a={next} className="h-20 w-20 shrink-0 rounded-2xl sm:h-24 sm:w-32" />
               <div className="min-w-0 flex-1">
                 <div className="eyebrow text-ink-400">Next</div>

@@ -487,7 +487,7 @@ async function Landing() {
               [<Users key="u" className="h-5 w-5" />, `${fmtPoints(settings.loyalty.referralBonus)} for each friend you invite`],
               [<BadgePercent key="t" className="h-5 w-5" />, `${settings.loyalty.tierSavingsPct.SEED}% off instantly from day one, up to ${settings.loyalty.tierSavingsPct.HARVEST}% at Harvest`],
             ].map(([i, t]) => (
-              <li key={String(t)} className="flex items-center gap-3 rounded-2xl border border-ink-800 bg-ink-900/60 p-4 text-sm text-ink-100">
+              <li key={String(t)} className="flex items-center gap-3 hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-4 text-sm text-ink-100">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-500/10 text-brand-400">{i}</span>
                 {t}
               </li>

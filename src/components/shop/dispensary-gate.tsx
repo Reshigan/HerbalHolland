@@ -50,7 +50,7 @@ export function DispensaryGate({ access, next = "/dispensary" }: { access: Extra
           {medical && (
             <ol className="mt-10 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {STEPS.map((s, i) => (
-                <li key={s.title} className="rounded-2xl border border-ink-800 bg-ink-900/60 p-5">
+                <li key={s.title} className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-5">
                   <div className="flex items-center gap-3">
                     <span className="grid h-10 w-10 place-items-center rounded-full bg-brand-500/10 text-brand-400">{s.icon}</span>
                     <span className="tnum font-display text-sm font-semibold text-ink-450">Step {i + 1}</span>

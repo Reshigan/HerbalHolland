@@ -68,7 +68,7 @@ export default async function DropPage({ params }: { params: Promise<{ slug: str
           <h1 className="mt-3 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-white sm:text-5xl">{d.name}</h1>
           <p className="mt-4 text-lg leading-relaxed text-ink-300">{d.blurb}</p>
 
-          <div className="mt-8 rounded-2xl border border-ink-800 bg-ink-900/70 p-5">
+          <div className="mt-8 hh-surface rounded-2xl border border-ink-800 bg-ink-900/70 p-5">
             {d.phase === "upcoming" ? (
               <>
                 <p className="text-sm text-ink-300">

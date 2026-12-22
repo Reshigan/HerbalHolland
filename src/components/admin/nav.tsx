@@ -39,9 +39,8 @@ export function SideNav({ groups }: { groups: NavGroup[] }) {
   }, [activeHref]);
   return (
     <nav ref={ref} className="space-y-4" aria-label="Sections">
-      {groups.map((g, gi) => (
-        <div key={gi}>
-          {g.title && <div className="eyebrow mb-1.5 px-3 text-[0.62rem] text-ink-450">{g.title}</div>}
+      {groups.map((g, gi) => {
+        const list = (
           <ul className="space-y-0.5">
             {g.items.map((i) => {
               const active = i.href === activeHref;
@@ -63,8 +62,25 @@ export function SideNav({ groups }: { groups: NavGroup[] }) {
               );
             })}
           </ul>
-        </div>
-      ))}
+        );
+        // "More" holds the screens people rarely need: folded away unless one of them is open.
+        if (g.title === "More")
+          return (
+            <details key={gi} open={g.items.some((i) => i.href === activeHref)} className="group/more">
+              <summary className="eyebrow mb-1.5 flex min-h-11 cursor-pointer list-none items-center justify-between rounded-xl px-3 text-[0.62rem] text-ink-450 hover:text-ink-200">
+                More
+                <span aria-hidden className="transition-transform group-open/more:rotate-90">›</span>
+              </summary>
+              {list}
+            </details>
+          );
+        return (
+          <div key={gi}>
+            {g.title && <div className="eyebrow mb-1.5 px-3 text-[0.62rem] text-ink-450">{g.title}</div>}
+            {list}
+          </div>
+        );
+      })}
     </nav>
   );
 }
@@ -103,7 +119,7 @@ export function MobileNav({ children }: { children: React.ReactNode }) {
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-ink-950/70" onClick={() => setOpen(false)} />
-          <div className="absolute inset-y-0 left-0 w-72 overflow-y-auto bg-ink-950 p-4 shadow-lift">
+          <div className="absolute inset-y-0 left-0 w-72 overflow-y-auto hh-metal p-4 shadow-lift">
             <button onClick={() => setOpen(false)} className="mb-3 ml-auto grid h-9 w-9 place-items-center rounded-xl text-ink-300 hover:bg-ink-800" aria-label="Close menu">
               <X className="h-5 w-5" />
             </button>

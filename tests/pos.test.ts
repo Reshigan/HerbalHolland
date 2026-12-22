@@ -253,6 +253,10 @@ describe("till rules", () => {
     expect(memberNoFrom("HH0012345")).toBe("HH0012345");
     expect(memberNoFrom("hh://member/hh0100002?x=1")).toBe("HH0100002");
     expect(memberNoFrom("6001234000433")).toBeNull();
+    // The card, Apple and Google passes all encode the bare member number: the till must read it back unchanged.
+    const issued = `HH${String(100000 + 42).padStart(7, "0")}`;
+    expect(memberNoFrom(issued)).toBe(issued);
+    expect(memberNoFrom(` ${issued.toLowerCase()}\n`)).toBe(issued);
     expect(parseRands("R 1 234,50")).toBe(123450);
     expect(parseRands("385")).toBe(38500);
     expect(parseRands("12.345")).toBeNull();

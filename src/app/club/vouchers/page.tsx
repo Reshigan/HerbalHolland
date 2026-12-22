@@ -58,7 +58,7 @@ export default async function ClubVouchers({ searchParams }: { searchParams: Pro
           {rows.map((v) => {
             const [label, tone] = STATUS[v.status];
             return (
-              <li key={v.id} className="hh-beads-foot relative overflow-hidden rounded-2xl border border-ink-800 bg-ink-900/60 p-5 pb-7">
+              <li key={v.id} className="hh-beads-foot relative overflow-hidden hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-5 pb-7">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="eyebrow text-brand-500">{zar(v.amountCents)} voucher</div>

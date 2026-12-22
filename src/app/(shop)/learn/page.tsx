@@ -67,7 +67,7 @@ export default async function LearnIndex({ searchParams }: { searchParams: Promi
 
       <Link
         href={`/learn/${lead.slug}`}
-        className="hh-press group mt-8 grid grid-cols-1 overflow-hidden rounded-[2rem] border border-ink-800 bg-ink-900/60 transition hover:border-brand-500/60 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]"
+        className="hh-press group mt-8 grid grid-cols-1 overflow-hidden hh-surface rounded-[2rem] border border-ink-800 bg-ink-900/60 transition hover:border-brand-500/60 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]"
       >
         <Picture a={lead} eager className="aspect-[16/10] lg:aspect-auto lg:min-h-[26rem]" />
         <div className="flex flex-col justify-center p-8 sm:p-12">
@@ -92,7 +92,7 @@ export default async function LearnIndex({ searchParams }: { searchParams: Promi
             <Link
               key={a.slug}
               href={`/learn/${a.slug}`}
-              className="hh-lift hh-press group flex flex-col overflow-hidden rounded-3xl border border-ink-800 bg-ink-900/60 hover:border-brand-500/60"
+              className="hh-lift hh-press group flex flex-col overflow-hidden hh-surface rounded-3xl border border-ink-800 bg-ink-900/60 hover:border-brand-500/60"
             >
               <Picture a={a} className="aspect-[4/3]" />
               <div className="flex flex-1 flex-col p-6">

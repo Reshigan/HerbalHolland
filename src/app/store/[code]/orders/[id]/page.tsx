@@ -4,6 +4,7 @@ import { Printer, ShieldCheck, TriangleAlert } from "lucide-react";
 import { requireStaff } from "@/server/auth";
 import { canManageStore, storeForUser } from "@/server/scope";
 import { nextStatuses } from "@/server/orders";
+import { paidOnlineWith, yocoTestMode } from "@/server/payments";
 import { orderForStore } from "@/server/store/orders";
 import { FULFIL_LABEL } from "@/server/store/rules";
 import { zar } from "@/lib/money";
@@ -72,6 +73,12 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
           </ButtonLink>
         }
       />
+
+      {o.paymentStatus === "PAID" && paidOnlineWith(o) === "YOCO" && yocoTestMode() && (
+        <Notice tone="danger" className="mb-4" title="Test payment: don't hand over">
+          This order was paid with a Yoco test card, so no money was taken. Cancel it; don&apos;t release stock.
+        </Notice>
+      )}
 
       {shortLines.length > 0 && (
         <Notice tone="danger" className="mb-4" title="Not enough stock to fill this order">

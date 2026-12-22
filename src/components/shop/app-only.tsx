@@ -29,7 +29,7 @@ export function AppOnlyScreen() {
       {/* /app renders without the shop chrome, so the worker (an install criterion in older Chrome) is registered here too. */}
       <ServiceWorker src="/rewards-sw.js" scope="/" />
       <InstallPrompt app="rewards" variant="card" required />
-      <div className="hidden items-center gap-4 rounded-2xl border border-ink-800 bg-ink-900/70 p-4 lg:flex">
+      <div className="hidden items-center gap-4 hh-surface rounded-2xl border border-ink-800 bg-ink-900/70 p-4 lg:flex">
         <QrCode value={`${APP_URL()}/club`} label="QR code to open Herbal Holland on your phone" className="h-28 w-28 shrink-0" />
         <p className="text-sm text-ink-300">On a computer? Scan this with your phone to install the app there.</p>
       </div>

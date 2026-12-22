@@ -556,7 +556,7 @@ function ReportFigures({ r }: { r: ZReport }) {
     ["Refunds", `${r.refunds.count} · ${zar(r.refunds.totalCents)}`],
     // Where the refunds went, a line per tender (a refund back to how they paid can be part cash, part card).
     ...(r.refundTenders ?? []).map((t) => [`Refunds · ${t.label} (${t.count})`, `−${zar(t.amountCents)}`] as [string, string]),
-    ...(r.online.count ? ([["Online handovers", `${r.online.count} · ${zar(r.online.grossCents)}`]] as [string, string][]) : []),
+    ...(r.online.count ? ([["Online orders collected here", `${r.online.count} · ${zar(r.online.grossCents)}`]] as [string, string][]) : []),
     ...(r.trade?.count
       ? ([
           ["Trade sales (ex VAT · VAT · incl)", `${r.trade.count} · ${zar(r.trade.exCents)} · ${zar(r.trade.vatCents)} · ${zar(r.trade.inclCents)}`],

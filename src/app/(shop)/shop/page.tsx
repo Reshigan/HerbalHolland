@@ -201,7 +201,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
 
         {/* Why this category */}
         {cat && !licensedCategory && cat.blurb && catClasses.length > 0 && (
-          <section aria-labelledby="why" className="hh-beads-foot relative mt-8 overflow-hidden rounded-[2rem] border border-ink-800 bg-ink-900/60">
+          <section aria-labelledby="why" className="hh-beads-foot relative mt-8 overflow-hidden hh-surface rounded-[2rem] border border-ink-800 bg-ink-900/60">
             {categoryImage(cat.slug) && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={categoryImage(cat.slug)!} alt={`${cat.name} from Herbal Holland`} width={1440} height={900} fetchPriority="high" decoding="async" className="aspect-[16/7] w-full object-cover" />
@@ -323,29 +323,34 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
             </Chip>
           ))}
         </div>
-        <Form action="/shop" scroll={false} className="flex flex-wrap items-end gap-2">
+        <Form action="/shop" scroll={false} className="flex flex-wrap items-center gap-2">
           {query.category && <input type="hidden" name="category" value={query.category} />}
           {query.mood && <input type="hidden" name="mood" value={query.mood} />}
           {q && <input type="hidden" name="q" value={q} />}
-          <label className="flex w-24 flex-col text-xs font-semibold text-ink-400">
-            Min R
-            <input name="min" type="number" inputMode="numeric" min={0} step={10} defaultValue={sp.min} placeholder={String(res.priceBounds.min)} className={cn(inputClass, "mt-1 h-10")} />
-          </label>
-          <label className="flex w-24 flex-col text-xs font-semibold text-ink-400">
-            Max R
-            <input name="max" type="number" inputMode="numeric" min={0} step={10} defaultValue={sp.max} placeholder={String(res.priceBounds.max)} className={cn(inputClass, "mt-1 h-10")} />
-          </label>
-          <label className="flex w-48 flex-col text-xs font-semibold text-ink-400">
-            Sort
-            <AutoSubmitSelect name="sort" defaultValue={sort} className={cn(inputClass, "mt-1 h-10 cursor-pointer")}>
-              {SORTS.filter((s) => q || s.key !== "relevance").map((s) => (
-                <option key={s.key} value={s.key}>
-                  {s.label}
-                </option>
-              ))}
-            </AutoSubmitSelect>
-          </label>
-          <button className={buttonClass("outline-dark", "md", "h-10")}>Apply</button>
+          <details className="group relative" open={!!(sp.min || sp.max)}>
+            <summary className="flex h-10 cursor-pointer list-none items-center gap-1.5 rounded-full border border-ink-800 px-4 text-sm font-medium text-ink-200 transition hover:border-ink-600 group-open:border-brand-500/60 [&::-webkit-details-marker]:hidden">
+              Price{sp.min || sp.max ? `: R${sp.min || res.priceBounds.min}–R${sp.max || res.priceBounds.max}` : ""}
+            </summary>
+            <div className="mt-2 flex items-end gap-2 lg:absolute lg:right-0 lg:z-20 lg:rounded-2xl lg:border lg:border-ink-800 lg:bg-ink-900 lg:p-3 lg:shadow-2xl">
+              <label className="flex w-24 flex-col text-xs font-semibold text-ink-400">
+                From R
+                <input name="min" type="number" inputMode="numeric" min={0} step={10} defaultValue={sp.min} placeholder={String(res.priceBounds.min)} className={cn(inputClass, "mt-1 h-10")} />
+              </label>
+              <label className="flex w-24 flex-col text-xs font-semibold text-ink-400">
+                To R
+                <input name="max" type="number" inputMode="numeric" min={0} step={10} defaultValue={sp.max} placeholder={String(res.priceBounds.max)} className={cn(inputClass, "mt-1 h-10")} />
+              </label>
+              <button className={buttonClass("primary", "md", "h-10")}>Show</button>
+            </div>
+          </details>
+          <label className="sr-only" htmlFor="shop-sort">Sort</label>
+          <AutoSubmitSelect id="shop-sort" name="sort" defaultValue={sort} className={cn(inputClass, "h-10 w-auto cursor-pointer rounded-full pr-9 text-sm")}>
+            {SORTS.filter((s) => q || s.key !== "relevance").map((s) => (
+              <option key={s.key} value={s.key}>
+                {s.label}
+              </option>
+            ))}
+          </AutoSubmitSelect>
         </Form>
       </div>
     );

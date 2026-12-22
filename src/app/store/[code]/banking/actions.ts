@@ -28,6 +28,7 @@ export async function addDeposit(code: string, _: ActionState, fd: FormData): Pr
     const today = dayKey(new Date());
     if (day > today) return fail("The date can't be in the future", "bankedOn");
     if (day < dayKey(addDays(new Date(), -60))) return fail("That's more than 60 days ago. Check the date.", "bankedOn");
+    const method = str(fd, "method") === "DROP_SAFE" ? "DROP_SAFE" : "BANK";
     const reference = str(fd, "reference").replace(/\s+/g, " ");
     if (!reference) return fail("Enter the deposit reference from the slip", "reference");
     if (reference.length > 40) return fail("Keep the reference to 40 characters", "reference");
@@ -43,6 +44,7 @@ export async function addDeposit(code: string, _: ActionState, fd: FormData): Pr
         amountCents: amount,
         bankedOn: new Date(`${day}T00:00:00Z`), // a DATE column: the calendar day itself
         reference,
+        method,
         note: str(fd, "note").slice(0, 300) || null,
         file,
       },

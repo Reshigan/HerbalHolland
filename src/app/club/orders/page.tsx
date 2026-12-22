@@ -36,7 +36,7 @@ export default async function ClubOrders({ searchParams }: { searchParams: Promi
             {rows.map((o) => {
               const [label, tone] = TONE[o.status];
               return (
-                <li key={o.id} className="rounded-2xl border border-ink-800 bg-ink-900/60 transition hover:border-ink-600">
+                <li key={o.id} className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 transition hover:border-ink-600">
                   <Link href={`/orders/${o.code}`} className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
                     <div className="flex -space-x-3">
                       {o.lines.map((l) => (

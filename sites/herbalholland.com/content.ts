@@ -226,7 +226,14 @@ export const HOME = {
     // Until Rewards opens.
     soon: "Rewards opens with our first store. Join at the counter on the day.",
     cta: "Join Rewards",
-    card: { brand: "Rewards", label: "Founding Member", no: "No.", of: "of {cap}" },
+    card: { brand: "Rewards", label: "Founding Member", no: "No.", of: "of {cap}", tier: "{tier} tier" },
+    // What the members app holds, beside the card.
+    appTitle: "It all lives in the members app",
+    app: [
+      { key: "join", title: "Your numbered card", body: "Your Founding Member card, with its number, sits in the app." },
+      { key: "rewards", title: "Herbal Holland Rewards", body: "Your Rewards and your tier, in one place." },
+      { key: "shop", title: "Click & collect", body: "Order in the app, then collect at your store. We check ID when you collect." },
+    ],
     sky: "The Southern Cross",
   },
   // After night: the latest posts from our Instagram (fetched at build time; left out when there are none).

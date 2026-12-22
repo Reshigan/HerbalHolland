@@ -126,7 +126,7 @@ export const Catalog = forwardRef<HTMLInputElement, Props>(function Catalog({ bo
                 <X className="h-4 w-4" />
               </button>
             ) : (
-              <kbd className="absolute right-4 top-1/2 hidden -translate-y-1/2 rounded-md border border-ink-700 px-1.5 py-0.5 text-[0.65rem] font-semibold text-ink-400 lg:block">F2</kbd>
+              <kbd className="absolute right-4 top-1/2 hidden -translate-y-1/2 rounded-md border border-ink-700 px-1.5 py-0.5 text-[0.65rem] font-semibold text-ink-400 pointer-fine:lg:block">F2</kbd>
             )}
           </div>
           {onScanCamera && (
@@ -161,7 +161,7 @@ export const Catalog = forwardRef<HTMLInputElement, Props>(function Catalog({ bo
               )}
             </div>
           ) : (
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" aria-label="Products">
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5" aria-label="Products">
               {products.map((p) => {
                 const prices = p.variants.map(shelfPrice);
                 const min = Math.min(...prices);
@@ -191,19 +191,20 @@ export const Catalog = forwardRef<HTMLInputElement, Props>(function Catalog({ bo
                               Licensed
                             </Chip>
                           )}
-                          {drop && <DropChip drop={drop} className="bg-ink-950/85" />}
-                          {markdown && <Chip tone="amber" className="bg-ink-950/85">Markdown</Chip>}
-                          {deal && !licensed && <Chip tone="green" className="bg-ink-950/85">Deal</Chip>}
+                          {/* One badge per tile, most important first: a busy tile is a slow tile. */}
+                          {!licensed && drop && <DropChip drop={drop} className="bg-ink-950/85" />}
+                          {!licensed && !drop && markdown && <Chip tone="amber" className="bg-ink-950/85">Markdown</Chip>}
+                          {!licensed && !drop && !markdown && deal && <Chip tone="green" className="bg-ink-950/85">Deal</Chip>}
                         </div>
                       </div>
                       <div className="flex flex-1 flex-col gap-1.5 p-3">
-                        <div className="line-clamp-2 text-[0.92rem] font-semibold leading-snug text-white">{p.name}</div>
+                        <div className="line-clamp-2 font-display text-[1rem] font-semibold leading-snug text-white">{p.name}</div>
                         <div className="mt-auto flex items-end justify-between gap-2">
                           <div className="font-display text-lg font-semibold leading-none text-white tnum">
                             {p.variants.length > 1 && <span className="mr-1 text-xs font-medium text-ink-400">from</span>}
                             {zarWhole(min)}
                           </div>
-                          <span className={cn("text-[0.72rem] font-semibold tnum", stock <= 0 ? "text-[#f29b9b]" : stock <= 3 ? "text-[#f3c65a]" : "text-ink-400")}>{stock} here</span>
+                          {stock <= 3 && <span className={cn("text-[0.72rem] font-semibold tnum", stock <= 0 ? "text-[#f29b9b]" : "text-[#f3c65a]")}>{stock <= 0 ? "None here" : `${stock} left`}</span>}
                         </div>
                       </div>
                     </button>
