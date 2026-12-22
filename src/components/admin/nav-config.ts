@@ -2,8 +2,8 @@
 export type NavItem = { label: string; href: string; icon: string; exact?: boolean; external?: boolean; roles?: string[] /* only these roles see it */; keywords?: string };
 export type NavGroup = { title?: string; items: NavItem[] };
 
-// Grouped by the day's work: what's happening today, selling, stock, buying, money, people, insight; the
-// least-used screens wait under "More" at the end.
+// Six plain groups, the same on every device: Today, Sell, Stock, Money, People, More.
+// The least-used screens wait under "More", which the sidebar folds away.
 export const storeNav = (code: string, slug: string, companyId: string): NavGroup[] => [
   {
     title: "Today",
@@ -11,6 +11,7 @@ export const storeNav = (code: string, slug: string, companyId: string): NavGrou
       { label: "Overview", href: `/store/${code}`, icon: "LayoutDashboard", exact: true, keywords: "home dashboard today" },
       { label: "Open POS", href: "/pos", icon: "Nfc", keywords: "till sell register" },
       { label: "HQ updates", href: `/store/${code}/updates`, icon: "Bell", keywords: "announcements news acknowledge" },
+      { label: "Reports", href: `/store/${code}/reports`, icon: "ChartColumn", keywords: "sales analytics export" },
     ],
   },
   {
@@ -30,6 +31,9 @@ export const storeNav = (code: string, slug: string, companyId: string): NavGrou
       { label: "Stock takes", href: `/store/${code}/stock-takes`, icon: "ClipboardCheck", keywords: "count cycle count" },
       { label: "Adjustments", href: `/store/${code}/adjustments`, icon: "Scale", keywords: "write off damaged shrinkage" },
       { label: "Batches & recalls", href: `/store/${code}/batches`, icon: "FlaskConical", keywords: "lots expiry recall quarantine" },
+      { label: "Purchasing", href: `/store/${code}/purchasing`, icon: "Truck", keywords: "reorder receive delivery DC stock order" },
+      { label: "Supplier invoices", href: `/store/${code}/finance/supplier-invoices`, icon: "FileText", keywords: "bills supplier accounts payable" },
+      { label: "Network trading", href: `/store/${code}/network`, icon: "ArrowLeftRight", keywords: "transfer other stores" },
     ],
   },
   {
@@ -45,14 +49,6 @@ export const storeNav = (code: string, slug: string, companyId: string): NavGrou
     ],
   },
   {
-    title: "Buying",
-    items: [
-      { label: "Purchasing", href: `/store/${code}/purchasing`, icon: "Truck", keywords: "reorder receive delivery DC stock order" },
-      { label: "Supplier invoices", href: `/store/${code}/finance/supplier-invoices`, icon: "FileText", keywords: "bills supplier accounts payable" },
-      { label: "Network trading", href: `/store/${code}/network`, icon: "ArrowLeftRight", keywords: "transfer other stores" },
-    ],
-  },
-  {
     title: "People",
     items: [
       { label: "Team", href: `/store/${code}/team`, icon: "UsersRound", keywords: "staff pin people add" },
@@ -62,16 +58,10 @@ export const storeNav = (code: string, slug: string, companyId: string): NavGrou
     ],
   },
   {
-    title: "Insight",
-    items: [
-      { label: "Reports", href: `/store/${code}/reports`, icon: "ChartColumn", keywords: "sales analytics export" },
-      { label: "Owner analytics", href: "/insights/sales", icon: "ChartColumn", roles: ["OWNER"], keywords: "sales members drilldown phone" },
-      { label: "Loss prevention", href: `/store/${code}/loss-prevention`, icon: "ShieldAlert", roles: ["HQ_ADMIN", "HQ_STAFF", "AREA_MANAGER", "OWNER", "MANAGER"], keywords: "alerts theft" },
-    ],
-  },
-  {
     title: "More",
     items: [
+      { label: "Owner analytics", href: "/insights/sales", icon: "ChartColumn", roles: ["OWNER"], keywords: "sales members drilldown phone" },
+      { label: "Loss prevention", href: `/store/${code}/loss-prevention`, icon: "ShieldAlert", roles: ["HQ_ADMIN", "HQ_STAFF", "AREA_MANAGER", "OWNER", "MANAGER"], keywords: "alerts theft" },
       { label: "Events", href: `/store/${code}/events`, icon: "CalendarDays", keywords: "rsvp check in" },
       { label: "Menu board", href: `/menu/${slug}`, icon: "Tv", external: true, keywords: "tv screen" },
       { label: "Shelf labels", href: `/labels/${code}`, icon: "Tags", external: true, keywords: "shelf edge talker price tickets print" },
@@ -81,7 +71,7 @@ export const storeNav = (code: string, slug: string, companyId: string): NavGrou
   },
 ];
 
-// Daily work first (overview, stores, reports), the launch programme last.
+// Six plain groups: Network, Products, Stock, Members, Money, More (folded away).
 export const hqNav: NavGroup[] = [
   {
     title: "Network",
@@ -89,13 +79,10 @@ export const hqNav: NavGroup[] = [
       { label: "Network overview", href: "/hq", icon: "LayoutDashboard", exact: true, keywords: "home dashboard today" },
       { label: "Stores", href: "/hq/stores", icon: "Store", keywords: "franchisees branches" },
       { label: "Reports", href: "/hq/reports", icon: "ChartColumn", keywords: "insight sales analytics export" },
-      { label: "Owner analytics", href: "/insights/sales", icon: "ChartColumn", keywords: "sales members drilldown phone" },
-      { label: "Analytics", href: "/hq/analytics", icon: "Activity", keywords: "visitors traffic app installs joins sources web" },
-      { label: "Franchise leads", href: "/hq/franchise", icon: "Handshake", roles: ["HQ_ADMIN", "HQ_STAFF"], keywords: "enquiries applications" },
     ],
   },
   {
-    title: "Product",
+    title: "Products",
     items: [
       { label: "Catalogue", href: "/hq/catalogue", icon: "Package", keywords: "products sku range" },
       { label: "Batches & recalls", href: "/hq/batches", icon: "FlaskConical", keywords: "lots coa recall quarantine" },
@@ -104,18 +91,13 @@ export const hqNav: NavGroup[] = [
     ],
   },
   {
-    title: "Supply",
+    title: "Stock",
     items: [
       { label: "Distribution", href: "/hq/distribution", icon: "Warehouse", keywords: "DC stock order approve replenish" },
       { label: "Online orders", href: "/hq/orders", icon: "ShoppingBag", keywords: "click collect delivery web shop" },
-    ],
-  },
-  {
-    title: "Trade",
-    items: [
-      { label: "Overview", href: "/hq/trade", icon: "Briefcase", exact: true, keywords: "wholesale" },
-      { label: "Accounts", href: "/hq/trade/accounts", icon: "Building2", keywords: "trade business customers" },
-      { label: "Orders", href: "/hq/trade/orders", icon: "PackageCheck", keywords: "trade wholesale" },
+      { label: "Trade overview", href: "/hq/trade", icon: "Briefcase", exact: true, keywords: "wholesale" },
+      { label: "Trade accounts", href: "/hq/trade/accounts", icon: "Building2", keywords: "trade business customers" },
+      { label: "Trade orders", href: "/hq/trade/orders", icon: "PackageCheck", keywords: "trade wholesale" },
     ],
   },
   {
@@ -141,8 +123,15 @@ export const hqNav: NavGroup[] = [
     ],
   },
   {
-    title: "Governance",
+    title: "More",
     items: [
+      { label: "Founding Members", href: "/hq/launch", icon: "Rocket", keywords: "launch founders" },
+      { label: "Drops", href: "/hq/drops", icon: "Sparkles", keywords: "limited release" },
+      { label: "Events", href: "/hq/events", icon: "CalendarDays", keywords: "rsvp" },
+      { label: "Subscriptions", href: "/hq/subscriptions", icon: "Repeat", keywords: "club plans recurring" },
+      { label: "Owner analytics", href: "/insights/sales", icon: "ChartColumn", keywords: "sales members drilldown phone" },
+      { label: "Analytics", href: "/hq/analytics", icon: "Activity", keywords: "visitors traffic app installs joins sources web" },
+      { label: "Franchise leads", href: "/hq/franchise", icon: "Handshake", roles: ["HQ_ADMIN", "HQ_STAFF"], keywords: "enquiries applications" },
       { label: "Loss prevention", href: "/hq/loss-prevention", icon: "ShieldAlert", keywords: "alerts theft" },
       { label: "Compliance", href: "/hq/compliance", icon: "ShieldCheck", keywords: "sahpra licence popia" },
       { label: "Audit log", href: "/hq/audit", icon: "History", keywords: "history who changed" },
@@ -150,15 +139,6 @@ export const hqNav: NavGroup[] = [
       { label: "Member inbox", href: "/hq/inbox", icon: "MessageSquare", keywords: "rewards app messages launch event story members" },
       { label: "Team", href: "/hq/team", icon: "UsersRound", keywords: "staff users people add" },
       { label: "Settings", href: "/hq/settings", icon: "Settings", roles: ["HQ_ADMIN", "HQ_STAFF"], keywords: "configuration" },
-    ],
-  },
-  {
-    title: "Launch programme",
-    items: [
-      { label: "Founding Members", href: "/hq/launch", icon: "Rocket", keywords: "launch founders" },
-      { label: "Drops", href: "/hq/drops", icon: "Sparkles", keywords: "limited release" },
-      { label: "Events", href: "/hq/events", icon: "CalendarDays", keywords: "rsvp" },
-      { label: "Subscriptions", href: "/hq/subscriptions", icon: "Repeat", keywords: "club plans recurring" },
     ],
   },
 ];

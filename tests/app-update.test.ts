@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isUnattended, needsReload, reloadsOnResume } from "@/lib/app-update";
+import { isUnattended, needsReload, reloadsOnResume, idleEnough, IDLE_MS } from "@/lib/app-update";
 import { appOnlyOpen } from "@/lib/install";
 
 describe("auto-update", () => {
@@ -27,5 +27,12 @@ describe("app only", () => {
   it("leaves open what a browser must reach, and closes the rest", () => {
     for (const p of ["/go", "/app", "/club/join", "/club/partners", "/legal/terms", "/batch/B123", "/orders/HH123", "/s/abc", "/pos", "/pos/display", "/hq/settings", "/store/pta01", "/login", "/pwa-icon/192", "/apple-icon", "/trade", "/trade/apply", "/trade/terms", "/trade/login"]) expect(appOnlyOpen(p)).toBe(true);
     for (const p of ["/", "/shop", "/p/amnesia-haze", "/cart", "/checkout", "/gift", "/learn", "/learn/points", "/stores", "/drops", "/specials", "/club", "/club/orders", "/r/1/abc", "/trade/range", "/trade/cart", "/trade/checkout", "/trade/orders", "/gopher", "/applied", "/nowhere"]) expect(appOnlyOpen(p)).toBe(false);
+  });
+});
+
+describe("idleEnough", () => {
+  it("waits two minutes from the last touch", () => {
+    expect(idleEnough(0, IDLE_MS - 1)).toBe(false);
+    expect(idleEnough(0, IDLE_MS)).toBe(true);
   });
 });

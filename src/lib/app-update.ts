@@ -9,3 +9,7 @@ export const isUnattended = (pathname: string) => pathname.startsWith("/menu/") 
 
 /** Coming back to the app is a good moment to reload, except at checkout, where a payment may be under way. */
 export const reloadsOnResume = (pathname: string) => !pathname.startsWith("/checkout");
+
+/** Idle long enough that nobody is mid-task: an app left open on screen picks up a new build without anyone leaving it. */
+export const IDLE_MS = 2 * 60_000;
+export const idleEnough = (lastInputAt: number, now: number) => now - lastInputAt >= IDLE_MS;

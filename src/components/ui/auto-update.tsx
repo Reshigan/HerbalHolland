@@ -6,7 +6,7 @@
 // Unattended screens: straight away. The till: see useAutoUpdate in pos-app.tsx.
 import { useCallback, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import { isUnattended, needsReload, reloadsOnResume } from "@/lib/app-update";
+import { idleEnough, isUnattended, needsReload, reloadsOnResume } from "@/lib/app-update";
 
 const BUILD = process.env.NEXT_PUBLIC_BUILD_ID ?? "dev";
 const CHECK_EVERY_MS = 5 * 60_000;
@@ -60,7 +60,18 @@ const formInUse = () =>
 /** Every app but the till, which runs useAutoUpdate itself with its own idea of safe. */
 export function AutoUpdate() {
   const pathname = usePathname();
-  const applyUpdate = useAutoUpdate((resumed) => isUnattended(pathname) || (resumed && reloadsOnResume(pathname) && !formInUse()), pathname !== "/pos");
+  const lastInput = useRef(Date.now());
+  useEffect(() => {
+    const mark = () => (lastInput.current = Date.now());
+    const events = ["pointerdown", "keydown", "scroll"] as const;
+    events.forEach((e) => window.addEventListener(e, mark, { passive: true }));
+    return () => events.forEach((e) => window.removeEventListener(e, mark));
+  }, []);
+  // Left open and untouched for two minutes counts as a resume: the five-minute check then reloads it in place.
+  const applyUpdate = useAutoUpdate(
+    (resumed) => isUnattended(pathname) || ((resumed || idleEnough(lastInput.current, Date.now())) && reloadsOnResume(pathname) && !formInUse()),
+    pathname !== "/pos",
+  );
   useEffect(() => applyUpdate(), [pathname, applyUpdate]);
   return null;
 }

@@ -394,3 +394,18 @@ a, button, input, select, textarea, label, summary { touch-action: manipulation;
 @media (width < 64rem) {
   .hh-tiles:not(:has(> .col-span-2)) > :last-child:nth-child(odd) { grid-column: span 2; }
 }
+
+/*
+ * Premium surfaces: the Founding card's language (brushed black metal, a warm light from one corner, hairline foil edges)
+ * on the chrome every role sees: the till header and lock screen, the back-office sidebar, the app's tab bar.
+ * Content areas stay plain so the chrome reads as the expensive part, like a watch case around a clean dial.
+ */
+.hh-metal {
+  background-color: var(--color-ink-950);
+  background-image:
+    radial-gradient(120% 70% at 0% 0%, color-mix(in oklab, var(--color-brand-500) 7%, transparent), transparent 60%),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.014) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, var(--color-ink-900), var(--color-ink-950) 55%);
+}
+.hh-edge-b { border-bottom: 1px solid; border-image: linear-gradient(90deg, transparent, color-mix(in oklab, var(--color-gold-400) 55%, transparent) 30%, color-mix(in oklab, var(--color-brand-500) 45%, transparent) 70%, transparent) 1; }
+.hh-edge-t { border-top: 1px solid; border-image: linear-gradient(90deg, transparent, color-mix(in oklab, var(--color-gold-400) 45%, transparent) 30%, color-mix(in oklab, var(--color-brand-500) 40%, transparent) 70%, transparent) 1; }

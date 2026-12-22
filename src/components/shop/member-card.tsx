@@ -21,7 +21,7 @@ export const TIER_STYLE: Record<number, { card: string; chip: string; ring: stri
 };
 
 /** The Founding Member card (the first 2,026 members): black with gold, whatever the tier; the tier pill keeps its colour. */
-const FOUNDING = { card: "from-ink-900 via-ink-950 to-ink-950", ring: "ring-gold-400/60", line: "via-gold-200" };
+const FOUNDING = { card: "from-ink-900 via-ink-950 to-ink-950", ring: "ring-2 ring-gold-600", line: "via-gold-200" };
 
 /**
  * `founding` = Founding Member number; `firstYear` = on the list beyond the founding places; `floorUntil` = the date an
@@ -37,9 +37,8 @@ export function MemberCard({ name, memberNo, tierName, tierIndex, points, foundi
       role="group"
       aria-label={`${tierName} Rewards card for ${name}${founding ? `, Founding Member ${foundingLabel(founding)}` : ""}`}
     >
-      <Scene src={`/club/tier-${TIER_PHOTO[tierIndex] ?? TIER_PHOTO[0]}`} eager widths={[640, 960]} sizes="(min-width: 640px) 28rem, 100vw" scrim={cn("bg-gradient-to-br", founding ? "opacity-[0.94]" : "opacity-[0.86]", s.card)} />
-      {founding && <span aria-hidden className="pointer-events-none absolute inset-[5px] rounded-[1.35rem] ring-1 ring-gold-400/35" />}
-      <Mark aria-hidden className="pointer-events-none absolute -right-10 -top-12 -z-10 h-56 w-56 text-white/[0.06]" />
+      <Scene src={founding ? "/club/founding" : `/club/tier-${TIER_PHOTO[tierIndex] ?? TIER_PHOTO[0]}`} eager widths={[640, 960]} sizes="(min-width: 640px) 28rem, 100vw" scrim={founding ? "bg-gradient-to-r from-ink-950/90 via-ink-950/55 to-ink-950/10" : "bg-gradient-to-r from-ink-950/85 via-ink-950/45 to-transparent"} />
+      {founding && <span aria-hidden className="pointer-events-none absolute inset-[5px] rounded-[1.35rem] ring-1 ring-gold-800" />}
       <span aria-hidden className={cn("pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent to-transparent", s.line)} />
       <CardSheen />
       {earned > 0 && (
@@ -50,6 +49,13 @@ export function MemberCard({ name, memberNo, tierName, tierIndex, points, foundi
         </span>
       )}
       {founding && <span aria-hidden className="pointer-events-none absolute inset-x-6 bottom-0 h-px bg-gradient-to-r from-transparent via-gold-400/80 to-transparent" />}
+      {founding && (
+        <div className="mb-4 flex items-center gap-3 border-b border-gold-600/50 pb-3">
+          <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-transparent to-gold-400/70" />
+          <span className="font-display text-[0.8rem] font-semibold uppercase tracking-[0.42em] text-gold-200 sm:text-sm">Founding Member</span>
+          <span aria-hidden className="h-px flex-1 bg-gradient-to-l from-transparent to-gold-400/70" />
+        </div>
+      )}
       <div className="flex items-start justify-between gap-4">
         <span className={cn("inline-flex items-center gap-2", founding ? "text-gold-400" : "text-brand-500")}>
           <Mark className="h-8 w-8" detail={false} />
@@ -64,9 +70,10 @@ export function MemberCard({ name, memberNo, tierName, tierIndex, points, foundi
         <div className="min-w-0">
           <div className="text-[0.62rem] font-semibold uppercase tracking-[0.2em] text-ink-300">
             {founding ? (
-              <span className="text-gold-200">
-                Founding Member{" "}
-                <span className="tnum text-[0.8rem] tracking-[0.14em] text-gold-400 drop-shadow-[0_1px_0_rgb(0_0_0/0.8)]">{foundingLabel(founding)}</span>
+              <span className="text-gold-400">
+                Member{" "}
+                <span className="tnum text-[0.9rem] tracking-[0.14em] text-gold-200 drop-shadow-[0_1px_0_rgb(0_0_0/0.8)]">{foundingLabel(founding)}</span>
+                <span className="text-ink-400"> of 2,026</span>
               </span>
             ) : firstYear ? (
               <span className="text-brand-200">First Year Member</span>
@@ -82,7 +89,7 @@ export function MemberCard({ name, memberNo, tierName, tierIndex, points, foundi
           </div>
         </div>
         <div className="relative z-10 w-28 shrink-0 rounded-2xl bg-white p-2 sm:w-32">
-          <QrCode value={memberNo} label={`Member number ${memberNo} as a QR code`} margin={1} />
+          <QrCode value={memberNo} label={`Member number ${memberNo} as a QR code`} margin={2} />
         </div>
       </div>
     </div>

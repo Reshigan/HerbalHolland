@@ -841,7 +841,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
           </div>
         </div>
       </section>
-      <aside className="hidden w-[25rem] shrink-0 border-l border-ink-850 bg-ink-950 lg:block xl:w-[27rem]" aria-label="Basket">
+      <aside className="hidden w-[22.5rem] shrink-0 border-l border-ink-850 bg-ink-950 lg:block xl:w-[25rem]" aria-label="Basket">
         {panel}
       </aside>
 

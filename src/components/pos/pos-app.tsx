@@ -44,7 +44,8 @@ import type { BootData, BootShift, OrderCard, ReceiptDTO, SessionInfo, StaffTile
 
 const IDLE_LOCK_MS = 5 * 60_000;
 const SYNC_EVERY_MS = 15_000;
-const BOOT_EVERY_MS = 3 * 60_000;
+// Prices are live: the till re-reads the catalogue every minute and whenever the tablet wakes or a cashier unlocks.
+const BOOT_EVERY_MS = 60_000;
 const ORDERS_EVERY_MS = 20_000;
 
 type Toast = { id: number; msg: string; tone: "ok" | "warn" | "error" };
@@ -324,8 +325,15 @@ export function PosApp({ deviceId }: { deviceId: string }) {
   }, [ready, syncNow]);
   useEffect(() => {
     if (!unlocked) return;
-    const t = setInterval(() => navigator.onLine && !busyRef.current && void refreshBoot(), BOOT_EVERY_MS);
-    return () => clearInterval(t);
+    const fresh = () => navigator.onLine && !busyRef.current && void refreshBoot();
+    const wake = () => document.visibilityState === "visible" && fresh();
+    fresh();
+    const t = setInterval(fresh, BOOT_EVERY_MS);
+    document.addEventListener("visibilitychange", wake);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", wake);
+    };
   }, [unlocked, refreshBoot]);
   useEffect(() => {
     if (!unlocked || !online) return;
@@ -782,12 +790,12 @@ export function PosApp({ deviceId }: { deviceId: string }) {
       <div className="fixed inset-0 flex flex-col bg-ink-950 text-ink-100 print:hidden">
         <AppUpdate />
         {/* Top bar */}
-        <header className="box-content flex h-16 shrink-0 short:h-12 items-center gap-2 border-b border-ink-850 bg-ink-950 px-3 pt-[env(safe-area-inset-top)] sm:px-4">
+        <header className="box-content flex h-16 shrink-0 short:h-12 items-center gap-2 hh-metal hh-edge-b px-3 pt-[env(safe-area-inset-top)] sm:px-4">
           <div className="flex min-w-0 items-center gap-2.5 text-brand-500">
             <Mark className="h-9 w-9" />
             <div className="min-w-0 leading-tight">
               <div className="truncate font-display text-[0.95rem] font-semibold text-white">{boot.store.name}</div>
-              <div className="truncate text-[0.7rem] text-ink-400">
+              <div className="hidden truncate text-[0.7rem] text-ink-450 xl:block">
                 {boot.device.name} · {boot.store.code}-{boot.device.prefix}
               </div>
             </div>
@@ -835,13 +843,11 @@ export function PosApp({ deviceId }: { deviceId: string }) {
               <span className="hidden max-w-32 truncate text-sm font-semibold text-white sm:inline">{auth.me!.name.split(" ")[0]}</span>
               {auth.me!.canDispense && <ShieldCheck className="hidden h-4 w-4 text-brand-400 sm:block" aria-label="Authorised dispenser" />}
             </div>
-            <PosButton variant="ghost" onClick={() => setLessonsOpen(true)} className="px-3" aria-label="Till lessons" data-testid="open-lessons">
-              <BookOpen className="h-4 w-4" />
-              <span className="hidden lg:inline">Lessons</span>
+            <PosButton variant="ghost" onClick={() => setLessonsOpen(true)} className="w-12 px-0" aria-label="Till lessons" data-testid="open-lessons">
+              <BookOpen className="h-5 w-5" />
             </PosButton>
-            <PosButton variant="outline" onClick={lock} className="px-3 sm:px-4" aria-label="Lock the till">
-              <Lock className="h-4 w-4" />
-              <span className="hidden lg:inline">Lock</span>
+            <PosButton variant="ghost" onClick={lock} className="w-12 px-0" aria-label="Lock the till">
+              <Lock className="h-5 w-5" />
             </PosButton>
           </div>
         </header>
@@ -875,7 +881,7 @@ export function PosApp({ deviceId }: { deviceId: string }) {
         </main>
 
         {/* Phone navigation */}
-        <nav className="grid shrink-0 grid-cols-5 border-t border-ink-850 bg-ink-950 pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Till sections">
+        <nav className="grid shrink-0 grid-cols-5 hh-metal hh-edge-t pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Till sections">
           {TABS.map((t) => (
             <button
               key={t.key}
