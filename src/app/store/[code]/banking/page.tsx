@@ -16,7 +16,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Stat } from "@/components/ui/stat";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
-import { Field, Input, Textarea } from "@/components/ui/form";
+import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { Table, Td, Th, Tr } from "@/components/ui/table";
 import { Pagination, pageParam } from "@/components/ui/pagination";
 import { Chips, ReadOnlyNote } from "@/components/store/ui";
@@ -235,14 +235,20 @@ export default async function BankingPage({ params, searchParams }: { params: Pr
                     </Field>
                   </div>
                 </CashUpPicker>
-                <Field label="Deposit reference" htmlFor="dep-ref" hint="As printed on the slip">
+                <Field label="How was it banked?" htmlFor="dep-method" hint="Drop safe: the cash-in-transit company collects it and the bank credits it later">
+                  <Select id="dep-method" name="method" defaultValue="BANK">
+                    <option value="BANK">At the bank (stamped slip)</option>
+                    <option value="DROP_SAFE">In-store drop safe</option>
+                  </Select>
+                </Field>
+                <Field label="Deposit reference" htmlFor="dep-ref" hint="Bank: as printed on the slip. Drop safe: the bag or seal number">
                   <Input id="dep-ref" name="reference" maxLength={40} autoComplete="off" placeholder={`${store.code}-${today.replaceAll("-", "").slice(2)}`} />
                   <FieldError name="reference" />
                 </Field>
                 <Field
                   label={
                     <>
-                      Stamped deposit slip <span className="font-normal text-ink-500">(a phone photo is fine)</span>
+                      Slip or drop receipt <span className="font-normal text-ink-500">(a phone photo is fine)</span>
                     </>
                   }
                   htmlFor="dep-slip"
@@ -308,7 +314,7 @@ export default async function BankingPage({ params, searchParams }: { params: Pr
                     </Td>
                     <Td className="min-w-44">
                       <div className="font-semibold text-ink-900">{d.number}</div>
-                      <div className="text-xs text-ink-600">Ref {d.reference}</div>
+                      <div className="text-xs text-ink-600">{d.method === "DROP_SAFE" ? "Drop safe · bag" : "Ref"} {d.reference}</div>
                       <div className="text-xs text-ink-500">by {who.get(d.createdById) ?? "—"}</div>
                       {d.note && <div className="mt-1 max-w-64 text-xs italic text-ink-500">“{d.note}”</div>}
                     </Td>

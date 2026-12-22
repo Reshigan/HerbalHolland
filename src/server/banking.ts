@@ -29,7 +29,7 @@ export async function waitingCash(storeId: string, now = new Date()) {
 }
 
 export async function recordDeposit(
-  a: { storeId: string; storeCode: string; shiftIds: string[]; amountCents: number; bankedOn: Date; reference: string; note?: string | null; file: File },
+  a: { storeId: string; storeCode: string; shiftIds: string[]; amountCents: number; bankedOn: Date; reference: string; method?: "BANK" | "DROP_SAFE"; note?: string | null; file: File },
   actor: Actor & { id: string },
 ) {
   if (!a.shiftIds.length) throw new BankingError("Tick the cash-ups this deposit covers");
@@ -50,12 +50,12 @@ export async function recordDeposit(
       data: { key, fileName: a.file.name.slice(0, 120) || `slip.${extFor(type)}`, contentType: type, sizeBytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex"), storeId: a.storeId, uploadedById: actor.id },
     });
     const d = await t.cashDeposit.create({
-      data: { number: `DEP-${String(n).padStart(6, "0")}`, storeId: a.storeId, bankedOn: a.bankedOn, amountCents: a.amountCents, expectedCents: expected, reference: a.reference, slipId: slip.id, note: a.note || null, createdById: actor.id },
+      data: { number: `DEP-${String(n).padStart(6, "0")}`, storeId: a.storeId, bankedOn: a.bankedOn, amountCents: a.amountCents, expectedCents: expected, reference: a.reference, method: a.method ?? "BANK", slipId: slip.id, note: a.note || null, createdById: actor.id },
     });
     const linked = await t.shift.updateMany({ where: { id: { in: shifts.map((s) => s.id) }, depositId: null }, data: { depositId: d.id } });
     if (linked.count !== shifts.length) throw new BankingError("Some of those cash-ups were banked a moment ago. Refresh and try again");
     await queuePosting(t, "deposit", d.id);
-    await audit(t, actor, "deposit.record", { storeId: a.storeId, entity: "CashDeposit", entityId: d.id, data: { number: d.number, amountCents: a.amountCents, expectedCents: expected, cashUps: shifts.length, reference: a.reference } });
+    await audit(t, actor, "deposit.record", { storeId: a.storeId, entity: "CashDeposit", entityId: d.id, data: { number: d.number, amountCents: a.amountCents, expectedCents: expected, cashUps: shifts.length, reference: a.reference, method: a.method ?? "BANK" } });
     return d;
   });
 

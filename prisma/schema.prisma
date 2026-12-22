@@ -1650,6 +1650,11 @@ enum DepositStatus {
   QUERIED
 }
 
+enum DepositMethod {
+  BANK
+  DROP_SAFE
+}
+
 model CashDeposit {
   id            String        @id @default(cuid())
   number        String        @unique
@@ -1658,7 +1663,8 @@ model CashDeposit {
   bankedOn      DateTime     
   amountCents   Int
   expectedCents Int // cash to bank from the cash-ups it covers (counted less float)
-  reference     String // deposit reference printed on the slip
+  reference     String // deposit reference printed on the slip (drop safe: the bag or seal number)
+  method        DepositMethod @default(BANK) // BANK: taken to the branch; DROP_SAFE: dropped in the store's safe for cash-in-transit
   slip          Upload        @relation(fields: [slipId], references: [id])
   slipId        String        @unique
   status        DepositStatus @default(RECORDED)
