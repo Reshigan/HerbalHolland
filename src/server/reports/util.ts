@@ -145,6 +145,6 @@ export const ROLE_LABEL: Record<string, string> = {
   ACCOUNTANT: "Accountant",
 };
 
-export const CHANNEL_LABEL: Record<string, string> = { POS: "In store", ONLINE: "Online", WHOLESALE: "Trade" };
+export const CHANNEL_LABEL: Record<string, string> = { POS: "In store", ONLINE: "Online orders (click & collect)", WHOLESALE: "Trade" };
 export const FULFIL_LABEL: Record<string, string> = { COLLECT: "Click & collect", SAME_DAY: "Same-day delivery", COURIER: "Courier" };
 export const PAY_LABEL: Record<string, string> = { CARD: "Card", CASH: "Cash", PAYSHAP: "PayShap", EFT: "EFT", LOYALTY: "Rewards points", ONLINE: "Paid online", VOUCHER: "Gift voucher", ACCOUNT: "On account" };

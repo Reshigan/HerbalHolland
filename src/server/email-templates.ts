@@ -485,7 +485,7 @@ export function zReportEmail(r: ZReport, opts: { url?: string | null } = {}): Re
     { label: "Discounts given", value: zar(r.sales.discountCents), indent: true },
     { label: "Rewards savings given", value: zar(r.sales.memberSavingsCents), indent: true },
     { label: "Units sold", value: String(r.sales.units), indent: true },
-    ...(r.online.count ? [{ label: `Online handovers (${r.online.count})`, value: zar(r.online.grossCents), indent: true }] : []),
+    ...(r.online.count ? [{ label: `Online orders collected here (${r.online.count})`, value: zar(r.online.grossCents), indent: true }] : []),
     { label: `Refunds (${r.refunds.count})`, value: `−${zar(r.refunds.totalCents)}` },
     ...(r.refundTenders ?? []).map((t) => ({ label: `Refunds · ${t.label} (${t.count})`, value: `−${zar(t.amountCents)}` })),
     { label: "Net takings", value: zar(r.takingsCents), strong: true },

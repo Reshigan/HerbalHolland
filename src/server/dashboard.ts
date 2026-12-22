@@ -121,8 +121,9 @@ const dayRange = (day: string, now: Date) => rangeFromParams({ from: day, to: da
 /** Takings so far today against the same weekday last week (the whole of that day). Today's rollup row is live. */
 export async function todayTakings(storeIds: string[], now = new Date()) {
   const today = dayRange(dayKey(now), now);
-  const [cur, prev, trade] = await Promise.all([salesSummary(storeIds, today), salesSummary(storeIds, dayRange(dayKey(addDays(now, -7)), now)), salesSummary(storeIds, today, "WHOLESALE")]);
-  return { cur, prev, delta: delta(cur.grossCents, prev.grossCents), tradeCents: trade.grossCents };
+  const [cur, prev, trade, online] = await Promise.all([salesSummary(storeIds, today), salesSummary(storeIds, dayRange(dayKey(addDays(now, -7)), now)), salesSummary(storeIds, today, "WHOLESALE"), salesSummary(storeIds, today, "ONLINE")]);
+  // Online orders count at the store they were collected from (posted on handover with channel ONLINE).
+  return { cur, prev, delta: delta(cur.grossCents, prev.grossCents), tradeCents: trade.grossCents, onlineCents: online.grossCents };
 }
 
 /**

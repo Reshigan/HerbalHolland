@@ -16,7 +16,7 @@ const SUMS = {
 /** The sales channels, in the order every breakdown shows them. */
 export const CHANNELS = [
   { channel: "POS", label: "In store" },
-  { channel: "ONLINE", label: "Online" },
+  { channel: "ONLINE", label: "Online orders (click & collect)" },
   { channel: "WHOLESALE", label: "Trade" },
 ] as const;
 export type ChannelKey = (typeof CHANNELS)[number]["channel"];
