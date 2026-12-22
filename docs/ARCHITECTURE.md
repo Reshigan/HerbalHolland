@@ -70,7 +70,7 @@ sync are written to the audit log rather than rejecting a sale that already happ
 routes (`src/lib/routing.ts`): click & collect → the chosen store if it has everything; same-day → nearest capable store
 within 30 km; courier → a DC, else ship-from-store. Open orders reserve stock (available = on hand − open orders).
 Handover (collect) or dispatch (delivery) posts the order as an ONLINE sale **at the fulfilling store**, whose company
-issues the tax invoice. The payment is collected through HQ's gateway account (Vantax (Pty) Ltd is the merchant there:
+issues the tax invoice. The payment is collected through HQ's gateway account (Herbal Holland (Pty) Ltd is the merchant there:
 [INTEGRATIONS.md](INTEGRATIONS.md)); HQ's commission and the online takings it collected are settled on the franchise
 statement.
 

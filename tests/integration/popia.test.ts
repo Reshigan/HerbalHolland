@@ -304,7 +304,7 @@ describe("Legal texts", () => {
 
   it("name the franchisor's directors from its company record, audited when they change", async () => {
     await signIn(admin);
-    const co = (directors: string) => form({ legalName: "Vantax (Pty) Ltd", name: "Herbal Holland", vatNumber: "4870123456", email: "hello@herbalholland.com", directors });
+    const co = (directors: string) => form({ legalName: "Herbal Holland (Pty) Ltd", name: "Herbal Holland", vatNumber: "4870123456", email: "hello@herbalholland.com", directors });
     expect(await saveCompany(w.hq.id, w.dc.code, {}, co("Ada Director, Ben Director"))).toMatchObject({ ok: "Owner saved." });
     expect((await db.company.findUniqueOrThrow({ where: { id: w.hq.id } })).directors).toBe("Ada Director, Ben Director");
     expect(await saveCompany(w.hq.id, w.dc.code, {}, co("Ada Director, Ben Director"))).toMatchObject({ ok: "Owner saved." });

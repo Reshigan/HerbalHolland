@@ -13,7 +13,7 @@
 //
 // Online (the shop's checkout, ONLINE_GATEWAY): PEACH, Peach Payments' Hosted Checkout (Peach Orchestration), or
 // YOCO, the Yoco Checkout API. One account for the online shop: the merchant is the company that owns the online
-// business (Vantax (Pty) Ltd), not the fulfilling store.
+// business (Herbal Holland (Pty) Ltd), not the fulfilling store.
 import type { TapProviderKind } from "./pos/types";
 import type { PeachPayment, PeachRefund } from "@/lib/peach";
 

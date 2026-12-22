@@ -1349,7 +1349,7 @@
         <tr><td class="k">Contact</td><td>The right inbox for each question (hello@, press@, careers@herbalholland.com); members are pointed to the shop; company details.</td></tr>
         <tr><td class="k">Privacy Policy (1.3)</td><td>How herbalholland.com handles personal information under POPIA, including what the early-access form keeps, the franchise enquiries received before that form closed, and how long each is kept. Last updated 7 October 2026.</td></tr>
         <tr><td class="k">Terms of Use (1.2)</td><td>The terms for using herbalholland.com, in plain English. Last updated 7 October 2026.</td></tr>
-        <tr><td class="k">PAIA manual (1.2)</td><td>How to request the records held by Vantax (Pty) Ltd (the company that owns the online business) under the Promotion of Access to Information Act, and how personal information is handled; the Information Officer is Reshigan Govender. Linked from the shop's footer and Rewards settings; reviewed at least yearly.</td></tr>
+        <tr><td class="k">PAIA manual (1.2)</td><td>How to request the records held by Herbal Holland (Pty) Ltd (the company that owns the online business) under the Promotion of Access to Information Act, and how personal information is handled; the Information Officer is Reshigan Govender. Linked from the shop's footer and Rewards settings; reviewed at least yearly.</td></tr>
         <tr><td class="k">404 and the under-18 page</td><td>A friendly not-found page; the under-18 page after the gate.</td></tr>
       </tbody>
     </table>
@@ -1405,7 +1405,7 @@
   </div>
   <div class="body">
     <h2>Online payments: Peach Payments, Yoco and the simulator</h2>
-    <p><code>ONLINE_GATEWAY</code> picks the gateway for the shop: <code>SIMULATED</code> (the default: a demo pay page where no money moves), <code>PEACH</code> (Peach Payments, the owner's choice) or <code>YOCO</code> (built and working, but Yoco's policy bans CBD). Either way there is one merchant for the online shop, <strong>Vantax (Pty) Ltd</strong>, whose name the pay page shows; the sale itself posts at the fulfilling store or DC on handover or dispatch, with an <em>online</em> tender carrying the gateway's reference.</p>
+    <p><code>ONLINE_GATEWAY</code> picks the gateway for the shop: <code>SIMULATED</code> (the default: a demo pay page where no money moves), <code>PEACH</code> (Peach Payments, the owner's choice) or <code>YOCO</code> (built and working, but Yoco's policy bans CBD). Either way there is one merchant for the online shop, <strong>Herbal Holland (Pty) Ltd</strong>, whose name the pay page shows; the sale itself posts at the fulfilling store or DC on handover or dispatch, with an <em>online</em> tender carrying the gateway's reference.</p>
     <ol class="steps">
       <li>Checkout places the order as <em>awaiting payment</em> and reserves the stock for the payment window (60 minutes by default), then sends the member to the pay page.</li>
       <li>The pay page creates the payment (Peach: our own payment id, so a double click opens one payment, not two; Yoco: the order id as the idempotency key) and sends the browser to the gateway's <strong>hosted page</strong>. We never see card details.</li>
@@ -1611,7 +1611,7 @@
         <tr><td>Failed invoice emails</td><td>Retried for 3 days</td></tr>
       </tbody>
     </table>
-    <p>The PAIA manual for Vantax (Pty) Ltd is published at herbalholland.com/paia (version 1.1), linked from the shop's footer and Rewards settings, and reviewed at least yearly. Requests for records go to the Information Officer at hello@herbalholland.com.</p>
+    <p>The PAIA manual for Herbal Holland (Pty) Ltd is published at herbalholland.com/paia (version 1.1), linked from the shop's footer and Rewards settings, and reviewed at least yearly. Requests for records go to the Information Officer at hello@herbalholland.com.</p>
   </div>
 </section>
 
@@ -2101,7 +2101,7 @@
     <table class="compact">
       <thead><tr><th>Decision</th><th>Where it lands</th></tr></thead>
       <tbody>
-        <tr><td class="k">Peach Payments' written approval</td><td>Online payments stay simulated (or the demo pay page) until Peach approves Vantax (Pty) Ltd's product mix in writing; then the sandbox test, the live keys and the smoke test. Yoco's approval per store account for the card machines.</td></tr>
+        <tr><td class="k">Peach Payments' written approval</td><td>Online payments stay simulated (or the demo pay page) until Peach approves Herbal Holland (Pty) Ltd's product mix in writing; then the sandbox test, the live keys and the smoke test. Yoco's approval per store account for the card machines.</td></tr>
         <tr><td class="k">Hosting</td><td>The runbook assumes our own server in South Africa behind a Cloudflare Tunnel with R2 for files; the server, backups, monitoring and on-call rota still need to be provisioned and a restore test done.</td></tr>
         <tr><td class="k">Store details</td><td>Addresses, phone numbers, hours and the SAHPRA licence references for each store: in HQ › Stores for the platform, and in <code>facts.ts</code> for herbalholland.com (Pietermaritzburg and Umhlanga have no address or hours on the site yet).</td></tr>
         <tr><td class="k">Photos</td><td>Store photographs for the site (stores are drawn until then) and product photography for search rich results (product art is generated).</td></tr>
@@ -2111,7 +2111,7 @@
         <tr><td class="k">Vouchers at the till</td><td>Done: the till takes gift vouchers as a tender (typed or scanned, online only, never on a queued sale) and refunds return the voucher part to the voucher; the gift page, the voucher email and the SMS say "online or in store". Nothing left to decide.</td></tr>
         <tr><td class="k">Trade terms and bank details</td><td>The trade terms at <span class="route">/trade/terms</span> are placeholder wording marked for counsel (the version each applicant accepted, <code>trade-1</code>, is recorded on the account); the bank account EFT pro formas quote (HQ › Settings › Trade), before the first trade order (the demo prints "Demo Bank · 000 000 0000"); and whether CBD supplements may be traded to pharmacies on these terms.</td></tr>
         <tr><td class="k">Trade licence rules</td><td>The licences each kind of trade customer must hold (<code>src/lib/trade-licences.ts</code>, chapter 7): counsel to confirm the matrix (notably that a SARS tax registration is enough for a sole-proprietor shop or online shop, that distributors and other businesses must be registered companies, that a reseller of CBD supplements other than a distributor needs no SAHPRA licence, and that a certificate of acceptability is the right test for CBD food and drink), and the trade team to agree how it checks each register (SAPC, BHF PCNS, CIPC, SARS, SAHPRA, the municipality).</td></tr>
-        <tr><td class="k">Company facts</td><td>Vantax (Pty) Ltd's registration and VAT numbers, address and phone for the site's company details and the ECTA s43 information; the Information Officer's registration number.</td></tr>
+        <tr><td class="k">Company facts</td><td>Herbal Holland (Pty) Ltd's registration and VAT numbers, address and phone for the site's company details and the ECTA s43 information; the Information Officer's registration number.</td></tr>
         <tr><td class="k">Providers</td><td>SMSPortal and SMTP accounts; VAPID keys; the Apple Wallet pass certificate and the Google Wallet issuer account; the social accounts (Meta app, Bluesky, Telegram) and the WhatsApp Channel; the courier account; NCC direct-marketing registration and the first registry import.</td></tr>
         <tr><td class="k">Social profiles</td><td>The brand's profile URLs for <code>ORG_SAME_AS</code> and <code>facts.ts</code>; Google Business Profiles per store.</td></tr>
       </tbody>
