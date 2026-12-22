@@ -1225,17 +1225,18 @@ try {
   await shot("anonymised");
 
   // ── Founding Members ──────────────────────────────────────────────────────
-  step("Founding Members: settings lock once numbers are assigned, and the server enforces it");
+  step("Founding Members: settings lock once the list has closed with numbers issued, and the server enforces it");
   await open("/hq/launch", formWith("#launchAt"));
   const lf = formWith("#launchAt");
   const founders = (await one(`select count(*)::int n from "Customer" where "foundingNo" is not null`)).n;
   const launchBefore = await setting("launch");
-  if (founders) {
+  // Numbers are issued while the list is still open, so numbers alone do not lock the form.
+  if (founders && launchBefore?.launchAt && new Date(launchBefore.launchAt) <= new Date()) {
     assert(
-      (await page.getByText("Locked: founding numbers are assigned").isVisible()) && (await lf.locator("fieldset").evaluate((f) => f.disabled)) && !(await lf.getByRole("button", { name: "Save" }).count()),
+      (await page.getByText("Locked: the list has closed").isVisible()) && (await lf.locator("fieldset").evaluate((f) => f.disabled)) && !(await lf.getByRole("button", { name: "Save" }).count()),
       `${founders.toLocaleString()} founding numbers assigned: the form is read-only, no Save button`,
     );
-    await act("launch.saveLaunch (forced submit while locked)", () => lf.evaluate((f) => ((f.querySelector("fieldset").disabled = false), f.requestSubmit())), () => alertIn(lf, "Founding numbers are already assigned").waitFor());
+    await act("launch.saveLaunch (forced submit while locked)", () => lf.evaluate((f) => ((f.querySelector("fieldset").disabled = false), f.requestSubmit())), () => alertIn(lf, "The Founding Members list has closed").waitFor());
     assert(JSON.stringify(await setting("launch")) === JSON.stringify(launchBefore), "a forced submit is refused by the server; nothing changed");
     assert(!(await page.getByRole("button", { name: /Assign founding numbers now/ }).count()), "assignFoundingNow isn't offered (numbers exist) and isn't run: it would renumber real members");
   } else {
