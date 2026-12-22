@@ -1,14 +1,14 @@
-// The herbalholland.com home page: one journey. It opens on a Dutch polder at golden hour with one windmill in the
-// wind ("Holland, meet South Africa."), crosses the sea along the 9,475 km great circle, arrives in the KwaZulu-Natal
-// hills as the sun drops ("Holland, meet the Hills."), passes the stores, shows what's in store as dusk deepens, and
-// ends at night under the Southern Cross with Founding Members and the one early-access sign-up. The landscape is the
-// Stage (../art) behind the page; each scene here is what scrolls over it, and each carries a Backdrop of its own for
-// readers without motion. Every count, date, place and pin comes from the stores list in ../../facts.
+// The herbalholland.com home page. It opens inside a store with what we sell (nutraceuticals, CBD and plant-based
+// wellbeing), shows the range and how we sell CBD, then tells the story: from a Dutch polder with one windmill in the
+// wind, across the sea along the 9,475 km great circle, into the KwaZulu-Natal hills as the sun drops, past the
+// stores, to night under the Southern Cross with Founding Members and the one early-access sign-up. The landscape is
+// the Stage (../art) behind the page; each scene here is what scrolls over it, and each carries a Backdrop of its own
+// for readers without motion. Every count, date, place and pin comes from the stores list in ../../facts.
 import { num } from "@/lib/format";
 import { PROVINCES } from "@/lib/sa";
-import { ABOUT, BRAND, EMAIL, HOME, STORES, fill } from "../../content";
+import { BRAND, EMAIL, HOME, STORES, fill } from "../../content";
 import { FACTS, joinLink, listOf, longDate, newStores, nextOpening, openStores, openingStores, provinceNames, storeProvinces, type Store } from "../../facts";
-import { Globe, Mark, cx } from "../art";
+import { CatArt, Globe, Mark, cx } from "../art";
 import { JoinDoor, Page, site } from "../layout";
 import { Backdrop, Plate } from "./parts";
 import { Btn, Head, Icon, Index, Keep, Reel, Words } from "../ui";
@@ -42,15 +42,15 @@ export const storeStatus = (s: Store, t: { open: string; opens: string }) => (s.
 /** A store's picture: the owner's photograph once there is one, a store concept render until then. */
 export function StorePicture({ store, n, alt }: { store: Store; n: number; alt: string }) {
   const photo = store.photo && site.assets.stores[store.key];
-  return photo ? <img src={photo} alt={alt} width="800" height="600" loading="lazy" decoding="async" /> : <img src={site.assets.concept[n % site.assets.concept.length]} alt={alt} width="594" height="608" loading="lazy" decoding="async" />;
+  return photo ? <img src={photo} alt={alt} width="800" height="600" loading="lazy" decoding="async" /> : <img src={site.assets.concept[n % site.assets.concept.length]} alt={alt} width="594" height="384" loading="lazy" decoding="async" />;
 }
 
-// ── Scene 1: the polder ──────────────────────────────────────────────────────
+// ── The opening: inside a store ──────────────────────────────────────────────────────
 function Hero() {
   const h = HOME.hero;
   return (
     <section className="scene scene--hero" id="hero" data-sp="exit" data-mill="" aria-labelledby="hero-title">
-      <Plate name="polder" />
+      <Plate name="store" />
       <div className="wrap hero__in">
         <p className="eyebrow" data-in="1">
           {h.eyebrow}
@@ -59,16 +59,14 @@ function Hero() {
           <Words text={h.title} accent />
         </h1>
         <p className="hero__kicker" data-in="2">
-          <span>
-            <OpeningLine t={h.line} />
-          </span>
+          <span>{h.lede}</span>
         </p>
         <div className="ctas" data-in="3">
-          <Btn href="#journey" magnetic>
-            {HOME.hero.story}
+          <Btn href="#range" magnetic>
+            {h.range}
           </Btn>
           <Btn href="/stores" kind="ghost">
-            {HOME.hero.stores}
+            {h.stores}
           </Btn>
         </div>
       </div>
@@ -77,6 +75,56 @@ function Hero() {
         <i />
       </p>
     </section>
+  );
+}
+
+// ── The range, and how we sell CBD ───────────────────────────────────────────
+function Range() {
+  const r = HOME.range;
+  const c = HOME.rules;
+  return (
+    <>
+      <section className="sheet sec" id="range" aria-labelledby="range-h">
+        <div className="wrap">
+          <Head id="range-h" eyebrow={r.eyebrow} title={r.title} intro={r.intro} />
+          <ul className="frames frames--cats" data-rs="">
+            {r.items.map((x) => (
+              <li key={x.key} className="frame frame--cat" data-r="">
+                <div className="frame__media">
+                  <CatArt kind={x.key} />
+                </div>
+                <div className="frame__copy">
+                  <h3 className="frame__t">{x.title}</h3>
+                  <p className="frame__addr">{x.body}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="range__note muted" data-r="">
+            <Icon name="range" size={16} /> {r.also}
+          </p>
+        </div>
+      </section>
+      <section className="sec cbd" aria-labelledby="cbd-h">
+        <div className="wrap">
+          <Head id="cbd-h" eyebrow={c.eyebrow} title={c.title} intro={c.intro} />
+          <ul className="pillars" data-rs="">
+            {c.items.map((x) => (
+              <li key={x.key} className="pillar" data-r="">
+                <Icon name={x.key} />
+                <h3 className="h3 pillar__t">{x.title}</h3>
+                <p className="pillar__b">{x.body}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="range__note" data-r="">
+            <a className="link link--tap" href="/about#rules-h">
+              {c.more}
+            </a>
+          </p>
+        </div>
+      </section>
+    </>
   );
 }
 
@@ -186,7 +234,7 @@ function Hills() {
           <h3 id="stores-h" className="eyebrow">
             {s.eyebrow}
           </h3>
-          <a className="link" href="/stores">
+          <a className="link link--tap" href="/stores">
             {s.all}
           </a>
         </div>
@@ -205,6 +253,7 @@ function Hills() {
                   </a>
                 </h4>
                 <p className={cx("frame__s", `frame__s--${st.status}`)}>{storeStatus(st, { open: s.open, opens: s.opening.replace("{date}", "{opening}") })}</p>
+                {st.hours && <p className="frame__addr">{st.hours.join(" · ")}</p>}
               </div>
             </li>
           ))}
@@ -214,122 +263,7 @@ function Hills() {
   );
 }
 
-// ── Scene 4: the genetics ────────────────────────────────────────────────────
-function Genetics() {
-  const g = HOME.genetics;
-  const w = HOME.world;
-  return (
-    <section className="scene scene--range" id="genetics" data-scene="3" data-mill="" aria-labelledby="world-title">
-      <Backdrop name="canal" />
-      <div className="wrap">
-        <Head id="world-title" eyebrow={w.eyebrow} title={w.title} intro={w.intro} />
-        <ol className="timeline" data-rs="">
-          {w.timeline.map((t) => (
-            <li key={t.where} className="timeline__i" data-r="">
-              <span className="eyebrow">{t.when}</span>
-              <h3 className="h3 pillar__t">{t.where}</h3>
-              <p className="pillar__b">{t.body}</p>
-            </li>
-          ))}
-        </ol>
-        <div className="genetics__lr">
-          <h3 className="h3" data-r="">{w.landracesTitle}</h3>
-          <dl className="landraces landraces--world" data-rs="">
-            {w.landraces.map((l) => (
-              <div key={l.name} className="landrace" data-r="">
-                <dt>
-                  {l.name} <span>{l.origin}</span>
-                </dt>
-                <dd>{l.note}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-        <div className="genetics__lr">
-          <div data-r="">
-            <h3 className="h3">{w.modernTitle}</h3>
-            <p className="muted">{w.modernIntro}</p>
-          </div>
-          <dl className="landraces landraces--world" data-rs="">
-            {w.modern.map((l) => (
-              <div key={l.name} className="landrace" data-r="">
-                <dt>
-                  {l.name} <span>{l.when}</span>
-                </dt>
-                <dd>{l.note}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-        <div className="genetics__lr">
-          <div data-r="">
-            <h3 className="h3">{w.launchTitle}</h3>
-            <p className="muted">{w.launchIntro}</p>
-          </div>
-          <dl className="landraces landraces--world" data-rs="">
-            {w.launch.map((l) => (
-              <div key={l.name} className="landrace" data-r="">
-                <dt>
-                  {l.name} <span>{l.when}</span>
-                </dt>
-                <dd>{l.note}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-        <h3 className="h3 genetics__h" data-r="">{w.typesTitle}</h3>
-        <ul className="pillars" data-rs="">
-          {w.types.map((t) => (
-            <li key={t.key} className="pillar" data-r="">
-              <h4 className="h3 pillar__t">{t.title}</h4>
-              <p className="pillar__b">{t.body}</p>
-            </li>
-          ))}
-        </ul>
-        <div className="effects" data-r="">
-          <h3 className="h3">{w.effectsTitle}</h3>
-          {w.effects.map((e) => (
-            <p key={e}>{e}</p>
-          ))}
-        </div>
-        <div className="genetics__break" />
-        <Head id="genetics-title" eyebrow={g.eyebrow} title={g.title} intro={g.intro} />
-        <ol className="pillars" data-rs="">
-          {g.pillars.map((p, i) => (
-            <li key={p.key} className="pillar" data-r="">
-              <Index n={i + 1} className="pillar__n" />
-              <h3 className="h3 pillar__t">{p.title}</h3>
-              <p className="pillar__b">{p.body}</p>
-            </li>
-          ))}
-        </ol>
-        <div className="genetics__lr">
-          <blockquote className="quote" data-r="">
-            <p>{ABOUT.heritage.quote}</p>
-          </blockquote>
-          <div>
-            <h3 className="eyebrow" data-r="">{g.landracesTitle}</h3>
-            <dl className="landraces" data-rs="">
-              {ABOUT.heritage.landraces.map((l) => (
-                <div key={l.name} className="landrace" data-r="">
-                  <dt>
-                    {l.name} <span>{l.origin}</span>
-                  </dt>
-                  <dd>{l.note}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </div>
-        <p className="range__note muted" data-r="">
-          <Icon name="medicines" size={16} /> {g.note}
-        </p>
-      </div>
-    </section>
-  );
-}
-
-// ── Scene 5: night ───────────────────────────────────────────────────────────
+// ── Scene 4: night ───────────────────────────────────────────────────────────
 function Night() {
   const f = HOME.founding;
   const v = { cap: num(FACTS.founding.cap), tier: FACTS.founding.tier, months: FACTS.founding.months };
@@ -425,6 +359,7 @@ export function HomePage() {
     "@type": "Organization",
     "@id": `${FACTS.origin}/#organization`,
     name: BRAND.name,
+    ...(FACTS.company.legalName ? { legalName: FACTS.company.legalName } : {}),
     url: `${FACTS.origin}/`,
     logo: `${FACTS.origin}/apple-touch-icon.png`,
     slogan: BRAND.line,
@@ -450,9 +385,9 @@ export function HomePage() {
   return (
     <Page page="home" meta={{ path: "/", title: HOME.meta.title, description, absolute: true }} jsonLd={[org, website]}>
       <Hero />
+      <Range />
       <Journey />
       <Hills />
-      <Genetics />
       <Night />
       <Gram />
     </Page>

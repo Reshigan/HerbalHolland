@@ -5,38 +5,34 @@
 import { z } from "zod";
 import { db, tx } from "@/server/db";
 import { audit } from "@/server/audit";
-import { putStock } from "@/server/inventory";
+import { openingBatch, openingCountOpen, OPENING_NOTE, putStock } from "@/server/inventory";
 import { queueStoreDay } from "@/server/ledger/core";
 import { dayKey } from "@/lib/format";
 import { actorOf, json, PosError, readBody, withStaff } from "@/server/pos/http";
 
-const NOTE = "Opening count";
 const Body = z.object({ lines: z.array(z.object({ variantId: z.string().min(1), qty: z.number().int().min(1).max(100_000) })).min(1).max(500) });
 
-const opened = (storeId: string) => db.stockMovement.findFirst({ where: { storeId, NOT: { note: NOTE } }, select: { id: true } });
-
-export const GET = withStaff(async (_req, pos) => json({ open: !(await opened(pos.device.storeId)) }));
+export const GET = withStaff(async (_req, pos) => json({ open: await openingCountOpen(pos.device.storeId) }));
 
 export const POST = withStaff(async (req, pos) => {
   const storeId = pos.device.storeId;
   const { lines } = await readBody(req, Body);
   if (new Set(lines.map((l) => l.variantId)).size !== lines.length) throw new PosError("Each product can be counted once");
-  if (await opened(storeId)) throw new PosError("This store has already started trading: use a stock take to correct counts", 409, "OPENING_CLOSED");
+  if (!(await openingCountOpen(storeId))) throw new PosError("This store has already started trading: use a stock take to correct counts", 409, "OPENING_CLOSED");
   const store = await db.store.findUniqueOrThrow({ where: { id: storeId }, select: { code: true } });
   const variants = new Map(
     (await db.variant.findMany({ where: { id: { in: lines.map((l) => l.variantId) }, active: true }, select: { id: true, sku: true, costCents: true } })).map((v) => [v.id, v]),
   );
   if (variants.size !== lines.length) throw new PosError("A product in the count is no longer sold: refresh the till and try again");
   const done = new Set(
-    (await db.stockMovement.findMany({ where: { storeId, note: NOTE, variantId: { in: [...variants.keys()] } }, select: { variantId: true } })).map((m) => m.variantId),
+    (await db.stockMovement.findMany({ where: { storeId, note: OPENING_NOTE, variantId: { in: [...variants.keys()] } }, select: { variantId: true } })).map((m) => m.variantId),
   );
   const todo = lines.filter((l) => !done.has(l.variantId));
   await tx(async (t) => {
     for (const l of todo) {
       const v = variants.get(l.variantId)!;
-      const code = `OPEN-${store.code}-${v.sku}`;
-      const batch = (await t.batch.findUnique({ where: { code }, select: { id: true } })) ?? (await t.batch.create({ data: { code, variantId: v.id, supplier: "Opening stock", packedAt: new Date() }, select: { id: true } }));
-      await putStock(t, { storeId, variantId: v.id, batchId: batch.id, qty: l.qty, unitCostCents: v.costCents, type: "RECEIVE", reason: "CORRECTION", userId: pos.user.id, note: NOTE });
+      const batch = await openingBatch(t, store.code, v);
+      await putStock(t, { storeId, variantId: v.id, batchId: batch.id, qty: l.qty, unitCostCents: v.costCents, type: "RECEIVE", reason: "CORRECTION", userId: pos.user.id, note: OPENING_NOTE });
     }
     if (todo.length) await queueStoreDay(t, storeId, dayKey(new Date()));
   });

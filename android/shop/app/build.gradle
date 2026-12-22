@@ -1,5 +1,5 @@
 // Herbal Holland Rewards for the Play Store: a Trusted Web Activity (Chrome, full screen, no address bar) opening the
-// shop and Rewards web app at /club. Everything stays in the web app; this only puts it in the Play Store. The
+// Rewards web app at /club. Everything stays in the web app; this only puts it in the Play Store. The
 // address bar stays hidden once https://<host>/.well-known/assetlinks.json lists this app's signing key (both the
 // upload key and the Play App Signing key; see android/README.md).
 plugins { id "com.android.application" }

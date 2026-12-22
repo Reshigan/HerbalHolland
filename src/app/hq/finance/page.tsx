@@ -2,11 +2,12 @@ import Link from "next/link";
 import { requireStaff, HQ_ROLES } from "@/server/auth";
 import { scopeOf, scopedStoreIds } from "@/server/scope";
 import { db } from "@/server/db";
-import { franchiseFees, salesByDay, salesByStore, salesSummary } from "@/server/finance";
+import { expensesFor, franchiseFees, salesByDay, salesByStore, salesSummary } from "@/server/finance";
 import { cashWaitingByStore } from "@/server/reports/finance";
 import { supplierInvoiceSummary } from "@/server/supplier-invoices";
 import { resolveRange } from "@/lib/ranges";
 import { POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
+import { EXPENSE_LABEL } from "@/lib/expenses";
 import { zar, zarCompact, pct, vatOnExcl } from "@/lib/money";
 import { addDays, fmtDate, fmtDay, num } from "@/lib/format";
 import { qs } from "@/server/hq/form";
@@ -31,7 +32,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const r = resolveRange(sp, "mtd");
   const retail = await db.store.findMany({ where: { id: { in: ids }, kind: "RETAIL" }, select: { id: true, code: true, name: true, region: { select: { name: true } }, company: { select: { vatNumber: true } } } });
   const rids = retail.map((s) => s.id);
-  const [sum, tradeSum, byStore, fees, days, campaigns, points, wholesale, liability, saved, unbanked, checks, invoices] = await Promise.all([
+  const [sum, tradeSum, byStore, fees, days, campaigns, points, wholesale, liability, saved, unbanked, checks, invoices, costs] = await Promise.all([
     salesSummary(rids, r),
     salesSummary(rids, r, "WHOLESALE"),
     salesByStore(rids, r),
@@ -48,7 +49,9 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     cashWaitingByStore(rids),
     db.cashDeposit.groupBy({ by: ["status"], where: { storeId: { in: rids }, status: { in: ["RECORDED", "QUERIED"] } }, _count: true, _sum: { amountCents: true } }),
     supplierInvoiceSummary(rids),
+    expensesFor(rids, r),
   ]);
+  const costsTotal = costs.reduce((a, c) => a + c.amountCents, 0);
 
   const regions = new Map<string, number>();
   for (const s of retail) regions.set(s.region.name, (regions.get(s.region.name) ?? 0) + (byStore.get(s.id)?.netCents ?? 0));
@@ -250,6 +253,23 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           <MiniStat label="Overdue" value={<span className={invoices.overdue ? "text-rose-600" : undefined}>{zarCompact(invoices.overdueCents)}</span>} sub={invoices.overdue ? `${num(invoices.overdue)} invoices past due` : "Nothing overdue"} />
           <MiniStat label="Due within 7 days" value={zarCompact(invoices.dueSoonCents)} sub={`${num(invoices.dueSoon)} invoices`} />
           <MiniStat label="Queried" value={num(invoices.queried)} sub={invoices.queried ? `${zarCompact(invoices.queriedCents)} in dispute` : "None open"} />
+        </CardBody>
+      </Card>
+
+      <Card className="mt-6">
+        <CardHeader
+          title="Store running costs"
+          description="Rent, electricity, water and sewage and the rest, from store expenses and petty cash, incl. VAT"
+          action={<span className="tnum text-sm font-semibold text-ink-950">{zar(costsTotal)}</span>}
+        />
+        <CardBody>
+          {costs.length ? (
+            <BarList
+              rows={costs.sort((a, b) => b.amountCents - a.amountCents).map((c) => ({ label: EXPENSE_LABEL[c.category], value: c.amountCents, sub: costsTotal ? pct(c.amountCents / costsTotal, 0) : undefined }))}
+            />
+          ) : (
+            <p className="text-sm text-ink-600">No running costs recorded in this period. Stores add them under Finance, Expenses.</p>
+          )}
         </CardBody>
       </Card>
 

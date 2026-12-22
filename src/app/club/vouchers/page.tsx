@@ -22,11 +22,13 @@ export default async function ClubVouchers({ searchParams }: { searchParams: Pro
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="font-display text-3xl font-semibold tracking-tight text-white">Gift vouchers</h1>
-          <p className="mt-1 text-sm text-ink-400">Vouchers you&apos;ve bought, and a balance check for one you were given. Valid for three years; redeemable in the app or in store on anything in the range.</p>
+          <p className="mt-1 text-sm text-ink-400">Valid for three years, in the app or in store, on anything in the range.</p>
         </div>
-        <ButtonLink href="/gift" size="md">
-          <Gift className="h-4 w-4" /> Buy a voucher
-        </ButtonLink>
+        {rows.length > 0 && (
+          <ButtonLink href="/gift" size="lg" className="self-start sm:self-auto">
+            <Gift className="h-4 w-4" /> Buy a voucher
+          </ButtonLink>
+        )}
       </div>
 
       <Panel className="mt-6 p-5">
@@ -98,8 +100,8 @@ export default async function ClubVouchers({ searchParams }: { searchParams: Pro
         <div className="mt-6 rounded-3xl border border-dashed border-ink-800 px-6 py-16 text-center">
           <Gift className="mx-auto h-9 w-9 text-ink-600" />
           <h2 className="mt-4 font-display text-xl font-semibold text-white">No vouchers bought yet</h2>
-          <p className="mx-auto mt-2 max-w-sm text-sm text-ink-400">A Herbal Holland gift voucher is emailed with your message and redeemable on anything in the range, so it&apos;s a gift that&apos;s always the right size.</p>
-          <ButtonLink href="/gift" className="mt-6">
+          <p className="mx-auto mt-2 max-w-sm text-sm text-ink-400">We email it with your message, and it buys anything in the range.</p>
+          <ButtonLink href="/gift" size="lg" className="mt-6">
             Buy a gift voucher
           </ButtonLink>
         </div>

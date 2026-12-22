@@ -69,9 +69,9 @@ describe("the Founding Members social drive", () => {
     expect(pb.items[0].card?.headline).toBe("2,026");
     expect(at("lab-tested")).toBeGreaterThan(at("hook"));
     expect(at("twenty-seconds")).toBeGreaterThan(at("the-people"));
-    expect(at("closing-date")).toBeGreaterThan(at("move-up-250"));
+    expect(at("closing-date")).toBeGreaterThan(at("bring-a-friend"));
     expect(at("milestone-2026")).toBeGreaterThan(at("two-weeks"));
-    expect(pb.items.filter((i) => /\b250 places\b/.test(i.text)).length).toBeGreaterThanOrEqual(8);
+    expect(pb.items.filter((i) => /\b50 points\b/.test(i.text)).length).toBeGreaterThanOrEqual(8);
     expect(pb.items.filter((i) => /20 seconds/.test(i.text)).length).toBeGreaterThanOrEqual(24); // the full list's thank-you says only 'join free'
   });
 

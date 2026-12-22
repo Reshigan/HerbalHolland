@@ -6,6 +6,7 @@ import { BookOpen, Boxes, CloudOff, History, Loader2, Lock, RefreshCw, ShieldChe
 import { Mark } from "@/components/brand/logo";
 import { AppUpdate } from "./app-update";
 import { useAutoUpdate } from "@/components/ui/auto-update";
+import { useKeepAwake } from "@/components/ui/keep-awake";
 import { cn } from "@/lib/cn";
 import { zar } from "@/lib/money";
 import { fmtTime } from "@/lib/format";
@@ -681,6 +682,7 @@ export function PosApp({ deviceId }: { deviceId: string }) {
     };
   }, [unlocked, idleMs]);
   // A new deploy: reload only on a locked or idle till with no sale open. A reload asks for the PIN again, so never between customers.
+  useKeepAwake();
   useAutoUpdate(() => !busyRef.current && !saleIsOpen(cartRef.current) && !document.querySelector("[role=dialog]") && (!unlocked || quiet));
 
   const saleOpen = saleIsOpen(cart);

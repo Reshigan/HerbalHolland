@@ -11,7 +11,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 export async function GET() {
   const c = await getCustomer();
   if (!c) return new Response(null, { status: 401, headers: { "Cache-Control": "no-store" } });
-  const { d, size } = qrPath(c.memberNo, 1);
+  const { d, size } = qrPath(c.memberNo, 4);
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0c0a09"><meta name="robots" content="noindex">
 <title>Your Rewards card · Herbal Holland</title>

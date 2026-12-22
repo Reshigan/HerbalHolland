@@ -12,7 +12,7 @@ import { PageHero } from "./parts";
 const V = { cap: num(FACTS.founding.cap), tier: FACTS.founding.tier, months: FACTS.founding.months };
 const crumbs = [{ label: PRESS.meta.title, path: "/press" }];
 
-/** "2 trading: Pietermaritzburg and Bluff · 2 opening on Tuesday 1 December 2026: Hillcrest and Hilton, in KwaZulu-Natal." */
+/** "2 trading: Raisethorpe and Bluff · 2 opening on Tuesday 1 December 2026: Hillcrest and Hilton, in KwaZulu-Natal." */
 function storesLine() {
   const facts = PRESS.facts;
   const soon = openingStores();
@@ -35,6 +35,8 @@ function FactSheet({ id }: { id: string }) {
     [facts.rows.range, facts.values.range],
     [facts.rows.line, BRAND.line],
     [facts.rows.stores, storesLine() || facts.values.storesNone],
+    ...(openStores().length ? [[facts.rows.hours, listOf([...new Set(openStores().flatMap((s) => s.hours ?? []))])] as [string, string]] : []),
+    [facts.rows.distribution, facts.values.distribution],
     [facts.rows.provinces, provinceNames(storeProvinces())],
     [facts.rows.model, facts.values.model],
     [facts.rows.membership, facts.values.membership],

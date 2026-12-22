@@ -10,7 +10,7 @@ export function WalletButtons({ className }: { className?: string }) {
   return (
     <div className={cn("flex flex-wrap justify-center gap-2", className)}>
       {w.apple && (
-        <a href="/club/wallet/apple.pkpass" className="inline-flex h-11 items-center gap-2 rounded-full bg-black px-4 text-sm font-semibold text-white ring-1 ring-ink-600 hover:ring-ink-400" download="herbal-holland-rewards.pkpass">
+        <a href="/club/wallet/apple.pkpass" className="inline-flex h-11 items-center gap-2 rounded-full bg-black px-4 text-sm font-semibold text-white ring-1 ring-ink-600 hover:ring-ink-400">
           <Smartphone className="h-4 w-4" /> Add to Apple Wallet
         </a>
       )}

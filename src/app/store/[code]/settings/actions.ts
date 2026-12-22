@@ -60,7 +60,7 @@ export async function saveHours(code: string, day: string, _: ActionState, fd: F
     revalidatePath(`/store/${store.code}/settings`);
     revalidatePath(`/store/${store.code}`);
     const d = week[k as DayKey];
-    return done(d ? `${name}: ${d.open}–${d.close} saved. The website and store finder update straight away.` : `${name}: closed. The website and store finder update straight away.`);
+    return done(d ? `${name}: ${d.open}${d.close === "late" ? " till late" : `–${d.close}`} saved. The website and store finder update straight away.` : `${name}: closed. The website and store finder update straight away.`);
   });
 }
 

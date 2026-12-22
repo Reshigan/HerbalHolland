@@ -3,7 +3,7 @@
 // trade sale (`trade.tradeAccountId`) to postTradeSale: WHOLESALE, ex-VAT prices, the
 // account's buyer block, "On account" within its credit terms, never offline.
 import { db } from "@/server/db";
-import { postPosSale, type PosSaleInput } from "@/server/sales";
+import { postPosSale, undoHalfSale, type PosSaleInput } from "@/server/sales";
 import { quote } from "@/server/pricing";
 import { json, readBody, withStaff, PosError } from "@/server/pos/http";
 import { SaleBody } from "@/server/pos/schemas";
@@ -23,7 +23,7 @@ export const POST = withStaff(async (req, pos) => {
   const existing = await db.sale.findUnique({ where: { id: b.id }, select: { storeId: true } });
   if (existing) {
     if (existing.storeId !== storeId) throw new PosError("That sale belongs to another store", 409);
-    return json({ receipt: await receipt(b.id, storeId), duplicate: true, invoiceTo: null });
+    if (!(await undoHalfSale(b.id))) return json({ receipt: await receipt(b.id, storeId), duplicate: true, invoiceTo: null });
   }
 
   // Attribution: offline sales keep the staff member who rang them up (same store, active).

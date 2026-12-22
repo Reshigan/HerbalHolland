@@ -24,7 +24,7 @@ export default async function ClubInbox() {
   return (
     <Container className="pt-8">
       <h1 className="font-display text-3xl font-semibold tracking-tight text-white">Inbox</h1>
-      <p className="mt-1 max-w-2xl text-sm text-ink-400">Quiet on purpose: our story, what&apos;s new in store and what&apos;s on at your store. At most one notification a week, never on Sundays or late at night.</p>
+      <p className="mt-1 max-w-2xl text-sm text-ink-400">What&apos;s new and what&apos;s on at your store. At most one notification a week.</p>
       <div className="mt-6 grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,1fr)_18rem]">
         {items.length ? (
           <ul className="space-y-3">

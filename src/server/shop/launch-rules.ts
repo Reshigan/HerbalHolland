@@ -96,23 +96,6 @@ export function foundingPlaces(p: { cap: number; taken: number; firstYearMonths:
   };
 }
 
-/** A member's place on the pre-launch waitlist, shaped for the progress card. */
-export function waitlistView(w: { place: number; total: number; boost: number }, cap: number) {
-  const total = Math.max(w.total, w.place, 1);
-  const founding = w.place <= cap;
-  const toFounding = founding ? 0 : w.place - cap;
-  return {
-    founding,
-    toFounding,
-    friendsNeeded: founding || w.boost <= 0 ? 0 : Math.ceil(toFounding / w.boost),
-    behind: total - w.place,
-    /** 0 = front of the line, 1 = back. */
-    marker: total > 1 ? (w.place - 1) / (total - 1) : 0,
-    /** Share of the line inside the Founding zone. */
-    zone: Math.min(1, cap / total),
-  };
-}
-
 // ── Calendar file (RFC 5545) ─────────────────────────────────────────────────
 const icsText = (s: string) => s.replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/([,;])/g, "\\$1");
 const icsTime = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");

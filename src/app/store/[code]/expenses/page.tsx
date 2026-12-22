@@ -4,6 +4,7 @@ import { canManageStore, storeForUser } from "@/server/scope";
 import { db } from "@/server/db";
 import { hrefWith, plural, sp1 } from "@/server/store/rules";
 import { resolveRange } from "@/lib/ranges";
+import { EXPENSE_CATEGORIES, EXPENSE_LABEL } from "@/lib/expenses";
 import { zar, zarCompact } from "@/lib/money";
 import { dayKey, fmtDate } from "@/lib/format";
 import { addExpense, deleteExpense } from "./actions";
@@ -22,7 +23,6 @@ import type { ExpenseCategory } from "@/generated/prisma/client";
 
 export const metadata = { title: "Expenses" };
 const PAGE_SIZE = 25;
-const LABEL: Record<ExpenseCategory, string> = { RENT: "Rent", SALARIES: "Salaries & wages", UTILITIES: "Utilities", SECURITY: "Security", MARKETING: "Local marketing", SUPPLIES: "Supplies", BANK_FEES: "Bank & card fees", OTHER: "Other" };
 
 export default async function ExpensesPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [{ code }, sp] = await Promise.all([params, searchParams]);
@@ -31,7 +31,7 @@ export default async function ExpensesPage({ params, searchParams }: { params: P
   const canManage = canManageStore(user);
   const path = `/store/${store.code}/expenses`;
   const r = resolveRange({ range: sp1(sp.range), from: sp1(sp.from), to: sp1(sp.to) }, "mtd");
-  const cat = sp1(sp.cat) in LABEL ? (sp1(sp.cat) as ExpenseCategory) : null;
+  const cat = sp1(sp.cat) in EXPENSE_LABEL ? (sp1(sp.cat) as ExpenseCategory) : null;
   const page = pageParam(sp.page);
   const inRange = { storeId: store.id, date: { gte: r.start, lt: r.end } };
   const where = { ...inRange, ...(cat && { category: cat }) };
@@ -70,7 +70,7 @@ export default async function ExpensesPage({ params, searchParams }: { params: P
               current={cat ?? "ALL"}
               items={[
                 { key: "ALL", label: "All", count: byCat.reduce((s, c) => s + c._count, 0), href: hrefWith(path, sp, { cat: null, page: null }) },
-                ...byCat.sort((a, b) => (b._sum.amountCents ?? 0) - (a._sum.amountCents ?? 0)).map((c) => ({ key: c.category, label: LABEL[c.category], count: c._count, href: hrefWith(path, sp, { cat: c.category, page: null }) })),
+                ...byCat.sort((a, b) => (b._sum.amountCents ?? 0) - (a._sum.amountCents ?? 0)).map((c) => ({ key: c.category, label: EXPENSE_LABEL[c.category], count: c._count, href: hrefWith(path, sp, { cat: c.category, page: null }) })),
               ]}
             />
           </div>
@@ -96,7 +96,9 @@ export default async function ExpensesPage({ params, searchParams }: { params: P
                     <Td className="min-w-52">
                       <div className="font-medium text-ink-900">{e.description}</div>
                       <div className="flex flex-wrap items-center gap-2 text-xs text-ink-500">
-                        <Badge>{LABEL[e.category]}</Badge>
+                        <Badge>{EXPENSE_LABEL[e.category]}</Badge>
+                        {e.repeats && <Badge>Repeats monthly</Badge>}
+                        {e.paidFromCash && <Badge>Petty cash</Badge>}
                         {e.supplier && <span>{e.supplier}</span>}
                         {e.createdById && who.get(e.createdById) && <span className="text-ink-500">· {who.get(e.createdById)}</span>}
                       </div>
@@ -117,7 +119,7 @@ export default async function ExpensesPage({ params, searchParams }: { params: P
                           confirmLabel="Remove"
                           className="min-w-56"
                         >
-                          It comes off your P&L and VAT working.
+                          It comes off your P&L and VAT working.{e.repeats && " It also stops repeating."}
                         </ConfirmAction>
                       </Td>
                     )}
@@ -126,7 +128,7 @@ export default async function ExpensesPage({ params, searchParams }: { params: P
               </tbody>
               <tfoot>
                 <tr>
-                  <td colSpan={2} className="px-5 py-3 text-xs text-ink-500">{cat ? LABEL[cat] : "All categories"} · {plural(total, "invoice")}</td>
+                  <td colSpan={2} className="px-5 py-3 text-xs text-ink-500">{cat ? EXPENSE_LABEL[cat] : "All categories"} · {plural(total, "invoice")}</td>
                   <td className="tnum whitespace-nowrap px-4 py-3 text-right text-sm font-semibold text-ink-950">
                     {zar(sum._sum.amountCents ?? 0)}
                     <div className="text-xs font-normal text-ink-500">VAT {zar(sum._sum.vatCents ?? 0)}</div>
@@ -154,20 +156,20 @@ export default async function ExpensesPage({ params, searchParams }: { params: P
                       <FieldError name="date" />
                     </Field>
                     <Field label="Category" htmlFor="ex-cat">
-                      <Select id="ex-cat" name="category" defaultValue="UTILITIES">
-                        {(Object.keys(LABEL) as ExpenseCategory[]).map((k) => (
-                          <option key={k} value={k}>{LABEL[k]}</option>
+                      <Select id="ex-cat" name="category" defaultValue="RENT">
+                        {EXPENSE_CATEGORIES.map((k) => (
+                          <option key={k} value={k}>{EXPENSE_LABEL[k]}</option>
                         ))}
                       </Select>
                       <FieldError name="category" />
                     </Field>
                   </div>
                   <Field label="Description" htmlFor="ex-desc">
-                    <Input id="ex-desc" name="description" maxLength={160} placeholder="Electricity for September" />
+                    <Input id="ex-desc" name="description" maxLength={160} placeholder="Shop rent" />
                     <FieldError name="description" />
                   </Field>
                   <Field label="Supplier (optional)" htmlFor="ex-sup">
-                    <Input id="ex-sup" name="supplier" maxLength={120} placeholder="City of Tshwane" />
+                    <Input id="ex-sup" name="supplier" maxLength={120} placeholder="Landlord or municipality" />
                   </Field>
                   <Field label="Amount incl. VAT" htmlFor="ex-amt">
                     <div className="relative">
@@ -183,6 +185,7 @@ export default async function ExpensesPage({ params, searchParams }: { params: P
                     label="VAT claimable"
                     description={vendor ? "The supplier is a VAT vendor and the invoice shows VAT (15%)" : "Your company isn't VAT-registered, so VAT can't be claimed"}
                   />
+                  <Checkbox name="repeats" label="Repeats every month" description="Booked again on this day each month. Remove the latest one to stop it." />
                   <SubmitButton className="w-full" pendingLabel="Adding…">Add expense</SubmitButton>
                 </ActionForm>
               ) : (
@@ -194,7 +197,7 @@ export default async function ExpensesPage({ params, searchParams }: { params: P
             <CardHeader title="By category" description="Incl. VAT, this period" />
             <CardBody>
               {byCat.length ? (
-                <BarList rows={byCat.sort((a, b) => (b._sum.amountCents ?? 0) - (a._sum.amountCents ?? 0)).map((c) => ({ label: LABEL[c.category], value: c._sum.amountCents ?? 0, sub: `${c._count}` }))} />
+                <BarList rows={byCat.sort((a, b) => (b._sum.amountCents ?? 0) - (a._sum.amountCents ?? 0)).map((c) => ({ label: EXPENSE_LABEL[c.category], value: c._sum.amountCents ?? 0, sub: `${c._count}` }))} />
               ) : (
                 <p className="text-sm text-ink-500">Nothing captured yet.</p>
               )}

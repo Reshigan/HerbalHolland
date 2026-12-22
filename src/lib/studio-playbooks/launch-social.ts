@@ -3,7 +3,7 @@
 // script in the brief: the hook line, three beats and the end card); a Story every day, by
 // hand (the rota below, LAUNCH_SOCIAL_STORIES, since Stories can't be posted by API). The sequence: the hook (the
 // number 2,026), then proof (members only, licensed, the people), the mechanism (join in 20 seconds; a friend
-// moves you up 250 places), urgency (the closing date) and social proof (the milestones). Laid out for a store: the
+// earns you both 50 points), urgency (the closing date) and social proof (the milestones). Laid out for a store: the
 // shared posts go out once, naming every town, and each town's own posts (Fridays, 19:00) follow a week later for the
 // second town, so Hillcrest and Hilton each get their moment and the feed still keeps to five a week. The list closes
 // on a Thursday, New Year's Eve, so the last two weeks are thinner: Christmas Day and the Day of Goodwill take a Friday
@@ -32,10 +32,10 @@ export const LAUNCH_SOCIAL_HASHTAGS = {
 /** A Story a day, by hand, Monday to Sunday, for the drive: short, vertical, gone in a day. */
 export const LAUNCH_SOCIAL_STORIES = [
   "Monday: the places taken so far, as a number on the orange frame (from HQ → Founding Members), and the link sticker to join.",
-  "Tuesday: a member advisor answers one question in 15 seconds (what a Founding Member gets, how the numbered card works, how to move up).",
+  "Tuesday: a member advisor answers one question in 15 seconds (what a Founding Member gets, how the numbered card works, how to share your link).",
   "Wednesday: the view from the hills this morning (Hillcrest one week, Hilton the next), the windmill mark in the corner, no words needed.",
   "Thursday: a poll. Which hill town is yours, Hillcrest or Hilton? Then the link sticker.",
-  "Friday: the week's Reel, reshared, with the link sticker and 'Your friend moves you up 250 places'.",
+  "Friday: the week's Reel, reshared, with the link sticker and 'Bring a friend, 50 points each'.",
   "Saturday: a thank-you to this week's new members by first name only, with their consent, and the count of places left.",
   "Sunday: the closing date on the countdown sticker, and one line: 'Join free in 20 seconds. Adults 18+.'",
 ] as const;
@@ -89,10 +89,10 @@ export const LAUNCH_SOCIAL: Playbook[] = [
         shared: true,
         text: paras(
           "Your number, your card.",
-          "Join Herbal Holland Rewards and you have a place on the Founding Members list, in the order you joined. When the list closes at midnight on {date}, the first 2,026 places become Founding Members, each with a numbered card in the Rewards app. Your place is in the app from the moment you join.",
+          "Join Herbal Holland Rewards and you have a place on the Founding Members list, in the order you joined. The first 2,026 to join before the list closes at midnight on {date} are Founding Members, each with a numbered card in the Rewards app from the moment they join.",
           `${JOIN} #HerbalHolland`,
         ),
-        short: "Your number, your card. Join Rewards and you have a place on the Founding Members list, in the order you joined. The first 2,026 places get a numbered card when the list closes on {date}. Join free in 20 seconds: link in bio. Adults 18+. #HerbalHolland",
+        short: "Your number, your card. The first 2,026 members to join Rewards get a numbered Founding card in the app, from the day they join. The list closes on {date}. Join free in 20 seconds: link in bio. Adults 18+. #HerbalHolland",
         card: { template: "headline", eyebrow: "Founding Members", headline: "Your number, your card.", sub: "A place on the list the moment you join, in the order you joined." },
         brief: "Card as it is, Saturday 09:00. Story the same day: the Founding place in the Rewards app, a screen recording with demo details.",
       }),
@@ -151,7 +151,7 @@ export const LAUNCH_SOCIAL: Playbook[] = [
         brief: "Milestone: mark it 'by hand' and post it the day HQ → Founding Members shows 500 members, whatever day the calendar gave it. Card as it is. Story the same day: the number on the orange frame and the link sticker.",
       }),
 
-      // ── Week 3: the mechanism. 20 seconds to join; a friend moves you up 250 places. ──
+      // ── Week 3: the mechanism. 20 seconds to join; a friend earns you both 50 points. ──
       post("twenty-seconds", -24, T.morning, {
         shared: true,
         text: paras(
@@ -163,25 +163,25 @@ export const LAUNCH_SOCIAL: Playbook[] = [
         card: { template: "promise", eyebrow: "Founding Members", headline: "Join in 20 seconds.", lines: ["Open the link in bio", "Your name, mobile and date of birth", "Accept the membership terms", "Your place on the list is yours", "Free, for adults 18+"] },
         brief: "Card as it is, Monday 07:00. Story the same day: a stopwatch over a screen recording of the join, demo details, 20 seconds flat, and the link sticker.",
       }),
-      video("move-up-250", -23, T.evening, "Your friend moves you up 250 places.", {
+      video("bring-a-friend", -23, T.evening, "Bring a friend, 50 points each.", {
         shared: true,
         text: paras(
-          "Your friend moves you up 250 places. Share your link from the Rewards app, and every friend who joins with it moves you up 250 places on the Founding Members list. Three friends, 750 places. You both get 50 points on their first purchase, and joining is free for adults 18+.",
+          "Bring a friend. Share your link from the Rewards app, and when a friend joins with it, you both get 50 points on their first purchase. Joining is free for adults 18+.",
           `${JOIN} #HerbalHolland #HollandMeetsTheHills`,
         ),
-        short: "Your friend moves you up 250 places: share your link from the Rewards app, and every friend who joins with it moves you up 250 places on the Founding Members list. Three friends, 750 places. Join free in 20 seconds: link in bio. Adults 18+. #HerbalHolland",
-        card: { template: "headline", eyebrow: "Founding Members", headline: "Your friend moves you up 250 places.", sub: "Share your link from the Rewards app. Three friends, 750 places." },
-        brief: "Reel/TikTok, 20 seconds, vertical, a phone screen recording with hands only. Hook (0–3 s): 'Your friend moves you up 250 places.' Beat 1: the Founding place in the Rewards app (demo details, place 1,340). Beat 2: tap Share, send the link on WhatsApp. Beat 3: the place jumps to 1,090 as the friend joins. End card: 'Join free in 20 seconds. Adults 18+.' Adult over 25, signed release. Story the same day: the jump clip and the link sticker.",
+        short: "Bring a friend: share your link from the Rewards app, and when a friend joins with it, you both get 50 points on their first purchase. Join free in 20 seconds: link in bio. Adults 18+. #HerbalHolland",
+        card: { template: "headline", eyebrow: "Founding Members", headline: "Bring a friend, 50 points each.", sub: "Share your link from the Rewards app. You both get 50 points on their first purchase." },
+        brief: "Reel/TikTok, 20 seconds, vertical, a phone screen recording with hands only. Hook (0–3 s): 'Bring a friend, 50 points each.' Beat 1: the invite page in the Rewards app (demo details). Beat 2: tap Share, send the link on WhatsApp. Beat 3: 50 points arrive after the friend's first purchase. End card: 'Join free in 20 seconds. Adults 18+.' Adult over 25, signed release. Story the same day: the jump clip and the link sticker.",
       }),
       video("the-list", -21, T.midday, "The list, in 30 seconds.", {
         shared: true,
         text: paras(
-          "The list, in 30 seconds. Join free and you have a place, in the order you joined. Your link moves you up 250 places for every friend who joins. At midnight on {date} the list closes, and the first 2,026 places become Founding Members: a numbered card, and at least Sprout tier for 14 months.",
+          "The list, in 30 seconds. Join free and you have a place, in the order you joined. When a friend joins with your link, you both get 50 points on their first purchase. The first 2,026 to join before the list closes at midnight on {date} are Founding Members: a numbered card, and at least Sprout tier for 14 months.",
           `${JOIN} #HerbalHolland`,
         ),
-        short: "The list, in 30 seconds: join free and you have a place, in the order you joined; your link moves you up 250 places a friend; at midnight on {date} the first 2,026 become Founding Members. Join free in 20 seconds: link in bio. Adults 18+. #HerbalHolland",
-        card: { template: "promise", eyebrow: "Founding Members", headline: "The list, simply.", lines: ["Join free: a place, in the order you joined", "Your link: 250 places up per friend", "Closes at midnight on {date}", "The first 2,026: a numbered card", "At least Sprout tier for 14 months"] },
-        brief: "Reel/TikTok, 30 seconds, vertical, a member advisor to camera with on-screen text. Hook (0–3 s): 'The Founding Members list, in 30 seconds.' Beat 1: 'Join free, you have a place.' Beat 2: 'Your link moves you up 250 a friend.' Beat 3: 'At midnight on {date} the first 2,026 become Founding Members.' End card: 'Join free in 20 seconds. Adults 18+.' Adult over 25, signed release. Story the same day: the three lines as text stickers with the link sticker.",
+        short: "The list, in 30 seconds: join free; your link earns you and a friend 50 points each; the first 2,026 to join before midnight on {date} get a numbered card. Join free in 20 seconds: link in bio. Adults 18+. #HerbalHolland",
+        card: { template: "promise", eyebrow: "Founding Members", headline: "The list, simply.", lines: ["Join free: a place, in the order you joined", "Your link: 50 points each, on a friend's first purchase", "Closes at midnight on {date}", "The first 2,026: a numbered card", "At least Sprout tier for 14 months"] },
+        brief: "Reel/TikTok, 30 seconds, vertical, a member advisor to camera with on-screen text. Hook (0–3 s): 'The Founding Members list, in 30 seconds.' Beat 1: 'Join free, you have a place.' Beat 2: 'Your link: 50 points each when a friend joins and buys.' Beat 3: 'The first 2,026 to join before midnight on {date} are Founding Members.' End card: 'Join free in 20 seconds. Adults 18+.' Adult over 25, signed release. Story the same day: the three lines as text stickers with the link sticker.",
       }),
       video("town-advisors", -20, T.evening, "{town}, meet your member advisors.", {
         text: paras(
@@ -190,17 +190,17 @@ export const LAUNCH_SOCIAL: Playbook[] = [
         ),
         short: "{town}, meet your member advisors: the people who say sawubona at the door, check your ID and show you around. Join free in 20 seconds: link in bio. Adults 18+. #HerbalHolland",
         card: { template: "headline", eyebrow: "The team", headline: "{town}, meet your member advisors.", sub: "The people who say sawubona at the door." },
-        brief: "Reel/TikTok, 30 seconds, vertical, shot in {town}. Hook (0–3 s): '{town}, meet your member advisors' as they walk into frame outside the store. Beat 1: each says their name and where they're from. Beat 2: each says the first thing they say to a member at the door. Beat 3: one shows the Founding place in the Rewards app and says 'Your link moves you up 250 places.' End card: 'Join free in 20 seconds. Adults 18+.' Adults over 25, signed releases, no products in shot. Story the same day: one advisor's 15-second hello with the link sticker.",
+        brief: "Reel/TikTok, 30 seconds, vertical, shot in {town}. Hook (0–3 s): '{town}, meet your member advisors' as they walk into frame outside the store. Beat 1: each says their name and where they're from. Beat 2: each says the first thing they say to a member at the door. Beat 3: one shows the Founding place in the Rewards app and says 'Share your link: 50 points each when a friend joins and buys.' End card: 'Join free in 20 seconds. Adults 18+.' Adults over 25, signed releases, no products in shot. Story the same day: one advisor's 15-second hello with the link sticker.",
       }),
       post("family-group", -19, T.saturday, {
         shared: true,
         text: paras(
           "Drop your link in the family group.",
-          "Your Founding Members link is in the Rewards app. Send it on WhatsApp to the people who'd like a club that says welkom, checks ID and answers in plain English: every one who joins moves you up 250 places. Adults 18+ only, so the family group's grown-ups.",
+          "Your Founding Members link is in the Rewards app. Send it on WhatsApp to the people who'd like a club that says welkom, checks ID and answers in plain English: when one of them joins with it, you both get 50 points on their first purchase. Adults 18+ only, so the family group's grown-ups.",
           `${JOIN} #HerbalHolland`,
         ),
-        short: "Drop your link in the family group. It's in the Rewards app: every friend who joins with it moves you up 250 places on the Founding Members list. Adults 18+ only. Join free in 20 seconds: link in bio. #HerbalHolland",
-        card: { template: "headline", eyebrow: "Bring a friend", headline: "Drop your link in the family group.", sub: "Every friend who joins with it moves you up 250 places. Adults 18+." },
+        short: "Drop your link in the family group. It's in the Rewards app: when a friend joins with it, you both get 50 points on their first purchase. Adults 18+ only. Join free in 20 seconds: link in bio. #HerbalHolland",
+        card: { template: "headline", eyebrow: "Bring a friend", headline: "Drop your link in the family group.", sub: "When a friend joins with it, you both get 50 points on their first purchase. Adults 18+." },
         brief: "Photo: two friends (adults over 25, signed releases) on a stoep in the hills, one showing the other the Rewards app. Story the same day: a WhatsApp share, screen recording with demo details, and the link sticker.",
       }),
 
@@ -209,10 +209,10 @@ export const LAUNCH_SOCIAL: Playbook[] = [
         shared: true,
         text: paras(
           "The Founding Members list closes at midnight on {date}.",
-          "Join before then and you're on it. The first 2,026 places get a numbered card in the Rewards app and at least Sprout tier for 14 months, with Sprout-tier savings on eligible items, early access to selected drops and a Founding Members' Evening every December. Your link moves you up 250 places a friend.",
+          "Join before then and you're on it. The first 2,026 places get a numbered card in the Rewards app and at least Sprout tier for 14 months, with Sprout-tier savings on eligible items, early access to selected drops and a Founding Members' Evening every December. Your link earns 50 points each for you and a friend, on their first purchase.",
           `${JOIN} #HerbalHolland #HollandMeetsTheHills`,
         ),
-        short: "The Founding Members list closes at midnight on {date}. The first 2,026 places get a numbered card and at least Sprout tier for 14 months. Your link moves you up 250 places a friend. Join free in 20 seconds: link in bio. Adults 18+. #HerbalHolland",
+        short: "The Founding Members list closes at midnight on {date}. The first 2,026 get a numbered card and at least Sprout tier for 14 months. Your link earns you and a friend 50 points each. Join free in 20 seconds: link in bio. Adults 18+. #HerbalHolland",
         card: { template: "countdown", eyebrow: "Founding Members", headline: "Closes at midnight, {date}.", sub: "The first 2,026 places. Free to join, for adults 18+." },
         brief: "Card as it is, Monday 07:00. Story the same day: the countdown sticker to {date} and the link sticker.",
       }),
@@ -222,7 +222,7 @@ export const LAUNCH_SOCIAL: Playbook[] = [
           "What a Founding Member gets. A numbered card in the Rewards app. At least Sprout tier for 14 months, with Sprout-tier savings on eligible items. Early access to selected drops. And an invitation to a Founding Members' Evening every December, in {towns}. The list closes at midnight on {date}.",
           `${JOIN} #HerbalHolland`,
         ),
-        short: "What a Founding Member gets: a numbered card, at least Sprout tier for 14 months, early access to selected drops and a Founding Members' Evening every December. The list closes at midnight on {date}. Join free in 20 seconds: link in bio. Adults 18+. #HerbalHolland",
+        short: "What a Founding Member gets: a numbered card, at least Sprout tier for 14 months, early access to selected drops and a yearly Founding Members' Evening. The list closes at midnight on {date}. Join free in 20 seconds: link in bio. Adults 18+. #HerbalHolland",
         card: { template: "promise", eyebrow: "Founding Members", headline: "What a Founding Member gets.", lines: ["A numbered card in the Rewards app", "At least Sprout tier for 14 months", "Sprout-tier savings on eligible items", "Early access to selected drops", "A Founding Members' Evening every December"] },
         brief: "Reel/TikTok, 20 seconds, vertical. Hook (0–3 s): 'Four things a Founding Member gets.' Beat 1: the numbered card flips over in the Rewards app. Beat 2: 'Sprout tier for 14 months' on the orange frame. Beat 3: the Founding Members' Evening: the store at dusk, coffee and rooibos on the counter, people over 25 (signed releases). End card: 'Closes at midnight on {date}. Join free in 20 seconds. Adults 18+.' No products in shot. Story the same day: the card flip and the link sticker.",
       }),
@@ -230,7 +230,7 @@ export const LAUNCH_SOCIAL: Playbook[] = [
         shared: true, pinned: true,
         text: paras(
           "Two weeks to go: the Founding Members list closes at midnight on {date}.",
-          "Join free and you're on it. The first 2,026 places get a numbered card and at least Sprout tier for 14 months. Your link moves you up 250 places for every friend who joins.",
+          "Join free and you're on it. The first 2,026 places get a numbered card and at least Sprout tier for 14 months. When a friend joins with your link, you both get 50 points on their first purchase.",
           `${JOIN} #HerbalHolland`,
         ),
         short: "Two weeks to go: the Founding Members list closes at midnight on {date}. The first 2,026 places get a numbered card and at least Sprout tier for 14 months. Join free in 20 seconds: link in bio. Adults 18+. #HerbalHolland",
@@ -241,10 +241,10 @@ export const LAUNCH_SOCIAL: Playbook[] = [
         shared: true, milestone: 1000,
         text: paras(
           "1,000 in. Half the list is taken.",
-          "A thousand places on the Founding Members list are gone, and 1,026 are left. Share your link from the Rewards app: every friend who joins with it moves you up 250 places. The list closes at midnight on {date}.",
+          "A thousand places on the Founding Members list are gone, and 1,026 are left. Share your link from the Rewards app: when a friend joins with it, you both get 50 points on their first purchase. The list closes at midnight on {date}.",
           `${JOIN} #HerbalHolland #HollandMeetsTheHills`,
         ),
-        short: "1,000 in. Half the Founding Members list is taken, and 1,026 places are left. Share your link: every friend who joins moves you up 250 places. The list closes at midnight on {date}. Join free in 20 seconds: link in bio. Adults 18+. #HerbalHolland",
+        short: "1,000 in. Half the Founding Members list is taken, and 1,026 places are left. Your link earns you and a friend 50 points each. The list closes at midnight on {date}. Join free in 20 seconds: link in bio. Adults 18+. #HerbalHolland",
         card: { template: "countdown", eyebrow: "Founding Members", headline: "1,000", sub: "of 2,026 places are taken. Half the list. 1,026 left." },
         brief: "Milestone: mark it 'by hand' and post it the day HQ → Founding Members shows 1,000 members, whatever day the calendar gave it. Card as it is. Story the same day: the number on the orange frame and the link sticker.",
       }),
@@ -263,31 +263,31 @@ export const LAUNCH_SOCIAL: Playbook[] = [
       video("card-0001", -9, T.evening, "Card 0001.", {
         shared: true,
         text: paras(
-          "Card 0001. Somebody holds it, and the Rewards app shows them so. Every Founding Member's card is numbered, 0001 to 2026, in the order they joined, and your link moves you up 250 places a friend. The list closes at midnight on {date}.",
+          "Card 0001. Somebody holds it, and the Rewards app shows them so. Every Founding Member's card is numbered, 0001 to 2026, in the order they joined, and your link earns 50 points each for you and a friend, on their first purchase. The list closes at midnight on {date}.",
           `${JOIN} #HerbalHolland #HollandMeetsTheHills`,
         ),
-        short: "Card 0001. Somebody holds it. Every Founding Member's card is numbered, 0001 to 2026, in the order they joined. Your link moves you up 250 places a friend. The list closes at midnight on {date}. Join free in 20 seconds: link in bio. Adults 18+. #HerbalHolland",
+        short: "Card 0001. Somebody holds it. Every Founding Member's card is numbered, 0001 to 2026, in the order they joined. Your link earns you and a friend 50 points each. The list closes at midnight on {date}. Join free in 20 seconds: link in bio. Adults 18+. #HerbalHolland",
         card: { template: "headline", eyebrow: "Founding Members", headline: "Card 0001.", sub: "Somebody holds it. Every Founding card is numbered, in the order they joined." },
         brief: "Reel/TikTok, 15 seconds, vertical, macro. Hook (0–3 s): the numbered card in the Rewards app, 0001 filling the screen. Beat 1: the card tilts, the windmill catches the light. Beat 2: the number ticks up through the list, 0417, 1208. Beat 3: it stops at 2026, then the screen goes to warm black. End card: 'Where will your number be? Join free in 20 seconds. Adults 18+.' No people. Story the same day: the tick-up clip and the link sticker.",
       }),
       video("ask-three", -7, T.midday, "Ask three people.", {
         shared: true,
         text: paras(
-          "Ask three people. Your link is in the Rewards app, and every friend who joins with it moves you up 250 places. Three friends is 750 places: the difference between the back of the list and a Founding card. The list closes at midnight on {date}.",
+          "Ask three people. Your link is in the Rewards app, and when a friend joins with it, you both get 50 points on their first purchase. The list closes at midnight on {date}.",
           `${JOIN} #HerbalHolland`,
         ),
-        short: "Ask three people. Every friend who joins with your link moves you up 250 places: three friends is 750, the difference between the back of the list and a Founding card. Closes at midnight on {date}. Join free in 20 seconds: link in bio. Adults 18+. #HerbalHolland",
-        card: { template: "headline", eyebrow: "Bring a friend", headline: "Ask three people.", sub: "Three friends who join with your link is 750 places up." },
-        brief: "Reel/TikTok, 20 seconds, vertical. Hook (0–3 s): 'Ask three people' over a phone held up outside, in the hills. Beat 1: the link shared to three names on WhatsApp (demo details). Beat 2: three ticks come back. Beat 3: the Founding place jumps 750. End card: 'Closes at midnight on {date}. Join free in 20 seconds. Adults 18+.' Hands only, an adult over 25 with a signed release. Story the same day: the 750 jump and the link sticker.",
+        short: "Ask three people. When a friend joins with your link, you both get 50 points on their first purchase. The list closes at midnight on {date}. Join free in 20 seconds: link in bio. Adults 18+. #HerbalHolland",
+        card: { template: "headline", eyebrow: "Bring a friend", headline: "Ask three people.", sub: "When a friend joins with your link, you both get 50 points on their first purchase." },
+        brief: "Reel/TikTok, 20 seconds, vertical. Hook (0–3 s): 'Ask three people' over a phone held up outside, in the hills. Beat 1: the link shared to three names on WhatsApp (demo details). Beat 2: three ticks come back. Beat 3: the 50 points arrive after a friend's first purchase. End card: 'Closes at midnight on {date}. Join free in 20 seconds. Adults 18+.' Hands only, an adult over 25 with a signed release. Story the same day: the 750 jump and the link sticker.",
       }),
       post("milestone-1500", -4, T.sunday, {
         shared: true, milestone: 1500,
         text: paras(
           "1,500 in. 526 places left.",
-          "Fifteen hundred places on the Founding Members list are taken. Join free and you're on it; share your link and every friend who joins moves you up 250 places. The list closes at midnight on {date}.",
+          "Fifteen hundred places on the Founding Members list are taken. Join free and you're on it; share your link and when a friend joins with it, you both get 50 points on their first purchase. The list closes at midnight on {date}.",
           `${JOIN} #HerbalHolland #HollandMeetsTheHills`,
         ),
-        short: "1,500 in. 526 places are left on the Founding Members list. Join free and share your link: every friend who joins moves you up 250 places. The list closes at midnight on {date}. Join free in 20 seconds: link in bio. Adults 18+. #HerbalHolland",
+        short: "1,500 in. 526 places are left on the Founding Members list. Your link earns you and a friend 50 points each. The list closes at midnight on {date}. Join free in 20 seconds: link in bio. Adults 18+. #HerbalHolland",
         card: { template: "countdown", eyebrow: "Founding Members", headline: "1,500", sub: "of 2,026 places are taken. 526 left." },
         brief: "Milestone: mark it 'by hand' and post it the day HQ → Founding Members shows 1,500 members, whatever day the calendar gave it. Card as it is. Story the same day: the number on the orange frame and the link sticker.",
       }),
@@ -296,12 +296,12 @@ export const LAUNCH_SOCIAL: Playbook[] = [
       video("closes-thursday", -3, T.midday, "The list closes on Thursday.", {
         shared: true, pinned: true,
         text: paras(
-          "The list closes on Thursday at midnight. Three days to go. Join Herbal Holland Rewards free before then and you're on the Founding Members list; share your link from the app and every friend who joins moves you up 250 places.",
+          "The list closes on Thursday at midnight. Three days to go. Join Herbal Holland Rewards free before then and you're on the Founding Members list; share your link from the app and when a friend joins with it, you both get 50 points on their first purchase.",
           `${JOIN} #HerbalHolland #HollandMeetsTheHills`,
         ),
-        short: "The list closes on Thursday at midnight. Three days to go. Join free before then and you're on the Founding Members list; your link moves you up 250 places a friend. Join free in 20 seconds: link in bio. Adults 18+. #HerbalHolland",
+        short: "The list closes on Thursday at midnight. Three days to go. Join free before then and you're on the Founding Members list; your link earns 50 points each for you and a friend, on their first purchase. Join free in 20 seconds: link in bio. Adults 18+. #HerbalHolland",
         card: { template: "countdown", eyebrow: "Founding Members", headline: "Thursday, midnight.", sub: "The list closes on {date}. Three days to go." },
-        brief: "Reel/TikTok, 15 seconds, vertical. Hook (0–3 s): 'Three days' on the orange frame. Beat 1: the join, 20 seconds sped up to five (demo details). Beat 2: the link shared on WhatsApp. Beat 3: the place jumps 250. End card: 'Closes Thursday at midnight. Join free in 20 seconds. Adults 18+.' Hands only, an adult over 25 with a signed release. Story the same day: the countdown sticker to Thursday and the link sticker.",
+        brief: "Reel/TikTok, 15 seconds, vertical. Hook (0–3 s): 'Three days' on the orange frame. Beat 1: the join, 20 seconds sped up to five (demo details). Beat 2: the link shared on WhatsApp. Beat 3: the friend's own numbered card appears. End card: 'Closes Thursday at midnight. Join free in 20 seconds. Adults 18+.' Hands only, an adult over 25 with a signed release. Story the same day: the countdown sticker to Thursday and the link sticker.",
       }),
       post("milestone-2026", -2, T.morning, {
         shared: true, milestone: 2026,
@@ -322,13 +322,13 @@ export const LAUNCH_SOCIAL: Playbook[] = [
         ),
         short: "Who's on the list: members from Kloof to Howick and across South Africa, each with a number in the Rewards app. The list closes at midnight on {date}, and the first 2,026 become Founding Members. Join free in 20 seconds: link in bio. Adults 18+. #HerbalHolland",
         card: { template: "headline", eyebrow: "Founding Members", headline: "Who's on the list.", sub: "From Kloof to Howick and across South Africa. Closes at midnight on {date}." },
-        brief: "Reel/TikTok, 30 seconds, vertical. Hook (0–3 s): 'Who's on the Founding Members list?' Beat 1: three real members who've agreed to appear (adults over 25, signed releases), each says their first name, their town and their number. Beat 2: a map of KZN filling with windmill marks, Hillcrest and Hilton last. Beat 3: the Rewards app showing a place moving up 250. End card: 'Closes at midnight on {date}. Join free in 20 seconds. Adults 18+.' Story the same day: one member's line with the link sticker.",
+        brief: "Reel/TikTok, 30 seconds, vertical. Hook (0–3 s): 'Who's on the Founding Members list?' Beat 1: three real members who've agreed to appear (adults over 25, signed releases), each says their first name, their town and their number. Beat 2: a map of KZN filling with windmill marks, Hillcrest and Hilton last. Beat 3: the Rewards app showing a numbered Founding card. End card: 'Closes at midnight on {date}. Join free in 20 seconds. Adults 18+.' Story the same day: one member's line with the link sticker.",
       }),
       post("closes-tonight", 0, T.morning, {
         shared: true, pinned: true,
         text: paras(
           "Last call: the Founding Members list closes at midnight tonight.",
-          "Join Herbal Holland Rewards free before then and you're on it. The first 2,026 places get a numbered card and at least Sprout tier for 14 months. Share your link from the app before midnight and every friend who joins moves you up 250 places.",
+          "Join Herbal Holland Rewards free before then and you're on it. The first 2,026 places get a numbered card and at least Sprout tier for 14 months. Share your link from the app before midnight and when a friend joins with it, you both get 50 points on their first purchase.",
           `${JOIN} #HerbalHolland #HollandMeetsTheHills`,
         ),
         short: "Last call: the Founding Members list closes at midnight tonight. The first 2,026 places get a numbered card and at least Sprout tier for 14 months. Join free in 20 seconds: link in bio. Adults 18+. #HerbalHolland",

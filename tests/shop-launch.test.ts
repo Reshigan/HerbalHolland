@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countdownParts, dropPhase, earlyLabel, earlyWho, fmtCountdown, fmtLead, foundingLabel, icsEvent, readableDropBlock, waitlistView } from "@/server/shop/launch-rules";
+import { countdownParts, dropPhase, earlyLabel, earlyWho, fmtCountdown, fmtLead, foundingLabel, icsEvent, readableDropBlock } from "@/server/shop/launch-rules";
 import { dropBlock, type DropRule } from "@/lib/drops";
 import { joinTag } from "@/server/customers";
 
@@ -60,16 +60,6 @@ describe("drop labels and phases", () => {
     // Without the drop at hand (checkout fallback), names containing ": " still parse.
     expect(readableDropBlock("Heritage Month: pin + bucket hat: limit 2 per member").title).toBe("Heritage Month: pin + bucket hat is limited to 2 per member");
     expect(readableDropBlock("Heritage Month: pin + bucket hat isn't open yet").title).toBe("Heritage Month: pin + bucket hat isn't open yet");
-  });
-});
-
-describe("waitlist card", () => {
-  it("shows the Founding zone and how many friends it takes", () => {
-    expect(waitlistView({ place: 42, total: 18_600, boost: 250 }, 10_000)).toMatchObject({ founding: true, toFounding: 0, friendsNeeded: 0 });
-    const w = waitlistView({ place: 10_600, total: 18_600, boost: 250 }, 10_000);
-    expect(w).toMatchObject({ founding: false, toFounding: 600, friendsNeeded: 3, behind: 8000 });
-    expect(w.zone).toBeCloseTo(10_000 / 18_600);
-    expect(waitlistView({ place: 1, total: 1, boost: 250 }, 10_000)).toMatchObject({ marker: 0, zone: 1 });
   });
 });
 

@@ -3,6 +3,7 @@
 // every 60 s (patching the server-rendered items in place), asks for a wake lock so the TV never sleeps, and
 // re-renders the page from the server every 10 minutes so new lines, deals and events appear without a reload.
 import { useRouter } from "next/navigation";
+import { useKeepAwake } from "@/components/ui/keep-awake";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
 import { zar } from "@/lib/money";
@@ -122,25 +123,7 @@ export function BoardRuntime({ slug }: { slug: string }) {
     return () => clearInterval(t);
   }, [router]);
 
-  // Keep the screen on. The lock is released when the tab is hidden; ask again when it comes back.
-  useEffect(() => {
-    let lock: { release(): Promise<void> } | null = null;
-    const nav = navigator as Navigator & { wakeLock?: { request(type: "screen"): Promise<{ release(): Promise<void> }> } };
-    const ask = async () => {
-      if (!nav.wakeLock || document.visibilityState !== "visible") return;
-      try {
-        lock = await nav.wakeLock.request("screen");
-      } catch {
-        /* not allowed here (http, battery saver): the kiosk's own setting keeps the screen on */
-      }
-    };
-    void ask();
-    document.addEventListener("visibilitychange", ask);
-    return () => {
-      document.removeEventListener("visibilitychange", ask);
-      void lock?.release();
-    };
-  }, []);
+  useKeepAwake();
 
   const time = liveAt ? new Intl.DateTimeFormat("en-ZA", { timeZone: "Africa/Johannesburg", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(liveAt)) : null;
   return (

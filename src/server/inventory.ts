@@ -72,6 +72,21 @@ async function lockLots(t: Tx, storeId: string, variantId: string) {
 // `at`: when the movement happened, if not now (a till sale queued offline moves stock at the time it was made).
 type Refs = { saleId?: string; orderId?: string; stockOrderId?: string; stockTakeId?: string; userId?: string | null; note?: string; at?: Date };
 
+export const OPENING_NOTE = "Opening count";
+/** Any stock movement that isn't the opening count's (one without a note counts too): the store has started trading. */
+export const TRADED: Prisma.StockMovementWhereInput = { OR: [{ note: null }, { note: { not: OPENING_NOTE } }] };
+/** Whether a store's opening count is still open. */
+export const openingCountOpen = async (storeId: string) => !(await db.stockMovement.findFirst({ where: { storeId, ...TRADED }, select: { id: true } }));
+
+/** The "Opening stock" batch of an item at a store: found by its code, or created. Used by the opening count and by a first sale. */
+export async function openingBatch(t: Tx, storeCode: string, v: { id: string; sku: string }) {
+  const code = `OPEN-${storeCode}-${v.sku}`;
+  return (
+    (await t.batch.findUnique({ where: { code }, select: { id: true } })) ??
+    (await t.batch.create({ data: { code, variantId: v.id, supplier: "Opening stock", packedAt: new Date() }, select: { id: true } }))
+  );
+}
+
 /**
  * Removes stock FEFO. The till is never blocked: with `allowNegative`, any shortfall
  * lands on the newest lot as negative on-hand and surfaces in the exceptions report.
@@ -93,10 +108,18 @@ export async function takeStock(
       if (existing) existing.qty += short;
       else allocations.push({ batchId: newest.batchId, qty: short, unitCostCents: newest.unitCostCents });
     } else {
-      const batch = await t.batch.findFirst({ where: { variantId: a.variantId, status: "RELEASED" }, orderBy: { packedAt: "desc" }, include: { variant: true } });
-      if (!batch) throw new StockError("No batch on record for this item");
-      await t.stockLevel.create({ data: { storeId: a.storeId, variantId: a.variantId, batchId: batch.id, onHand: 0, unitCostCents: batch.variant.wholesaleCents } });
-      allocations.push({ batchId: batch.id, qty: short, unitCostCents: batch.variant.wholesaleCents });
+      const variant = await t.variant.findUniqueOrThrow({ where: { id: a.variantId }, select: { id: true, sku: true, wholesaleCents: true } });
+      let batch = await t.batch.findFirst({ where: { variantId: a.variantId, status: "RELEASED" }, orderBy: { packedAt: "desc" }, select: { id: true } });
+      if (!batch) {
+        // Nothing was ever booked in: the sale opens the item's first batch. An item whose batches are all recalled or
+        // on hold still stops here.
+        if (await t.batch.count({ where: { variantId: a.variantId } })) throw new StockError("No batch on record for this item");
+        const store = await t.store.findUniqueOrThrow({ where: { id: a.storeId }, select: { code: true } });
+        batch = await openingBatch(t, store.code, variant);
+      }
+      const lot = { storeId: a.storeId, variantId: a.variantId, batchId: batch.id };
+      await t.stockLevel.upsert({ where: { storeId_variantId_batchId: lot }, update: {}, create: { ...lot, onHand: 0, unitCostCents: variant.wholesaleCents } });
+      allocations.push({ batchId: batch.id, qty: short, unitCostCents: variant.wholesaleCents });
     }
   }
   for (const al of allocations) {

@@ -401,7 +401,7 @@ function KznStores() {
       </P>
       <H2>Founding Members</H2>
       <P>
-        Everyone who joins before 31 December is on the Founding Members list, and the first 2,026 places get a numbered Founding card. Every friend who joins with your link moves you 250 places up.
+        The first 2,026 people to join before 31 December each get a numbered Founding card. Numbers go out in joining order, and yours never changes.
       </P>
       <p className="mt-10 text-sm text-ink-450">Adults 18+ only. Keep every product locked away and out of reach.</p>
     </>

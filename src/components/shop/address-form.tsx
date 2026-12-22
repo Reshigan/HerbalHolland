@@ -60,8 +60,13 @@ export function AddressForm({ initial, provinces, onDone, compact }: { initial?:
           {state.error}
         </p>
       )}
+      {state.ok && (
+        <p className="text-sm font-medium text-leaf-100 sm:col-span-2" role="status">
+          Address saved
+        </p>
+      )}
       <div className="sm:col-span-2">
-        <button disabled={pending} className={buttonClass("primary", "md")}>
+        <button disabled={pending} className={buttonClass("primary", "lg")}>
           {pending ? "Saving…" : initial?.id ? "Save changes" : "Add address"}
         </button>
       </div>

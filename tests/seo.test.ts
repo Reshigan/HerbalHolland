@@ -188,6 +188,8 @@ describe("JSON-LD builders", () => {
       { "@type": "OpeningHoursSpecification", dayOfWeek: ["Friday"], opens: "09:00", closes: "20:00" },
       { "@type": "OpeningHoursSpecification", dayOfWeek: ["Saturday"], opens: "09:00", closes: "14:00" },
     ]);
+    // "Till late" states the opening time only: no invented close.
+    expect(openingHoursSpecification({ mon: ["09:00", "late"], tue: ["09:00", "late"] })).toEqual([{ "@type": "OpeningHoursSpecification", dayOfWeek: ["Monday", "Tuesday"], opens: "09:00" }]);
     const ld = storeJsonLd({ base, slug: "hillcrest", name: "Hillcrest", addressLine: "12 Old Main Rd", suburb: "Hillcrest", city: "Durban", province: "KwaZulu-Natal", postalCode: "3610", lat: -29.781, lng: 30.7596, phone: "+27 31 000 0000", email: null, hours });
     expect(ld).toMatchObject({
       "@type": ["Store", "HealthAndBeautyBusiness"],

@@ -13,7 +13,7 @@ app full screen, without an address bar. Nothing of the till lives here; updatin
   stops matching. Keep two copies somewhere safe.
 - **Updates, automatically:** the till's content updates with the website. A new APK (only needed when the app
   itself changes) is built, signed and published by `.github/workflows/android-till.yml` on every push to main that
-  touches `android/`, or by hand from the Actions tab. It writes `public/apps/hh-till.apk` and `hh-till.json`. From
+  touches `android/till/`, or by hand from the Actions tab. It writes `public/apps/hh-till.apk` and `hh-till.json`. From
   APK 2 the app updates itself (`UpdateActivity.java`): each time the till opens it downloads a newer APK in the
   background and installs it the next time the till is opened, before the till starts, so never during a sale. The
   till then closes once; open it again. On Android 12+ only the first update asks (once "Allow from this source", once
@@ -38,11 +38,12 @@ app full screen, without an address bar. Nothing of the till lives here; updatin
 A Trusted Web Activity like the till, for members: Rewards card, referral credit, stores and learn. Google Play does
 not allow cannabis sales, so this build is Rewards only. It opens `/api/app?src=play`, which sets the `hh_play`
 cookie; while that cookie is present the proxy sends the shop, basket, checkout, drops, specials, gift and order
-pages to `/club`. The full shop stays the installed web app (PWA) in the browser.
+pages to `/club`. Links that open the app go through the same address first (`RewardsActivity.java`). The full shop
+stays the installed web app (PWA) in the browser.
 
 - **Signing key:** `herbal-holland-shop-upload.jks` (alias `upload`) is the Play upload key, kept by HQ, never in the
   repository. Play App Signing holds the app key: add both fingerprints to `/.well-known/assetlinks.json`.
-- **Build** (same tools as the till):
+- **Build** (same tools as the till, but with SDK platform 36: Google Play requires target API 36):
 
   ```bash
   cd android/shop

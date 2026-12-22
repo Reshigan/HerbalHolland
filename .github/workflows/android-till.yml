@@ -8,7 +8,7 @@ name: Till APK
 on:
   push:
     branches: [main]
-    paths: ["android/**"]
+    paths: ["android/till/**"]
   workflow_dispatch:
 
 permissions:
@@ -56,6 +56,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public/apps/hh-till.apk public/apps/hh-till.json
           git commit -m "Till APK $NAME"
+          git pull --rebase origin main # main may have moved during the build
           git push
           gh workflow run deploy-shop.yml --ref main
         env:

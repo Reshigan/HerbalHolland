@@ -62,7 +62,7 @@ export async function memberOverview(customerId: string) {
 
 /** Human title for a points ledger row. */
 export function ledgerTitle(e: { kind: string; note: string | null; orderId: string | null; store: { name: string } | null }) {
-  if (e.note) return e.note;
+  if (e.note) return e.note.charAt(0).toUpperCase() + e.note.slice(1);
   const where = e.store ? ` at ${e.store.name}` : "";
   if (e.kind === "EARN") return e.orderId ? `Online order${where}` : `Purchase${where}`;
   if (e.kind === "REDEEM") return e.orderId ? "Spent on an online order" : `Spent${where}`;

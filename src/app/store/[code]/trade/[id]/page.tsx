@@ -32,7 +32,10 @@ export default async function StoreTradeOrderPage({ params }: { params: Promise<
   const store = await storeForUser(user, code);
   const o = await tradeOrderById(id);
   if (!o || o.storeId !== store.id) notFound();
-  const avail = await availability([store.id], o.lines.map((l) => l.variantId));
+  const [avail, sale] = await Promise.all([
+    availability([store.id], o.lines.map((l) => l.variantId)),
+    o.saleId ? db.sale.findUnique({ where: { id: o.saleId }, select: { id: true, number: true, invoiceSentAt: true, totalCents: true } }) : null,
+  ]);
   const next = nextTradeActions(o);
   const posted = o.status === "COLLECTED" || o.status === "SHIPPED";
   const open = ["PLACED", "PICKING", "READY"].includes(o.status);
@@ -42,7 +45,6 @@ export default async function StoreTradeOrderPage({ params }: { params: Promise<
   const lines = o.lines.map((l) => ({ ...l, name: `${l.variant.product.name} · ${l.variant.name}`, onHand: avail.get(availKey(store.id, l.variantId))?.onHand ?? 0 }));
   const shortNow = lines.filter((l) => open && l.onHand < l.qty);
   const units = o.lines.reduce((t, l) => t + l.qty, 0);
-  const sale = o.saleId ? await db.sale.findUnique({ where: { id: o.saleId }, select: { id: true, number: true, invoiceSentAt: true, totalCents: true } }) : null;
 
   return (
     <>

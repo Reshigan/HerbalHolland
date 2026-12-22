@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, Boxes, ChevronRight, ClipboardCheck, Clock, Download, FlaskConical, Nfc, PackageX, PiggyBank, Scale, ShoppingBag, Tags, Truck, UsersRound } from "lucide-react";
 import { requireStaff } from "@/server/auth";
-import { canManageStore, scopeOf, storeForUser, storeWhere } from "@/server/scope";
+import { accessibleStores, canManageStore, storeForUser } from "@/server/scope";
 import { cashWaiting, kpis, onShift, openAlerts, orderQueue, pendingAnnouncements, stockAlerts, storeExceptions, todayTakings, topProducts, type StoreException } from "@/server/dashboard";
 import { todayFacts } from "@/server/today";
 import { buildCompanyToday, buildToday } from "@/lib/today";
@@ -35,16 +35,12 @@ function greeting() {
 export default async function StoreDashboard({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ range?: string; stores?: string }> }) {
   const [{ code }, sp] = await Promise.all([params, searchParams]);
   const user = await requireStaff();
-  const store = await storeForUser(user, code);
+  const [store, stores] = await Promise.all([storeForUser(user, code), accessibleStores(user)]);
   const r = resolveRange(sp, "30d");
   const manager = user.role === "MANAGER" || user.role === "BUDTENDER";
   const canManage = canManageStore(user);
   // Owners (and HQ) can consolidate every store of this company they may see; managers only ever see their own store.
-  const siblings = await db.store.findMany({
-    where: { AND: [storeWhere(scopeOf(user)), { companyId: store.companyId, kind: "RETAIL" }] },
-    select: { id: true, code: true, name: true, city: true, status: true },
-    orderBy: { name: "asc" },
-  });
+  const siblings = stores.filter((x) => x.companyId === store.companyId);
   const company = siblings.length > 1 && sp.stores === "company";
   const ids = company ? siblings.map((x) => x.id) : [store.id];
   const now = new Date();

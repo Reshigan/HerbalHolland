@@ -390,7 +390,7 @@ export type SaleRow = {
 // ── Shifts ──────────────────────────────────────────────────────────────────
 
 /** How each mid-shift cash movement reads on a report. */
-export const CASH_MOVE_LABEL = { PAID_OUT: "Paid out", DROP: "Safe drop", CASH_IN: "Float top-up" } as const;
+export const CASH_MOVE_LABEL = { PAID_OUT: "Petty cash", DROP: "Safe drop", CASH_IN: "Float top-up" } as const;
 
 export type ZReport = {
   shiftId: string;

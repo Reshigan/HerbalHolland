@@ -268,7 +268,7 @@ export function productJsonLd(p: ProductInput): Ld {
 const DAY: Record<keyof Hours, string> = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
 const WEEK: (keyof Hours)[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
-/** Days with the same open/close grouped into one specification each; closed days are left out. */
+/** Days with the same open/close grouped into one specification each; closed days are left out, and "late" has no closing time to state. */
 export function openingHoursSpecification(hours: Hours): Ld[] {
   const groups = new Map<string, string[]>();
   for (const k of WEEK) {
@@ -279,7 +279,7 @@ export function openingHoursSpecification(hours: Hours): Ld[] {
   }
   return [...groups.entries()].map(([key, days]) => {
     const [opens, closes] = key.split("-");
-    return { "@type": "OpeningHoursSpecification", dayOfWeek: days, opens, closes };
+    return { "@type": "OpeningHoursSpecification", dayOfWeek: days, opens, ...(closes === "late" ? {} : { closes }) };
   });
 }
 

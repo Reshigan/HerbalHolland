@@ -1,8 +1,9 @@
 // The Founding Members list. Until settings.launch.launchAt (when the list closes) members join the list while the
-// shop trades as normal. A member's place is their join order, moved up `referralBoost` places for every friend who
-// joins before it closes. Then the first `foundingCap` places become numbered Founding Members who hold at least
-// `foundingTier` for `foundingMonths` (Customer.tierFloor); the rest of the list become First Year Members, holding the
-// same tier for `firstYearMonths`. A referral boost (Customer.boostTier) is held apart and never blocks either.
+// shop trades as normal. The first `foundingCap` members to join are Founding Members: each gets the next number in join
+// order as they join, keeps it for good, and holds at least `foundingTier` until `foundingMonths` after the list closes
+// (Customer.tierFloor). Numbers are never moved, reused or taken back, so bringing friends earns the referral rewards
+// (lib/referral-ladder) but not a different number. When the list closes, anyone on it without a number becomes a First
+// Year Member, holding the same tier for `firstYearMonths`. A referral boost (Customer.boostTier) is held apart.
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "./db";
 import { getSettings } from "./settings";
@@ -20,21 +21,14 @@ const tierRank = (col: Prisma.Sql) => Prisma.sql`CASE ${col} ${Prisma.join(TIERS
 // The higher of a tier column and a tier.
 const atLeast = (col: Prisma.Sql, tier: string) => Prisma.sql`CASE WHEN ${tierRank(col)} >= ${TIERS.findIndex((t) => t.key === tier)} THEN ${col} ELSE ${tier} END`;
 
+const addMonths = (d: Date, n: number) => {
+  const r = new Date(d);
+  r.setMonth(r.getMonth() + n);
+  return r;
+};
+
 /** The founder's card: always Founding Member #0001, whatever the list does. */
 export const FOUNDER_MEMBER_NO = "HH0100001";
-
-// Waitlist ranking (members who joined before `at`), shared by the place lookup and founding assignment.
-const ranked = (at: Date, boost: number) => Prisma.sql`
-  WITH refs AS (
-    SELECT "referredById" AS id, count(*) AS n FROM "Customer"
-    WHERE "referredById" IS NOT NULL AND "createdAt" < ${at} GROUP BY 1
-  ), w AS (
-    SELECT c.id, row_number() OVER (ORDER BY c."createdAt", c.id) AS seq, coalesce(r.n, 0) AS refs,
-      CASE WHEN c."memberNo" = ${FOUNDER_MEMBER_NO} THEN 0 ELSE 1 END AS founder
-    FROM "Customer" c LEFT JOIN refs r ON r.id = c.id WHERE c."createdAt" < ${at}
-  ), ranked AS (
-    SELECT id, refs, row_number() OVER (ORDER BY founder, seq - ${boost} * refs, seq) AS place, count(*) OVER () AS total FROM w
-  )`;
 
 /** How many Founding places the list has used (members who joined before it closes), cached per request. */
 export const foundingTaken = cache(async (now = new Date()) => {
@@ -43,37 +37,37 @@ export const foundingTaken = cache(async (now = new Date()) => {
   return db.customer.count({ where: { createdAt: { lt: s.at } } });
 });
 
-/** A member's waitlist place (1 = front of the line), or null when there's no launch date. */
+/** A member's place on the list (1 = first to join): their founding number, or their join order if they have none. */
 export async function waitlistPlace(customerId: string) {
   const s = await launchState();
-  if (!s.at) return null;
-  const [r] = await db.$queryRaw<{ place: bigint; total: bigint; refs: number }[]>`
-    ${ranked(s.at, s.referralBoost)} SELECT place, total, refs FROM ranked WHERE id = ${customerId}`;
-  if (!r) return null;
-  const place = Number(r.place);
-  return { place, total: Number(r.total), referrals: r.refs, founding: place <= s.foundingCap, boost: s.referralBoost, launchAt: s.at };
+  const c = s.at && (await db.customer.findUnique({ where: { id: customerId }, select: { foundingNo: true, createdAt: true } }));
+  if (!s.at || !c || c.createdAt >= s.at) return null;
+  return { place: c.foundingNo ?? (await db.customer.count({ where: { createdAt: { lte: c.createdAt } } })) };
 }
 
-/** At launch, numbers the first `foundingCap` places and raises them to the founding tier. Idempotent. */
+/**
+ * Numbers every member on the list who has no founding number yet, in join order (the founder first), while places
+ * remain, and raises them to the founding tier. Runs at each join and every 15 minutes, so a join it missed is caught
+ * up. One UPDATE statement: SQLite runs writes one at a time, so two joins can't take the same number, and a repeat
+ * finds nobody left to number. Once the list has closed, the members left over become First Year Members.
+ */
 export async function assignFounding(now = new Date()) {
   const s = await launchState(now);
-  if (!s.at || now < s.at || (await db.customer.count({ where: { foundingNo: { not: null } } }))) return { assigned: 0 };
-  const until = new Date(s.at);
-  until.setMonth(until.getMonth() + s.foundingMonths);
+  if (!s.at) return { assigned: 0, firstYear: 0 };
+  const tier = atLeast(Prisma.sql`c.tier`, s.foundingTier);
   const assigned = await db.$executeRaw`
-    ${ranked(s.at, s.referralBoost)}
-    UPDATE "Customer" AS c SET "foundingNo" = ranked.place, "tierFloor" = ${s.foundingTier}, "tierFloorUntil" = ${until},
-      tier = ${atLeast(Prisma.sql`c.tier`, s.foundingTier)}
-    FROM ranked WHERE c.id = ranked.id AND ranked.place <= ${s.foundingCap}`;
-  // First Year Members: everyone else who joined before the list closed holds the founding tier for a shorter while.
-  let firstYear = 0;
-  if (s.firstYearMonths > 0) {
-    const fyUntil = new Date(s.at);
-    fyUntil.setMonth(fyUntil.getMonth() + s.firstYearMonths);
-    firstYear = await db.$executeRaw`
-      UPDATE "Customer" AS c SET "tierFloor" = ${s.foundingTier}, "tierFloorUntil" = ${fyUntil}, tier = ${atLeast(Prisma.sql`c.tier`, s.foundingTier)}
-      WHERE c."createdAt" < ${s.at} AND c."foundingNo" IS NULL AND c."tierFloor" IS NULL`;
-  }
+    WITH next AS (
+      SELECT id, (SELECT coalesce(max("foundingNo"), 0) FROM "Customer")
+        + row_number() OVER (ORDER BY "memberNo" = ${FOUNDER_MEMBER_NO} DESC, "createdAt", id) AS no
+      FROM "Customer" WHERE "foundingNo" IS NULL AND "createdAt" < ${s.at}
+    )
+    UPDATE "Customer" AS c SET "foundingNo" = next.no, "tierFloor" = ${s.foundingTier}, "tierFloorUntil" = ${addMonths(s.at, s.foundingMonths)}, tier = ${tier}
+    FROM next WHERE c.id = next.id AND next.no <= ${s.foundingCap}`;
+  const fyUntil = addMonths(s.at, s.firstYearMonths);
+  // Only while their first year runs, so a floor that has lapsed is not given again.
+  const firstYear = now < s.at || now >= fyUntil ? 0 : await db.$executeRaw`
+    UPDATE "Customer" AS c SET "tierFloor" = ${s.foundingTier}, "tierFloorUntil" = ${fyUntil}, tier = ${tier}
+    WHERE c."createdAt" < ${s.at} AND c."foundingNo" IS NULL AND c."tierFloor" IS NULL`;
   return { assigned, firstYear };
 }
 

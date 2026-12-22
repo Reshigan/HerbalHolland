@@ -1,6 +1,6 @@
 // The launch network on a live database (RUNBOOK → First deploy, step 7): the KwaZulu-Natal region, the Durban
 // distribution centre and the first four stores, owned by the franchisor until each franchisee's company is set up in
-// HQ → Stores → the store → Owner. Pietermaritzburg and the Bluff trade; Hillcrest and Hilton open on 1 December 2026.
+// HQ → Stores → the store → Owner. All four stores trade.
 // Idempotent: a store that already exists (by code) is left exactly as HQ has it. Fill in street addresses, phones,
 // hours and licences in HQ → Stores afterwards.
 //   DATABASE_URL=file:… npx tsx scripts/launch-network.ts
@@ -9,12 +9,11 @@ import "dotenv/config";
 import { scriptDb } from "./_d1";
 import { audit, SYSTEM } from "@/server/audit";
 
-const OPENS = new Date("2026-12-01T07:00:00+02:00");
 const STORES = [
-  { code: "PMB01", slug: "pietermaritzburg", name: "Pietermaritzburg", suburb: "Central", city: "Pietermaritzburg", postalCode: "3201", lat: -29.6, lng: 30.3789, open: true },
+  { code: "PMB01", slug: "pietermaritzburg", name: "Pietermaritzburg", suburb: "Raisethorpe", city: "Pietermaritzburg", postalCode: "3201", lat: -29.6, lng: 30.3789, open: true },
   { code: "DBN01", slug: "bluff", name: "Bluff", suburb: "Bluff", city: "Durban", postalCode: "4052", lat: -29.9303, lng: 31.0145, open: true },
-  { code: "HIL01", slug: "hillcrest", name: "Hillcrest", suburb: "", city: "Hillcrest", postalCode: "3610", lat: -29.781, lng: 30.7596, open: false },
-  { code: "HLT01", slug: "hilton", name: "Hilton", suburb: "", city: "Hilton", postalCode: "3245", lat: -29.5522, lng: 30.3017, open: false },
+  { code: "HIL01", slug: "hillcrest", name: "Hillcrest", suburb: "", city: "Hillcrest", postalCode: "3610", lat: -29.781, lng: 30.7596, open: true },
+  { code: "HLT01", slug: "hilton", name: "Hilton", suburb: "", city: "Hilton", postalCode: "3245", lat: -29.5522, lng: 30.3017, open: true },
 ];
 
 async function main() {
@@ -30,10 +29,10 @@ async function main() {
     if (await db.store.findUnique({ where: { code: s.code } })) { console.log(`${s.name}: already there, left as is`); continue; }
     const { open, ...rest } = s;
     const st = await db.store.create({
-      data: { ...rest, kind: "RETAIL", status: open ? "ACTIVE" : "OPENING_SOON", format: "STANDARD", companyId: hq.id, regionId: region.id, dcId: dc.id, addressLine: "", province: "KZN", clickCollect: open, openedAt: open ? new Date() : OPENS },
+      data: { ...rest, kind: "RETAIL", status: open ? "ACTIVE" : "OPENING_SOON", format: "STANDARD", companyId: hq.id, regionId: region.id, dcId: dc.id, addressLine: "", province: "KZN", clickCollect: open, openedAt: open ? new Date() : null },
     });
     await audit(db, SYSTEM, "store.create", { entity: "Store", entityId: st.id, storeId: st.id, data: { code: s.code, status: st.status, via: "scripts/launch-network.ts" } });
-    console.log(`${s.name}: ${open ? "trading" : "opening 1 December 2026"}`);
+    console.log(`${s.name}: ${open ? "trading" : "opening soon"}`);
   }
   console.log("Next: HQ → Stores: each store's street address, phone, WhatsApp, hours, licences and owner.");
 }

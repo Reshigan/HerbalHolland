@@ -58,7 +58,7 @@ export function AdminShell({
             <div className="eyebrow text-[0.6rem] text-ink-450">{area === "books" ? "Company" : "Store"}</div>
             <div className="font-display text-lg font-semibold leading-tight text-white">{store.name}</div>
           </div>
-          {area !== "books" && <StoreSwitcher current={store.code} stores={stores} />}
+          {area !== "books" && <StoreSwitcher current={store.code} stores={stores.map((s) => ({ code: s.code, name: s.name }))} />}
         </div>
       )}
       <div className="flex-1">

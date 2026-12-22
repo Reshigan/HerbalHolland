@@ -166,7 +166,7 @@ export function PhoneAuth({
               </div>
             </FieldRow>
           ) : (
-            <button type="button" onClick={() => setByEmail(true)} className={cn("flex items-center gap-2 text-sm font-medium text-ink-400 hover:text-white", appScreen && "max-sm:hidden")}>
+            <button type="button" onClick={() => setByEmail(true)} className={cn("flex min-h-11 items-center gap-2 text-sm font-medium text-ink-400 hover:text-white", appScreen && "max-sm:hidden")}>
               <Mail className="h-4 w-4" /> Get my code by email instead
             </button>
           )}

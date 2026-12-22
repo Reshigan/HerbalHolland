@@ -130,6 +130,8 @@ describe("trading hours", () => {
     expect(hoursJson(week)).toMatchObject({ json: { mon: ["09:00", "17:00"], tue: null } });
     expect(hoursJson({ ...week, mon: { open: "18:00", close: "09:00" } })).toMatchObject({ error: expect.stringContaining("Monday") });
     expect(hoursJson({ ...week, mon: { open: "9am", close: "17:00" } })).toMatchObject({ error: expect.any(String) });
+    expect(hoursJson(readHours({ mon: ["09:00", "late"] }))).toMatchObject({ json: { mon: ["09:00", "late"] } });
+    for (const mon of [{ open: "09:00", close: "Late" }, { open: "late", close: "late" }, { open: "09:00", close: "" }]) expect(hoursJson({ ...week, mon })).toMatchObject({ error: expect.any(String) });
   });
 });
 

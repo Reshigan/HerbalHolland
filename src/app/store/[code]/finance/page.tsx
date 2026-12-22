@@ -6,6 +6,7 @@ import { booksRole } from "@/server/ledger/access";
 import { monthRange, profitAndLoss, salesSummary, vatReport } from "@/server/finance";
 import { supplierInvoiceSummary } from "@/server/supplier-invoices";
 import { resolveRange } from "@/lib/ranges";
+import { EXPENSE_LABEL } from "@/lib/expenses";
 import { pct, zar, zarCompact } from "@/lib/money";
 import { fmtMonth, dayKey } from "@/lib/format";
 import { sp1 } from "@/server/store/rules";
@@ -19,8 +20,6 @@ import { cn } from "@/lib/cn";
 import { plural } from "@/lib/plural";
 
 export const metadata = { title: "Finance" };
-
-const EXPENSE_LABEL: Record<string, string> = { RENT: "Rent", SALARIES: "Salaries & wages", UTILITIES: "Utilities", SECURITY: "Security", MARKETING: "Local marketing", SUPPLIES: "Supplies", BANK_FEES: "Bank & card fees", OTHER: "Other" };
 
 export default async function FinancePage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [{ code }, sp] = await Promise.all([params, searchParams]);
@@ -93,7 +92,7 @@ export default async function FinancePage({ params, searchParams }: { params: Pr
             {pl.expenses
               .sort((a, b) => b.exVatCents - a.exVatCents)
               .map((e) => (
-                <Line key={e.category} label={<span className="block pl-4">{EXPENSE_LABEL[e.category] ?? e.category}</span>} value={`−${zar(e.exVatCents)}`} />
+                <Line key={e.category} label={<span className="block pl-4">{EXPENSE_LABEL[e.category]}</span>} value={`−${zar(e.exVatCents)}`} />
               ))}
             <div className="mt-3 text-xs font-semibold text-ink-500">Franchise fees</div>
             <Line label={<span className="block pl-4">Royalty ({store.royaltyBps / 100}% of net sales)</span>} value={`−${zar(pl.fees.royalty)}`} />

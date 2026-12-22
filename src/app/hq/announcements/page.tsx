@@ -33,8 +33,7 @@ export default async function AnnouncementsPage({ searchParams }: { searchParams
   const sp = await searchParams;
   const user = await requireStaff(HQ_ROLES);
   const scope = scopeOf(user);
-  const ids = await scopedStoreIds(scope);
-  const regions = await db.region.findMany({ orderBy: { name: "asc" } });
+  const [ids, regions] = await Promise.all([scopedStoreIds(scope), db.region.findMany({ orderBy: { name: "asc" } })]);
   const audienceLabel = (a: string) => {
     const [type, value] = a.split(":");
     if (type === "region") return regions.find((r) => r.code === value)?.name ?? value;

@@ -283,6 +283,7 @@ model Product {
   category       Category      @relation(fields: [categoryId], references: [id])
   categoryId     String
   description    String
+  usage          String?
   strain         StrainType?
   thcMin         Float?
   thcMax         Float?
@@ -909,6 +910,7 @@ model Sale {
   @@index([tradeAccountId])
   @@index([createdAt])
   @@index([promotionId]) // promotion usage caps (maxUses) and redemption reporting
+  @@index([campaignId, createdAt]) // sales a campaign brought in, on the marketing pages
 }
 
 model SaleLine {
@@ -1040,7 +1042,11 @@ model OrderLine {
 enum ExpenseCategory {
   RENT
   SALARIES
-  UTILITIES
+  ELECTRICITY
+  WATER // water and sewage
+  RATES // rates and refuse
+  TELECOMS // phone and internet
+  UTILITIES // any other utility
   SECURITY
   MARKETING
   SUPPLIES
@@ -1059,6 +1065,7 @@ model Expense {
   amountCents Int // VAT incl.
   vatCents    Int             @default(0)
   paidFromCash Boolean        @default(false) // paid out of a till drawer (a cash movement): credits cash, not the bank
+  repeats     Boolean         @default(false) // a monthly bill: the nightly bot books next month's copy and moves this flag to it
   createdById String?
   createdAt   DateTime        @default(now())
 
@@ -1384,6 +1391,7 @@ model JobRun {
   okAt      DateTime?
   failedAt  DateTime?
   error     String?
+  result    Json? // what each step reported on the last run (the Bots screen)
 }
 
 model Counter {

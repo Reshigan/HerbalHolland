@@ -19,7 +19,7 @@ export default async function ClubPartners() {
   return (
     <Container className="pt-8">
       <h1 className="font-display text-3xl font-semibold tracking-tight text-white">Partner brands</h1>
-      <p className="mt-2 max-w-xl text-ink-400">Join a partner&apos;s programme without filling everything in again. Nothing is shared until you choose to.</p>
+      <p className="mt-1 max-w-xl text-sm text-ink-400">Join a partner&apos;s programme without filling everything in again. Nothing is shared until you choose to.</p>
 
       <div className="mt-6 max-w-xl space-y-4">
         {arrivals.map((l) => (
@@ -37,13 +37,13 @@ export default async function ClubPartners() {
               {link && <p className="mt-2 text-sm text-ink-300">You agreed on {fmtDate(link.createdAt)}.</p>}
               <div className="mt-4 flex flex-wrap gap-2">
                 <form action={shareWithPartner.bind(null, o.id)}>
-                  <button type="submit" className={buttonClass("primary", "md")}>
+                  <button type="submit" className={buttonClass("primary", "lg")}>
                     Continue to {o.name}
                   </button>
                 </form>
                 {link && (
                   <form action={stopSharing.bind(null, o.id)}>
-                    <button type="submit" className={buttonClass("outline-dark", "md")}>
+                    <button type="submit" className={buttonClass("outline-dark", "lg")}>
                       Stop sharing
                     </button>
                   </form>

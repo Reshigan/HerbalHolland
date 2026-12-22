@@ -25,7 +25,9 @@ export default async function ClubPoints({ searchParams }: { searchParams: Promi
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div>
           <h1 className="font-display text-3xl font-semibold tracking-tight text-white">Points activity</h1>
-          <p className="mt-1 text-sm text-ink-400">Everything you&apos;ve earned and spent, in store and in the app.</p>
+          <p className="mt-1 text-sm text-ink-400">
+            <strong className="tnum font-display text-2xl font-semibold text-white">{fmtPoints(customer.points)}</strong> worth {zar(customer.points * POINT_VALUE_CENTS)}
+          </p>
           {rows.length ? (
             <Panel className="mt-6">
               <ul className="divide-y divide-ink-800">
@@ -52,24 +54,19 @@ export default async function ClubPoints({ searchParams }: { searchParams: Promi
             <div className="mt-6 rounded-3xl border border-dashed border-ink-800 px-6 py-16 text-center">
               <History className="mx-auto h-9 w-9 text-ink-600" />
               <p className="mt-3 text-sm text-ink-400">No points activity yet. Every purchase earns points.</p>
-              <ButtonLink href="/shop" className="mt-6">
+              <ButtonLink href="/shop" size="lg" className="mt-6">
                 Shop the range
               </ButtonLink>
             </div>
           )}
         </div>
         <aside className="space-y-4 lg:pt-16">
-          <Panel className="p-5">
-            <div className="text-xs font-semibold text-ink-400">Balance</div>
-            <div className="tnum mt-1 font-display text-4xl font-semibold text-white">{fmtPoints(customer.points)}</div>
-            <div className="text-sm text-ink-400">worth {zar(customer.points * POINT_VALUE_CENTS)}</div>
-          </Panel>
           <Panel className="p-5 text-sm leading-relaxed text-ink-400">
             <h2 className="font-semibold text-white">Good to know</h2>
-            <ul className="mt-2 space-y-1.5">
-              <li>• Earn on what you pay, not on points you spend.</li>
-              <li>• Spend from {settings.loyalty.minRedeem} points, up to {settings.loyalty.maxRedeemPct}% of an order.</li>
-              <li>• Medicines don&apos;t earn points or carry discounts.</li>
+            <ul className="mt-2 list-disc space-y-1.5 pl-4">
+              <li>Earn on what you pay, not on points you spend.</li>
+              <li>Spend from {settings.loyalty.minRedeem} points, up to {settings.loyalty.maxRedeemPct}% of an order.</li>
+              <li>Medicines don&apos;t earn points or carry discounts.</li>
             </ul>
           </Panel>
         </aside>

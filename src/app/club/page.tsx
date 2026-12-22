@@ -5,31 +5,28 @@ import { getCustomer } from "@/server/auth";
 import { getSettings } from "@/server/settings";
 import { CONSENT_WORDING } from "@/server/customers";
 import { APP_URL } from "@/server/invoices";
-import { foundingTaken, launchState, waitlistPlace } from "@/server/launch";
-import { foundingPlaces } from "@/server/shop/launch-rules";
+import { foundingTaken, launchState } from "@/server/launch";
+import { foundingLabel, foundingPlaces } from "@/server/shop/launch-rules";
 import { sharePath } from "@/server/share";
 import { LEDGER_LABEL, ledgerTitle, memberOverview, tierIndex } from "@/server/shop/club";
 import { getPreferredStore, getRetailStores, homeStoreOptions } from "@/server/shop/context";
 import { canBuyOnline } from "@/lib/launch-phase";
 import { memberDeals, memberTickets, upcomingEvents, welcomeGifts } from "@/server/shop/launch";
 import { MemberCard } from "@/components/shop/member-card";
-import { QrCode } from "@/components/shop/qr";
 import { Scene } from "@/components/brand/scene";
 import { WalletButtons } from "@/components/shop/wallet-buttons";
 import { ClubMore } from "@/components/shop/club-more";
 import { ReorderButton } from "@/components/shop/reorder-button";
 import { PhoneAuth } from "@/components/shop/phone-auth";
-import { ShareLink } from "@/components/shop/club-client";
-import { DealsPanel, TicketsPanel, WaitlistCard, WelcomeGiftBanner } from "@/components/shop/club-launch";
+import { DealsPanel, TicketsPanel, WelcomeGiftBanner } from "@/components/shop/club-launch";
 import { ShareButton } from "@/components/shop/share";
 import { Callout, Container, Meter, Panel, Tag, type TagTone } from "@/components/shop/ui";
 import { ButtonLink } from "@/components/ui/button";
 import { InstallPrompt } from "@/components/ui/install-prompt";
-import { fmtDate, num, timeAgo } from "@/lib/format";
+import { fmtDate, timeAgo } from "@/lib/format";
 import { plural } from "@/lib/plural";
 import { fmtPoints, tierBenefits, tierInfo, TIERS, type TierKey, POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 import { zar, zarWhole } from "@/lib/money";
-import { BOOST_DAYS, nextRung, windmillCrew } from "@/lib/referral-ladder";
 import { cn } from "@/lib/cn";
 import { turnstileSiteKey } from "@/server/turnstile";
 import { db } from "@/server/db";
@@ -62,15 +59,13 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
     welcomeGifts(customer, store?.id),
     db.passkey.count({ where: { customerId: customer.id } }),
   ]);
-  const [waitlist, coming] = await Promise.all([launch.preLaunch ? waitlistPlace(customer.id) : null, tickets.length ? [] : upcomingEvents({ take: 2, homeStoreId: customer.homeStoreId })]);
+  const coming = tickets.length ? [] : await upcomingEvents({ take: 2, homeStoreId: customer.homeStoreId });
   // The Play Store build is Rewards only: no orders, no dispensary (Google Play does not allow cannabis sales).
   const play = (await cookies()).has("hh_play");
   const canBuy = canBuyOnline(settings.launch.phase) && !play;
   const savings = settings.loyalty.tierSavingsPct as Record<TierKey, number>;
   const idx = tierIndex(m.customer.tier);
   const base = APP_URL();
-  const referUrl = `${base}/club/join?ref=${m.customer.referralCode}`;
-  const rung = nextRung(m.qualifiedReferrals);
   const name = [m.customer.firstName, m.customer.lastName].filter(Boolean).join(" ");
   // Signed share cards: first name, savings and tier only, never what the member bought.
   const card = { referralCode: m.customer.referralCode, firstName: m.customer.firstName, tier: m.customer.tier as TierKey };
@@ -90,50 +85,22 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
     <Container className="pt-8">
       {sp.welcome && (
         <Callout tone="success" icon={<Sparkles className="h-5 w-5" />} title={`Welcome to Herbal Holland Rewards, ${m.customer.firstName}!`} className="hh-enter mb-8">
-          {launch.preLaunch && launch.at
-            ? `Your card is ready, and you're on the Founding Members list until ${fmtDate(launch.at)}. Share your link below to move up; ${fmtPoints(settings.loyalty.signupBonus)} are already on your card.`
+          {m.customer.foundingNo
+            ? `You're Founding Member ${foundingLabel(m.customer.foundingNo)}, and that number is yours for good. ${fmtPoints(settings.loyalty.signupBonus)} are already on your card.`
             : `Your card is ready. Show the QR code at any till to earn points. We've added ${fmtPoints(settings.loyalty.signupBonus)} to get you started.`}
         </Callout>
       )}
       {sp.welcome && <InstallPrompt app="rewards" priority className="hh-enter mb-8 [--hh-delay:250ms]" />}
-      {/* Right after joining is when a member is keenest to tell someone: the invite comes before anything else. */}
-      {sp.welcome && (
-        <Panel className="hh-enter mb-8 p-5 [--hh-delay:500ms]">
-          <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
-            <Users className="h-5 w-5 text-brand-500" /> {launch.preLaunch && launch.at ? "Move up the Founding Members list" : "Bring your people"}
-          </h2>
-          <p className="mb-4 mt-1 text-sm text-ink-300">
-            {launch.preLaunch && launch.at
-              ? `Every friend (18+) who joins with your link moves you ${num(launch.referralBoost)} places up. The first ${num(launch.foundingCap)} get a numbered card.`
-              : `When a friend (18+) joins with your link and makes their first purchase, you each get ${fmtPoints(settings.loyalty.referralBonus)}.`}
-          </p>
-          <ShareLink
-            url={referUrl}
-            status={`/s/${m.customer.referralCode}/status${launch.preLaunch && launch.at ? "?v=founding" : ""}`}
-            text={
-              launch.preLaunch && launch.at
-                ? `I'm on the Herbal Holland Founding Members list. The first ${num(launch.foundingCap)} members get a numbered card, and it closes ${fmtDate(launch.at)}. Join free with my link (adults 18+):`
-                : `Join me at Herbal Holland Rewards: member prices from day one, and we both get ${settings.loyalty.referralBonus} points after your first purchase. Adults 18+:`
-            }
-          />
-        </Panel>
-      )}
       <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-12">
-        <div className="hh-enter mx-auto w-full max-w-md space-y-4 md:max-w-none">
+        <div id="founding" className="hh-enter mx-auto w-full max-w-md scroll-mt-28 space-y-4 md:max-w-none">
           <MemberCard name={name} memberNo={m.customer.memberNo} tierName={m.tier.name} tierIndex={idx} points={m.customer.points} founding={m.customer.foundingNo} firstYear={!m.customer.foundingNo && !!m.floor && !!launch.at && m.customer.createdAt < launch.at} floorUntil={floorUntil} countFrom={countFrom} earned={earned} className={sp.welcome ? "hh-shimmer-once" : undefined} />
           <p className="text-center text-xs text-ink-400">Scan at the till to earn and spend points · worth {zar(m.customer.points * POINT_VALUE_CENTS)}</p>
-          {/* The invite lives with the card: a friend scans this QR to join with your code, no scrolling. */}
-          <Panel className="p-4">
-            <div className="flex items-center gap-4">
-              <QrCode value={referUrl} label={`Join link for code ${m.customer.referralCode}`} className="h-24 w-24 shrink-0 rounded-lg" />
-              <div className="min-w-0">
-                <p className="eyebrow text-brand-500">Invite a friend</p>
-                <p className="mt-1 text-sm text-ink-300">They scan this to join with your code</p>
-                <p className="tnum mt-1 font-display text-xl font-semibold tracking-wider text-white">{m.customer.referralCode}</p>
-              </div>
-            </div>
-            <div className="mt-4"><ShareLink url={referUrl} status={`/s/${m.customer.referralCode}/status`} text={`Join me at Herbal Holland Rewards and we both get ${settings.loyalty.referralBonus} points after your first purchase. Adults 18+.`} /></div>
-          </Panel>
+          {/* The card's QR is the only one on this page: a till must never pick up the invite code by mistake. */}
+          <div id="refer" className="scroll-mt-28">
+            <ButtonLink href="/club/invite" variant="outline-dark" size="lg" className="w-full">
+              <Users className="h-5 w-5" /> Invite a friend
+            </ButtonLink>
+          </div>
           <WalletButtons />
           {!sp.welcome && <InstallPrompt app="rewards" />}
         </div>
@@ -152,10 +119,10 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
               </p>
             )}
             {m.referralCredit && m.referralCredit.balanceCents > 0 && (
-              <a href="#refer" className="mt-3 flex w-fit max-w-full items-center gap-2 rounded-2xl border border-emerald-400/40 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-50 hover:border-emerald-300">
+              <Link href="/club/invite" className="mt-3 flex w-fit max-w-full items-center gap-2 rounded-2xl border border-emerald-400/40 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-50 hover:border-emerald-300">
                 <Gift className="h-4 w-4 shrink-0 text-emerald-300" strokeWidth={1.9} />
                 <span><strong className="tnum text-white">{zar(m.referralCredit.balanceCents)}</strong> referral credit. Use it in store: show your card at the till</span>
-              </a>
+              </Link>
             )}
             <div className="mt-4 flex flex-wrap gap-2">
               {shareSavings && (
@@ -172,16 +139,6 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
 
           {!sp.welcome && passkeys === 0 && (
             <PasskeyToggle count={0} prompt />
-          )}
-          {waitlist && launch.at && (
-            <WaitlistCard
-              w={waitlist}
-              cap={launch.foundingCap}
-              firstYear={launch.firstYearMonths ? `${tierInfo(launch.foundingTier).name} for ${launch.firstYearMonths} months` : null}
-              referUrl={referUrl}
-              firstName={m.customer.firstName}
-              shareText={`I'm on the Herbal Holland Founding Members list. The first ${num(launch.foundingCap)} members get a numbered card, and it closes ${fmtDate(launch.at)}. Join free with my link (adults 18+):`}
-            />
           )}
           {gifts.map((g) => (
             <WelcomeGiftBanner key={g.id} gift={g} canBuy={canBuy} />
@@ -216,7 +173,7 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
               <p className="mt-5 flex items-start gap-2.5 rounded-xl border border-brand-500/30 bg-brand-500/[0.07] px-3.5 py-3 text-sm text-brand-100">
                 <Crown className="mt-0.5 h-4 w-4 shrink-0 text-brand-400" />
                 <span>
-                  As a Founding Member you keep <strong className="font-semibold text-white">{m.floor!.tier.name}</strong> until {fmtDate(m.floor!.until)}, whatever you spend.
+                  As a {m.customer.foundingNo ? "Founding" : "First Year"} Member you keep <strong className="font-semibold text-white">{m.floor!.tier.name}</strong> until {fmtDate(m.floor!.until)}, whatever you spend.
                 </span>
               </p>
             )}
@@ -346,50 +303,6 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
           )}
         </Panel>}
 
-        {!waitlist && (
-          <Panel className="scroll-mt-28 p-5" id="refer">
-            <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
-              <Users className="h-5 w-5 text-brand-500" /> Invite a friend
-            </h2>
-            <p className="mt-1 text-sm text-ink-300">
-              When a friend (18+) joins with your link and makes their first purchase, you each get {fmtPoints(settings.loyalty.referralBonus)}.
-              {settings.loyalty.affiliatePct > 0 &&
-                ` After that you earn ${settings.loyalty.affiliatePct}% of what they spend, as rand credit. Spend it on products in any of our stores (not on medicines), or take it as cash at the till${settings.loyalty.affiliateCashMinCents > 0 ? ` from ${zarWhole(settings.loyalty.affiliateCashMinCents)}` : ""}.`}
-              {m.referrals > 0 && ` You've invited ${m.referrals} member${m.referrals === 1 ? "" : "s"} so far.`}
-            </p>
-            {m.referralCredit && (
-              <div className="mt-3 rounded-xl bg-ink-850 px-4 py-3">
-                <p className="text-xs text-ink-450">Your referral credit</p>
-                <p className="tnum font-display text-2xl font-semibold text-white">{zar(m.referralCredit.balanceCents)}</p>
-                <p className="mt-0.5 text-xs text-ink-450">
-                  {zar(m.referralCredit.earnedCents)} earned from friends so far. Show your member card at the till to spend it or take it as cash. Expires {fmtDate(m.referralCredit.expiresAt)} unless you earn more.
-                </p>
-              </div>
-            )}
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-ink-200">
-                <span className="tnum font-semibold text-white">{num(m.qualifiedReferrals)}</span> {m.qualifiedReferrals === 1 ? "friend has" : "friends have"} made a first purchase
-              </span>
-              {windmillCrew(m.qualifiedReferrals) && <Tag tone="solid" icon={<Trophy className="h-3 w-3" />}>Windmill Crew</Tag>}
-            </div>
-            {rung && (
-              <p className="mt-1 text-sm text-ink-300">
-                {rung.remaining} more {rung.remaining === 1 ? "friend's first purchase" : "friends' first purchases"}:{" "}
-                <span className="font-semibold text-brand-400">{rung.kind === "BOOST" ? `${TIERS[Math.min(idx + 1, TIERS.length - 1)].name} for ${BOOST_DAYS} days` : rung.reward}</span>
-              </p>
-            )}
-            <div className="mt-4">
-              <ShareLink url={referUrl} status={`/s/${m.customer.referralCode}/status`} text={`Join me at Herbal Holland Rewards and we both get ${settings.loyalty.referralBonus} points after your first purchase. Adults 18+.`} />
-            </div>
-            <p className="mt-3 text-xs text-ink-450">
-              Your code: <span className="tnum font-semibold text-ink-300">{m.customer.referralCode}</span> ·{" "}
-              <Link href="/legal/referrals" className="underline hover:text-ink-200">
-                Referral rules
-              </Link>
-            </p>
-          </Panel>
-        )}
-
         {!play && <Panel className="p-5">
           <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
             <Pill className="h-5 w-5 text-brand-500" /> Patient authorisation
@@ -466,7 +379,7 @@ async function Landing() {
       )}
       {launch.preLaunch && launch.at && (
         <Callout tone="brand" icon={<CalendarClock className="h-5 w-5" />} title={`Founding Members close ${fmtDate(launch.at)}. Join free.`} className="mb-10 max-sm:order-last max-sm:mb-0 max-sm:mt-10">
-          {places?.lead} {places?.full ? "" : `Founding Members get a numbered card and start at ${tierInfo(launch.foundingTier).name} for ${launch.foundingMonths} months.`} Every friend who joins with your link moves you up {num(launch.referralBoost)} places.
+          {places?.lead} {places?.full ? "" : `Founding Members get a numbered card and start at ${tierInfo(launch.foundingTier).name} for ${launch.foundingMonths} months.`}
         </Callout>
       )}
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_28rem] lg:gap-16">

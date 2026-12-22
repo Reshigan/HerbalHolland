@@ -89,7 +89,7 @@ export function PasskeyToggle({ count, prompt = false }: { count: number; prompt
           </div>
         </div>
         {available && (
-          <button type="button" onClick={add} disabled={pending} className={buttonClass(on ? "outline-dark" : "primary", "md", "shrink-0")}>
+          <button type="button" onClick={add} disabled={pending} className={buttonClass("outline-dark", "lg", "shrink-0")}>
             {pending ? "One moment…" : on ? "Add this phone" : "Turn on"}
           </button>
         )}
@@ -100,7 +100,7 @@ export function PasskeyToggle({ count, prompt = false }: { count: number; prompt
         </p>
       )}
       {on && (
-        <button type="button" onClick={remove} disabled={pending} className="mt-2 text-xs font-medium text-ink-400 underline underline-offset-4 hover:text-white disabled:opacity-50">
+        <button type="button" onClick={remove} disabled={pending} className="min-h-11 text-xs font-medium text-ink-400 underline underline-offset-4 hover:text-white disabled:opacity-50">
           Turn off on all devices
         </button>
       )}

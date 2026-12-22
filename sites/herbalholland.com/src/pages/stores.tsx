@@ -94,7 +94,7 @@ export function StoresPage() {
           <div className="concept__grid" data-rs="">
             {site.assets.concept.map((src, i) => (
               <figure key={src} className="concept__fig" data-r="">
-                <img src={src} width="594" height="608" alt={s.concept.items[i]} loading="lazy" decoding="async" />
+                <img src={src} width="594" height="384" alt={s.concept.items[i]} loading="lazy" decoding="async" />
                 <figcaption>
                   <b>{s.concept.label}</b> {s.concept.note}
                 </figcaption>
@@ -132,7 +132,7 @@ export function StorePage({ store }: { store: Store }) {
     address: { "@type": "PostalAddress", addressLocality: store.city, addressRegion: province, addressCountry: "ZA", ...(store.address ? { streetAddress: store.address } : {}) },
     geo: { "@type": "GeoCoordinates", latitude: store.lat, longitude: store.lon },
     ...(store.phone ? { telephone: store.phone } : {}),
-    ...(store.hours ? { openingHours: store.hours } : {}),
+    // No openingHours: "till late" has no closing time, and schema.org needs one.
     ...(store.opens ? { openingDate: store.opens } : {}),
     ...(store.photo ? { image: abs(site.assets.stores[store.key]) } : {}),
   };
@@ -200,7 +200,7 @@ export function StorePage({ store }: { store: Store }) {
               <h2 id="others-h" className="eyebrow">
                 {s.nearby.title}
               </h2>
-              <a className="link" href="/stores">
+              <a className="link link--tap" href="/stores">
                 {s.nearby.all}
               </a>
             </div>

@@ -1,6 +1,7 @@
 // Store opening hours in South African time (pure, shared by the store finder,
 // store pages and the in-store menu board). Hours are stored per weekday as
-// { mon: ["09:00", "20:00"], … }; a missing or null day means closed.
+// { mon: ["09:00", "20:00"], … }; a missing or null day means closed. A close of
+// "late" is open-ended: the store counts as open until midnight, and no closing time is ever shown.
 import { TZ } from "@/lib/format";
 
 export const DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
@@ -9,6 +10,7 @@ export type Hours = Partial<Record<DayKey, [string, string] | null>>;
 
 const DAY_NAME: Record<DayKey, string> = { sun: "Sunday", mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday" };
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const LATE = "late";
 
 /** Validates the JSON column; anything malformed is treated as closed. */
 export function parseHours(raw: unknown): Hours {
@@ -16,12 +18,15 @@ export function parseHours(raw: unknown): Hours {
   if (!raw || typeof raw !== "object") return out;
   for (const k of DAY_KEYS) {
     const v = (raw as Record<string, unknown>)[k];
-    if (Array.isArray(v) && v.length === 2 && TIME.test(String(v[0])) && TIME.test(String(v[1]))) out[k] = [String(v[0]), String(v[1])];
+    if (Array.isArray(v) && v.length === 2 && TIME.test(String(v[0])) && (v[1] === LATE || TIME.test(String(v[1])))) out[k] = [String(v[0]), String(v[1])];
   }
   return out;
 }
 
 const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+/** Minute of the day a store closes; midnight when it trades late or past midnight. */
+const closeMin = ([o, c]: [string, string]) => (c === LATE || c <= o ? 24 * 60 : toMin(c));
+const span = ([o, c]: [string, string]) => (c === LATE ? `${o} till late` : `${o}–${c}`);
 
 function sastNow(at: Date) {
   const p = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(at);
@@ -43,9 +48,8 @@ export function openState(hours: Hours, at = new Date()): OpenState {
   const { day, minute } = sastNow(at);
   const today = hours[DAY_KEYS[day]] ?? null;
   if (today) {
-    const [o, c] = today.map(toMin);
-    const close = c <= o ? 24 * 60 : c;
-    if (minute >= o && minute < close) return { open: true, label: `Open until ${today[1]}`, today };
+    const o = toMin(today[0]);
+    if (minute >= o && minute < closeMin(today)) return { open: true, label: today[1] === LATE ? "Open till late" : `Open until ${today[1]}`, today };
     if (minute < o) return { open: false, label: `Opens today ${today[0]}`, today };
   }
   for (let i = 1; i <= 7; i++) {
@@ -63,21 +67,22 @@ export function weekRows(hours: Hours, at = new Date()) {
   return [1, 2, 3, 4, 5, 6, 0].map((i) => {
     const k = DAY_KEYS[i];
     const h = hours[k];
-    return { key: k, label: DAY_NAME[k], span: h ? `${h[0]}–${h[1]}` : "Closed", today: i === day };
+    return { key: k, label: DAY_NAME[k], span: h ? span(h) : "Closed", today: i === day };
   });
 }
 
 /**
  * When a click & collect order placed now will be ready: within 2 hours while the store is open for at least that
- * long, otherwise from the next opening ("Ready tomorrow from 09:00").
+ * long, otherwise from the next opening ("Ready tomorrow from 09:00"). On a "late" day the closing time is unknown,
+ * so once the store is open no time is promised.
  */
 export function collectReady(hours: Hours, at = new Date()): { soon: boolean; label: string } {
   const { day, minute } = sastNow(at);
   const today = hours[DAY_KEYS[day]] ?? null;
   if (today) {
-    const [o, c] = today.map(toMin);
-    const close = c <= o ? 24 * 60 : c;
-    if (minute >= o && close - minute >= 120) return { soon: true, label: "Usually ready within 2 hours" };
+    const o = toMin(today[0]);
+    if (minute >= o && today[1] === LATE) return { soon: false, label: "We'll let you know when it's ready" };
+    if (minute >= o && closeMin(today) - minute >= 120) return { soon: true, label: "Usually ready within 2 hours" };
     if (minute < o) return { soon: false, label: `Ready today from ${today[0]}` };
   }
   for (let i = 1; i <= 7; i++) {
@@ -95,7 +100,7 @@ export function hoursLine(hours: Hours) {
   const runs: { from: DayKey; to: DayKey; v: string }[] = [];
   for (const d of ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const) {
     const h = hours[d];
-    const v = h ? `${h[0]}–${h[1]}` : "closed";
+    const v = h ? span(h) : "closed";
     const last = runs.at(-1);
     if (last?.v === v) last.to = d;
     else runs.push({ from: d, to: d, v });

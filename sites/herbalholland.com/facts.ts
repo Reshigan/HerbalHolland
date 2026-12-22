@@ -28,7 +28,7 @@ export type Store = {
   /** Its street address, phone number and trading hours: shown on /stores and its own page only once we have them. */
   address?: string;
   phone?: string;
-  /** Trading hours as the schema.org OpeningHoursSpecification expects them, e.g. "Mo-Fr 09:00-18:00", "Sa 09:00-14:00". */
+  /** Trading hours in words, as the page shows them. "Till late" has no closing time, so hours are not in the structured data. */
   hours?: readonly string[];
   /** A photograph of the store (a file in ./static/stores), once the owner has shot it. Until then the store is drawn. */
   photo?: string;
@@ -43,6 +43,9 @@ export type Shop = { url: string | null; opensLabel: string };
 
 /** The registered details (ECT Act s43) of the company that owns the online business. Fill in the rest when known. */
 export type Company = { legalName: string | null; regNumber: string | null; vatNumber: string | null; address: string | null; phone: string | null };
+
+/** Every store keeps the same hours (confirmed by the owner, December 2026). */
+const HOURS = ["09:00 till late, every day"];
 
 export const FACTS = {
   origin: "https://herbalholland.com",
@@ -66,17 +69,17 @@ export const FACTS = {
   officer: "Reshigan Govender",
 
   /**
-   * Every store, in the order the site lists them. Pietermaritzburg and the Bluff (Durban) are open (we have no opening dates,
-   * addresses or hours for them, so none are shown); Hillcrest, in the KwaZulu-Natal hills, opened on
+   * Every store, in the order the site lists them. Raisethorpe (Pietermaritzburg) and the Bluff (Durban) are open (we have no opening dates
+   * or addresses for them, so none are shown); Hillcrest, in the KwaZulu-Natal hills, opened on
    * 22 November 2026, and Hilton on 27 November. The open stores' points are their towns' own (OpenStreetMap: Pietermaritzburg, and the
    * Bluff, Durban), as is Hilton's, which gives the published 9,438 km from Amsterdam and 51 km from Hillcrest. Adding a store
    * is one line here; its address, phone, hours and photo appear on the site as soon as they're filled in.
    */
   stores: [
-    { key: "pietermaritzburg", name: "Pietermaritzburg", city: "Pietermaritzburg", province: "KZN", lat: -29.6, lon: 30.3789, status: "open" },
-    { key: "bluff", name: "Bluff", city: "Durban", province: "KZN", lat: -29.9303, lon: 31.0145, status: "open" },
-    { key: "hillcrest", name: "Hillcrest", city: "Hillcrest", province: "KZN", lat: -29.781, lon: 30.7596, opens: "2026-11-22", status: "open", address: "Shop 10B, Christians Village Shopping Centre, cnr Old Main Road and Inanda Road, Hillcrest" },
-    { key: "hilton", name: "Hilton", city: "Hilton", province: "KZN", lat: -29.5522, lon: 30.3017, opens: "2026-11-27", status: "open", address: "Shop 14, Hilton Village Centre, Hilton Avenue, Hilton" },
+    { key: "pietermaritzburg", name: "Raisethorpe", city: "Pietermaritzburg", province: "KZN", lat: -29.6, lon: 30.3789, status: "open", hours: HOURS },
+    { key: "bluff", name: "Bluff", city: "Durban", province: "KZN", lat: -29.9303, lon: 31.0145, status: "open", hours: HOURS },
+    { key: "hillcrest", name: "Hillcrest", city: "Hillcrest", province: "KZN", lat: -29.781, lon: 30.7596, opens: "2026-11-22", status: "open", hours: HOURS, address: "Shop 10B, Christians Village Shopping Centre, cnr Old Main Road and Inanda Road, Hillcrest" },
+    { key: "hilton", name: "Hilton", city: "Hilton", province: "KZN", lat: -29.5522, lon: 30.3017, opens: "2026-11-27", status: "open", hours: HOURS, address: "Shop 14, Hilton Village Centre, Hilton Avenue, Hilton" },
   ] as Store[],
 
   /** Where the story starts. */
