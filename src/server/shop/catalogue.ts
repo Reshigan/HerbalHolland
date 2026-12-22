@@ -219,12 +219,12 @@ export async function cardsWhere(where: Prisma.ProductWhereInput, classes: RegCl
       where: { AND: [where, { status: "ACTIVE", regClass: { in: classes }, ...SHOWN_RANGE }] },
       include: PRODUCT_INCLUDE,
       orderBy: [{ featured: "desc" }, { heritage: "desc" }, { name: "asc" }],
-      take,
     }),
     cardReads(who),
   ]);
   const cards = await buildCards(products, who, reads);
-  return withOut ? cards : cards.filter(sellable);
+  // The limit counts what is shown, so out-of-stock products never use up a place.
+  return (withOut ? cards : cards.filter(sellable)).slice(0, take);
 }
 
 /** How many of these cards carry each mood, the most common first. */
@@ -292,7 +292,7 @@ export async function listCatalogue(scope: "public" | "licensed", q: ListQuery, 
   const byName = (a: ProductCard, b: ProductCard) => a.name.localeCompare(b.name);
   const sorters: Record<SortKey, (a: ProductCard, b: ProductCard) => number> = {
     relevance: (a, b) => (relevance ? relevance.get(a.id)! - relevance.get(b.id)! : 0) || byName(a, b),
-    featured: (a, b) => Number(b.featured) - Number(a.featured) || Number(b.heritage) - Number(a.heritage) || a.category.sortOrder - b.category.sortOrder || byName(a, b),
+    featured: (a, b) => Number(!!b.deal) - Number(!!a.deal) || Number(b.featured) - Number(a.featured) || Number(b.heritage) - Number(a.heritage) || a.category.sortOrder - b.category.sortOrder || byName(a, b),
     "price-asc": (a, b) => a.priceCents - b.priceCents || byName(a, b),
     "price-desc": (a, b) => b.priceCents - a.priceCents || byName(a, b),
     rating: (a, b) => (b.rating?.avg ?? 0) - (a.rating?.avg ?? 0) || (b.rating?.count ?? 0) - (a.rating?.count ?? 0) || byName(a, b),

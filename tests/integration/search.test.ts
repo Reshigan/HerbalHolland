@@ -2,7 +2,7 @@
 // understands measures, and "Did you mean…" offers the product a fuzzy hit points to.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
-import { listCatalogue } from "@/server/shop/catalogue";
+import { cardsWhere, listCatalogue } from "@/server/shop/catalogue";
 import { similarProducts } from "@/server/shop/search";
 import { tx } from "@/server/db";
 import { putStock } from "@/server/inventory";
@@ -70,5 +70,32 @@ describe("the shop's search", () => {
   it("never reaches into the dispensary from the public shop", async () => {
     expect((await listCatalogue("public", { q: "haze", page: 1 }, who)).items).toEqual([]);
     expect((await listCatalogue("licensed", { q: "haze", page: 1 }, who)).items.map((i) => i.slug)).toEqual(["test-haze"]);
+  });
+});
+
+describe("only what is in stock, deals first", () => {
+  it("a limited row skips an out-of-stock product instead of coming up short, and a deal leads the listing", async () => {
+    const acc = await db.category.findUniqueOrThrow({ where: { slug: "accessories" } });
+    // Featured, so it sorts ahead of everything; no store holds it.
+    await db.product.create({
+      data: {
+        slug: "gone-grinder", name: "Gone Grinder", tagline: "None left", categoryId: acc.id, description: "x", regClass: "ACCESSORY", featured: true,
+        variants: { create: [{ sku: "ACC-GONE", name: "Each", priceCents: 10_000, wholesaleCents: 5_000, costCents: 4_000 }] },
+      },
+    });
+    const row = await cardsWhere({ categoryId: acc.id }, ["ACCESSORY"], who, 1);
+    expect(row.map((c) => c.slug)).toEqual(["sunset-grinder"]);
+
+    const last = (await listCatalogue("public", { sort: "featured", page: 1 }, who)).items.at(-1)!;
+    const now = Date.now();
+    await db.promotion.create({
+      data: {
+        name: "Last one first", kind: "PERCENT", value: 10, productIds: [last.id], channels: ["ONLINE"],
+        startsAt: new Date(now - 86_400_000), endsAt: new Date(now + 86_400_000),
+      },
+    });
+    const { items } = await listCatalogue("public", { sort: "featured", page: 1 }, who);
+    expect(items[0].slug).toBe(last.slug);
+    expect(items.some((c) => c.slug === "gone-grinder")).toBe(false);
   });
 });

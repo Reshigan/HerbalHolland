@@ -26,7 +26,7 @@ import { zarWhole } from "@/lib/money";
 import { cn } from "@/lib/cn";
 import type { RegClass } from "@/lib/compliance";
 
-type SP = { category?: string; mood?: string; sort?: string; min?: string; max?: string; q?: string; page?: string; focus?: string };
+type SP = { category?: string; mood?: string; sort?: string; min?: string; max?: string; q?: string; page?: string };
 
 const num = (v?: string) => (v && /^\d{1,6}$/.test(v) ? Number(v) : undefined);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -116,13 +116,13 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
       {crumbs && <JsonLd data={breadcrumbJsonLd(siteUrl(), crumbs)} />}
       {/* The hero: the site's sky over the hills, with the category's name and line, and the search. */}
       <Sky time={cat ? "dusk" : "night"} className="border-b border-ink-850">
-        {/* With a search the hero is compact, so results start above the fold on a phone. */}
-        <Container className={q ? "pb-6 pt-6 sm:pb-8 sm:pt-8" : "pb-14 pt-10 sm:pb-16 sm:pt-14"}>
+        {/* The hero is compact, so products start above the fold on a phone. */}
+        <Container className="py-5 sm:py-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
               <div className="eyebrow text-brand-500">{cat && !licensedCategory ? "Shop · category" : query.mood ? "Shop · by mood" : "Shop"}</div>
-              <h1 className={cn("mt-2 break-words font-display font-semibold tracking-tight text-white", q ? "text-2xl sm:text-3xl" : "text-4xl sm:text-5xl lg:text-6xl")}>{heroTitle}</h1>
-              <p className={cn("mt-3 max-w-xl text-[1.02rem] leading-relaxed text-ink-200", q && "hidden")}>
+              <h1 className="mt-1 break-words font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">{heroTitle}</h1>
+              <p className={cn("mt-3 max-w-xl text-[1.02rem] leading-relaxed text-ink-200", q ? "hidden" : "max-sm:hidden")}>
                 {heroLine}
                 {store && (
                   <>
@@ -132,15 +132,6 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
                 )}
               </p>
             </div>
-            <Form action="/shop" className="relative w-full lg:w-80" role="search">
-              {query.category && <input type="hidden" name="category" value={query.category} />}
-              {query.mood && <input type="hidden" name="mood" value={query.mood} />}
-              <label htmlFor="shop-q" className="sr-only">
-                Search the range
-              </label>
-              <Search className="pointer-events-none absolute left-4 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-ink-400" />
-              <input id="shop-q" name="q" type="search" enterKeyHint="search" autoFocus={sp.focus === "1"} defaultValue={q} placeholder="Search oils, grinders, tees…" className={cn(inputClass, "h-12 rounded-full border-ink-600 bg-ink-950/80 pl-11 backdrop-blur")} />
-            </Form>
           </div>
         </Container>
       </Sky>
@@ -159,10 +150,11 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
         )}
 
         {/* Categories */}
-        <div className="scrollbar-none -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="Categories">
+        <div className="scrollbar-none sticky top-[calc(env(safe-area-inset-top)+7.5rem)] z-30 -mx-4 mt-2 flex gap-2 overflow-x-auto bg-ink-950 px-4 py-2 lg:top-32 2xl:top-[4.5rem]" aria-label="Categories">
           <Chip href={href({ category: undefined, page: undefined })} active={!query.category}>
             All
           </Chip>
+          <Chip href="/specials">Specials</Chip>
           {res.categories.map((c) => (
             <Chip key={c.slug} href={href({ category: c.slug, page: undefined })} active={query.category === c.slug} count={c.count}>
               {c.name}
@@ -201,62 +193,6 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
               Clear all
             </Link>
           </div>
-        )}
-
-        {/* Why this category */}
-        {cat && !licensedCategory && cat.blurb && catClasses.length > 0 && (
-          <section aria-labelledby="why" className="hh-beads-foot relative mt-8 overflow-hidden hh-surface rounded-[2rem] border border-ink-800 bg-ink-900/60">
-            {categoryImage(cat.slug) && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={categoryImage(cat.slug)!} alt={`${cat.name} from Herbal Holland`} width={1440} height={900} fetchPriority="high" decoding="async" className="aspect-[16/7] w-full object-cover" />
-            )}
-            <div className="grid grid-cols-1 gap-6 p-6 pb-8 sm:p-8 sm:pb-10 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
-              <div>
-                <div className="eyebrow text-brand-500">Why {cat.name.toLowerCase()}</div>
-                <h2 id="why" className="mt-2 font-display text-2xl font-semibold text-white sm:text-3xl">
-                  {cat.blurb}
-                </h2>
-                <ul className="mt-4 space-y-2 text-[0.95rem] leading-relaxed text-ink-300">
-                  {story.map((s) => (
-                    <li key={s}>{s}</li>
-                  ))}
-                </ul>
-              </div>
-              <div className="grid grid-cols-2 content-start gap-3 text-sm">
-                <dl className="contents">
-                <div className="rounded-2xl border border-ink-800 bg-ink-950/60 p-4">
-                  <dt className="text-xs font-semibold text-ink-400">Products</dt>
-                  <dd className="tnum mt-1 font-display text-2xl font-semibold text-white">{catCount}</dd>
-                </div>
-                {prices.length > 0 && (
-                  <div className="rounded-2xl border border-ink-800 bg-ink-950/60 p-4">
-                    <dt className="text-xs font-semibold text-ink-400">Prices</dt>
-                    <dd className="tnum mt-1 font-display text-2xl font-semibold text-white">
-                      {zarWhole(Math.min(...prices))}
-                      {prices.length > 1 && Math.min(...prices) !== Math.max(...prices) ? ` – ${zarWhole(Math.max(...prices))}` : ""}
-                    </dd>
-                  </div>
-                )}
-                <div className="rounded-2xl border border-ink-800 bg-ink-950/60 p-4">
-                  <dt className="text-xs font-semibold text-ink-400">Collect</dt>
-                  <dd className="mt-1 flex items-center gap-1.5 font-display text-lg font-semibold text-white">
-                    <Store className="h-4 w-4 text-brand-500" /> {footprint.trading} stores
-                  </dd>
-                </div>
-                </dl>
-                {article && (
-                  <Link href={`/learn/${article.slug}`} className="group col-span-2 flex items-center gap-3 rounded-2xl border border-ink-800 bg-ink-950/60 p-4 transition hover:border-brand-500/60 sm:col-span-1">
-                    <BookOpen className="h-5 w-5 shrink-0 text-brand-500" />
-                    <span className="min-w-0">
-                      <span className="block text-xs font-semibold text-ink-400">Read first</span>
-                      <span className="block truncate font-semibold text-white group-hover:text-brand-200">{article.title}</span>
-                    </span>
-                    <ArrowRight className="ml-auto h-4 w-4 shrink-0 text-ink-400 transition group-hover:translate-x-0.5 group-hover:text-brand-300" />
-                  </Link>
-                )}
-              </div>
-            </div>
-          </section>
         )}
 
         <div className="mt-8">
@@ -312,6 +248,62 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
             </>
           )}
         </div>
+
+        {/* Why this category */}
+        {cat && !licensedCategory && cat.blurb && catClasses.length > 0 && (
+          <section aria-labelledby="why" className="hh-beads-foot relative mt-8 overflow-hidden hh-surface rounded-[2rem] border border-ink-800 bg-ink-900/60">
+            {categoryImage(cat.slug) && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={categoryImage(cat.slug)!} alt={`${cat.name} from Herbal Holland`} width={1440} height={900} loading="lazy" decoding="async" className="aspect-[16/7] w-full object-cover" />
+            )}
+            <div className="grid grid-cols-1 gap-6 p-6 pb-8 sm:p-8 sm:pb-10 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
+              <div>
+                <div className="eyebrow text-brand-500">Why {cat.name.toLowerCase()}</div>
+                <h2 id="why" className="mt-2 font-display text-2xl font-semibold text-white sm:text-3xl">
+                  {cat.blurb}
+                </h2>
+                <ul className="mt-4 space-y-2 text-[0.95rem] leading-relaxed text-ink-300">
+                  {story.map((s) => (
+                    <li key={s}>{s}</li>
+                  ))}
+                </ul>
+              </div>
+              <div className="grid grid-cols-2 content-start gap-3 text-sm">
+                <dl className="contents">
+                <div className="rounded-2xl border border-ink-800 bg-ink-950/60 p-4">
+                  <dt className="text-xs font-semibold text-ink-400">Products</dt>
+                  <dd className="tnum mt-1 font-display text-2xl font-semibold text-white">{catCount}</dd>
+                </div>
+                {prices.length > 0 && (
+                  <div className="rounded-2xl border border-ink-800 bg-ink-950/60 p-4">
+                    <dt className="text-xs font-semibold text-ink-400">Prices</dt>
+                    <dd className="tnum mt-1 font-display text-2xl font-semibold text-white">
+                      {zarWhole(Math.min(...prices))}
+                      {prices.length > 1 && Math.min(...prices) !== Math.max(...prices) ? ` – ${zarWhole(Math.max(...prices))}` : ""}
+                    </dd>
+                  </div>
+                )}
+                <div className="rounded-2xl border border-ink-800 bg-ink-950/60 p-4">
+                  <dt className="text-xs font-semibold text-ink-400">Collect</dt>
+                  <dd className="mt-1 flex items-center gap-1.5 font-display text-lg font-semibold text-white">
+                    <Store className="h-4 w-4 text-brand-500" /> {footprint.trading} stores
+                  </dd>
+                </div>
+                </dl>
+                {article && (
+                  <Link href={`/learn/${article.slug}`} className="group col-span-2 flex items-center gap-3 rounded-2xl border border-ink-800 bg-ink-950/60 p-4 transition hover:border-brand-500/60 sm:col-span-1">
+                    <BookOpen className="h-5 w-5 shrink-0 text-brand-500" />
+                    <span className="min-w-0">
+                      <span className="block text-xs font-semibold text-ink-400">Read first</span>
+                      <span className="block truncate font-semibold text-white group-hover:text-brand-200">{article.title}</span>
+                    </span>
+                    <ArrowRight className="ml-auto h-4 w-4 shrink-0 text-ink-400 transition group-hover:translate-x-0.5 group-hover:text-brand-300" />
+                  </Link>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
       </Container>
     </>
   );
