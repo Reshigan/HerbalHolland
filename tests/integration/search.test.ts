@@ -4,13 +4,15 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
 import { listCatalogue } from "@/server/shop/catalogue";
 import { similarProducts } from "@/server/shop/search";
+import { tx } from "@/server/db";
+import { putStock } from "@/server/inventory";
 import { buildWorld, resetDb } from "./world";
 
 const who = { tier: null };
 
 beforeAll(async () => {
   await resetDb();
-  await buildWorld();
+  const { dc } = await buildWorld();
   const wellness = await db.category.findUniqueOrThrow({ where: { slug: "wellness" } });
   const acc = await db.category.create({ data: { slug: "accessories", name: "Accessories", icon: "Package" } });
   await db.product.create({
@@ -19,6 +21,12 @@ beforeAll(async () => {
   await db.product.create({
     data: { slug: "sunset-grinder", name: "Sunset Grinder", tagline: "Four-piece aluminium grinder", categoryId: acc.id, description: "x", regClass: "ACCESSORY", variants: { create: { sku: "ACC-GRIND", name: "One size", priceCents: 34_900, wholesaleCents: 17_000, costCents: 9_000 } } },
   });
+  // Online lists only what is in stock somewhere.
+  for (const sku of ["WEL-CALM-600", "ACC-GRIND"]) {
+    const v = await db.variant.findUniqueOrThrow({ where: { sku } });
+    const b = await db.batch.create({ data: { variantId: v.id, code: `${sku}-A`, supplier: "Test Farm", packedAt: new Date(), expiresAt: new Date(Date.now() + 300 * 86_400_000) } });
+    await tx((t) => putStock(t, { storeId: dc.id, variantId: v.id, batchId: b.id, qty: 10, unitCostCents: 9_000, type: "RECEIVE" }));
+  }
 });
 afterAll(async () => {
   await db.$disconnect();
