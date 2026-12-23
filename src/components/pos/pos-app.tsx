@@ -897,7 +897,7 @@ export function PosApp({ deviceId }: { deviceId: string }) {
             <div className="flex items-center gap-2 rounded-full bg-ink-900 p-1 ring-1 ring-ink-800 sm:pr-3" aria-label={`Signed in: ${auth.me!.name}`}>
               <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-500 font-display text-xs font-semibold text-ink-950">{initials(auth.me!.name)}</span>
               <span className="hidden max-w-32 truncate text-sm font-semibold text-white sm:inline">{auth.me!.name.split(" ")[0]}</span>
-              {auth.me!.canDispense && <ShieldCheck className="hidden h-4 w-4 text-brand-400 sm:block" aria-label="Authorised dispenser" />}
+              {session.medical && auth.me!.canDispense && <ShieldCheck className="hidden h-4 w-4 text-brand-400 sm:block" aria-label="Authorised dispenser" />}
             </div>
             <PosButton variant="ghost" onClick={() => setLessonsOpen(true)} className="w-12 px-0" aria-label="Till lessons" data-testid="open-lessons">
               <BookOpen className="h-5 w-5" />

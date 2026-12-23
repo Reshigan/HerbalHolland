@@ -25,6 +25,8 @@ export function StockChip({ v }: { v: BootVariant }) {
   return <Chip tone="neutral">{v.available} here</Chip>;
 }
 
+const NO_CLASSES: string[] = []; // adult use: no "Licensed" pill, so a deal, markdown or drop on flower shows instead
+
 type Props = {
   boot: BootData;
   filter: Filter;
@@ -223,7 +225,7 @@ export const Catalog = forwardRef<HTMLInputElement, Props>(function Catalog({ bo
               )}
             </div>
           ) : (
-            <ProductGrid products={products} licensedClasses={licensedClasses} drops={drops} isDeal={deals.has} onPick={pick} />
+            <ProductGrid products={products} licensedClasses={boot.settings.compliance.thcMode === "MEDICAL" ? licensedClasses : NO_CLASSES} drops={drops} isDeal={deals.has} onPick={pick} />
           )}
         </div>
       </div>
