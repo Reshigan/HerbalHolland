@@ -17,12 +17,14 @@ function read<T>(key: string): T | null {
     return null;
   }
 }
-function write(key: string, value: unknown) {
+/** False when the storage refused the write (full or unavailable): the till keeps working from memory. */
+function write(key: string, value: unknown): boolean {
   try {
     if (value == null) localStorage.removeItem(NS + key);
     else localStorage.setItem(NS + key, JSON.stringify(value));
+    return true;
   } catch {
-    /* storage full or unavailable: the till keeps working from memory */
+    return false;
   }
 }
 
@@ -122,11 +124,24 @@ export type OutboxItem = {
 };
 
 const OUTBOX = "outbox";
-export const loadOutbox = () => read<OutboxItem[]>(OUTBOX) ?? [];
-export const saveOutbox = (items: OutboxItem[]) => write(OUTBOX, items.length ? items : null);
-export function enqueue(item: OutboxItem) {
+// The outbox as it should be on disk, held here while the storage refuses to take it (full, say). A paid sale must not
+// vanish behind a "queued" receipt: it stays in memory for this session and the write is tried again until it sticks.
+let unsaved: OutboxItem[] | null = null;
+export const loadOutbox = () => unsaved ?? read<OutboxItem[]>(OUTBOX) ?? [];
+/** False when the outbox could not be written: it is then only in memory (see outboxUnsaved, retryOutboxSave). */
+export function saveOutbox(items: OutboxItem[]): boolean {
+  const ok = write(OUTBOX, items.length ? items : null);
+  unsaved = ok ? null : items;
+  return ok;
+}
+/** Queued sales exist only in memory: closing or reloading the till now would lose them. */
+export const outboxUnsaved = () => unsaved !== null;
+/** Tries the refused write again. True once the outbox is safely on disk. */
+export const retryOutboxSave = () => unsaved === null || saveOutbox(unsaved);
+/** Queues a sale to sync later. False when it could not be saved to the tablet (it is kept in memory meanwhile). */
+export function enqueue(item: OutboxItem): boolean {
   const items = loadOutbox().filter((i) => i.payload.id !== item.payload.id);
-  saveOutbox([...items, item]);
+  return saveOutbox([...items, item]);
 }
 export function updateQueued(id: string, patch: (i: OutboxItem) => OutboxItem | null) {
   const out: OutboxItem[] = [];

@@ -239,3 +239,14 @@ export function tradeSummary(rows: { kind: string; channel: string; count: numbe
     onAccountCents: tenders.filter((t) => t.method === "ACCOUNT").reduce((a, t) => a + t.amountCents, 0),
   };
 }
+
+/**
+ * New click and collect orders since the board was last read: how many of the waiting (PLACED) ids were not seen before.
+ * The first read (`seen` null) only sets the baseline, so opening the till doesn't announce what was already there.
+ */
+export function freshOrders(seen: ReadonlySet<string> | null, waitingIds: readonly string[]): number {
+  return seen ? waitingIds.filter((id) => !seen.has(id)).length : 0;
+}
+
+/** "1 new order waiting" / "3 new orders waiting": a count only, so it can show on a locked till. */
+export const ordersWaitingText = (n: number) => `${n} new order${n === 1 ? "" : "s"} waiting`;

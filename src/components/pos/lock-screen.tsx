@@ -1,13 +1,14 @@
 "use client";
 // Lock screen: store name, staff tiles (role + dispenser badge) and a PIN pad.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, CloudOff, Delete, ShieldCheck, Wifi } from "lucide-react";
+import { ArrowLeft, CloudOff, Delete, ShieldCheck, Store, Wifi } from "lucide-react";
 import { Mark } from "@/components/brand/logo";
 import { Scene } from "@/components/brand/scene";
 import { cn } from "@/lib/cn";
 import { fmtTime } from "@/lib/format";
 import { isTillManager } from "@/lib/pos-refund";
-import { Alert, Chip } from "./ui";
+import { ordersWaitingText } from "./lib/rules";
+import { Alert, Chip, UnsavedSales } from "./ui";
 import type { SessionInfo, StaffTile } from "@/server/pos/types";
 
 const ROLE: Record<string, string> = { MANAGER: "Store manager", OWNER: "Owner", BUDTENDER: "Member advisor" };
@@ -20,6 +21,8 @@ export function LockScreen({
   session,
   online,
   queued,
+  unsaved = false,
+  waiting = 0,
   reason,
   preselect,
   onUnlock,
@@ -28,6 +31,10 @@ export function LockScreen({
   session: SessionInfo;
   online: boolean;
   queued: number;
+  /** Queued sales the tablet could not save: staff must keep the till open and get it online. */
+  unsaved?: boolean;
+  /** New online orders waiting at this store: a count only (no names, contents or money on a locked till). */
+  waiting?: number;
   reason?: "dispenser" | "manager" | "expired" | null;
   preselect?: string | null;
   onUnlock: (staff: StaffTile, pin: string) => Promise<string | null>; // returns an error message or null
@@ -136,6 +143,15 @@ export function LockScreen({
 
       {/* Staff + PIN */}
       <section className="flex flex-1 flex-col px-5 py-6 short:py-3 lg:px-12 lg:py-10">
+        {unsaved && <UnsavedSales className="mb-4 rounded-2xl" />}
+        {waiting > 0 && (
+          <div role="status" data-testid="orders-waiting" className="mb-4 flex items-center gap-3 rounded-2xl bg-brand-500 px-4 py-3 font-semibold text-ink-950">
+            <Store className="h-5 w-5 shrink-0" />
+            <span>
+              <span className="tnum">{ordersWaitingText(waiting)}</span>. Sign in to pack {waiting === 1 ? "it" : "them"}.
+            </span>
+          </div>
+        )}
         {!picked ? (
           <>
             <h1 className="font-display text-2xl font-semibold text-white lg:text-3xl">{reason === "dispenser" ? "Switch to a dispenser" : reason === "manager" ? "Manager sign-in" : "Who's at the till?"}</h1>

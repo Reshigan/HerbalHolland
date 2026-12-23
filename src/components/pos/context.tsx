@@ -16,6 +16,8 @@ export type PosCtx = {
   me: StaffTile;
   online: boolean;
   outbox: OutboxItem[];
+  /** Queued sales the tablet could not save (storage full): held in memory, so the till must stay open until they sync. */
+  unsaved: boolean;
   syncing: boolean;
   orders: OrderCard[] | null;
   ordersAt: string | null;
@@ -23,7 +25,8 @@ export type PosCtx = {
   refreshBoot: () => Promise<unknown>;
   refreshOrders: () => Promise<void>;
   syncNow: () => Promise<void>;
-  queueSale: (p: SalePayload, totalCents: number) => void;
+  /** Queues a paid sale to sync later. False when the tablet could not save it (it is kept in memory for this session). */
+  queueSale: (p: SalePayload, totalCents: number) => boolean;
   /** Drops a queued offline sale the server refused (e.g. one tendered with a gift voucher): manager PIN, audited. */
   discardQueued: (id: string) => void;
   /** Writes a sensitive till action to the audit log as whoever is signed in (queued while offline). */

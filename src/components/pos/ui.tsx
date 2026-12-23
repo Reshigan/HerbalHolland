@@ -264,6 +264,15 @@ export function Alert({ tone = "danger", children, className }: { tone?: "danger
   );
 }
 
+/** Shown wherever staff are looking (till, lock screen, receipt) while a queued sale could not be written to the tablet. */
+export function UnsavedSales({ className }: { className?: string }) {
+  return (
+    <div role="alert" data-testid="unsaved-sales" className={cn("bg-rose-500 px-4 py-3 text-sm font-semibold leading-relaxed text-white", className)}>
+      This tablet&apos;s storage is full, so a sale waiting to sync is not saved yet. Do not close, reload or switch off the till. Get the tablet online now so the sale can sync.
+    </div>
+  );
+}
+
 export function EmptyPanel({ icon, title, children, action, className }: { icon?: React.ReactNode; title: React.ReactNode; children?: React.ReactNode; action?: React.ReactNode; className?: string }) {
   return (
     <div className={cn("flex flex-col items-center justify-center px-6 py-12 text-center", className)}>

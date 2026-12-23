@@ -15,10 +15,11 @@ import {
   claimDevice, commitSeq as storeCommitSeq, enqueue, EMPTY_CART, loadAuth, loadBoot, loadCart, loadOutbox, loadSession, peekSeq,
   saveAuth, saveBoot, saveCart, saveSession, updateQueued, type AuthState, type Cart, type OutboxItem, type SalePayload,
   loadAuditQueue, loadDisplay, loadIdleMs, loadPrinter, loadTraining, loadTrainingSales, saveAuditQueue, saveDisplay, saveIdleMs, savePrinter, saveTraining, saveTrainingSales,
-  type DisplaySettings, type QueuedAudit,
+  outboxUnsaved, retryOutboxSave, type DisplaySettings, type QueuedAudit,
 } from "./lib/storage";
 import { rememberPin, verifyOffline, canUnlockOffline, forgetPin } from "./lib/pin";
-import { memberNoFrom, parseOrderQr, receiptNumber, rsvpTicketFrom, uuid } from "./lib/rules";
+import { freshOrders, memberNoFrom, ordersWaitingText, parseOrderQr, receiptNumber, rsvpTicketFrom, uuid } from "./lib/rules";
+import { chime } from "./lib/chime";
 import { voucherCodeFrom } from "@/lib/vouchers";
 import { DEFAULT_PRINTER, kickDrawer, printerPaired, sendBytes, type PrinterSettings } from "./lib/print";
 import { receiptBytes } from "./lib/receipt";
@@ -41,7 +42,7 @@ import { LessonsSheet } from "./lessons";
 import { lessonsDue } from "./lib/lessons";
 import { loadLessons } from "./lib/storage";
 import { QuietScreen } from "./quiet-screen";
-import { Chip, PosButton, Sheet, Alert } from "./ui";
+import { Chip, PosButton, Sheet, Alert, UnsavedSales } from "./ui";
 import type { BootData, BootShift, OrderCard, ReceiptDTO, SessionInfo, StaffTile } from "@/server/pos/types";
 
 const IDLE_LOCK_MS = 5 * 60_000;
@@ -78,6 +79,10 @@ export function PosApp({ deviceId }: { deviceId: string }) {
   const [cart, setCartState] = useState<Cart>(EMPTY_CART);
   const [orders, setOrders] = useState<OrderCard[] | null>(null);
   const [ordersAt, setOrdersAt] = useState<string | null>(null);
+  /** New orders waiting, as the locked till knows it: a count only, asked for with the device's pairing (no PIN). */
+  const [lockedWaiting, setLockedWaiting] = useState(0);
+  /** Queued sales the tablet's storage refused: they live in memory until a write sticks or they sync. */
+  const [unsaved, setUnsaved] = useState(false);
   const [printDoc, setPrintDoc] = useState<{ doc: PrintDoc; n: number } | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [outboxOpen, setOutboxOpen] = useState(false);
@@ -121,6 +126,8 @@ export function PosApp({ deviceId }: { deviceId: string }) {
   const channelRef = useRef<BroadcastChannel | null>(null);
   const lastSnapRef = useRef<DisplaySnapshot | null>(null);
   const remotePost = useRef<{ timer: ReturnType<typeof setTimeout> | null; pending: DisplaySnapshot | null }>({ timer: null, pending: null });
+  /** Waiting orders already announced on this till (null until the board is first read). */
+  const seenOrders = useRef<Set<string> | null>(null);
 
   const setAuth = useCallback((a: AuthState) => {
     setAuthState(a);
@@ -177,10 +184,18 @@ export function PosApp({ deviceId }: { deviceId: string }) {
       const r = await api<{ orders: OrderCard[]; at: string }>("/api/pos/orders");
       setOrders(r.orders);
       setOrdersAt(r.at);
+      // A new order since the last read (also the ones that came in while the till was locked): say so, out loud.
+      const waiting = r.orders.filter((o) => o.status === "PLACED" && !o.trade).map((o) => o.id);
+      const fresh = freshOrders(seenOrders.current, waiting);
+      seenOrders.current = new Set(waiting);
+      if (fresh) {
+        toast(`${ordersWaitingText(fresh)}. Open Orders to pack ${fresh === 1 ? "it" : "them"}.`, "warn");
+        chime();
+      }
     } catch {
       /* keep the last board; the indicator shows we're offline */
     }
-  }, []);
+  }, [toast]);
 
   /** Sensitive actions taken offline (drawer opened, training started/ended) reach the audit log on the next sync. */
   const flushAudit = useCallback(async () => {
@@ -215,6 +230,7 @@ export function PosApp({ deviceId }: { deviceId: string }) {
       }
     }
     setOutbox(loadOutbox());
+    setUnsaved(outboxUnsaved());
     syncingRef.current = false;
     setSyncing(false);
     if (synced) {
@@ -323,6 +339,7 @@ export function PosApp({ deviceId }: { deviceId: string }) {
     if (!ready) return;
     void syncNow();
     const t = setInterval(() => {
+      setUnsaved(!retryOutboxSave()); // a queued sale the storage refused: try the write again
       if (!navigator.onLine) return;
       // Offline after a server hiccup: probe cheaply; a success flips the till back online (and syncs).
       if (!onlineRef.current) void api("/api/pos/session", { quiet401: true, timeoutMs: 8_000 }).catch(() => undefined);
@@ -348,6 +365,31 @@ export function PosApp({ deviceId }: { deviceId: string }) {
     const t = setInterval(() => void refreshOrders(), ORDERS_EVERY_MS);
     return () => clearInterval(t);
   }, [unlocked, online, refreshOrders]);
+  // Locked: a quiet store still hears about a new click and collect order. Only a count crosses the lock.
+  useEffect(() => {
+    if (!ready || unlocked || !online) return;
+    let last: number | null = null; // the first answer after locking is the baseline
+    const ask = async () => {
+      try {
+        const { waiting } = await api<{ waiting: number }>("/api/pos/orders/waiting", { quiet401: true, timeoutMs: 8_000 });
+        if (last !== null && waiting > last) chime();
+        last = waiting;
+        setLockedWaiting(waiting);
+      } catch {
+        /* offline or unpaired: the count stays as it was */
+      }
+    };
+    void ask();
+    const t = setInterval(() => void ask(), ORDERS_EVERY_MS);
+    return () => clearInterval(t);
+  }, [ready, unlocked, online]);
+  // Sales held only in memory: warn before the page is closed or reloaded.
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved]);
 
   // ── Locking ─────────────────────────────────────────────────────────────
   const lock = useCallback(() => {
@@ -689,7 +731,7 @@ export function PosApp({ deviceId }: { deviceId: string }) {
   }, [unlocked, idleMs]);
   // A new deploy: reload only on a locked or idle till with no sale open. A reload asks for the PIN again, so never between customers.
   useKeepAwake();
-  useAutoUpdate(() => !busyRef.current && !saleIsOpen(cartRef.current) && !document.querySelector("[role=dialog]") && (!unlocked || quiet));
+  useAutoUpdate(() => !outboxUnsaved() && !busyRef.current && !saleIsOpen(cartRef.current) && !document.querySelector("[role=dialog]") && (!unlocked || quiet));
 
   const saleOpen = saleIsOpen(cart);
   useEffect(() => {
@@ -705,6 +747,7 @@ export function PosApp({ deviceId }: { deviceId: string }) {
       me: auth.me,
       online,
       outbox,
+      unsaved,
       syncing,
       orders,
       ordersAt,
@@ -713,9 +756,11 @@ export function PosApp({ deviceId }: { deviceId: string }) {
       refreshOrders,
       syncNow,
       queueSale: (payload: SalePayload, totalCents: number) => {
-        if (trainingRef.current) return; // practice sales are never queued
-        enqueue({ payload, deviceId, totalCents, queuedAt: new Date().toISOString(), attempts: 0 });
+        if (trainingRef.current) return true; // practice sales are never queued
+        const saved = enqueue({ payload, deviceId, totalCents, queuedAt: new Date().toISOString(), attempts: 0 });
         setOutbox(loadOutbox());
+        setUnsaved(!saved);
+        return saved;
       },
       adjustStock: (moves) => {
         const b = bootRef.current;
@@ -769,17 +814,20 @@ export function PosApp({ deviceId }: { deviceId: string }) {
       setDisplaySettings,
       idleMessages,
     };
-  }, [boot, auth.me, online, outbox, syncing, orders, ordersAt, setBoot, refreshBoot, refreshOrders, syncNow, lock, switchUser, handoffDone, handoff, toast, deviceId, recordAudit, orderScan, openOrderScan, clearOrderScan, printer, setPrinter, openDrawer, discardQueued, training, startTraining, exitTraining, trainingSale, display, displaySettings, setDisplaySettings, idleMessages, print, setTraining]);
+  }, [boot, auth.me, online, outbox, unsaved, syncing, orders, ordersAt, setBoot, refreshBoot, refreshOrders, syncNow, lock, switchUser, handoffDone, handoff, toast, deviceId, recordAudit, orderScan, openOrderScan, clearOrderScan, printer, setPrinter, openDrawer, discardQueued, training, startTraining, exitTraining, trainingSale, display, displaySettings, setDisplaySettings, idleMessages, print, setTraining]);
 
   // ── Render ──────────────────────────────────────────────────────────────
   if (!ready) return <Splash />;
 
+  const newOrders = orders?.filter((o) => o.status === "PLACED" && !o.trade).length ?? 0; // trade orders are picked in the back office
   const lockScreen = session && (auth.locked || !auth.me || switching) && (
     <LockScreen
       key={`${switching ?? "lock"}-${preselect ?? ""}`}
       session={session}
       online={online}
       queued={outbox.length}
+      unsaved={unsaved}
+      waiting={unlocked ? newOrders : lockedWaiting}
       reason={switching ?? (expired ? "expired" : null)}
       preselect={preselect}
       onUnlock={unlock}
@@ -791,7 +839,6 @@ export function PosApp({ deviceId }: { deviceId: string }) {
   if (!unlocked) return <>{lockScreen}</>;
   if (!boot || !ctx) return <Splash message={bootError ?? "Loading the catalogue…"} retry={bootError ? refreshBoot : undefined} />;
 
-  const newOrders = orders?.filter((o) => o.status === "PLACED" && !o.trade).length ?? 0; // trade orders are picked in the back office
   const failed = outbox.filter((o) => o.error).length;
 
   return (
@@ -862,6 +909,7 @@ export function PosApp({ deviceId }: { deviceId: string }) {
         </header>
 
         <TrainingBanner />
+        {unsaved && <UnsavedSales className="shrink-0" />}
         {!boot.shift && !training && tab !== "shift" && (
           <div className="flex shrink-0 items-center justify-between gap-3 bg-amber-500/10 px-4 py-2 text-sm text-[#f3c65a]">
             <span>No shift is open on this till. Open one with a counted float to start selling.</span>
