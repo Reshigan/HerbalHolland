@@ -83,7 +83,7 @@ export const CHROME = {
     line: ["Dutch heritage.", "African soil."],
     cols: { company: "Herbal Holland", members: "Members", contact: "Talk to us" },
     contact: { hello: "General", press: "Press", careers: "Careers" },
-    age: "For adults 18 and older only. Products containing THC are for members aged 18 and over only, collected in store with an ID check. Nothing on this site is medical advice.",
+    age: "For adults 18 and older only. Nothing on this site is medical advice.",
     owned: "Every Herbal Holland store is owned and run by Herbal Holland, a VantaX company.",
     copy: "© {year} Herbal Holland",
     top: "Back to top",
@@ -238,7 +238,7 @@ export const HOME = {
       { key: "stable", title: "Selected, then stabilised", body: "We grow lines out over seasons and keep only those that come true, plant after plant." },
       { key: "lab", title: "Tested and traceable", body: "Every batch is lab-tested, and its batch code shows where it came from and what the lab found." },
     ],
-    note: "Adults may use and grow cannabis in private in South Africa. Products containing THC are for members aged 18 and over only, collected in store with an ID check.",
+    note: "Adults may use and grow cannabis in private in South Africa, but that doesn't make it lawful to buy or sell.",
   },
   // Scene 5: night under the Southern Cross. Founding Members, and the one early-access sign-up.
   founding: {
@@ -384,7 +384,7 @@ export const ABOUT = {
   meta: {
     title: "Our story and standards",
     updated: "2026-12-23",
-    description: "Where Herbal Holland comes from and the standards we keep: members only, adults 18+, THC for members only and no medical advice.",
+    description: "Where Herbal Holland comes from and the standards we keep: members only, adults 18+, ID checked at every visit, and no medical advice.",
   },
   hero: {
     eyebrow: "About Herbal Holland",
@@ -420,7 +420,7 @@ export const ABOUT = {
       { name: "Mpondo Gold", origin: "Pondoland, Wild Coast", note: "From one of the country's oldest growing traditions. Some growers believe Durban Poison partly descends from Mpondo lines." },
     ],
     quote: "A landrace is a library. Every seed carries a season's worth of decisions made by the people who grew it.",
-    law: "Adults may use and grow cannabis in private in South Africa. Products containing THC are for members aged 18 and over only, collected in store with an ID check.",
+    law: "Adults may use and grow cannabis in private in South Africa, but that doesn't make it lawful to buy or sell.",
   },
   standards: {
     eyebrow: "How we work",
@@ -433,14 +433,6 @@ export const ABOUT = {
         paragraphs: [
           "We sell to members only, online and at the till. Joining Herbal Holland Rewards is free, and the key terms are shown in plain language before anyone accepts them.",
           "Every member is an adult: we check ID at the till and again at every collection. Membership keeps our records straight, and it never makes anything lawful that isn't.",
-        ],
-      },
-      {
-        key: "thc",
-        title: "THC, for members only",
-        paragraphs: [
-          "Products containing THC are for members aged 18 and over only. Members order in the app, then pay and collect in store: we never send THC by courier.",
-          "We check ID at every collection, and a daily limit applies to every member. Nothing we say about THC is medical advice.",
         ],
       },
       {
@@ -542,7 +534,6 @@ export const PRESS = {
       membership: "Membership",
       founding: "Founding Members",
       age: "Age",
-      thc: "THC",
       online: "Online shop",
       office: "Head office",
       media: "Media contact",
@@ -556,7 +547,6 @@ export const PRESS = {
       membership: "Members only. Herbal Holland Rewards is free to join and works in every store and online.",
       founding: "The first {cap} members of Herbal Holland Rewards get a numbered Founding Member card.",
       age: "Adults 18+ only, with ID checked at the till and at every collection.",
-      thc: "For members aged 18 and over only. Collected in store with an ID check, never sent by courier.",
       storesNone: "Our stores are on their way.",
       trading: "{n} trading: {names}",
       opening: "{n} opening on {opening}: {names}, in {provinces}. More to be announced.",
