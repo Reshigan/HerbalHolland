@@ -7,17 +7,18 @@ import type { Promotion } from "@/generated/prisma/client";
 import type { PromoValues } from "./promotion-form";
 import { asList } from "@/lib/json-list";
 
-/** In medical mode THC is a licensed medicine no promotion can touch, so it is flagged in the product picker. Not in adult use. */
+/** `sizes`: the active sizes of a product that has more than one (a deal on the product covers them all).
+ * In medical mode THC is a licensed medicine no promotion can touch, so it is flagged in the product picker. Not in adult use. */
 export async function promoOptions() {
   const [settings, categories, products, stores] = await Promise.all([
     getSettings(),
     db.category.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
-    db.product.findMany({ where: { status: { not: "ARCHIVED" } }, select: { id: true, name: true, regClass: true, category: { select: { name: true, sortOrder: true } } }, orderBy: [{ category: { sortOrder: "asc" } }, { name: "asc" }] }),
+    db.product.findMany({ where: { status: { not: "ARCHIVED" } }, select: { id: true, name: true, regClass: true, variants: { where: { active: true }, select: { name: true }, orderBy: { sortOrder: "asc" } }, category: { select: { name: true, sortOrder: true } } }, orderBy: [{ category: { sortOrder: "asc" } }, { name: "asc" }] }),
     db.store.findMany({ where: { kind: "RETAIL", status: { not: "CLOSED" } }, select: { id: true, code: true, name: true, region: { select: { name: true } } }, orderBy: { name: "asc" } }),
   ]);
   return {
     categories: categories.map((c) => ({ value: c.id, label: c.name })),
-    products: products.map((p) => ({ value: p.id, label: p.name, hint: settings.compliance.thcMode === "MEDICAL" && p.regClass === "THC" ? "Licensed" : undefined, group: p.category.name })),
+    products: products.map((p) => ({ value: p.id, label: p.name, hint: settings.compliance.thcMode === "MEDICAL" && p.regClass === "THC" ? "Licensed" : undefined, group: p.category.name, sizes: p.variants.length > 1 ? p.variants.map((x) => x.name) : undefined })),
     stores: stores.map((s) => ({ value: s.id, label: `${s.name} (${s.code})`, hint: s.region.name })),
   };
 }

@@ -1,5 +1,6 @@
 "use client";
 import { useId, useMemo, useState } from "react";
+import Link from "next/link";
 import { Search, X } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { zar } from "@/lib/money";
@@ -16,7 +17,8 @@ const GROUPS: { label: string; dir: "OUT" | "IN" | "EITHER" }[] = [
   { label: "Either way", dir: "EITHER" },
 ];
 
-export function AdjustForm({ items, action, initialVariant, initialBatch, initialReason }: {
+export function AdjustForm({ storeCode, items, action, initialVariant, initialBatch, initialReason }: {
+  storeCode: string;
   items: AdjustItem[];
   action: FormAction;
   initialVariant?: string;
@@ -192,7 +194,15 @@ export function AdjustForm({ items, action, initialVariant, initialBatch, initia
         <fieldset>
           <legend className="mb-1.5 text-[0.78rem] font-semibold text-ink-700">Batch</legend>
           {batches.length === 0 ? (
-            <p className="rounded-xl bg-ink-50 px-3 py-2.5 text-sm text-ink-500">No stock of this item on hand to remove.</p>
+            dir === "OUT" ? (
+              <p className="rounded-xl bg-ink-50 px-3 py-2.5 text-sm text-ink-500">No stock of this item on hand to remove.</p>
+            ) : (
+              <p className="rounded-xl bg-ink-50 px-3 py-2.5 text-sm text-ink-600">
+                This item has never been booked in, so there is no batch to add to. To put its first stock on hand,{" "}
+                <Link href={`/store/${storeCode}/stock-takes/new`} className="font-semibold text-ink-900 underline">count it on a stock take</Link> or{" "}
+                <Link href={`/store/${storeCode}/purchasing/receive`} className="font-semibold text-ink-900 underline">receive a delivery</Link>.
+              </p>
+            )
           ) : (
             <div className="overflow-hidden rounded-xl border border-ink-150">
               {batches.map((b) => (

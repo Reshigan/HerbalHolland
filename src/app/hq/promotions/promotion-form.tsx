@@ -47,13 +47,14 @@ export function PromotionForm({
   action: (s: ActionState, fd: FormData) => Promise<ActionState>;
   values: PromoValues;
   categories: PickOption[];
-  products: PickOption[];
+  products: (PickOption & { sizes?: string[] })[];
   stores: PickOption[];
   excluded: string[]; // labels of the classes that never get deals (Medicines Act s18A: incentiveExcluded)
   readOnly?: boolean;
   isNew?: boolean; // offers the "notify members" push on create
 }) {
   const [v, setV] = useState(values);
+  const sized = products.filter((p) => p.sizes && (v.productIds.includes(p.value) || v.rewardProductIds.includes(p.value)));
   const set = <K extends keyof PromoValues>(k: K, val: PromoValues[K]) => setV((x) => ({ ...x, [k]: val }));
   const input = (k: keyof PromoValues) => ({ value: String(v[k] ?? ""), onChange: (e: React.ChangeEvent<HTMLInputElement>) => set(k, e.target.value as never) });
 
@@ -192,6 +193,22 @@ export function PromotionForm({
                 <MultiPick name="productIds" options={products} defaultValue={v.productIds} onChange={(x) => set("productIds", x)} emptyLabel="Any product" placeholder="Search products…" height="max-h-44" />
                 <FieldError name="productIds" />
               </div>
+              {sized.length > 0 && (
+                <div className="rounded-xl border border-amber-500/30 bg-amber-50 px-4 py-3 text-sm text-amber-700 sm:col-span-2" role="status">
+                  <div className="font-semibold">This deal covers every size of a product</div>
+                  <ul className="mt-1 space-y-0.5">
+                    {sized.map((p) => (
+                      <li key={p.value}>{p.label}: {p.sizes!.join(", ")}</li>
+                    ))}
+                  </ul>
+                  <p className="mt-1">
+                    A deal cannot be limited to one size.{" "}
+                    {v.kind === "FIXED" ? "The same rand amount comes off each size. " : ""}
+                    {v.kind === "MULTIBUY" ? "Each size counts on its own: a customer needs the full quantity in one size, and sizes are not mixed. " : ""}
+                    Check the price of each size before you save.
+                  </p>
+                </div>
+              )}
               {v.kind === "BUY_X_GET_Y" && (
                 <>
                   <div>

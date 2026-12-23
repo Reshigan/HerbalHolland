@@ -18,13 +18,15 @@ export default async function NewStockTakePage({ params }: { params: Promise<{ c
   const canManage = canManageStore(user);
   const [cats, open, last] = await Promise.all([
     db.$queryRaw<{ slug: string; name: string; lines: number }[]>`
-      SELECT c.slug, c.name, COUNT(sl.id) AS lines
+      SELECT c.slug, c.name,
+        (SELECT COUNT(*) FROM "StockLevel" sl JOIN "Variant" v ON v.id = sl."variantId" JOIN "Product" p ON p.id = v."productId"
+          WHERE p."categoryId" = c.id AND sl."storeId" = ${store.id}
+            AND (sl."onHand" <> 0 OR EXISTS (SELECT 1 FROM "StoreVariant" sv WHERE sv."storeId" = sl."storeId" AND sv."variantId" = sl."variantId")))
+        + (SELECT COUNT(*) FROM "StoreVariant" sv JOIN "Variant" v ON v.id = sv."variantId" JOIN "Product" p ON p.id = v."productId"
+          WHERE p."categoryId" = c.id AND sv."storeId" = ${store.id} AND v.active AND v."podSku" IS NULL AND p.status = 'ACTIVE'
+            AND NOT EXISTS (SELECT 1 FROM "StockLevel" sl WHERE sl."storeId" = sv."storeId" AND sl."variantId" = sv."variantId")) AS lines
       FROM "Category" c
-      LEFT JOIN "Product" p ON p."categoryId" = c.id
-      LEFT JOIN "Variant" v ON v."productId" = p.id
-      LEFT JOIN "StockLevel" sl ON sl."variantId" = v.id AND sl."storeId" = ${store.id}
-        AND (sl."onHand" <> 0 OR EXISTS (SELECT 1 FROM "StoreVariant" sv WHERE sv."storeId" = sl."storeId" AND sv."variantId" = sl."variantId"))
-      GROUP BY c.id, c.slug, c.name, c."sortOrder" ORDER BY c."sortOrder", c.name`,
+      ORDER BY c."sortOrder", c.name`,
     db.stockTake.findMany({ where: { storeId: store.id, status: "COUNTING" }, select: { id: true, number: true, scope: true } }),
     db.stockTake.groupBy({ by: ["scope"], where: { storeId: store.id, status: "APPROVED" }, _max: { approvedAt: true } }),
   ]);

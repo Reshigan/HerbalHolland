@@ -4,7 +4,7 @@ import { allocate, allocationCost, type Allocation } from "@/lib/fefo";
 import { addDays, dayKey } from "@/lib/format";
 import { queueStoreDay } from "./ledger/core";
 import type { AdjustReason, MovementType } from "@/generated/prisma/client";
-import { inBatches } from "@/lib/json-list";
+import { chunk, inBatches } from "@/lib/json-list";
 
 export class StockError extends Error {}
 
@@ -242,23 +242,54 @@ export { allocationCost };
 // ── Stock takes (full or cycle counts, blind by default) ─────────────────────
 
 export async function startStockTake(storeId: string, scope: string, blind: boolean, userId: string | null, number: string) {
+  const inScope = scope !== "FULL" && { category: { slug: scope } };
   const levels = await db.stockLevel.findMany({
     where: {
       storeId,
-      ...(scope !== "FULL" && { variant: { product: { category: { slug: scope } } } }),
+      ...(inScope && { variant: { product: inScope } }),
       OR: [{ onHand: { not: 0 } }, { variant: { storeVariants: { some: { storeId } } } }],
     },
     select: { variantId: true, batchId: true, onHand: true, unitCostCents: true },
   });
+  // Ranged items never booked in here go on the sheet at 0, against the store's opening batch: counting one is how a
+  // store puts its first stock on hand (approveStockTake receives it at HQ cost, as the till's opening count does).
+  const unstocked = await db.variant.findMany({
+    where: { active: true, podSku: null, product: { status: "ACTIVE", ...inScope }, storeVariants: { some: { storeId } }, stock: { none: { storeId } } },
+    select: { id: true, sku: true, costCents: true },
+  });
+  const first = unstocked.length ? await openingBatches(storeId, unstocked) : new Map<string, string>();
   return db.stockTake.create({
     data: {
       number, storeId, scope, blind, createdById: userId,
-      lines: { create: levels.map((l) => ({ variantId: l.variantId, batchId: l.batchId, expectedQty: l.onHand, unitCostCents: l.unitCostCents })) },
+      lines: {
+        create: [
+          ...levels.map((l) => ({ variantId: l.variantId, batchId: l.batchId, expectedQty: l.onHand, unitCostCents: l.unitCostCents })),
+          ...unstocked.map((v) => ({ variantId: v.id, batchId: first.get(v.id)!, expectedQty: 0, unitCostCents: v.costCents })),
+        ],
+      },
     },
   });
 }
 
-/** Approving posts COUNT movements for the difference between counted and current on-hand. */
+/** openingBatch for many items in a few statements (a new store can have hundreds): variant id → batch id. */
+async function openingBatches(storeId: string, variants: { id: string; sku: string }[]) {
+  const { code } = await db.store.findUniqueOrThrow({ where: { id: storeId }, select: { code: true } });
+  const codeOf = (v: { sku: string }) => `OPEN-${code}-${v.sku}`;
+  const find = () => inBatches(variants.map(codeOf), (part) => db.batch.findMany({ where: { code: { in: part } }, select: { id: true, code: true } }));
+  let have = new Map((await find()).map((b) => [b.code, b.id]));
+  const missing = variants.filter((v) => !have.has(codeOf(v)));
+  if (missing.length) {
+    try {
+      await db.batch.createMany({ data: missing.map((v) => ({ code: codeOf(v), variantId: v.id, supplier: "Opening stock", packedAt: new Date() })) });
+    } catch (e) {
+      if (prismaCode(e) !== "P2002") throw e;
+      for (const v of missing) await openingBatch(db, code, v); // another request created one in between
+    }
+    have = new Map((await find()).map((b) => [b.code, b.id]));
+  }
+  return new Map(variants.map((v) => [v.id, have.get(codeOf(v))!]));
+}
+
 /** Saves counts, snapshotting on-hand as each line is counted so sales during the count don't read as variance. */
 export async function recordCounts(storeId: string, stockTakeId: string, counts: { lineId: string; qty: number | null }[]) {
   const lines = await inBatches(counts.map((c) => c.lineId), (part) => db.stockTakeLine.findMany({ where: { stockTakeId, id: { in: part } }, select: { id: true, variantId: true, batchId: true } }));
@@ -285,18 +316,40 @@ export async function cancelStockTake(t: Tx, storeId: string, stockTakeId: strin
   if (count !== 1) throw new StockError("This stock take was closed a moment ago, so refresh to see it");
 }
 
+/** Approving posts the difference between counted and on-hand: COUNT movements, or a receipt for an item's first stock. */
 export async function approveStockTake(t: Tx, stockTakeId: string, userId: string | null) {
   // Closed once: only the approval that moves it out of COUNTING posts the variances.
   const claimed = await t.stockTake.updateMany({ where: { id: stockTakeId, status: "COUNTING" }, data: { status: "APPROVED", approvedAt: new Date(), approvedById: userId } });
   if (claimed.count !== 1) throw new StockError("Stock take is already closed");
   const st = await t.stockTake.findUniqueOrThrow({ where: { id: stockTakeId }, include: { lines: true } });
+  // Items whose stock was never set at this store (no receipt, transfer, count or opening count: sales don't set it).
+  // Counting one is its first stock, not a find: it comes in as a receipt at HQ cost, the way the opening count does.
+  const up = [...new Set(st.lines.filter((l) => l.countedQty != null && l.countedQty > l.expectedQty).map((l) => l.variantId))];
+  const stocked = new Set<string>();
+  const hqCost = new Map<string, number>();
+  for (const part of chunk(up)) {
+    for (const m of await t.stockMovement.findMany({ where: { storeId: st.storeId, variantId: { in: part }, OR: [{ note: OPENING_NOTE }, TRADED] }, select: { variantId: true }, distinct: ["variantId"] })) stocked.add(m.variantId);
+    for (const v of await t.variant.findMany({ where: { id: { in: part } }, select: { id: true, costCents: true } })) hqCost.set(v.id, v.costCents);
+  }
   let varianceValue = 0;
+  let received = false;
   for (const line of st.lines) {
     if (line.countedQty == null) continue;
     // Against stock when the line was counted (recordCounts); later sales and deliveries stay on top.
     const delta = line.countedQty - line.expectedQty;
     await t.stockTakeLine.update({ where: { id: line.id }, data: { varianceQty: delta } });
     if (delta === 0) continue;
+    if (delta > 0 && !stocked.has(line.variantId)) {
+      const cost = hqCost.get(line.variantId) ?? line.unitCostCents;
+      await putStock(t, {
+        storeId: st.storeId, variantId: line.variantId, batchId: line.batchId, qty: delta, unitCostCents: cost,
+        type: "RECEIVE", reason: "CORRECTION", userId, stockTakeId, note: `Stock take ${st.number}: first stock`,
+      });
+      stocked.add(line.variantId);
+      received = true;
+      varianceValue += delta * cost;
+      continue;
+    }
     const cost = await adjustStock(t, {
       storeId: st.storeId, variantId: line.variantId, batchId: line.batchId, delta,
       reason: delta > 0 ? "FOUND" : "LOST", type: "COUNT", userId, stockTakeId, allowNegative: true,
@@ -304,6 +357,7 @@ export async function approveStockTake(t: Tx, stockTakeId: string, userId: strin
     });
     varianceValue += delta * cost;
   }
+  if (received) await queueStoreDay(t, st.storeId, dayKey(new Date()));
   return varianceValue;
 }
 

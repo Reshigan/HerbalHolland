@@ -16,7 +16,8 @@ export const storeSortDir = (sort: string | undefined, dir: string | undefined):
 
 export const FORMATS: StoreFormat[] = ["FLAGSHIP", "STANDARD", "EXPRESS"];
 export const STATUSES: StoreStatus[] = ["ACTIVE", "OPENING_SOON", "CLOSED"];
-export const titleCase = (s: string) => s.charAt(0) + s.slice(1).toLowerCase().replaceAll("_", " ");
+/** "OPENING_SOON" reads "Opening soon"; the house initials stay capitals ("HH_CRAFT" reads "HH Craft"). */
+export const titleCase = (s: string): string => (s.startsWith("HH_") ? `HH ${titleCase(s.slice(3))}` : s.charAt(0) + s.slice(1).toLowerCase().replaceAll("_", " "));
 
 export function storeFilterWhere(ids: string[], f: StoreFilters): Prisma.StoreWhereInput {
   const kind: StoreKind = f.kind === "WAREHOUSE" ? "WAREHOUSE" : "RETAIL";
