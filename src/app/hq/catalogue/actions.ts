@@ -27,6 +27,7 @@ export async function saveProduct(productId: string | null, _: ActionState, fd: 
   if (!slug) fields.slug = "Slug is required";
   else if (await db.product.count({ where: { slug, ...(productId && { id: { not: productId } }) } })) fields.slug = "Another product already uses this URL";
   const description = str(fd, "description");
+  const usage = str(fd, "usage").split(/\r?\n/).map((s) => s.trim()).filter(Boolean).join("\n");
   if (description.length < 20) fields.description = "Write at least a sentence. It appears on the product page.";
   const categoryId = str(fd, "categoryId");
   if (!(await db.category.count({ where: { id: categoryId } }))) fields.categoryId = "Choose a category";
@@ -77,6 +78,8 @@ export async function saveProduct(productId: string | null, _: ActionState, fd: 
   const copy = [name, str(fd, "tagline"), description].join(" ");
   const copyFlags = screenCopy(copy);
   if (copyFlags.length) fields.description = `"${copyFlags[0].term}": ${copyFlags[0].reason}`;
+  const usageFlags = screenCopy(usage);
+  if (usageFlags.length) fields.usage = `"${usageFlags[0].term}": ${usageFlags[0].reason}`;
   if (Object.keys(fields).length)
     return fail(
       !fields.compliance ? "Check the highlighted fields." : regClass === "CBD" ? "This product doesn't meet Schedule 0 CBD rules. Fix it before saving." : `This product doesn't meet the rules for ${REG_CLASS_LABEL[regClass]}. Fix it before saving.`,
@@ -84,7 +87,7 @@ export async function saveProduct(productId: string | null, _: ActionState, fd: 
     );
 
   const data = {
-    name, slug, description, categoryId, regClass, status, strain, thcMin, thcMax, cbdMin, cbdMax,
+    name, slug, description, usage: usage || null, categoryId, regClass, status, strain, thcMin, thcMax, cbdMin, cbdMax,
     tagline: opt(fd, "tagline"),
     brand: str(fd, "brand") || "Herbal Holland",
     line: opt(fd, "line"),

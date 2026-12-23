@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { ArrowRight, BadgePercent, Cake, CalendarClock, Crown, Gift, Pill, ShieldCheck, Sparkles, Trophy, Users } from "lucide-react";
@@ -8,7 +9,7 @@ import { APP_URL } from "@/server/invoices";
 import { foundingTaken, launchState } from "@/server/launch";
 import { foundingLabel, foundingPlaces } from "@/server/shop/launch-rules";
 import { sharePath } from "@/server/share";
-import { LEDGER_LABEL, ledgerTitle, memberOverview, tierIndex } from "@/server/shop/club";
+import { LEDGER_LABEL, ledgerTitle, memberOverview, memberStanding, tierIndex } from "@/server/shop/club";
 import { getPreferredStore, getRetailStores, homeStoreOptions } from "@/server/shop/context";
 import { canBuyOnline } from "@/lib/launch-phase";
 import { memberDeals, memberTickets, upcomingEvents, welcomeGifts } from "@/server/shop/launch";
@@ -45,56 +46,68 @@ const earnedParam = (v: string | undefined) => {
   return Math.min(100_000, n);
 };
 
+type Member = NonNullable<Awaited<ReturnType<typeof getCustomer>>>;
+
+/** Everything below the card. */
+async function clubRest(customer: Member, storeId: string | undefined) {
+  const [m, deals, [tickets, coming], gifts, passkeys] = await Promise.all([
+    memberOverview(customer.id),
+    memberDeals(customer.id),
+    memberTickets(customer.id).then(async (t) => [t, t.length ? [] : await upcomingEvents({ take: 2, homeStoreId: customer.homeStoreId })] as const),
+    welcomeGifts(customer, storeId),
+    db.passkey.count({ where: { customerId: customer.id } }),
+  ]);
+  return { m, deals, tickets, coming, gifts, passkeys };
+}
+type Rest = ReturnType<typeof clubRest>;
+
+/** What holds the tier up: the floor line only matters while it does (a referral boost on top, or the founding floor). */
+function tierHolds({ tier, floor, boost }: ReturnType<typeof memberStanding>) {
+  const boostHolds = boost?.tier.key === tier.key;
+  return { boostHolds, floorHolds: !boostHolds && floor?.tier.key === tier.key };
+}
+
 export default async function ClubPage({ searchParams }: { searchParams: Promise<{ welcome?: string; earned?: string }> }) {
   const sp = await searchParams;
   // The store is cached per request, so the guest Landing (which asks for it too) costs nothing extra.
   const [customer, settings, store] = await Promise.all([getCustomer(), getSettings(), getPreferredStore()]);
   if (!customer) return <Landing />;
 
-  const [m, launch, deals, tickets, gifts, passkeys] = await Promise.all([
-    memberOverview(customer.id),
+  // The card shows first: it waits for the member and two small reads, and the rest streams in below it.
+  const rest = clubRest(customer, store?.id);
+  rest.catch(() => {}); // The section that awaits it reports the error.
+  const [launch, latest, homeStore] = await Promise.all([
     launchState(),
-    memberDeals(customer.id),
-    memberTickets(customer.id),
-    welcomeGifts(customer, store?.id),
-    db.passkey.count({ where: { customerId: customer.id } }),
+    db.loyaltyEntry.findFirst({ where: { customerId: customer.id }, orderBy: { createdAt: "desc" }, select: { points: true, createdAt: true } }),
+    customer.homeStoreId ? db.store.findUnique({ where: { id: customer.homeStoreId }, select: { name: true } }) : null,
   ]);
-  const coming = tickets.length ? [] : await upcomingEvents({ take: 2, homeStoreId: customer.homeStoreId });
   // The Play Store build is Rewards only: no orders, no dispensary (Google Play does not allow cannabis sales).
   const play = (await cookies()).has("hh_play");
-  const canBuy = canBuyOnline(settings.launch.phase) && !play;
   const savings = settings.loyalty.tierSavingsPct as Record<TierKey, number>;
-  const idx = tierIndex(m.customer.tier);
-  const base = APP_URL();
-  const name = [m.customer.firstName, m.customer.lastName].filter(Boolean).join(" ");
-  // Signed share cards: first name, savings and tier only, never what the member bought.
-  const card = { referralCode: m.customer.referralCode, firstName: m.customer.firstName, tier: m.customer.tier as TierKey };
-  const shareSavings = m.savedCents >= 100 ? `${base}${sharePath({ ...card, savedCents: m.savedCents })}` : null;
-  const shareTier = `${base}${sharePath({ ...card, savedCents: 0 })}`;
-  // The floor line on the card only matters while it is what holds the tier: a referral boost on top, or the founding floor.
-  const boostHolds = !!m.boost && m.boost.tier.key === m.customer.tier;
-  const floorHolds = !boostHolds && !!m.floor && m.floor.tier.key === m.customer.tier;
-  const floorUntil = boostHolds ? m.boost!.until : floorHolds ? m.floor!.until : null;
+  const standing = memberStanding(customer);
+  const { tier, floor, boost } = standing;
+  const { boostHolds, floorHolds } = tierHolds(standing);
+  const name = [customer.firstName, customer.lastName].filter(Boolean).join(" ");
+  const floorUntil = boostHolds ? boost!.until : floorHolds ? floor!.until : null;
   // Where the balance counts up from: 0 on the welcome, below the points that just landed, or below the latest entry
   // when it is fresh (the last hour), so the count is a moment, not a replay on every visit.
   const earned = earnedParam(sp.earned);
-  const latest = m.ledger[0];
-  const countFrom = sp.welcome ? 0 : earned ? m.customer.points - earned : latest && Date.now() - latest.createdAt.getTime() < 3_600_000 ? m.customer.points - latest.points : m.customer.points;
+  const countFrom = sp.welcome ? 0 : earned ? customer.points - earned : latest && Date.now() - latest.createdAt.getTime() < 3_600_000 ? customer.points - latest.points : customer.points;
 
   return (
     <Container className="pt-8">
       {sp.welcome && (
-        <Callout tone="success" icon={<Sparkles className="h-5 w-5" />} title={`Welcome to Herbal Holland Rewards, ${m.customer.firstName}!`} className="hh-enter mb-8">
-          {m.customer.foundingNo
-            ? `You're Founding Member ${foundingLabel(m.customer.foundingNo)}, and that number is yours for good. ${fmtPoints(settings.loyalty.signupBonus)} are already on your card.`
+        <Callout tone="success" icon={<Sparkles className="h-5 w-5" />} title={`Welcome to Herbal Holland Rewards, ${customer.firstName}!`} className="hh-enter mb-8">
+          {customer.foundingNo
+            ? `You're Founding Member ${foundingLabel(customer.foundingNo)}, and that number is yours for good. ${fmtPoints(settings.loyalty.signupBonus)} are already on your card.`
             : `Your card is ready. Show the QR code at any till to earn points. We've added ${fmtPoints(settings.loyalty.signupBonus)} to get you started.`}
         </Callout>
       )}
       {sp.welcome && <InstallPrompt app="rewards" priority className="hh-enter mb-8 [--hh-delay:250ms]" />}
       <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-12">
         <div id="founding" className="hh-enter mx-auto w-full max-w-md scroll-mt-28 space-y-4 md:max-w-none">
-          <MemberCard name={name} memberNo={m.customer.memberNo} tierName={m.tier.name} tierIndex={idx} points={m.customer.points} founding={m.customer.foundingNo} firstYear={!m.customer.foundingNo && !!m.floor && !!launch.at && m.customer.createdAt < launch.at} floorUntil={floorUntil} countFrom={countFrom} earned={earned} className={sp.welcome ? "hh-shimmer-once" : undefined} />
-          <p className="text-center text-xs text-ink-400">Scan at the till to earn and spend points · worth {zar(m.customer.points * POINT_VALUE_CENTS)}</p>
+          <MemberCard name={name} memberNo={customer.memberNo} tierName={tier.name} tierIndex={tierIndex(customer.tier)} points={customer.points} founding={customer.foundingNo} firstYear={!customer.foundingNo && !!floor && !!launch.at && customer.createdAt < launch.at} floorUntil={floorUntil} countFrom={countFrom} earned={earned} className={sp.welcome ? "hh-shimmer-once" : undefined} />
+          <p className="text-center text-xs text-ink-400">Scan at the till to earn and spend points · worth {zar(customer.points * POINT_VALUE_CENTS)}</p>
           {/* The card's QR is the only one on this page: a till must never pick up the invite code by mistake. */}
           <div id="refer" className="scroll-mt-28">
             <ButtonLink href="/club/invite" variant="outline-dark" size="lg" className="w-full">
@@ -107,127 +120,159 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
 
         <div className="hh-enter hh-stagger space-y-6 [--hh-delay:80ms]">
           <div>
-            <div className="eyebrow text-brand-500">{m.tier.name} member{m.customer.homeStore ? ` · ${m.customer.homeStore.name}` : ""}</div>
-            <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-white">Hi {m.customer.firstName}</h1>
+            <div className="eyebrow text-brand-500">{tier.name} member{homeStore ? ` · ${homeStore.name}` : ""}</div>
+            <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-white">Hi {customer.firstName}</h1>
             <p className="mt-2 text-ink-300">
-              Your {m.tier.name} price takes {savings[m.tier.key]}% off instantly, and you earn {settings.loyalty.earnPer100} points for every R100. Member since {fmtDate(m.customer.createdAt)}.
+              Your {tier.name} price takes {savings[tier.key]}% off instantly, and you earn {settings.loyalty.earnPer100} points for every R100. Member since {fmtDate(customer.createdAt)}.
             </p>
-            {m.savedCents > 0 && (
-              <p className="mt-4 flex w-fit max-w-full items-center gap-2 rounded-2xl border border-brand-500/40 bg-brand-500/10 px-4 py-2 text-sm text-brand-100">
-                <BadgePercent className="h-4 w-4 shrink-0 text-brand-400" />
-                <span>You&apos;ve saved <strong className="tnum text-white">{zar(m.savedCents)}</strong> with Herbal Holland Rewards</span>
-              </p>
-            )}
-            {m.referralCredit && m.referralCredit.balanceCents > 0 && (
-              <Link href="/club/invite" className="mt-3 flex w-fit max-w-full items-center gap-2 rounded-2xl border border-emerald-400/40 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-50 hover:border-emerald-300">
-                <Gift className="h-4 w-4 shrink-0 text-emerald-300" strokeWidth={1.9} />
-                <span><strong className="tnum text-white">{zar(m.referralCredit.balanceCents)}</strong> referral credit. Use it in store: show your card at the till</span>
-              </Link>
-            )}
-            <div className="mt-4 flex flex-wrap gap-2">
-              {shareSavings && (
-                <ShareButton
-                  url={shareSavings}
-                  title="Herbal Holland Rewards"
-                  text={`I've saved ${zar(m.savedCents)} with Herbal Holland Rewards. Join free with my link (adults 18+):`}
-                  label="Share your savings"
-                />
-              )}
-              <ShareButton url={shareTier} title="Herbal Holland Rewards" text={`I'm a ${m.tier.name} member of Herbal Holland Rewards. Join free with my link (adults 18+):`} label="Share your tier" />
-            </div>
           </div>
-
-          {!sp.welcome && passkeys === 0 && (
-            <PasskeyToggle count={0} prompt />
-          )}
-          {gifts.map((g) => (
-            <WelcomeGiftBanner key={g.id} gift={g} canBuy={canBuy} />
-          ))}
-
-          <Panel className="p-5">
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-              <h2 className="flex shrink-0 items-center gap-2 font-display text-lg font-semibold text-white">
-                <Trophy className="h-5 w-5 text-brand-500" /> Your tier
-              </h2>
-              <span className="tnum text-sm text-ink-400">{zarWhole(m.spend)} in the last 12 months</span>
-            </div>
-            <ol className="mt-5 grid grid-cols-4 gap-2" aria-label="Tiers">
-              {TIERS.map((t, i) => (
-                <li key={t.key} className="text-center">
-                  <div className={cn("h-1.5 rounded-full", i <= idx ? "bg-brand-500" : "bg-ink-800")} />
-                  <div className={cn("mt-2 text-xs font-semibold", i === idx ? "text-white" : i < idx ? "text-ink-300" : "text-ink-450")}>{t.name}</div>
-                  <div className="text-[0.68rem] text-ink-450">{savings[t.key]}% off</div>
-                </li>
-              ))}
-            </ol>
-            {boostHolds && (
-              <p className="mt-5 flex items-start gap-2.5 rounded-xl border border-brand-500/30 bg-brand-500/[0.07] px-3.5 py-3 text-sm text-brand-100">
-                <Users className="mt-0.5 h-4 w-4 shrink-0 text-brand-400" />
-                <span>
-                  Thanks to your friends you hold <strong className="font-semibold text-white">{m.boost!.tier.name}</strong> until {fmtDate(m.boost!.until)}, whatever you spend.
-                  {m.floor && m.floor.until > m.boost!.until && <> After that, you keep at least {m.floor.tier.name} until {fmtDate(m.floor.until)}.</>}
-                </span>
-              </p>
-            )}
-            {floorHolds && (
-              <p className="mt-5 flex items-start gap-2.5 rounded-xl border border-brand-500/30 bg-brand-500/[0.07] px-3.5 py-3 text-sm text-brand-100">
-                <Crown className="mt-0.5 h-4 w-4 shrink-0 text-brand-400" />
-                <span>
-                  As a {m.customer.foundingNo ? "Founding" : "First Year"} Member you keep <strong className="font-semibold text-white">{m.floor!.tier.name}</strong> until {fmtDate(m.floor!.until)}, whatever you spend.
-                </span>
-              </p>
-            )}
-            {m.goal ? (
-              <div className="mt-5">
-                <div className="flex justify-between gap-3 text-sm">
-                  <span className="text-ink-300">
-                    Spend <strong className="text-white">{zarWhole(Math.max(0, m.goal.remainingCents))}</strong> more {m.goal.mode === "keep" ? "to keep" : "to reach"} <strong className="text-white">{m.goal.tier.name}</strong>
-                  </span>
-                  <span className="tnum shrink-0 text-ink-450">{Math.min(99, Math.floor((m.spend / m.goal.tier.minCents) * 100))}%</span>
-                </div>
-                <Meter value={m.spend} max={m.goal.tier.minCents} className="mt-2" label={`Progress to ${m.goal.tier.name}`} />
-                <p className="mt-2 text-xs text-ink-450">
-                  {m.goal.mode === "keep" ? "Your tier is reviewed with every purchase against your last 12 months of spend in store and in the app." : "Tiers follow your rolling 12-month spend in store and in the app."}
-                </p>
-              </div>
-            ) : (
-              <p className="mt-5 text-sm text-brand-200">You&apos;re at our top tier. Thank you for being one of our best members.</p>
-            )}
-            <div className="mt-5 grid grid-cols-1 gap-3 border-t border-ink-800 pt-5 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
-              <div>
-                <h3 className="text-xs font-semibold text-ink-400">Your perks</h3>
-                <ul className="mt-2 space-y-1.5 text-sm text-ink-100">
-                  {tierBenefits(m.tier.key, savings, settings.loyalty.earnPer100).map((p) => (
-                    <li key={p} className="flex gap-2">
-                      <Gift className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" /> {p}
-                    </li>
-                  ))}
-                  {idx > 0 && (
-                    <li className="flex gap-2">
-                      <Gift className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" /> Every {TIERS[idx - 1].name} perk, too
-                    </li>
-                  )}
-                </ul>
-              </div>
-              {m.goal?.mode === "reach" && (
-                <div>
-                  <h3 className="text-xs font-semibold text-ink-400">Unlock at {m.goal.tier.name}</h3>
-                  <ul className="mt-2 space-y-1.5 text-sm text-ink-400">
-                    {tierBenefits(m.goal.tier.key, savings, settings.loyalty.earnPer100).map((p) => (
-                      <li key={p} className="flex gap-2">
-                        <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-ink-600" /> {p}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          </Panel>
+          <Suspense fallback={<div className="min-h-[40rem]" />}>
+            <Standing rest={rest} savings={savings} earnPer100={settings.loyalty.earnPer100} canBuy={canBuyOnline(settings.launch.phase) && !play} welcome={!!sp.welcome} />
+          </Suspense>
         </div>
       </div>
 
-      <ClubMore customerId={customer.id} className="mt-8" />
+      <Suspense>
+        <ClubMore customerId={customer.id} className="mt-8" />
+        <Activity rest={rest} play={play} />
+      </Suspense>
+    </Container>
+  );
+}
 
+/** Beside the card: savings, credit, sharing, welcome gifts and the tier. */
+async function Standing({ rest, savings, earnPer100, canBuy, welcome }: { rest: Rest; savings: Record<TierKey, number>; earnPer100: number; canBuy: boolean; welcome: boolean }) {
+  const { m, gifts, passkeys } = await rest;
+  const idx = tierIndex(m.customer.tier);
+  const { boostHolds, floorHolds } = tierHolds(m);
+  const base = APP_URL();
+  // Signed share cards: first name, savings and tier only, never what the member bought.
+  const card = { referralCode: m.customer.referralCode, firstName: m.customer.firstName, tier: m.customer.tier as TierKey };
+  const shareSavings = m.savedCents >= 100 ? `${base}${sharePath({ ...card, savedCents: m.savedCents })}` : null;
+  const shareTier = `${base}${sharePath({ ...card, savedCents: 0 })}`;
+  return (
+    <>
+      <div className="space-y-4">
+        {m.savedCents > 0 && (
+          <p className="flex w-fit max-w-full items-center gap-2 rounded-2xl border border-brand-500/40 bg-brand-500/10 px-4 py-2 text-sm text-brand-100">
+            <BadgePercent className="h-4 w-4 shrink-0 text-brand-400" />
+            <span>You&apos;ve saved <strong className="tnum text-white">{zar(m.savedCents)}</strong> with Herbal Holland Rewards</span>
+          </p>
+        )}
+        {m.referralCredit && m.referralCredit.balanceCents > 0 && (
+          <Link href="/club/invite" className="flex w-fit max-w-full items-center gap-2 rounded-2xl border border-emerald-400/40 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-50 hover:border-emerald-300">
+            <Gift className="h-4 w-4 shrink-0 text-emerald-300" strokeWidth={1.9} />
+            <span><strong className="tnum text-white">{zar(m.referralCredit.balanceCents)}</strong> referral credit. Use it in store: show your card at the till</span>
+          </Link>
+        )}
+        <div className="flex flex-wrap gap-2">
+          {shareSavings && (
+            <ShareButton
+              url={shareSavings}
+              title="Herbal Holland Rewards"
+              text={`I've saved ${zar(m.savedCents)} with Herbal Holland Rewards. Join free with my link (adults 18+):`}
+              label="Share your savings"
+            />
+          )}
+          <ShareButton url={shareTier} title="Herbal Holland Rewards" text={`I'm a ${m.tier.name} member of Herbal Holland Rewards. Join free with my link (adults 18+):`} label="Share your tier" />
+        </div>
+      </div>
+
+      {!welcome && passkeys === 0 && (
+        <PasskeyToggle count={0} prompt />
+      )}
+      {gifts.map((g) => (
+        <WelcomeGiftBanner key={g.id} gift={g} canBuy={canBuy} />
+      ))}
+
+      <Panel className="p-5">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <h2 className="flex shrink-0 items-center gap-2 font-display text-lg font-semibold text-white">
+            <Trophy className="h-5 w-5 text-brand-500" /> Your tier
+          </h2>
+          <span className="tnum text-sm text-ink-400">{zarWhole(m.spend)} in the last 12 months</span>
+        </div>
+        <ol className="mt-5 grid grid-cols-4 gap-2" aria-label="Tiers">
+          {TIERS.map((t, i) => (
+            <li key={t.key} className="text-center">
+              <div className={cn("h-1.5 rounded-full", i <= idx ? "bg-brand-500" : "bg-ink-800")} />
+              <div className={cn("mt-2 text-xs font-semibold", i === idx ? "text-white" : i < idx ? "text-ink-300" : "text-ink-450")}>{t.name}</div>
+              <div className="text-[0.68rem] text-ink-450">{savings[t.key]}% off</div>
+            </li>
+          ))}
+        </ol>
+        {boostHolds && (
+          <p className="mt-5 flex items-start gap-2.5 rounded-xl border border-brand-500/30 bg-brand-500/[0.07] px-3.5 py-3 text-sm text-brand-100">
+            <Users className="mt-0.5 h-4 w-4 shrink-0 text-brand-400" />
+            <span>
+              Thanks to your friends you hold <strong className="font-semibold text-white">{m.boost!.tier.name}</strong> until {fmtDate(m.boost!.until)}, whatever you spend.
+              {m.floor && m.floor.until > m.boost!.until && <> After that, you keep at least {m.floor.tier.name} until {fmtDate(m.floor.until)}.</>}
+            </span>
+          </p>
+        )}
+        {floorHolds && (
+          <p className="mt-5 flex items-start gap-2.5 rounded-xl border border-brand-500/30 bg-brand-500/[0.07] px-3.5 py-3 text-sm text-brand-100">
+            <Crown className="mt-0.5 h-4 w-4 shrink-0 text-brand-400" />
+            <span>
+              As a {m.customer.foundingNo ? "Founding" : "First Year"} Member you keep <strong className="font-semibold text-white">{m.floor!.tier.name}</strong> until {fmtDate(m.floor!.until)}, whatever you spend.
+            </span>
+          </p>
+        )}
+        {m.goal ? (
+          <div className="mt-5">
+            <div className="flex justify-between gap-3 text-sm">
+              <span className="text-ink-300">
+                Spend <strong className="text-white">{zarWhole(Math.max(0, m.goal.remainingCents))}</strong> more {m.goal.mode === "keep" ? "to keep" : "to reach"} <strong className="text-white">{m.goal.tier.name}</strong>
+              </span>
+              <span className="tnum shrink-0 text-ink-450">{Math.min(99, Math.floor((m.spend / m.goal.tier.minCents) * 100))}%</span>
+            </div>
+            <Meter value={m.spend} max={m.goal.tier.minCents} className="mt-2" label={`Progress to ${m.goal.tier.name}`} />
+            <p className="mt-2 text-xs text-ink-450">
+              {m.goal.mode === "keep" ? "Your tier is reviewed with every purchase against your last 12 months of spend in store and in the app." : "Tiers follow your rolling 12-month spend in store and in the app."}
+            </p>
+          </div>
+        ) : (
+          <p className="mt-5 text-sm text-brand-200">You&apos;re at our top tier. Thank you for being one of our best members.</p>
+        )}
+        <div className="mt-5 grid grid-cols-1 gap-3 border-t border-ink-800 pt-5 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
+          <div>
+            <h3 className="text-xs font-semibold text-ink-400">Your perks</h3>
+            <ul className="mt-2 space-y-1.5 text-sm text-ink-100">
+              {tierBenefits(m.tier.key, savings, earnPer100).map((p) => (
+                <li key={p} className="flex gap-2">
+                  <Gift className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" /> {p}
+                </li>
+              ))}
+              {idx > 0 && (
+                <li className="flex gap-2">
+                  <Gift className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" /> Every {TIERS[idx - 1].name} perk, too
+                </li>
+              )}
+            </ul>
+          </div>
+          {m.goal?.mode === "reach" && (
+            <div>
+              <h3 className="text-xs font-semibold text-ink-400">Unlock at {m.goal.tier.name}</h3>
+              <ul className="mt-2 space-y-1.5 text-sm text-ink-400">
+                {tierBenefits(m.goal.tier.key, savings, earnPer100).map((p) => (
+                  <li key={p} className="flex gap-2">
+                    <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-ink-600" /> {p}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      </Panel>
+    </>
+  );
+}
+
+/** Deals, tickets, points, orders and the patient authorisation. */
+async function Activity({ rest, play }: { rest: Rest; play: boolean }) {
+  const { m, deals, tickets, coming } = await rest;
+  return (
+    <>
       <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <DealsPanel deals={deals} personalised={m.customer.personalisedOffers} />
         {(tickets.length > 0 || coming.length > 0) && <TicketsPanel tickets={tickets} suggestions={coming} />}
@@ -235,7 +280,7 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
         <Panel className="p-5">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-lg font-semibold text-white">Recent points</h2>
-            <Link href="/club/points" className="text-sm font-semibold text-brand-400 hover:underline">
+            <Link href="/club/points" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-400 hover:underline">
               All activity
             </Link>
           </div>
@@ -264,7 +309,7 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
         {!play && <Panel className="p-5">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-lg font-semibold text-white">Recent orders</h2>
-            <Link href="/club/orders" className="text-sm font-semibold text-brand-400 hover:underline">
+            <Link href="/club/orders" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-400 hover:underline">
               All orders
             </Link>
           </div>
@@ -360,7 +405,7 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
           Add your SA ID number in <Link href="/club/settings" className="font-semibold text-white underline">your profile</Link>, or show your ID or passport at any store.
         </Callout>
       )}
-    </Container>
+    </>
   );
 }
 

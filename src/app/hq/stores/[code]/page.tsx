@@ -41,8 +41,7 @@ export default async function StoreDetail({ params, searchParams }: { params: Pr
   const [{ code }, sp] = await Promise.all([params, searchParams]);
   const user = await requireStaff(HQ_ROLES);
   const scope = scopeOf(user);
-  const ids = await scopedStoreIds(scope);
-  const store = await storeForUser(user, code);
+  const [ids, store] = await Promise.all([scopedStoreIds(scope), storeForUser(user, code)]);
   const r = resolveRange({ range: "30d" });
   const retail = store.kind === "RETAIL";
   const now = new Date();

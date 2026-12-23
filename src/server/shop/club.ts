@@ -3,10 +3,12 @@
 // signed-in member: callers pass the id from the session, never from the client.
 import { db } from "@/server/db";
 import { qualifiedReferrals, spend12m } from "@/server/loyalty";
-import { customerContext } from "@/server/compliance";
+import { activeAuthorisation, gramsSince } from "@/server/compliance";
+import { getSettings } from "@/server/settings";
 import { invoiceUrl } from "@/server/invoices";
 import { tierFor, TIERS } from "@/lib/loyalty-rules";
 import { activeHold } from "@/lib/referral-ladder";
+import { addDays } from "@/lib/format";
 
 /** Position of a tier on the ladder (driven by TIERS, so renamed tiers still resolve to a rung). */
 export function tierIndex(key: string) {
@@ -20,13 +22,28 @@ export const LEDGER_LABEL: Record<string, string> = {
   BONUS: "Bonus", REVERSAL: "Reversal", EXPIRE: "Expired", ADJUST: "Adjustment",
 };
 
+/** The member's tier and what guarantees it: `floor` (Founding / First Year) and `boost` (referral ladder), each while active. */
+export function memberStanding(c: { tier: string; tierFloor: string | null; tierFloorUntil: Date | null; boostTier: string | null; boostUntil: Date | null }, now = new Date()) {
+  const f = activeHold(c.tierFloor, c.tierFloorUntil, now);
+  const b = activeHold(c.boostTier, c.boostUntil, now);
+  return { tier: tierMeta(c.tier), floor: f ? { tier: tierMeta(f.tier), until: f.until } : null, boost: b ? { tier: tierMeta(b.tier), until: b.until } : null };
+}
+
+/** The patient authorisation in force, with the grams left on it over the rolling 30 days. */
+async function patientStatus(customerId: string, at = new Date()) {
+  const [settings, auth] = await Promise.all([getSettings(), activeAuthorisation(customerId, at)]);
+  if (!auth) return { auth: null, patient: null };
+  const month = await gramsSince(customerId, settings.compliance.licensedOnly, addDays(at, -30));
+  return { auth, patient: { active: true, remainingGrams: Math.max(0, auth.monthlyLimitGrams - month), authNumber: auth.authNumber } };
+}
+
 export async function memberOverview(customerId: string) {
-  const [customer, spend, ledger, orders, ctx, referrals, qualified, saved, wallet, earnedCredit] = await Promise.all([
+  const [customer, spend, ledger, orders, patient, referrals, qualified, saved, wallet, earnedCredit] = await Promise.all([
     db.customer.findUniqueOrThrow({ where: { id: customerId }, include: { homeStore: { select: { name: true, slug: true, code: true } } } }),
     spend12m(db, customerId),
     db.loyaltyEntry.findMany({ where: { customerId }, orderBy: { createdAt: "desc" }, take: 6, include: { store: { select: { name: true } } } }),
     db.order.findMany({ where: { customerId }, orderBy: { createdAt: "desc" }, take: 3, include: { store: { select: { name: true } }, _count: { select: { lines: true } } } }),
-    customerContext(customerId),
+    patientStatus(customerId),
     db.customer.count({ where: { referredById: customerId } }),
     qualifiedReferrals(db, customerId),
     db.sale.aggregate({ where: { customerId }, _sum: { memberSavingsCents: true } }),
@@ -38,11 +55,7 @@ export async function memberOverview(customerId: string) {
   // unless a tier floor (Founding Members) or a referral boost guarantees it, in which case the goal is the rung above.
   const held = tierIndex(customer.tier);
   const earned = tierIndex(tierFor(spend).key);
-  const now = new Date();
-  const f = activeHold(customer.tierFloor, customer.tierFloorUntil, now);
-  const b = activeHold(customer.boostTier, customer.boostUntil, now);
-  const floor = f ? { tier: tierMeta(f.tier), until: f.until } : null;
-  const boost = b ? { tier: tierMeta(b.tier), until: b.until } : null;
+  const { tier, floor, boost } = memberStanding(customer);
   const guaranteed = (!!floor && tierIndex(floor.tier.key) >= held) || (!!boost && tierIndex(boost.tier.key) >= held);
   const up = TIERS[Math.max(held, earned) + 1];
   const goal =
@@ -52,9 +65,7 @@ export async function memberOverview(customerId: string) {
         ? { mode: "reach" as const, tier: up, remainingCents: up.minCents - spend }
         : null;
   return {
-    // `floor` (Founding / First Year) and `boost` (referral ladder): each while active, even when the other holds higher.
-    customer, spend, goal, floor, boost, tier: tierMeta(customer.tier), ledger, orders,
-    auth: ctx.auth ?? null, patient: ctx.customer?.patient ?? null, referrals, qualifiedReferrals: qualified, savedCents: saved._sum.memberSavingsCents ?? 0,
+    customer, spend, goal, floor, boost, tier, ledger, orders, ...patient, referrals, qualifiedReferrals: qualified, savedCents: saved._sum.memberSavingsCents ?? 0,
     // The affiliate wallet: rand credit from referred friends' spend, spent at the till (src/server/affiliate.ts).
     referralCredit: wallet ? { ...wallet, earnedCents: earnedCredit._sum.cents ?? 0 } : null,
   };

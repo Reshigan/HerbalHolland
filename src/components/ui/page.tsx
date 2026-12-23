@@ -34,7 +34,7 @@ export function Notice({ tone = "info", title, children, className }: { tone?: "
   return (
     <div className={cn("rounded-xl border px-4 py-3 text-sm", t, className)} role={tone === "danger" ? "alert" : "status"}>
       {title && <div className="font-semibold">{title}</div>}
-      <div className={title ? "mt-0.5 opacity-90" : undefined}>{children}</div>
+      <div className={title ? "mt-0.5" : undefined}>{children}</div>
     </div>
   );
 }

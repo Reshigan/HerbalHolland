@@ -6,6 +6,9 @@ import { PROVINCES, type ProvinceCode } from "@/lib/sa";
 /** A place on the globe, in decimal degrees (north and east positive). */
 export type Place = { name: string; lat: number; lon: number };
 
+/** The same hours on one or more days. */
+export type Hours = { label: string; days: readonly string[]; opens: string; closes: string };
+
 /**
  * A store. One line each in `stores`, and everything follows from the list: the globe's pins and the map, /stores, the
  * new-stores chapter, and every count, place and date the site mentions. Only what we know goes in: the town, never
@@ -28,8 +31,8 @@ export type Store = {
   /** Its street address, phone number and trading hours: shown on /stores and its own page only once we have them. */
   address?: string;
   phone?: string;
-  /** Trading hours in words, as the page shows them. "Till late" has no closing time, so hours are not in the structured data. */
-  hours?: readonly string[];
+  /** Trading hours, for the pages (`hoursText`) and the structured data. */
+  hours?: readonly Hours[];
   /** A photograph of the store (a file in ./static/stores), once the owner has shot it. Until then the store is drawn. */
   photo?: string;
 };
@@ -44,8 +47,15 @@ export type Shop = { url: string | null; opensLabel: string };
 /** The registered details (ECT Act s43) of the company that owns the online business. Fill in the rest when known. */
 export type Company = { legalName: string | null; regNumber: string | null; vatNumber: string | null; address: string | null; phone: string | null };
 
-/** Every store keeps the same hours (confirmed by the owner, December 2026). */
-const HOURS = ["09:00 till late, every day"];
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+// Trading hours, from the owner (December 2026).
+const daily = (closes: string): Hours[] => [{ label: "every day", days: DAYS, opens: "09:00", closes }];
+/** Hilton and Raisethorpe: later on a Saturday. */
+const LATE_SATURDAY: Hours[] = [
+  { label: "Sunday to Friday", days: DAYS.slice(0, 6), opens: "09:00", closes: "19:00" },
+  { label: "Saturday", days: ["Saturday"], opens: "09:00", closes: "23:00" },
+];
 
 export const FACTS = {
   origin: "https://herbalholland.com",
@@ -76,10 +86,10 @@ export const FACTS = {
    * is one line here; its address, phone, hours and photo appear on the site as soon as they're filled in.
    */
   stores: [
-    { key: "pietermaritzburg", name: "Raisethorpe", city: "Pietermaritzburg", province: "KZN", lat: -29.6, lon: 30.3789, status: "open", hours: HOURS },
-    { key: "bluff", name: "Bluff", city: "Durban", province: "KZN", lat: -29.9303, lon: 31.0145, status: "open", hours: HOURS },
-    { key: "hillcrest", name: "Hillcrest", city: "Hillcrest", province: "KZN", lat: -29.781, lon: 30.7596, opens: "2026-11-22", status: "open", hours: HOURS, address: "Shop 10B, Christians Village Shopping Centre, cnr Old Main Road and Inanda Road, Hillcrest" },
-    { key: "hilton", name: "Hilton", city: "Hilton", province: "KZN", lat: -29.5522, lon: 30.3017, opens: "2026-11-27", status: "open", hours: HOURS, address: "Shop 14, Hilton Village Centre, Hilton Avenue, Hilton" },
+    { key: "pietermaritzburg", name: "Raisethorpe", city: "Pietermaritzburg", province: "KZN", lat: -29.6, lon: 30.3789, status: "open", hours: LATE_SATURDAY },
+    { key: "bluff", name: "Bluff", city: "Durban", province: "KZN", lat: -29.9303, lon: 31.0145, status: "open", hours: daily("18:00") },
+    { key: "hillcrest", name: "Hillcrest", city: "Hillcrest", province: "KZN", lat: -29.781, lon: 30.7596, opens: "2026-11-22", status: "open", hours: daily("19:00"), address: "Shop 10B, Christians Village Shopping Centre, cnr Old Main Road and Inanda Road, Hillcrest" },
+    { key: "hilton", name: "Hilton", city: "Hilton", province: "KZN", lat: -29.5522, lon: 30.3017, opens: "2026-11-27", status: "open", hours: LATE_SATURDAY, address: "Shop 14, Hilton Village Centre, Hilton Avenue, Hilton" },
   ] as Store[],
 
   /** Where the story starts. */
@@ -123,7 +133,6 @@ export const joinLink = () => {
   return base ? `${base.replace(/\/$/, "")}/club/join?src=site` : null;
 };
 
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 /** "Tuesday 1 December 2026" from "2026-12-01" (a calendar date, so no time zone can move it). */
@@ -138,6 +147,9 @@ export const shortDay = (day: string) => {
   const [, m, d] = day.split("-").map(Number);
   return `${d} ${MONTHS[m - 1].slice(0, 3)}`;
 };
+
+/** "09:00 to 18:00, every day". */
+export const hoursText = (hours: readonly Hours[]) => hours.map((h) => `${h.opens} to ${h.closes}, ${h.label}`).join("; ");
 
 // ── From the stores list ─────────────────────────────────────────────────────
 /** Soonest first; a store without a date (open before we had one) keeps its place in the list, ahead of dated ones. */

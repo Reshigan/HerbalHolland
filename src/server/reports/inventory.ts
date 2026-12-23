@@ -298,7 +298,7 @@ export const expiry: ReportDef = {
     const days = Number(ctx.params.days) || 30;
     const until = addDays(ctx.now, days);
     const where: Prisma.StockLevelWhereInput = { storeId: { in: ctx.storeIds }, onHand: { gt: 0 }, batch: { expiresAt: { lte: until } }, ...variantCatWhere(ctx) };
-    const [lots, lotCount, settings] = await Promise.all([
+    const [lots, lotCount, settings, buckets] = await Promise.all([
       db.stockLevel.findMany({
         where,
         orderBy: [{ batch: { expiresAt: "asc" } }, { onHand: "desc" }],
@@ -307,18 +307,18 @@ export const expiry: ReportDef = {
       }),
       db.stockLevel.count({ where }),
       getSettings(),
+      // Whole days left, rounded up (ceil = the integer part, plus one when a fraction remains above it).
+      db.$queryRaw<{ days: number; units: number; value: number; retail: number; lots: number }[]>`
+        SELECT cast(cast(x AS integer) + (x > cast(x AS integer)) AS real) AS days,
+          cast(SUM("onHand") AS real) AS units, cast(SUM("onHand" * "unitCostCents") AS real) AS value,
+          cast(SUM("onHand" * "priceCents") AS real) AS retail, cast(COUNT(*) AS real) AS lots
+        FROM (
+          SELECT julianday(b."expiresAt") - julianday(${ctx.now}) AS x, sl."onHand", sl."unitCostCents", v."priceCents"
+          FROM "StockLevel" sl JOIN "Batch" b ON b.id = sl."batchId" JOIN "Variant" v ON v.id = sl."variantId" JOIN "Product" p ON p.id = v."productId"
+          WHERE sl."storeId" IN (${inList(ctx.storeIds)}) AND sl."onHand" > 0 AND b."expiresAt" <= ${until} ${catSql(ctx)}
+        ) t
+        GROUP BY 1`,
     ]);
-    // Whole days left, rounded up (ceil = the integer part, plus one when a fraction remains above it).
-    const buckets = await db.$queryRaw<{ days: number; units: number; value: number; retail: number; lots: number }[]>`
-      SELECT cast(cast(x AS integer) + (x > cast(x AS integer)) AS real) AS days,
-        cast(SUM("onHand") AS real) AS units, cast(SUM("onHand" * "unitCostCents") AS real) AS value,
-        cast(SUM("onHand" * "priceCents") AS real) AS retail, cast(COUNT(*) AS real) AS lots
-      FROM (
-        SELECT julianday(b."expiresAt") - julianday(${ctx.now}) AS x, sl."onHand", sl."unitCostCents", v."priceCents"
-        FROM "StockLevel" sl JOIN "Batch" b ON b.id = sl."batchId" JOIN "Variant" v ON v.id = sl."variantId" JOIN "Product" p ON p.id = v."productId"
-        WHERE sl."storeId" IN (${inList(ctx.storeIds)}) AND sl."onHand" > 0 AND b."expiresAt" <= ${until} ${catSql(ctx)}
-      ) t
-      GROUP BY 1`;
     const agg = new Map<string, { units: number; value: number; retail: number; lots: number }>();
     for (const b of buckets) {
       const k = bucketOf(b.days).key;
@@ -383,7 +383,7 @@ export const deadStock: ReportDef = {
     const ids = retailIds(ctx);
     const since = dateOnly(addDays(ctx.now, -(days - 1)));
     const yearAgo = dateOnly(addDays(ctx.now, -365));
-    const [data, stock] = await Promise.all([
+    const [data, stock, info] = await Promise.all([
       db.$queryRaw<{ storeId: string; variantId: string; units: number; value: number; lastSold: string | null; lastIn: Date | string | null }[]>`
         WITH oh AS (
           SELECT sl."storeId", sl."variantId", cast(SUM(sl."onHand") AS real) AS units, cast(SUM(sl."onHand" * sl."unitCostCents") AS real) AS value
@@ -410,8 +410,8 @@ export const deadStock: ReportDef = {
         SELECT cast(COALESCE(SUM(sl."onHand" * sl."unitCostCents"), 0) AS real) AS value
         FROM "StockLevel" sl JOIN "Batch" b ON b.id = sl."batchId"
         WHERE sl."storeId" IN (${inList(ids)}) AND sl."onHand" > 0 AND b.status = 'RELEASED'`,
+      variantMap(),
     ]);
-    const info = await variantMap([...new Set(data.map((d) => d.variantId))]);
     const today = dayKey(ctx.now);
     const rows: Row[] = data.slice(0, ctx.rowLimit).map((d) => {
       const v = info.get(d.variantId);
@@ -468,18 +468,18 @@ export const sellThrough: ReportDef = {
     const vf = ctx.category ? { variant: { product: { categoryId: ctx.category.id } } } : {};
     const soldWhere = (variantId?: { in: string[] }) => ({ storeId: { in: ids }, date: { gte: ctx.range.fromDate, lte: ctx.range.toDate }, ...(variantId && { variantId }) });
     const { start, end } = bounds(ctx);
-    const [sold, onHand, received] = await Promise.all([
+    const [sold, onHand, received, info] = await Promise.all([
       vids
         ? inBatches(vids, (part) => db.dailyVariantStat.groupBy({ by: ["variantId"], where: soldWhere({ in: part }), _sum: { units: true } }))
         : db.dailyVariantStat.groupBy({ by: ["variantId"], where: soldWhere(), _sum: { units: true } }),
       db.stockLevel.groupBy({ by: ["variantId"], where: { storeId: { in: ids }, onHand: { gt: 0 }, batch: { status: "RELEASED" }, ...vf }, _sum: { onHand: true } }),
       db.stockMovement.groupBy({ by: ["variantId"], where: { storeId: { in: ids }, createdAt: { gte: start, lt: end }, type: { in: ["RECEIVE", "TRANSFER_IN"] }, qty: { gt: 0 }, ...vf }, _sum: { qty: true } }),
+      variantMap(),
     ]);
     const s = new Map(sold.map((x) => [x.variantId, x._sum.units ?? 0]));
     const o = new Map(onHand.map((x) => [x.variantId, x._sum.onHand ?? 0]));
     const r = new Map(received.map((x) => [x.variantId, x._sum.qty ?? 0]));
     const vset = [...new Set([...s.keys(), ...o.keys()])];
-    const info = await variantMap(vset);
     const d = ctx.range.days;
     const list = vset.map((id) => {
       const units = Math.max(0, s.get(id) ?? 0), stock = o.get(id) ?? 0, perDay = units / d;
@@ -538,7 +538,7 @@ export const lowStock: ReportDef = {
   async run(ctx) {
     const ids = retailIds(ctx);
     const since = dateOnly(addDays(ctx.now, -28));
-    const [ranged, sold, onOrderRows, avail] = await Promise.all([
+    const [ranged, sold, onOrderRows, avail, info] = await Promise.all([
       db.storeVariant.findMany({
         where: { storeId: { in: ids }, variant: { active: true, product: { status: "ACTIVE", ...(ctx.category && { categoryId: ctx.category.id }) } } },
         select: { storeId: true, variantId: true, reorderPoint: true, parLevel: true },
@@ -550,6 +550,7 @@ export const lowStock: ReportDef = {
         WHERE o."buyerId" IN (${inList(ids)}) AND o.status IN ('SUBMITTED', 'APPROVED', 'SHIPPED')
         GROUP BY 1, 2`,
       availability(ids),
+      variantMap(),
     ]);
     const soldBy = new Map(sold.map((x) => [availKey(x.storeId, x.variantId), x._sum.units ?? 0]));
     const onOrder = new Map(onOrderRows.map((x) => [availKey(x.storeId, x.variantId), x.qty]));
@@ -564,7 +565,6 @@ export const lowStock: ReportDef = {
       })
       .filter((r) => r.available <= r.reorderPoint)
       .sort((a, b) => a.available - b.available || (a.cover ?? 1e9) - (b.cover ?? 1e9) || b.suggested - a.suggested);
-    const info = await variantMap([...new Set(low.map((r) => r.variantId))]);
     const rows: Row[] = low.slice(0, ctx.rowLimit).map((r) => {
       const v = info.get(r.variantId);
       return {

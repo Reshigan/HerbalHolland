@@ -193,8 +193,8 @@ way it builds the largest consented member base in SA cannabis, ready for the da
 
 | Mechanic | How it works in the platform |
 |---|---|
-| Founding Members list with a referral ladder | Until `launch.launchAt` (when the list closes) members join the list while the shop trades; a member's place = join order, moved up `referralBoost` places per friend who joins with their link |
-| Founding Members | At launch the first `foundingCap` places (2,026 by default) get a numbered card (#0001…) and hold at least Sprout (5% instant savings) for `foundingMonths` (14 by default; `Customer.tierFloor`) |
+| Founding Members list | Until `launch.launchAt` (when the list closes) members join the list while the shop trades; a member's place is their join order, and inviting friends does not change it |
+| Founding Members | The first `foundingCap` members (2,026 by default) get a permanent numbered card (#0001…) as they join, and hold at least Sprout (5% instant savings) for `foundingMonths` (14 by default; `Customer.tierFloor`) |
 | Drops | Limited apparel/accessory/CBD runs: members-only, tier early access (e.g. Harvest 2 h early), per-member limits enforced online and at the till, "notify me" by app push or SMS inside legal send windows |
 | Opening weekends & members' evenings | Store events with capacity-limited RSVPs, QR tickets checked in at the till, welcome gift on the first purchase |
 | My Deals | Weekly personal offer on each member's favourite eligible product, applied automatically, HQ-funded from the marketing fund and credited to the store |

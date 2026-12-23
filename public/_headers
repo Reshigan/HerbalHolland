@@ -6,3 +6,11 @@
   Cache-Control: no-cache
 /staff-sw.js
   Cache-Control: no-cache
+# Built files carry a hash in their name, so a phone never has to ask for the same one twice.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+# Shop pictures keep their name when they change: use the saved copy for a day, then refresh it in the background.
+/catalogue/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/scenes/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

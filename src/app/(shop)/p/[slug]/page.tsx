@@ -252,6 +252,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
           ? `${product.cbdMgPerPack} mg in ${netLabel} (limit: ${Math.round(cbdFoodLimitMg(product.netContent) * 100) / 100} mg, 0.0075%)`
           : `${product.cbdMgPerPack} mg`;
   const usage = howToUse(product, licensed);
+  const steps = [...new Set([...(product.usage ?? "").split("\n").map((s) => s.trim()).filter(Boolean), ...usage])]; // the product's own steps, then its class's
   const contents: [string, string][] = [
     ...(netLabel ? [["Net content", netLabel] as [string, string]] : []),
     ...(cbdPackNote ? [["CBD per pack", cbdPackNote] as [string, string]] : []),
@@ -595,15 +596,15 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
               )}
             </section>
 
-            {(usage.length > 0 || showContents) && (
+            {(steps.length > 0 || showContents) && (
               <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2">
-                {usage.length > 0 && (
+                {steps.length > 0 && (
                   <section aria-labelledby="how">
                     <h2 id="how" className="eyebrow text-brand-500">
                       How to use
                     </h2>
                     <ul className="mt-3 space-y-2 text-sm leading-relaxed text-ink-200">
-                      {usage.map((u) => (
+                      {steps.map((u) => (
                         <li key={u} className="flex gap-2">
                           <Leaf className="mt-1 h-3.5 w-3.5 shrink-0 text-brand-500" aria-hidden /> {u}
                         </li>

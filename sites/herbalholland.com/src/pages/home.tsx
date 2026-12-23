@@ -7,7 +7,7 @@
 import { num } from "@/lib/format";
 import { PROVINCES } from "@/lib/sa";
 import { BRAND, EMAIL, HOME, STORES, fill } from "../../content";
-import { FACTS, joinLink, listOf, longDate, newStores, nextOpening, openStores, openingStores, provinceNames, storeProvinces, type Store } from "../../facts";
+import { FACTS, hoursText, joinLink, listOf, longDate, newStores, nextOpening, openStores, openingStores, provinceNames, storeProvinces, type Store } from "../../facts";
 import { CatArt, Globe, Mark, cx } from "../art";
 import { JoinDoor, Page, site } from "../layout";
 import { Backdrop, Plate } from "./parts";
@@ -253,7 +253,7 @@ function Hills() {
                   </a>
                 </h4>
                 <p className={cx("frame__s", `frame__s--${st.status}`)}>{storeStatus(st, { open: s.open, opens: s.opening.replace("{date}", "{opening}") })}</p>
-                {st.hours && <p className="frame__addr">{st.hours.join(" · ")}</p>}
+                {st.hours && <p className="frame__addr">{hoursText(st.hours)}</p>}
               </div>
             </li>
           ))}

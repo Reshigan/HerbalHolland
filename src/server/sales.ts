@@ -1,8 +1,8 @@
 // Posting sales and refunds. One code path for POS and online orders so stock,
 // loyalty, rollups and finance always agree.
-import { db, tx, type Tx } from "./db";
+import { db, tx, type Prisma, type Tx } from "./db";
 import { quote, type Quote } from "./pricing";
-import { takeStock, putStock, allocationCost } from "./inventory";
+import { takeStock, putStock, writeAll, allocationCost } from "./inventory";
 import { madeToOrder } from "./merch";
 import { bumpStoreStat, bumpVariantStats, paymentColumn, type StoreStatDelta } from "./rollups";
 import { recordPurchase, redeemPoints, addPoints } from "./loyalty";
@@ -93,6 +93,8 @@ type PostArgs = {
    */
   collectedByHq?: boolean;
   tradeOrderRef?: string | null; // the TO-… number, kept on the sale's note
+  /** Not-yet-awaited writes that must land together with the sale's payments (a till trade sale's invoice). */
+  alongside?: Prisma.PrismaPromise<unknown>[];
 };
 
 export async function postSaleTx(t: Tx, a: PostArgs) {
@@ -137,23 +139,32 @@ export async function postSaleTx(t: Tx, a: PostArgs) {
             saleId: sale.id, orderId: a.orderId, userId: a.staffId, allowNegative: true, at: a.createdAt,
           }),
     );
+  const lines: Prisma.PrismaPromise<unknown>[] = [];
   for (const [i, l] of a.quote.lines.entries()) {
     const allocations = taken.get(i)!;
     const c = made.has(l.variantId) ? made.get(l.variantId)! * l.qty : allocationCost(allocations);
     cost += c;
     units += l.qty;
-    await t.saleLine.create({
-      data: {
-        saleId: sale.id, variantId: l.variantId, qty: l.qty, unitPriceCents: l.unitPriceCents, discountCents: l.discountCents,
-        memberSavingsCents: a.customerId ? (l.memberSavingsCents ?? 0) : 0, offerCents: a.customerId ? (l.offerCents ?? 0) : 0, totalCents: l.totalCents, vatCents: lineVat(l.totalCents, l.vatCents), costCents: c, allocations,
-      },
-    });
+    lines.push(
+      t.saleLine.create({
+        data: {
+          saleId: sale.id, variantId: l.variantId, qty: l.qty, unitPriceCents: l.unitPriceCents, discountCents: l.discountCents,
+          memberSavingsCents: a.customerId ? (l.memberSavingsCents ?? 0) : 0, offerCents: a.customerId ? (l.offerCents ?? 0) : 0, totalCents: l.totalCents, vatCents: lineVat(l.totalCents, l.vatCents), costCents: c, allocations,
+        },
+      }),
+    );
     vstats.push({ variantId: l.variantId, units: l.qty, netCents: l.totalCents - lineVat(l.totalCents, l.vatCents), costCents: c });
   }
 
   const payments: PaymentRow[] = [...a.payments];
   if (a.pointsRedeemed > 0) payments.push({ method: "LOYALTY", amountCents: a.pointsRedeemed * POINT_VALUE_CENTS });
-  if (payments.length) await t.payment.createMany({ data: payments.map((p) => ({ saleId: sale.id, ...p })) });
+  // Lines, payments, cost and a trade invoice land together: undoHalfSale reads "has payments" as "has all of these".
+  await writeAll(t, [
+    ...lines,
+    ...(payments.length ? [t.payment.createMany({ data: payments.map((p) => ({ saleId: sale.id, ...p })) })] : []),
+    t.sale.update({ where: { id: sale.id }, data: { costCents: cost } }),
+    ...(a.alongside ?? []),
+  ]);
 
   let pointsEarned = 0;
   if (a.customerId) {
@@ -167,8 +178,8 @@ export async function postSaleTx(t: Tx, a: PostArgs) {
       netCents: netOfVat(Math.max(0, total - a.pointsRedeemed * POINT_VALUE_CENTS - noEarn), total, vat), affiliatePct: settings.loyalty.affiliatePct,
     });
     pointsEarned = r.points;
+    if (pointsEarned) await t.sale.update({ where: { id: sale.id }, data: { pointsEarned } });
   }
-  await t.sale.update({ where: { id: sale.id }, data: { costCents: cost, pointsEarned } });
 
   const date = dayKey(a.createdAt);
   const delta: StoreStatDelta = {
@@ -277,8 +288,9 @@ export const FULL_TAX_INVOICE_OVER_CENTS = 500_000;
  * (and maybe some stock taken) without its payments. A retry then looked like a duplicate and the sale was lost. This
  * takes such a remainder back in one batch, so the retry posts the sale properly: true when it did. A sale from the
  * last minute may still be posting, so that one is left alone and the till is asked to try again.
- * ponytail: covers a stop before the payments are written; one after that keeps its lines, stock and money, and still
- * answers as a duplicate.
+ * ponytail: covers a stop before the payments are written. One after that has its lines, stock, payments, cost and
+ * trade invoice, and answers as a duplicate, but its points, My Deals, voucher balance and daily totals can be missing.
+ * A retry can finish those only once each one writes its balance and a row naming the sale in one batch.
  */
 export async function undoHalfSale(id: string): Promise<boolean> {
   const s = await db.sale.findUnique({ where: { id }, select: { storeId: true, createdAt: true, syncedAt: true, totalCents: true, costCents: true, _count: { select: { lines: true, payments: true } } } });
@@ -460,9 +472,10 @@ async function postTradeSale(input: PosSaleInput, ctx: { storeId: string; device
       id: input.id, number, storeId: ctx.storeId, channel: "WHOLESALE", shiftId: input.shiftId, staffId: ctx.staffId, deviceId: ctx.deviceId,
       customerId: null, tradeAccountId: account.id, quote: q, promoCode: input.promoCode, payments: input.payments, pointsRedeemed: 0, redeemNow: true,
       ageCheck: input.ageCheck ?? "NONE", offline: false, createdAt, campaignId: input.campaignId, buyer: tradeBuyerBlock(account),
+      alongside: onAccount > 0
+        ? [postLedgerEntry(t, { accountId: account.id, kind: "INVOICE", cents: onAccount, reference: number, saleId: input.id, dueAt: addDays(createdAt, account.paymentDays), note: `Till sale ${number} at ${store.code}`, createdAt, actor })]
+        : [],
     });
-    if (onAccount > 0)
-      await postLedgerEntry(t, { accountId: account.id, kind: "INVOICE", cents: onAccount, reference: sale.number, saleId: sale.id, dueAt: addDays(createdAt, account.paymentDays), note: `Till sale ${sale.number} at ${store.code}`, createdAt, actor });
     if (input.seq) await t.device.updateMany({ where: { id: ctx.deviceId, seq: { lt: input.seq } }, data: { seq: input.seq } });
     await audit(t, actor, "trade.sale", { storeId: ctx.storeId, entity: "Sale", entityId: sale.id, data: { account: account.number, total: q.totalCents, onAccount } });
     return { sale, duplicate: false };

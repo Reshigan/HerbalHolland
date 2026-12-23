@@ -39,9 +39,8 @@ async function markdowns(storeId: string, at: Date, days: number, pct: number) {
 export async function buildBootstrap(device: PosDevice, origin: string): Promise<BootData> {
   const now = new Date();
   const horizon = addDays(now, 1);
-  const store = await db.store.findUniqueOrThrow({ where: { id: device.storeId }, include: { company: true } });
-  const settings = await getSettings();
-  const [categories, products, ranged, avail, promos, lists, marks, shift, staff, fresh] = await Promise.all([
+  const [store, settings] = await Promise.all([db.store.findUniqueOrThrow({ where: { id: device.storeId }, include: { company: true } }), getSettings()]);
+  const [categories, products, ranged, avail, promos, lists, marks, shift, staff, fresh, nextEvent] = await Promise.all([
     db.category.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, slug: true, name: true, icon: true } }),
     db.product.findMany({
       where: { status: "ACTIVE" },
@@ -68,10 +67,10 @@ export async function buildBootstrap(device: PosDevice, origin: string): Promise
     currentShift(device),
     staffTiles(store.id),
     db.device.findUniqueOrThrow({ where: { id: device.id }, select: { seq: true } }),
+    // The store's next event: the till's quiet-hours dashboard and customer display mention it.
+    db.storeEvent.findFirst({ where: { storeId: store.id, endsAt: { gte: now } }, orderBy: { startsAt: "asc" }, select: { title: true, startsAt: true, endsAt: true } }),
   ]);
-  // The store's next event: the till's quiet-hours dashboard and customer display mention it.
   const photos = await mainImages(products.map((p) => p.id));
-  const nextEvent = await db.storeEvent.findFirst({ where: { storeId: store.id, endsAt: { gte: now } }, orderBy: { startsAt: "asc" }, select: { title: true, startsAt: true, endsAt: true } });
 
   const shelf = new Map(ranged.map((r) => [r.variantId, r.priceCents]));
   const licensedOnly = settings.compliance.licensedOnly;

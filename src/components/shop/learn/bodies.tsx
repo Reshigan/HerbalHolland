@@ -5,7 +5,11 @@ import { AlertTriangle, Baby, Car, CheckCircle2, Clock, FileCheck2, FlaskConical
 import { TIERS, fmtPoints } from "@/lib/loyalty-rules";
 import { WeeklyBody } from "./weekly";
 import { zarWhole } from "@/lib/money";
+import { fmtDay, num } from "@/lib/format";
 import type { Settings } from "@/server/settings";
+import type { launchState } from "@/server/launch";
+
+export type Launch = Awaited<ReturnType<typeof launchState>>;
 
 // ── Editorial primitives ─────────────────────────────────────────────────────
 export function H2({ children }: { children: React.ReactNode }) {
@@ -378,7 +382,7 @@ function CannabisLaw() {
   );
 }
 
-function KznStores() {
+function KznStores({ launch }: { launch: Launch }) {
   return (
     <>
       <P>
@@ -399,16 +403,20 @@ function KznStores() {
       <P>
         Everyone who shops with us is a member of Herbal Holland Rewards. Joining takes about a minute: your mobile number, a one-time code, your name and your date of birth. We check your ID once, before your first order in the app or at your first store visit. <A href="/club/join">Join free</A>.
       </P>
-      <H2>Founding Members</H2>
-      <P>
-        The first 2,026 people to join before 31 December each get a numbered Founding card. Numbers go out in joining order, and yours never changes.
-      </P>
+      {launch.preLaunch && launch.at && (
+        <>
+          <H2>Founding Members</H2>
+          <P>
+            The first {num(launch.foundingCap)} people to join before {fmtDay(launch.at)} each get a numbered Founding card. Numbers go out in joining order, and yours never changes.
+          </P>
+        </>
+      )}
       <p className="mt-10 text-sm text-ink-450">Adults 18+ only. Keep every product locked away and out of reach.</p>
     </>
   );
 }
 
-export function ArticleBody({ slug, settings }: { slug: string; settings: Settings }) {
+export function ArticleBody({ slug, settings, launch }: { slug: string; settings: Settings; launch: Launch }) {
   switch (slug) {
     case "heritage-landraces":
       return <Heritage />;
@@ -427,8 +435,8 @@ export function ArticleBody({ slug, settings }: { slug: string; settings: Settin
     case "is-cannabis-legal-in-south-africa":
       return <CannabisLaw />;
     case "kwazulu-natal-stores":
-      return <KznStores />;
+      return <KznStores launch={launch} />;
     default:
-      return <WeeklyBody slug={slug} />;
+      return <WeeklyBody slug={slug} launch={launch} />;
   }
 }

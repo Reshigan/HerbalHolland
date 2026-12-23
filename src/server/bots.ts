@@ -2,7 +2,7 @@
 // never send or approve an order, move money, change a price, close a shift or write stock: a person does that.
 // Each run is safe to repeat: an event is claimed (StaffPushEvent) before anyone is told, once a day at most, and a
 // store with a draft order gets no second one. Everything a bot does is an audit row, "bot.<key>", as SYSTEM.
-import { db } from "./db";
+import { db, prismaCode } from "./db";
 import { audit, SYSTEM } from "./audit";
 import { getSettings } from "./settings";
 import { OPENING_NOTE, TRADED } from "./inventory";
@@ -88,16 +88,25 @@ export const WAITING: Record<BotKey, (now: Date) => Promise<Waiting[]>> = {
       select: STORE,
       orderBy: { name: "asc" },
     });
+    const ids = JSON.stringify(stores.map((s) => s.id));
+    const counts = await db.$queryRaw<{ storeId: string; total: number; left: number }[]>`
+      SELECT sv."storeId", cast(COUNT(*) AS real) AS total, cast(COUNT(CASE WHEN c."variantId" IS NULL THEN 1 END) AS real) AS "left"
+      FROM "StoreVariant" sv JOIN "Variant" v ON v.id = sv."variantId" JOIN "Product" p ON p.id = v."productId"
+      LEFT JOIN (
+        SELECT DISTINCT "storeId", "variantId" FROM "StockMovement"
+        WHERE "storeId" IN (SELECT value FROM json_each(${ids})) AND note = ${OPENING_NOTE}
+      ) c ON c."storeId" = sv."storeId" AND c."variantId" = sv."variantId"
+      WHERE sv."storeId" IN (SELECT value FROM json_each(${ids})) AND v.active AND p.status = 'ACTIVE'
+      GROUP BY 1`;
+    const byStore = new Map(counts.map((c) => [c.storeId, c]));
     const out: Waiting[] = [];
     for (const s of stores) {
-      const ranged = await db.storeVariant.findMany({ where: { storeId: s.id, variant: { active: true, product: { status: "ACTIVE" } } }, select: { variantId: true } });
-      const counted = new Set((await db.stockMovement.findMany({ where: { storeId: s.id, note: OPENING_NOTE }, select: { variantId: true }, distinct: ["variantId"] })).map((m) => m.variantId));
-      const left = ranged.filter((r) => !counted.has(r.variantId)).length;
+      const { total = 0, left = 0 } = byStore.get(s.id) ?? {};
       if (left)
         out.push({
           id: s.id, store: s, tell: "store",
           title: `Opening count not finished · ${s.name}`,
-          detail: `${left} of ${ranged.length} products still to count on the till.`,
+          detail: `${left} of ${total} products still to count on the till.`,
           url: `/store/${s.code}/inventory`,
         });
     }
@@ -219,7 +228,19 @@ async function draftReorders(now: Date) {
       }))).map((r) => r.variantId));
       const lines = plan.filter((r) => ranged.has(r.variantId)).map((r) => ({ variantId: r.variantId, qty: r.suggested }));
       if (!lines.length) continue;
-      const order = await createStockOrder({ buyerId: s.id, sellerId: s.dcId!, kind: "WHOLESALE", lines, notes: "Prepared by the reorder bot", actor: SYSTEM });
+      // The key is unique, so of two runs that overlap only one writes the store's draft for the day.
+      const key = `bot:reorder:${s.id}:${dayKey(now)}`;
+      try {
+        await db.staffPushEvent.create({ data: { key } });
+      } catch (e) {
+        if (prismaCode(e) === "P2002") continue;
+        throw e;
+      }
+      const order = await createStockOrder({ buyerId: s.id, sellerId: s.dcId!, kind: "WHOLESALE", lines, notes: "Prepared by the reorder bot", actor: SYSTEM })
+        .catch(async (e) => {
+          await db.staffPushEvent.deleteMany({ where: { key } }); // nothing drafted: the next run may try again
+          throw e;
+        });
       drafted++;
       const items = `${lines.length} item${lines.length === 1 ? "" : "s"}`;
       await audit(db, SYSTEM, "bot.reorder", { storeId: s.id, entity: "StockOrder", entityId: order.id, data: { did: `Drafted ${order.number} for ${s.name}, ${items}` } });

@@ -28,13 +28,14 @@ A fresh database starts in step 1 (the demo seed starts at step 3); the shop, it
 - [ ] VAT numbers per franchisee captured (non-vendors marked); invoice templates checked against SARS requirements
 - [ ] PayShap: each store's ShapID from its bank entered under Store → Settings (the till offers PayShap only where one is set), and one test payment received
 - [ ] Royalty / levy / e-commerce commission rates confirmed per store; first statement dry-run reconciled
-- [ ] Books per company (HQ and every franchisee), [RUNBOOK → Accounting](RUNBOOK.md#accounting-the-books): VAT category (A, B, C, D or F) and year end set, the accountant added, opening balances imported at the day before go-live (stock = opening stock take), bank accounts added
+- [ ] Books per company (HQ and every franchisee), [RUNBOOK → Accounting](RUNBOOK.md#accounting-the-books): VAT category (A, B, C, D or F) and year end set, the accountant added, opening balances imported at the day before go-live (stock = the opening count), bank accounts added
 - [ ] Trade: the bank account EFT payments go to (printed on pro formas) set in HQ → Settings → Trade; `TRADE_EMAIL` set; the trade terms signed off (above)
 
 ## Stock
 - [ ] Catalogue, variants, barcodes (GS1 600-prefix) and RRPs loaded; ranging by format. The loader is ready: HQ → Catalogue → Import (CSV template, dry-run preview, create or update by SKU, every product checked against its class's rules) · product photos shot to [PHOTOGRAPHY.md](PHOTOGRAPHY.md) and loaded through the CSV's `image_urls` column
 - [ ] Warehouse opening stock loaded with the import (stock, batch and expiry columns; received at HQ cost) and checked against a physical count
-- [ ] Opening stock counted per store (full blind stock take) and approved
+- [ ] HQ → Bots reviewed: each switch set as wanted (all are on to begin with), and no bot showing Failed or Late
+- [ ] Opening stock counted at each store on the till before its first sale (Stock → Count stock); after that, corrections go through a stock take
 - [ ] DC replenishment cadence and lead times set; par/reorder levels reviewed
 
 ## Merch (held in stock)
@@ -44,7 +45,7 @@ A fresh database starts in step 1 (the demo seed starts at step 3); the shop, it
 - [ ] Stitch files and artwork owned by Herbal Holland, whoever embroiders and prints them
 
 ## Devices & people
-- [ ] 10-inch Android tablets (12+, so the till app updates itself with no taps; Chrome, Google services, no developer options) paired per till, held in landscape; camera reads a member QR on the stand, or a USB/Bluetooth scanner is fitted; printers tested; barcode scanners tested
+- [ ] 10-inch Android tablets (12+, so the till app updates itself with no taps; Chrome, Google services, no developer options) paired per till, held in landscape; camera reads a member QR on the stand
 - [ ] Till hardware per counter: no receipt printer and no handheld scanner. Tax invoices go by email (members see theirs in the app), the tablet camera reads member QR codes, and each store's existing Yoco machine takes card. Confirm one emailed invoice and one camera scan per till; a manager has run training mode with each new cashier
 - [ ] Staff accounts with PINs; managers with passwords; area managers assigned to regions
 - [ ] Training: POS (sale, split tenders, offline, refunds), handover with ID checks, stock takes, receiving, recalls
@@ -59,11 +60,11 @@ A fresh database starts in step 1 (the demo seed starts at step 3); the shop, it
 ## Platform
 - [ ] Go-live done in the runbook's order ([RUNBOOK → First deploy](RUNBOOK.md#first-deploy), [CLOUDFLARE.md](CLOUDFLARE.md)) on a Workers Paid plan: the API token (Workers Scripts, D1, R2, Browser Rendering on the account; Workers Routes and DNS on the herbalholland.com zone, which is in the same account) and the repository secrets `CLOUDFLARE_API_TOKEN`, `SHOP_SESSION_SECRET`, `SHOP_CRON_SECRET` and `BACKUP_PASSPHRASE` set; a merge to main ran `deploy-shop.yml` green (database and buckets created, migrated, deployed, `/api/health` ok)
 - [ ] `DEMO_MODE=false` and `APP_URL=https://shop.herbalholland.com` in `wrangler.jsonc` `vars` (they are); every other secret the code reads set with `wrangler secret put` or `wrangler secret bulk` from a secrets-only file (`MS_*`, `SMSPORTAL_*`, `WEB_PUSH_PRIVATE_KEY`, the payment keys when they come); `wrangler tail` after the first request shows no `[config]` warnings you didn't expect
-- [ ] D1 database `herbal-holland` (primary location Western Europe, `placement: smart` on the Worker): migrations applied by the deploy; Time Travel confirmed (`npx wrangler d1 time-travel info herbal-holland` prints a bookmark); the placeholder `database_id` still in git (the deploy writes the real one in)
+- [ ] D1 database `herbal-holland` (primary location Western Europe, the Worker placed in London, `placement.region: aws:eu-west-2`): migrations applied by the deploy; Time Travel confirmed (`npx wrangler d1 time-travel info herbal-holland` prints a bookmark); the placeholder `database_id` still in git (the deploy writes the real one in)
 - [ ] R2 buckets `herbal-holland-files` and `herbal-holland-backups` (EU jurisdiction, made by the deploy, recorded in the POPIA register), `FILES` bound with `jurisdiction: eu`; a slip uploaded and served back; a lifecycle rule on the backups bucket (35 days). Scheduled report CSVs need none: the exports job deletes them
 - [ ] `shop.herbalholland.com` is the Worker's custom domain (made by the deploy; `workers_dev` off, so there is no other address); SSL Full (strict), WAF managed rules on
 - [ ] Browser Rendering enabled on the account: a tax invoice PDF and a Studio card (`/hq/marketing/studio/card/<id>` returns a PNG) render on the live Worker
-- [ ] Cron Triggers visible under the Worker → Settings → Triggers (all four), each run once by hand and `/api/health/jobs` answering 200
+- [ ] Cron Triggers visible under the Worker → Settings → Triggers (all five), each run once by hand and `/api/health/jobs` answering 200
 - [ ] The shop is only reached through Cloudflare (a custom domain on the Worker; no other origin): the per-IP
       limits on sign-in and SMS codes trust `cf-connecting-ip`. Per-IP limits bucket IPv6 by /64. A bot check
       (Cloudflare Turnstile) guards the code step for members and trade, so a script can't spend the hourly network-wide
@@ -71,11 +72,11 @@ A fresh database starts in step 1 (the demo seed starts at step 3); the shop, it
       `TURNSTILE_SITE_KEY` and its secret with `wrangler secret put TURNSTILE_SECRET` (both, or the check stays off;
       `TURNSTILE_HOSTNAMES` overrides the hostname taken from `APP_URL`). A sign-in code is then sent only after
       Cloudflare's siteverify passes
-- [ ] Dependencies current: `npm audit --omit=dev` clean on the deployed commit (Next 16.3.8 fixed six advisories, among
+- [ ] Dependencies current: `npm audit --omit=dev` clean on the deployed commit (`package.json` asks for Next 16.4.2 or later; 16.3.8 fixed six advisories, among
       them cache poisoning and SSRF in image optimisation; keep it patched)
 - [ ] Backups: the nightly `wrangler d1 export` GitHub Action (`backup-d1.yml`) run once by hand, its object in `herbal-holland-backups` decrypted with `BACKUP_PASSPHRASE` ([RUNBOOK → Backups & recovery](RUNBOOK.md#backups--recovery)), and verified with a restore into a scratch database
 - [ ] Monitoring, alerting and on-call rota in place; runbook shared: `ALERT_EMAIL` set (errors and failed jobs), Workers observability on, external uptime checks on `/api/health` and `/api/health/jobs`
-- [ ] First HQ admin created with `scripts/create-admin.ts` and the launch network with `scripts/launch-network.ts` against the live D1 ([RUNBOOK → First deploy](RUNBOOK.md#first-deploy), steps 4 and 5); the smoke checks of step 7 done (health, login, a till paired, the four cron routes with `CRON_SECRET`, a Studio card image)
+- [ ] First HQ admin created with `scripts/create-admin.ts` and the launch network with `scripts/launch-network.ts` against the live D1 ([RUNBOOK → First deploy](RUNBOOK.md#first-deploy), steps 4 and 5); the smoke checks of step 7 done (health, login, a till paired, the five cron routes with `CRON_SECRET`, a Studio card image)
 - [ ] Load test: peak-hour POS posting, month-end reports and the books (HQ's and a franchisee's reports and month-end
       checks) against a production-sized dataset (`SEED_STORES=1000`, which posts its last week to the books;
       `scripts/bench.ts --write`). The nightly books job on the heaviest night at 1,000 stores (a trading day plus the

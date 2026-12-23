@@ -14,10 +14,15 @@
     "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page",
-    // The Worker runs first for every request (the static pages come from env.ASSETS.fetch after it): the franchise
-    // page's old addresses and the sign-up addresses (worker.ts JOINISH, any capitalisation) match no asset, and would
-    // otherwise get the 404 page without the Worker seeing them.
-    "run_worker_first": true
+    // The pages and files in dist are served straight from the edge ("!" rules), with no Worker to start or wait for.
+    // Everything else runs worker.ts first: the API, the franchise page's old addresses and the sign-up addresses (JOINISH,
+    // any capitalisation), which match no asset and would otherwise get the 404 page. A new page works without a line
+    // here (the Worker passes it on to the assets); adding its line makes it as fast as the others.
+    "run_worker_first": [
+      "/*",
+      "!/", "!/about", "!/careers", "!/contact", "!/paia", "!/press", "!/privacy", "!/stores", "!/stores/*", "!/terms",
+      "!/assets/*", "!/apple-touch-icon.png", "!/favicon.ico", "!/icon.svg", "!/og.png", "!/robots.txt", "!/sitemap.xml"
+    ]
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "herbalholland-com-eu", "database_id": "8e145c20-d05a-4c4f-84f1-013a82b8846f", "migrations_dir": "migrations" }

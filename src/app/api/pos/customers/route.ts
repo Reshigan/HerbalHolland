@@ -5,8 +5,11 @@ import { json, readBody, withStaff, actorOf } from "@/server/pos/http";
 import { searchCustomers, customerDetail } from "@/server/pos/customers";
 
 export const GET = withStaff(async (req, pos) => {
-  const q = new URL(req.url).searchParams.get("q") ?? "";
-  return json({ customers: await searchCustomers(q, pos.device.storeId) });
+  const sp = new URL(req.url).searchParams;
+  const customers = await searchCustomers(sp.get("q") ?? "", pos.device.storeId);
+  // A scanned member card (`attach`) gets the member's detail in the same answer, so the till asks once, not twice.
+  const detail = sp.has("attach") && customers.length === 1 ? await customerDetail(customers[0].id, pos.device.storeId) : null;
+  return json({ customers, detail });
 });
 
 const Body = z

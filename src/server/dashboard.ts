@@ -3,15 +3,15 @@ import { db } from "./db";
 import { salesByDay, salesSummary, salesByChannel } from "./finance";
 import { previousRange, delta } from "@/lib/ranges";
 import { dayKey, fmtDay, addDays, dateOnly, rangeFromParams, type DateRange } from "@/lib/format";
-import { cashToBank, isOverdue } from "@/lib/banking";
+import { bankBy, cashToBank, isOverdue } from "@/lib/banking";
 import { OPEN_ORDER_STATUSES } from "./inventory";
 import { Prisma } from "./db";
 import { sastHour } from "./sql";
-import { waitingCash } from "./banking";
 import { visibleAlerts } from "./loss";
 import { getSettings } from "./settings";
 import type { Staff } from "./auth";
 import { variantMap } from "./reports/util";
+import { cashWaitingByStore } from "./reports/finance";
 
 export async function kpis(storeIds: string[], r: DateRange) {
   const prev = previousRange(r);
@@ -149,17 +149,16 @@ export async function monthToDate(storeIds: string[], now = new Date()) {
   return { range: r, cur, prev, delta: delta(cur.netCents, prev.netCents) };
 }
 
-/** Cash from closed cash-ups not yet banked, across a few stores (an owner's company), with what's overdue. */
+/** Cash from closed cash-ups not yet banked, across any number of stores, with what's overdue. */
 export async function cashWaiting(storeIds: string[], now = new Date()) {
-  const lists = await Promise.all(storeIds.slice(0, 50).map((id) => waitingCash(id, now)));
-  const all = lists.flat();
-  const overdue = all.filter((s) => s.overdue);
+  const [{ banking }, rows] = await Promise.all([getSettings(), cashWaitingByStore(storeIds, now)]);
+  const sum = (k: "n" | "cash" | "overdueN" | "overdue") => rows.reduce((t, s) => t + s[k], 0);
   return {
-    cents: all.reduce((t, s) => t + s.cashCents, 0),
-    count: all.length,
-    overdueCents: overdue.reduce((t, s) => t + s.cashCents, 0),
-    overdueCount: overdue.length,
-    dueOn: all.length ? all.map((s) => s.dueOn).sort()[0] : null,
+    cents: sum("cash"),
+    count: sum("n"),
+    overdueCents: sum("overdue"),
+    overdueCount: sum("overdueN"),
+    dueOn: rows.length ? rows.map((s) => bankBy(new Date(s.oldest), banking.dueBusinessDays)).sort()[0] : null,
   };
 }
 
@@ -218,7 +217,8 @@ export type StoreException = { storeId: string; overdueCash: number; highAlerts:
 export async function storeExceptions(user: Pick<Staff, "id">, stores: { id: string; status: string }[], now = new Date()): Promise<StoreException[]> {
   const ids = stores.map((s) => s.id);
   if (!ids.length) return [];
-  const [alerts, negative, low, trading, cash] = await Promise.all([
+  const [{ banking }, alerts, negative, low, trading, cash] = await Promise.all([
+    getSettings(),
     db.alert.groupBy({ by: ["storeId", "severity"], where: { AND: [visibleAlerts(user, ids), { status: { in: ["OPEN", "INVESTIGATING"] } }] }, _count: true }),
     db.stockLevel.groupBy({ by: ["storeId"], where: { storeId: { in: ids }, onHand: { lt: 0 } }, _count: true }),
     db.$queryRaw<{ storeId: string; n: number | bigint }[]>`
@@ -231,7 +231,6 @@ export async function storeExceptions(user: Pick<Staff, "id">, stores: { id: str
     tradingToday(ids, now),
     db.shift.findMany({ where: { storeId: { in: ids }, depositId: null, closedAt: { not: null }, countedCashCents: { not: null } }, select: { storeId: true, closedAt: true, countedCashCents: true, openingFloatCents: true }, take: 2000 }),
   ]);
-  const { banking } = await getSettings();
   // Only after the day's opening hours count as quiet: a store with no sale by 11:00 SAST is worth a look.
   const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Johannesburg", hour: "2-digit", hour12: false }).format(now));
   const active = new Set(stores.filter((s) => s.status === "ACTIVE").map((s) => s.id));
