@@ -280,7 +280,9 @@ describe("price rules", () => {
     expect(resolvePrice(v, [deal], seed)).toMatchObject({ unitCents: 55000, rule: "Rewards deal" });
     expect(resolvePrice(v, [deal], harvest)).toMatchObject({ unitCents: 55000, rule: "Rewards deal" });
     expect(resolvePrice({ ...v, incentives: false }, [deal], harvest).unitCents).toBe(65000); // medicines: no incentives (s18A)
-    expect(resolvePrice({ ...v, markdownPct: 20 }, [], harvest).unitCents).toBe(46800); // clearance stacks on the member price
+    // A marked-down item is on sale: no tier saving on top, and the member keeps the lower of the two prices.
+    expect(resolvePrice({ ...v, markdownPct: 20 }, [], harvest)).toMatchObject({ unitCents: 52000, rule: "Near-expiry −20%" });
+    expect(resolvePrice({ ...v, markdownPct: 5 }, [], harvest)).toMatchObject({ unitCents: 58500, rule: "Harvest Rewards −10%" });
   });
   it("applies quantity breaks and scheduled windows", () => {
     const breaks = mk({ id: "b", name: "Volume", items: [{ variantId: "v", priceCents: 60000, minQty: 3 }] });
