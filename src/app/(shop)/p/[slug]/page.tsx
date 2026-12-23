@@ -468,7 +468,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                 <WatchDrop action={watchDropAction.bind(null, drop.id)} signedIn={!!customer} next={`/p/${product.slug}?v=${variant.id}`} already={watching} reach={devices ? "push" : customer?.consentSms ? "sms" : "none"} />
               ) : buyable ? (
                 <>
-                  <AddToBag variantId={variant.id} name={`${product.name} · ${variant.name}`} label={licensed ? "Add to dispensary order" : "Add to bag"} />
+                  <AddToBag variantId={variant.id} name={`${product.name} · ${variant.name}`} label={licensed && medical ? "Add to dispensary order" : "Add to bag"} />
                   {drop && drop.phase !== "ended" && <p className="mt-2 text-center text-xs text-ink-450">Limit {drop.perMemberLimit} per member from this drop, checked at checkout.</p>}
                 </>
               ) : (
