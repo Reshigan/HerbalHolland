@@ -88,7 +88,7 @@ export const FACTS = {
   stores: [
     { key: "pietermaritzburg", name: "Raisethorpe", city: "Pietermaritzburg", province: "KZN", lat: -29.6, lon: 30.3789, status: "open", hours: LATE_SATURDAY },
     { key: "bluff", name: "Bluff", city: "Durban", province: "KZN", lat: -29.9303, lon: 31.0145, status: "open", hours: daily("18:00") },
-    { key: "hillcrest", name: "Hillcrest", city: "Hillcrest", province: "KZN", lat: -29.781, lon: 30.7596, opens: "2026-11-22", status: "open", hours: daily("19:00"), address: "Shop 10B, Christians Village Shopping Centre, cnr Old Main Road and Inanda Road, Hillcrest" },
+    { key: "hillcrest", name: "Hillcrest", city: "Hillcrest", province: "KZN", photo: "hillcrest.webp", lat: -29.781, lon: 30.7596, opens: "2026-11-22", status: "open", hours: daily("19:00"), address: "Shop 10B, Christians Village Shopping Centre, cnr Old Main Road and Inanda Road, Hillcrest" },
     { key: "hilton", name: "Hilton", city: "Hilton", province: "KZN", lat: -29.5522, lon: 30.3017, opens: "2026-11-27", status: "open", hours: LATE_SATURDAY, address: "Shop 14, Hilton Village Centre, Hilton Avenue, Hilton" },
   ] as Store[],
 

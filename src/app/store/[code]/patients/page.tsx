@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getSettings } from "@/server/settings";
 import { Download, FileText, Plus, Stethoscope } from "lucide-react";
 import { requireStaff } from "@/server/auth";
 import { seesPatientData } from "@/server/reports/types";
@@ -31,6 +33,8 @@ export default async function PatientsPage({ params, searchParams }: { params: P
   const [{ code }, sp] = await Promise.all([params, searchParams]);
   const user = await requireStaff();
   const store = await storeForUser(user, code);
+  // Adult use has no patients or authorisations: the register only exists in medical mode.
+  if ((await getSettings()).compliance.thcMode !== "MEDICAL") notFound();
   if (!seesPatientData(user))
     return (
       <>

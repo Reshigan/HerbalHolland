@@ -42,7 +42,7 @@ function FactSheet({ id }: { id: string }) {
     [facts.rows.membership, facts.values.membership],
     [facts.rows.founding, fill(facts.values.founding, V)],
     [facts.rows.age, facts.values.age],
-    [facts.rows.medicines, facts.values.medicines],
+    [facts.rows.thc, facts.values.thc],
     ...(c.address ? [[facts.rows.office, c.address] as [string, string]] : []),
     [facts.rows.media, <MailTo key="m" email={EMAIL.press} />],
   ];
