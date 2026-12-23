@@ -22,17 +22,20 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function DispensaryPage({ searchParams }: { searchParams: Promise<{ category?: string; page?: string }> }) {
+export default async function DispensaryPage({ searchParams }: { searchParams: Promise<{ category?: string; grade?: string; page?: string }> }) {
   const sp = await searchParams;
   const access = await getDispensaryAccess();
   if (!access.allowed) return <DispensaryGate access={access} />;
   const [customer, store] = await Promise.all([getCustomer(), getPreferredStore()]);
   const page = pageParam(sp.page);
-  const res = await listCatalogue("licensed", { category: sp.category || undefined, page, sort: "featured" }, { tier: customer?.tier ?? null, storeId: store?.id, storeName: store?.name });
-  const href = (o: { category?: string; page?: number }) => {
+  const res = await listCatalogue("licensed", { category: sp.category || undefined, grade: sp.grade || undefined, page, sort: "featured" }, { tier: customer?.tier ?? null, storeId: store?.id, storeName: store?.name });
+  const href = (o: { category?: string; grade?: string; page?: number }) => {
     const p = new URLSearchParams();
     const category = "category" in o ? o.category : sp.category;
     if (category) p.set("category", category);
+    // A grade belongs to the category it was chosen in: changing category clears it.
+    const grade = "grade" in o ? o.grade : "category" in o ? undefined : sp.grade;
+    if (grade) p.set("grade", grade);
     if (o.page && o.page > 1) p.set("page", String(o.page));
     const s = p.toString();
     return s ? `/dispensary?${s}` : "/dispensary";
@@ -82,6 +85,18 @@ export default async function DispensaryPage({ searchParams }: { searchParams: P
           </Chip>
         ))}
       </div>
+      {res.grades.length > 1 && (
+        <div className="scrollbar-none -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="Grades">
+          <Chip href={href({ grade: undefined })} active={!sp.grade}>
+            All grades
+          </Chip>
+          {res.grades.map((g) => (
+            <Chip key={g.key} href={href({ grade: g.key })} active={sp.grade === g.key} count={g.count}>
+              {g.name}
+            </Chip>
+          ))}
+        </div>
+      )}
 
       <div className="mt-8">
         {res.items.length ? (
