@@ -3,6 +3,7 @@
 // from the product's facts, the batch's certificate of analysis as a panel, delivery and returns in one glance,
 // verified reviews with members' photos, related products, and a sticky buy bar on phones. Licensed medicines
 // stay behind the dispensary gate, without reviews, promotions or structured data.
+import { gradeOf } from "@/lib/grades";
 import { effectNotes } from "@/lib/effect-notes";
 import { isHiddenCategory } from "@/lib/range";
 import Link from "next/link";
@@ -298,7 +299,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
           Heritage
         </Tag>
       )}
-      {product.line && product.line !== "HERITAGE" && <Tag className="bg-ink-950/85">{product.line.charAt(0) + product.line.slice(1).toLowerCase()} line</Tag>}
+      {product.line && product.line !== "HERITAGE" && <Tag className="bg-ink-950/85">{gradeOf(product.line)?.name ?? `${product.line.charAt(0) + product.line.slice(1).toLowerCase()} line`}</Tag>}
     </>
   );
   const reminderChannels = REMINDER_CHANNELS.map((c) => ({ ...c, disabled: c.key === "EMAIL" && !customer?.email ? "add an email in Settings" : c.key === "PUSH" && !devices ? "turn on app notifications" : undefined }));

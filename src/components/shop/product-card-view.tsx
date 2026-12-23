@@ -45,7 +45,7 @@ export function ProductCardView({ p, art, buyable = true, online = true, wished 
         {wished != null && <WishlistButton compact variantId={p.firstVariantId} on={wished} signedIn name={p.name} next={`/p/${p.slug}`} className="absolute right-2 top-2" />}
       </div>
       <div className="flex flex-1 flex-col p-4">
-        <div className="eyebrow text-[0.62rem] text-ink-400">{p.category.name}</div>
+        <div className="eyebrow text-[0.62rem] text-ink-400">{p.category.name}{p.grade ? ` · ${p.grade.name}` : ""}</div>
         <h3 className="mt-1 font-display text-[1.05rem] font-semibold leading-snug text-white">
           <Link href={`/p/${p.slug}`} className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none">
             {p.name}

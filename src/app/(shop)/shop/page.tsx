@@ -154,15 +154,15 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
           <Chip href={href({ category: undefined, page: undefined })} active={!query.category}>
             All
           </Chip>
+          <Chip href="/dispensary" className="border-dashed">
+            <ShieldCheck className="h-4 w-4 text-brand-500" /> Dispensary
+          </Chip>
           <Chip href="/specials">Specials</Chip>
           {res.categories.map((c) => (
             <Chip key={c.slug} href={href({ category: c.slug, page: undefined })} active={query.category === c.slug} count={c.count}>
               {c.name}
             </Chip>
           ))}
-          <Chip href="/dispensary" className="border-dashed">
-            <ShieldCheck className="h-4 w-4 text-brand-500" /> Dispensary
-          </Chip>
         </div>
 
         {/* Mood, price, sort */}

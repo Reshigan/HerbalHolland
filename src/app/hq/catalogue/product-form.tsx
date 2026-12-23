@@ -1,4 +1,5 @@
 "use client";
+import { GRADES } from "@/lib/grades";
 import { useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, Lock, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -165,6 +166,9 @@ export function ProductForm({
                   <Select id="line" name="line" defaultValue={p?.line ?? "HOUSE"}>
                     {["HOUSE", "HERITAGE", "CLASSIC", "RESERVE", "PARTNER"].map((l) => (
                       <option key={l} value={l}>{l.charAt(0) + l.slice(1).toLowerCase()}</option>
+                    ))}
+                    {GRADES.map((g) => (
+                      <option key={g.key} value={g.key}>{g.name} (flower and pre-roll grade)</option>
                     ))}
                   </Select>
                 </Field>

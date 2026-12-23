@@ -1,6 +1,7 @@
 // Storefront catalogue: product cards with display prices (price lists and member
 // prices, exactly as quote() resolves them online), live deal badges, stock at the
 // shopper's store or across the network, and verified-review ratings.
+import { GRADES, gradeOf, gradeRank } from "@/lib/grades";
 import { SHOWN_RANGE } from "@/lib/range";
 import { cache } from "react";
 import { db } from "@/server/db";
@@ -114,6 +115,8 @@ export type ProductCard = {
   heritage: boolean;
   featured: boolean;
   category: { slug: string; name: string; sortOrder: number };
+  /** Flower and pre-rolls: Greenhouse, Indoor, Exotics or HH Craft (the product line). */
+  grade: { key: string; name: string } | null;
   effects: string[];
   priceCents: number;
   wasCents: number | null;
@@ -191,6 +194,7 @@ export async function buildCards(products: CatalogueProduct[], who: Shopper, rea
         heritage: p.heritage,
         featured: p.featured,
         category: { slug: p.category.slug, name: p.category.name, sortOrder: p.category.sortOrder },
+        grade: gradeOf(p.line),
         effects: asList<string>(p.effects).map((e) => e.toLowerCase()),
         priceCents,
         wasCents: wasCents && wasCents > priceCents ? wasCents : null,
@@ -245,7 +249,7 @@ export const SORTS = [
 ] as const;
 export type SortKey = (typeof SORTS)[number]["key"];
 
-export type ListQuery = { category?: string; mood?: string; sort?: SortKey; min?: number; max?: number; q?: string; page: number };
+export type ListQuery = { category?: string; grade?: string; mood?: string; sort?: SortKey; min?: number; max?: number; q?: string; page: number };
 export const PAGE_SIZE = 36;
 
 export async function listCatalogue(scope: "public" | "licensed", q: ListQuery, who: Shopper) {
@@ -266,6 +270,9 @@ export async function listCatalogue(scope: "public" | "licensed", q: ListQuery, 
 
   let rows = all;
   if (q.category) rows = rows.filter((c) => c.category.slug === q.category);
+  // The grades in what is listed so far (the chosen category, or everything), in shop order.
+  const grades = GRADES.map((g) => ({ ...g, count: rows.filter((c) => c.grade?.key === g.key).length })).filter((g) => g.count);
+  if (q.grade) rows = rows.filter((c) => c.grade?.key === q.grade);
   if (q.mood) rows = rows.filter((c) => c.effects.includes(q.mood!));
   if (q.min != null) rows = rows.filter((c) => c.priceCents >= q.min! * 100);
   if (q.max != null) rows = rows.filter((c) => c.priceCents <= q.max! * 100);
@@ -292,7 +299,7 @@ export async function listCatalogue(scope: "public" | "licensed", q: ListQuery, 
   const byName = (a: ProductCard, b: ProductCard) => a.name.localeCompare(b.name);
   const sorters: Record<SortKey, (a: ProductCard, b: ProductCard) => number> = {
     relevance: (a, b) => (relevance ? relevance.get(a.id)! - relevance.get(b.id)! : 0) || byName(a, b),
-    featured: (a, b) => Number(!!b.deal) - Number(!!a.deal) || Number(b.featured) - Number(a.featured) || Number(b.heritage) - Number(a.heritage) || a.category.sortOrder - b.category.sortOrder || byName(a, b),
+    featured: (a, b) => Number(!!b.deal) - Number(!!a.deal) || Number(b.featured) - Number(a.featured) || Number(b.heritage) - Number(a.heritage) || a.category.sortOrder - b.category.sortOrder || gradeRank(a.grade?.key) - gradeRank(b.grade?.key) || byName(a, b),
     "price-asc": (a, b) => a.priceCents - b.priceCents || byName(a, b),
     "price-desc": (a, b) => b.priceCents - a.priceCents || byName(a, b),
     rating: (a, b) => (b.rating?.avg ?? 0) - (a.rating?.avg ?? 0) || (b.rating?.count ?? 0) - (a.rating?.count ?? 0) || byName(a, b),
@@ -306,6 +313,7 @@ export async function listCatalogue(scope: "public" | "licensed", q: ListQuery, 
     items: rows.slice((q.page - 1) * PAGE_SIZE, q.page * PAGE_SIZE),
     total: rows.length,
     categories,
+    grades,
     moods,
     priceBounds: { min: prices.length ? Math.floor(Math.min(...prices) / 100) : 0, max: prices.length ? Math.ceil(Math.max(...prices) / 100) : 0 },
     suggestion,
