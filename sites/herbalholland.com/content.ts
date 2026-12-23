@@ -123,9 +123,10 @@ export const HOME = {
   // The range: categories only, never products. Collagen comes from animals, so the range as a whole is not "plant-based".
   range: {
     eyebrow: "Our range",
-    title: "Four shelves, one standard",
+    title: "Five shelves, one standard",
     intro: "Start with what you'd like to add to your day. Our team can talk you through what is in each pack and how to use it.",
     items: [
+      { key: "dispensary", title: "Dispensary", body: "Flower and pre-rolls with THC, for members aged 18 and over. Collected in store." },
       { key: "supplements", title: "Supplements", body: "Collagen, protein and everyday nutraceuticals, with no cannabis in them." },
       { key: "cbd", title: "CBD", body: "Oils and softgels made with CBD." },
       { key: "food", title: "Food and drink", body: "Functional coffee, tea and protein for the everyday." },

@@ -455,6 +455,16 @@ export function Storefront({ n = 0, className }: { n?: number; className?: strin
 // a tin of balm, a tub with its scoop, a storage jar, a tee with the windmill, and a seedling in a pot. Each fills a
 // frame until the owner's product photographs replace it.
 const CATS: Record<string, React.ReactNode> = {
+  // A flower jar and a pre-roll: no leaf, by the brand's picture rule.
+  dispensary: (
+    <>
+      <rect x="22" y="40" width="36" height="42" rx="7" />
+      <path d="M20 40h40v-8H20z" />
+      <path d="M30 60h20" className="thin" />
+      <path d="M68 82l4-50h6l4 50z" />
+      <path d="M70 62h10" className="thin" />
+    </>
+  ),
   cbd: (
     <>
       <rect x="36" y="38" width="28" height="44" rx="6" />

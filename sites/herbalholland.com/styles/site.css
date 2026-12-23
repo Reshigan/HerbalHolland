@@ -568,7 +568,8 @@ html:not(.motion) .scene--night { background: linear-gradient(#070605, var(--ink
 .frames--cats { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: clamp(2.25rem, 5vw, 3.75rem); }
 .frames--list { margin-top: 1.25rem; }
 @container (min-width: 30rem) { .frames--list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 900px) { .frames--stores { grid-template-columns: repeat(4, minmax(0, 1fr)); } .frames--cats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .frames--stores { grid-template-columns: repeat(4, minmax(0, 1fr)); } .frames--cats { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (max-width: 899px) { .frames--cats > :first-child { grid-column: 1 / -1; } }
 @media (max-width: 559px) { .frames--stores, .frames--cats { gap: .6rem; } }
 .frame { position: relative; display: flex; flex-direction: column; border-radius: 1.25rem; overflow: hidden; background: var(--ink-900); border: 1px solid var(--line); transition: transform .8s var(--ease), border-color .5s; }
 .frame__media { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: var(--ink-800); }
