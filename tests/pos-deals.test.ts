@@ -26,6 +26,17 @@ describe("gram deals", () => {
     expect(applyPromotions(other, [fiveFor100]).discountCents).toBe(0);
   });
 
+  it("one strain, one size: two sizes or two strains never mix into a group", () => {
+    const line = (key: string, productId: string, qty: number, unitPriceCents = 3000) => ({ key, productId, categoryId: "flower", qty, unitPriceCents });
+    const p = fiveFor100.productIds[0];
+    // 3 of one size + 2 of another size of the same product: no group.
+    expect(applyPromotions([line("a", p, 3), line("b", p, 2, 6000)], [fiveFor100]).discountCents).toBe(0);
+    // Two strains named on one deal: 3 + 2 is no group, 5 of one is.
+    const two = { ...fiveFor100, productIds: [p, "other"] };
+    expect(applyPromotions([line("a", p, 3), line("o", "other", 2)], [two]).discountCents).toBe(0);
+    expect(applyPromotions([line("a", p, 5), line("o", "other", 2)], [two]).discountCents).toBe(5000);
+  });
+
   it("medicines (s18A) never get the deal", () => {
     expect(applyPromotions(grams(5, true), [fiveFor100]).totalCents).toBe(15000);
   });

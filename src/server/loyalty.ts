@@ -66,9 +66,10 @@ export async function recordPurchase(
     },
   });
   await addPoints(t, { customerId: a.customerId, points, kind: "EARN", storeId: a.storeId, saleId: a.saleId, orderId: a.orderId });
-  if (before.visits === 0 && before.referredById && a.referralBonus > 0) {
-    await addPoints(t, { customerId: a.customerId, points: a.referralBonus, kind: "REFERRAL", storeId: a.storeId, note: "Welcome: you were referred" });
-    await addPoints(t, { customerId: before.referredById, points: a.referralBonus, kind: "REFERRAL", storeId: a.storeId, note: `Referral: ${before.firstName}` });
+  // Not on a comp or a basket that earns nothing (paidCents 0): the bonus is an incentive, so it follows the purchase.
+  if (before.visits === 0 && before.referredById && a.referralBonus > 0 && a.paidCents > 0) {
+    await addPoints(t, { customerId: a.customerId, points: a.referralBonus, kind: "REFERRAL", storeId: a.storeId, saleId: a.saleId, note: "Welcome: you were referred" });
+    await addPoints(t, { customerId: before.referredById, points: a.referralBonus, kind: "REFERRAL", storeId: a.storeId, saleId: a.saleId, note: `Referral: ${before.firstName}` });
     await climbReferralLadder(t, before.referredById, a.at);
   }
   // The affiliate share: the referrer gets a % of every purchase this friend makes, as rand credit in their wallet.

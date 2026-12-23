@@ -86,18 +86,24 @@ export function applyPromotions(lines: PricedLine[], promos: PromoInput[], code?
   // 1a. Multi-buys: any N qualifying items for a fixed price.
   for (const p of eligible.filter((x) => x.kind === "MULTIBUY" && (x.buyQty ?? 0) > 1)) {
     const n = p.buyQty!;
-    const pool = free(p);
-    const groups = Math.floor(pool.length / n);
-    for (let g = 0; g < groups; g++) {
-      const group = pool.slice(g * n, g * n + n);
-      const total = group.reduce((s, u) => s + u.price, 0);
-      if (total <= p.value) continue;
-      const parts = allocateProportionally(total - p.value, group.map((u) => u.price));
-      group.forEach((u, i) => Object.assign(u, { discount: parts[i], claimed: true, promoId: p.id }));
-      credit(p, total - p.value);
+    // A deal on named products is one strain, one size: units group per variant. A category-wide deal mixes freely.
+    const all = free(p);
+    const pools = p.productIds.length ? [...new Set(all.map((u) => lines[u.line].key))].map((k) => all.filter((u) => lines[u.line].key === k)) : [all];
+    let left = 0, any = false;
+    for (const pool of pools) {
+      const groups = Math.floor(pool.length / n);
+      for (let g = 0; g < groups; g++) {
+        const group = pool.slice(g * n, g * n + n);
+        const total = group.reduce((s, u) => s + u.price, 0);
+        if (total <= p.value) continue;
+        const parts = allocateProportionally(total - p.value, group.map((u) => u.price));
+        group.forEach((u, i) => Object.assign(u, { discount: parts[i], claimed: true, promoId: p.id }));
+        credit(p, total - p.value);
+      }
+      any ||= pool.length > 0;
+      left = Math.max(left, pool.length % n);
     }
-    const left = pool.length % n;
-    if (pool.length > 0 && left > 0) suggest(p, `Add ${n - left} more to get ${n} for R${p.value / 100}`, p);
+    if (any && left > 0) suggest(p, `Add ${n - left} more to get ${n} for R${p.value / 100}`, p);
   }
 
   // 1b. Bonus buys: buy X (or spend Y) and get Z at a discount / free.

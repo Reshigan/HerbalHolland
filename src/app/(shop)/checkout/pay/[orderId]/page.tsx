@@ -1,3 +1,4 @@
+import { onlinePaymentLive } from "@/server/payments";
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { Clock, Lock, ShieldCheck } from "lucide-react";
@@ -89,7 +90,7 @@ export default async function PayPage({ params }: { params: Promise<{ orderId: s
             <Clock className="mt-0.5 h-4 w-4 shrink-0" />
             {giftOrder ? `Complete payment by ${fmtTime(holdUntil)} (${settings.ecommerce.unpaidHoldMinutes} minutes); the voucher is issued and emailed the moment it's paid.` : `Complete payment by ${fmtTime(holdUntil)} (${settings.ecommerce.unpaidHoldMinutes} minutes) or the order is released and the stock goes back on the shelf.`}
           </p>
-          {name ? (
+          {name && onlinePaymentLive() ? (
             <HostedPayForm action={payOnline.bind(null, order.id)} amount={zar(due)} gateway={name} />
           ) : simulationAllowed() ? (
             <PayForm action={simulatePayment.bind(null, order.id)} amount={zar(due)} />

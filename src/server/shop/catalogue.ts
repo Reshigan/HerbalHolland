@@ -8,6 +8,7 @@ import { activePriceLists, activePromotions, priceContext, type PromotionRow } f
 import { asList } from "@/lib/json-list";
 import { availability, availKey } from "@/server/inventory";
 import { getClasses } from "./access";
+import { getSettings } from "@/server/settings";
 import { mainImages, type ProductPhoto } from "./images";
 import { STORE_SELECT } from "./context";
 import { resolvePrice, type Tier } from "@/lib/pricing-rules";
@@ -35,15 +36,16 @@ export type Shopper = { tier: string | null; storeId?: string | null; storeName?
  */
 export const getPricing = cache(async (tier: string | null) => {
   const t = (tier ?? null) as Tier | null;
-  const [lists, promos, classes, ctx, rewardsCtx] = await Promise.all([
+  const [lists, promos, classes, ctx, rewardsCtx, settings] = await Promise.all([
     activePriceLists(),
     activePromotions({ channel: "ONLINE" }),
     getClasses(),
     priceContext({ channel: "ONLINE", tier: t }),
     t ? null : priceContext({ channel: "ONLINE", tier: "SEED" }),
+    getSettings(),
   ]);
   // Code-only promotions are private to the people who were given the code.
-  return { lists, promos: promos.filter((p) => !p.code), ctx, rewardsCtx, tierName: t ? tierInfo(t as TierKey).name : null, noIncentives: classes.noIncentives };
+  return { lists, promos: promos.filter((p) => !p.code), ctx, rewardsCtx, tierName: t ? tierInfo(t as TierKey).name : null, noIncentives: classes.noIncentives, noStack: settings.loyalty.noStackOnSpecials };
 });
 export type Pricing = Awaited<ReturnType<typeof getPricing>>;
 
@@ -162,6 +164,8 @@ export async function buildCards(products: CatalogueProduct[], who: Shopper, rea
       const deals = dealsFor(p, pr);
       const direct = directDeal(p, pr);
       if (direct) {
+        // No member price on a deal line: the deal comes off the shelf price, as the bag charges it.
+        if (pr.noStack) (priceCents = cheapest.price.shelfCents), (wasCents = null), (priceNote = null);
         wasCents = wasCents ?? priceCents;
         priceCents = withDeal(priceCents, direct);
         priceNote = priceNote ?? direct.name;
@@ -195,7 +199,7 @@ export async function buildCards(products: CatalogueProduct[], who: Shopper, rea
         priceCents,
         wasCents: wasCents && wasCents > priceCents ? wasCents : null,
         priceNote,
-        rewardsCents: rewardsCents != null ? withDeal(rewardsCents, direct) : null,
+        rewardsCents: rewardsCents == null || (direct && pr.noStack) ? null : withDeal(rewardsCents, direct),
         variantCount: p.variants.length,
         firstVariantId: cheapest.v.id,
         deal: deal ? { name: deal.name, label: dealLabel(deal) } : null,

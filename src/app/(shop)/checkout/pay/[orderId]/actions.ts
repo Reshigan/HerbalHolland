@@ -6,7 +6,7 @@ import { audit } from "@/server/audit";
 import { markOrderPaid, onlineCheckoutFor, type OnlineCheckout } from "@/server/orders";
 import { shortCode } from "@/server/counters";
 import { APP_URL } from "@/server/invoices";
-import { simulationAllowed, hostedGateway, HOSTED_GATEWAYS, onlineGateway, PaymentError } from "@/server/payments";
+import { simulationAllowed, onlinePaymentLive, hostedGateway, HOSTED_GATEWAYS, onlineGateway, PaymentError } from "@/server/payments";
 import { possessive } from "@/lib/online-payments";
 import { orderDue } from "@/server/shop/vouchers";
 
@@ -55,7 +55,8 @@ export async function simulatePayment(orderId: string, _: PayState, form: FormDa
  */
 export async function payOnline(orderId: string, _: PayState): Promise<PayState> {
   const gateway = hostedGateway();
-  if (!gateway) return { error: "Online payments aren't open yet." };
+  // A gateway on test keys is not open: nothing may be paid for, or issued, against a test payment.
+  if (!gateway || !onlinePaymentLive()) return { error: "Online payments aren't open yet." };
   const r = await unpaidOrder(orderId);
   if ("error" in r) return r;
   const { customer, order } = r;
