@@ -23,7 +23,7 @@ import { dropBlocks } from "./drops";
 import { isSubscriptionClaim, onSubscriptionClaimCancelledTx, onSubscriptionPaidTx, SUB_SKU } from "./shop/subscription-orders";
 import { completeVoucherOrder, isVoucherOrder, onOrderCancelledTx, orderDue, redeemVoucherTx, voucherApply, voucherCentsOf, voucherForCheckout, voucherTenderOf } from "./shop/vouchers";
 import {
-  createPeachPayment, createYocoCheckout, paidOnlineWith, PaymentError, peachMode, peachPayment, refundPeachPayment, refundYocoCheckout, yocoTestMode, type HostedGateway,
+  createPeachPayment, createYocoCheckout, onlinePaymentLive, paidOnlineWith, PaymentError, peachMode, peachPayment, refundPeachPayment, refundYocoCheckout, yocoTestMode, type HostedGateway,
 } from "./payments";
 import { routeOrder, type Fulfil, type RouteCandidate } from "@/lib/routing";
 import { incentiveExcluded } from "@/lib/compliance";
@@ -31,6 +31,7 @@ import { decidePayment, type PaymentDecision, type PaymentEventKind, type Paymen
 import { yocoCheckoutRequest, yocoEventKind, yocoFacts, YOCO_MIN_CENTS, type YocoEvent } from "@/lib/yoco";
 import { peachEventKind, peachFacts, peachNextStep, peachPaymentFacts, peachPaymentId, peachPaymentRequest, PEACH_MIN_SESSION_SECONDS, type PeachEvent } from "@/lib/peach";
 import { addDays } from "@/lib/format";
+import { parseHours, pickupSlots } from "./shop/hours";
 import { vatOf, zar } from "@/lib/money";
 import type { OrderStatus, Province } from "@/generated/prisma/client";
 import { asList } from "@/lib/json-list";
@@ -82,6 +83,8 @@ export type CheckoutInput = {
   /** A gift voucher code: its balance pays what points leave, before online payment. */
   voucherCode?: string | null;
   payMethod: "ONLINE" | "IN_STORE";
+  /** Click & collect: the pick-up time the customer chose, one of the store's `pickupSlots`. */
+  pickupAt?: string | null;
   campaignId?: string | null;
 };
 
@@ -95,6 +98,7 @@ export async function placeOrder(input: CheckoutInput) {
   if (q.codeError) throw new OrderError(q.codeError);
   const dropped = await dropBlocks(input.customerId, q.lines);
   if (dropped.length) throw new OrderError(dropped[0]);
+  if (input.payMethod === "ONLINE" && !onlinePaymentLive()) throw new OrderError("Online payment isn't open yet: choose click & collect and pay in store");
   if (input.payMethod === "IN_STORE" && input.fulfilment !== "COLLECT") throw new OrderError("Pay in store is only available for click & collect");
   if (input.fulfilment !== "COLLECT" && !input.address) throw new OrderError("Add a delivery address");
 
@@ -129,6 +133,13 @@ export async function placeOrder(input: CheckoutInput) {
     candidates,
   );
   if (!route.ok) throw new OrderError(route.reason, route.alternatives);
+
+  if (input.pickupAt) {
+    const store = await db.store.findUnique({ where: { id: route.storeId }, select: { hours: true } });
+    if (input.fulfilment !== "COLLECT" || !pickupSlots(parseHours(store?.hours)).some((s) => s.value === input.pickupAt)) {
+      throw new OrderError("That pick-up time has passed: choose another");
+    }
+  }
 
   const fee = await deliveryFee(input.fulfilment, q.lines, customer.tier);
   const total = q.totalCents + fee;
@@ -172,6 +183,7 @@ export async function placeOrder(input: CheckoutInput) {
         storeId: route.storeId,
         status,
         fulfilment: input.fulfilment,
+        pickupAt: input.pickupAt ? new Date(input.pickupAt) : null,
         routingNote: route.reason,
         ...(input.address && {
           addressLine: input.address.addressLine, suburb: input.address.suburb, city: input.address.city,

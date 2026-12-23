@@ -8,6 +8,7 @@ import { getSettings } from "@/server/settings";
 import { json, readBody, withStaff, actorOf, PosError } from "@/server/pos/http";
 import { MoneyTender } from "@/server/pos/schemas";
 import { codeMatches } from "@/server/pos/orders";
+import { memberNoFrom } from "@/components/pos/lib/rules";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -25,11 +26,13 @@ const Body = z.object({
 export const POST = withStaff<Ctx>(async (req, pos, { params }) => {
   const { id } = await params;
   const b = await readBody(req, Body);
-  const order = await db.order.findUnique({ where: { id }, select: { storeId: true, code: true, collectionCode: true, fulfilment: true, status: true, paymentStatus: true } });
+  const order = await db.order.findUnique({ where: { id }, select: { storeId: true, code: true, collectionCode: true, fulfilment: true, status: true, paymentStatus: true, customer: { select: { memberNo: true } } } });
   if (!order || order.storeId !== pos.device.storeId) throw new PosError("Order not found at this store", 404);
 
   const handover = b.to === "COMPLETED" && order.fulfilment === "COLLECT";
-  if (handover && !codeMatches(order, b.code ?? "")) throw new PosError("That code doesn't match this order. Ask for the 6-digit collection code", 422, "BAD_CODE");
+  // Not paid yet: the member's own card is enough, since the money is taken here. A paid order still needs its code.
+  const byMember = order.paymentStatus !== "PAID" && !!order.customer && memberNoFrom(b.code ?? "") === order.customer.memberNo;
+  if (handover && !byMember && !codeMatches(order, b.code ?? "")) throw new PosError("That code doesn't match this order. Ask for the 6-digit collection code", 422, "BAD_CODE");
   if (b.to === "CANCELLED" && !b.note) throw new PosError("Give a reason for cancelling", 422);
 
   const shift = await db.shift.findFirst({ where: { storeId: pos.device.storeId, deviceId: pos.device.id, closedAt: null }, select: { id: true } });

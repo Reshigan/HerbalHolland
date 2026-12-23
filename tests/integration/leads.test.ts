@@ -28,7 +28,8 @@ async function lead(patch: Partial<EnquiryInput> = {}) {
   return db.franchiseLead.findUniqueOrThrow({ where: { id: r.id } });
 }
 const emails = (leadId: string) => db.messageLog.findMany({ where: { id: { in: [`lead-ack-${leadId}`, `lead-team-${leadId}`] } }, orderBy: { id: "asc" } });
-const lastAudit = (entityId: string) => db.auditLog.findFirstOrThrow({ where: { entityId }, orderBy: { at: "desc" } });
+// Two rows can land in the same millisecond; ids from one process count up, so they break the tie.
+const lastAudit = (entityId: string) => db.auditLog.findFirstOrThrow({ where: { entityId }, orderBy: [{ at: "desc" }, { id: "desc" }] });
 const daysAgo = (n: number) => startOfDaySA(addDays(new Date(), -n));
 
 beforeAll(async () => {

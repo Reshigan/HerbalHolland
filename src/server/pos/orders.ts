@@ -52,6 +52,7 @@ function toCard(o: OrderRow, settings: Settings): OrderCard {
     licensed: o.lines.some((l) => licensedOnly.includes(l.variant.product.regClass)),
     ageRestricted: o.lines.some((l) => ageRestricted.includes(l.variant.product.regClass)),
     placedAt: firstAt(events, "PLACED") ?? o.createdAt.toISOString(),
+    pickupAt: o.pickupAt?.toISOString() ?? null,
     readyAt: firstAt(events, "READY"),
     doneAt: o.completedAt?.toISOString() ?? firstAt(events, "OUT_FOR_DELIVERY"),
     address: o.addressLine ? [o.addressLine, o.suburb, o.city].filter(Boolean).join(", ") : null,

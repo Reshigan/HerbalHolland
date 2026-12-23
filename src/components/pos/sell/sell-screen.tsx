@@ -31,7 +31,8 @@ import { ReceiptSheet } from "./receipt-sheet";
 import { CameraScanner, INVITE_LINK_TEXT, isInviteLink } from "./scanner";
 import { BatchSheet } from "./batch-sheet";
 import type { BatchLookup } from "@/server/pos/batch";
-import type { BootDrop, CheckInDTO, ComplianceDTO, CustomerDetail, QuoteDTO, ReceiptDTO, TradeAccountDTO } from "@/server/pos/types";
+import { pickupLabel } from "@/server/shop/hours";
+import type { BootDrop, CheckInDTO, ComplianceDTO, CustomerDetail, OrderCard, QuoteDTO, ReceiptDTO, TradeAccountDTO } from "@/server/pos/types";
 
 /** Trade mode before the server has priced the basket: nothing to show but the lines (retail prices would mislead). */
 const UNPRICED: QuoteDTO = { lines: [], subtotalCents: 0, discountCents: 0, offerCents: 0, totalCents: 0, vatCents: 0, pointsMultiplier: 1, applied: [], suggestions: [], pointsEstimate: 0, memberSavingsCents: 0, joinSavingsCents: 0, exCents: 0 };
@@ -677,6 +678,18 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
     if (online && offlineNo) void attachMemberRef.current(offlineNo);
   }, [online, offlineNo]);
 
+  /** A scanned member's click & collect orders still to pay, offered so the till can take the money and hand them over. */
+  const [memberOrders, setMemberOrders] = useState<OrderCard[]>([]);
+  const findMemberOrders = async (memberNo: string) => {
+    try {
+      const r = await api<{ orders: OrderCard[] }>("/api/pos/orders");
+      if (cartRef.current.customer?.memberNo !== memberNo || stageRef.current) return; // moved on: don't interrupt
+      setMemberOrders(r.orders.filter((o) => o.customer.memberNo === memberNo && o.fulfilment === "COLLECT" && !o.paid && !o.trade && ["PLACED", "PICKING", "READY"].includes(o.status)));
+    } catch {
+      // The member is on the sale either way; their orders are still on the Orders board.
+    }
+  };
+
   const pickCustomer = (c: CustomerDetail, message = `${c.firstName} added to the sale`, tone: "ok" | "warn" = "ok", scanned = false) => {
     // The same member looked up again (back online) keeps their scan; anyone else needs their own.
     const memberScanned = scanned || (cartRef.current.memberScanned && cartRef.current.customer?.memberNo === c.memberNo);
@@ -687,7 +700,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
     if (resumeCheckout.current || stageRef.current === "compliance") {
       resumeCheckout.current = false;
       void checkout({ ...cartRef.current, customer: c, ageCheck: null, trade: null, memberScanned });
-    }
+    } else if (scanned && !training && onlineRef.current) void findMemberOrders(c.memberNo);
   };
 
   // ── Trade-sale mode ─────────────────────────────────────────────────────
@@ -869,6 +882,32 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
         initialQuery={custQuery}
         training={training}
       />
+
+      <Sheet open={memberOrders.length > 0} onClose={() => setMemberOrders([])} title="Orders to pay" subtitle={memberOrders[0]?.customer.name}>
+        <ul className="space-y-2">
+          {memberOrders.map((o) => (
+            <li key={o.id} className="flex items-center justify-between gap-3 rounded-xl border border-ink-800 p-3">
+              <div>
+                <p className="font-semibold">
+                  {o.code} · {zar(o.dueCents)}
+                </p>
+                <p className="text-sm text-ink-400">
+                  {o.status === "READY" ? "Ready to hand over" : "Still to be picked"}
+                  {o.pickupAt && ` · Pick-up ${pickupLabel(o.pickupAt)}`}
+                </p>
+              </div>
+              <PosButton
+                onClick={() => {
+                  setMemberOrders([]);
+                  pos.openOrderScan({ order: o, memberNo: o.customer.memberNo });
+                }}
+              >
+                {o.status === "READY" ? "Take payment" : "Open order"}
+              </PosButton>
+            </li>
+          ))}
+        </ul>
+      </Sheet>
 
       <TradeSheet open={tradeSheet} online={online} onClose={() => setTradeSheet(false)} onPick={pickTrade} />
 

@@ -2,6 +2,7 @@
 // collection code large for click & collect, courier and tracking for delivery, every event with its time, the
 // expected arrival, the items and totals (points and gift vouchers shown), "buy again", the invoice and returns.
 // A gift voucher purchase shows the voucher instead of a parcel.
+import { pickupLabel } from "@/server/shop/hours";
 import Link from "next/link";
 import { isHiddenCategory } from "@/lib/range";
 import type { Metadata } from "next";
@@ -227,6 +228,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 <div>
                   <div className="eyebrow text-ink-400">Collection code</div>
                   <div className="tnum mt-1 font-display text-5xl font-semibold tracking-[0.15em] text-white sm:text-6xl">{mine ? order.collectionCode : "••••••"}</div>
+                  {order.pickupAt && <p className="mt-3 font-medium text-white">Pick-up time: {pickupLabel(order.pickupAt)}</p>}
                   <p className="mt-3 flex items-start gap-2 text-sm text-ink-300">
                     <IdCard className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" /> Show this code and your ID (18+) at the counter, where your ID is checked. Only you can collect this order.
                   </p>

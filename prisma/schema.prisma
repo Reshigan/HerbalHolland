@@ -998,6 +998,7 @@ model Order {
   paymentStatus  PaymentStatus @default(UNPAID)
   paymentRef     String?
   collectionCode String
+  pickupAt       DateTime? // the pick-up time the member chose (click & collect)
   idChecked      Boolean       @default(false) // 18+ ID check recorded at handover / proof of delivery
   courier        String?
   trackingNo     String?

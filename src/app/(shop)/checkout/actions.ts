@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getCustomer } from "@/server/auth";
+import { db } from "@/server/db";
 import { getSettings } from "@/server/settings";
 import { quote } from "@/server/pricing";
 import { deliveryFee, OrderError, placeOrder } from "@/server/orders";
@@ -9,12 +10,13 @@ import { CustomerError } from "@/server/customers";
 import { LoyaltyError } from "@/server/loyalty";
 import { getCart, getPromoCode, getVoucherCode, saveCart, savePromoCode, saveVoucherCode } from "@/server/shop/context";
 import { rememberAddress } from "@/server/shop/addresses";
+import { parseHours, pickupSlots } from "@/server/shop/hours";
 import { redeemablePoints } from "@/server/shop/cart-codec";
 import { readableDropBlock } from "@/server/shop/launch-rules";
 import { VoucherError } from "@/server/shop/vouchers";
 import { PROVINCES, type ProvinceCode } from "@/lib/sa";
 
-export type CheckoutState = { error?: string; alternatives?: { id: string; name: string }[]; fields?: Partial<Record<"addressLine" | "suburb" | "city" | "province" | "postalCode" | "storeId", string>>; values?: Record<string, string> };
+export type CheckoutState = { error?: string; alternatives?: { id: string; name: string }[]; fields?: Partial<Record<"addressLine" | "suburb" | "city" | "province" | "postalCode" | "storeId" | "pickupAt", string>>; values?: Record<string, string> };
 
 const Address = z.object({
   addressLine: z.string().trim().min(4, "Enter your street address").max(120),
@@ -45,10 +47,14 @@ async function place(form: FormData): Promise<CheckoutState> {
   const payMethod = form.get("payMethod") === "IN_STORE" && fulfilment === "COLLECT" ? "IN_STORE" : "ONLINE";
 
   let storeId: string | null = null;
+  let pickupAt: string | null = null;
   let address: z.infer<typeof Address> | undefined;
   if (fulfilment === "COLLECT") {
     storeId = String(form.get("storeId") ?? "") || null;
     if (!storeId) return { error: "Choose a store to collect from.", fields: { storeId: "Choose a store" } };
+    pickupAt = String(form.get("pickupAt") ?? "") || null;
+    const store = pickupAt ? null : await db.store.findUnique({ where: { id: storeId }, select: { hours: true } });
+    if (store && pickupSlots(parseHours(store.hours)).length) return { error: "Choose a pick-up time.", fields: { pickupAt: "Choose a time" } };
   } else {
     const a = Address.safeParse({
       addressLine: form.get("addressLine"), suburb: form.get("suburb"), city: form.get("city"), province: form.get("province"),
@@ -73,7 +79,7 @@ async function place(form: FormData): Promise<CheckoutState> {
   let order: Awaited<ReturnType<typeof placeOrder>>;
   try {
     // A gift voucher pays with online payment; paying in store leaves it on the voucher for the counter, where the till takes it.
-    order = await placeOrder({ customerId: customer.id, fulfilment, storeId, address, items, code, points, payMethod, voucherCode: payMethod === "ONLINE" ? voucherCode : null });
+    order = await placeOrder({ customerId: customer.id, fulfilment, storeId, address, items, code, points, payMethod, pickupAt, voucherCode: payMethod === "ONLINE" ? voucherCode : null });
   } catch (e) {
     if (e instanceof OrderError) {
       // Limited drops: turn the rule's short refusal into something a shopper can act on.
