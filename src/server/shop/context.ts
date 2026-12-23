@@ -64,7 +64,7 @@ export async function saveAge(adult: boolean) {
 export const STORE_SELECT = {
   id: true, code: true, slug: true, name: true, format: true, status: true, addressLine: true, suburb: true, city: true,
   province: true, postalCode: true, lat: true, lng: true, phone: true, whatsapp: true, email: true, hours: true,
-  clickCollect: true, sameDay: true, licences: true,
+  clickCollect: true, sameDay: true, licences: true, photoUploadIds: true,
 } satisfies Prisma.StoreSelect;
 export type ShopStore = Prisma.StoreGetPayload<{ select: typeof STORE_SELECT }>;
 
