@@ -24,7 +24,7 @@ Evaluated per line, in this order:
    `DailyStoreStat.memberSavingsCents`; refunds reverse them.
 5. **Quantity breaks:** list items with `minQty > 1` ("papers: R30 each for 10+") when they beat the above.
 6. **Near-expiry markdown** (POS): when the next lot to sell (FEFO) expires within `settings.pricing.markdownDays`,
-   take `markdownPct` off.
+   take `markdownPct` off the shelf price. It never stacks on a member price: the member pays the lower of the two.
 
 Each line reports the rule that set its price (e.g. "Bloom Rewards −7%", "Rewards deal", "Volume pricing (10+)",
 "Near-expiry −20%"), shown on receipts and in carts.
