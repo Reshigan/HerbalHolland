@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LayoutGrid, Package, Plus, Upload } from "lucide-react";
+import { LayoutGrid, Package, Plus, Store, Upload } from "lucide-react";
 import { requireStaff, HQ_ROLES } from "@/server/auth";
 import { scopeOf, scopedStoreIds } from "@/server/scope";
 import { db } from "@/server/db";
@@ -56,6 +56,9 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
           <div className="flex flex-wrap gap-2">
             <ButtonLink href="/hq/catalogue/categories" variant="outline">
               <LayoutGrid className="h-4 w-4" /> Categories
+            </ButtonLink>
+            <ButtonLink href="/hq/audit?q=opening+count" variant="outline">
+              <Store className="h-4 w-4" /> Added by stores
             </ButtonLink>
             {editPrices && (
               <>

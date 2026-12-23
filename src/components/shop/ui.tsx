@@ -124,11 +124,11 @@ export function Pager({ page, pageSize, total, href, noun = "results" }: { page:
   if (pages <= 1) return total ? <p className="py-4 text-center text-xs text-ink-400">{num(total)} {noun}</p> : null;
   const link = (p: number, label: string, disabled: boolean) =>
     disabled ? (
-      <span className="rounded-full px-4 py-2 text-ink-450" aria-disabled="true">
+      <span className="inline-flex h-11 items-center rounded-full px-4 text-ink-450" aria-disabled="true">
         {label}
       </span>
     ) : (
-      <Link href={href(p)} scroll={false} className="rounded-full border border-ink-700 px-4 py-2 font-medium text-ink-100 transition hover:border-brand-500 hover:text-brand-300">
+      <Link href={href(p)} scroll={false} className="inline-flex h-11 items-center rounded-full border border-ink-700 px-4 font-medium text-ink-100 transition hover:border-brand-500 hover:text-brand-300">
         {label}
       </Link>
     );
@@ -204,7 +204,7 @@ export function Chip({ href, active, children, className, count }: { href: strin
       scroll={false}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition lg:h-9 lg:px-3.5",
+        "inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition lg:px-3.5",
         active ? "border-brand-400 bg-gradient-to-b from-brand-400 to-brand-500 text-ink-950 shadow-[inset_0_1px_0_rgb(255_255_255/0.35)]" : "border-ink-700 text-ink-200 hover:border-ink-500 hover:text-white",
         className,
       )}

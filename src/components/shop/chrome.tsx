@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { Suspense } from "react";
+import Form from "next/form";
 import { Search, ShoppingBag, UserRound } from "lucide-react";
 import { getCustomer } from "@/server/auth";
 import { getSettings } from "@/server/settings";
@@ -94,7 +95,7 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
           { text: "Stores opening soon", href: "/stores" },
         ]
       : [
-          ...(headline ? [{ text: headline.name, href: "/shop" }] : []),
+          ...(headline ? [{ text: headline.name, href: "/specials" }] : []),
           { text: `Free delivery on orders over ${zarWhole(settings.ecommerce.freeDeliveryOverCents)}`, href: "/shop" },
           ...(phase === "STORES" ? [{ text: "Click & collect at your nearest store", href: "/stores" }] : [{ text: "Stores opening soon", href: "/stores" }]),
         ];
@@ -111,7 +112,7 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
         <div aria-hidden className="fixed inset-x-0 top-0 z-50 hidden h-[env(safe-area-inset-top)] bg-ink-950 app:block" />
         <nav aria-label="Offers" className="bg-brand-500 pt-[env(safe-area-inset-top)] text-ink-950">
           <Container className={cn("flex h-9 items-center justify-center gap-6 text-[0.78rem] font-semibold", compact && "appframe:hidden")}>
-            {messages.filter((m) => !play || m.href !== "/shop").map((m, i) => (
+            {messages.filter((m) => !play || !["/shop", "/specials"].includes(m.href)).map((m, i) => (
               <Link key={m.text} href={m.href} className={cn("truncate hover:underline", i > 0 && "hidden md:inline", i > 1 && "md:hidden lg:inline")}>
                 {m.text}
               </Link>
@@ -139,9 +140,9 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
             </Link>
             <NavLinks items={nav} className="ml-4 hidden xl:flex" />
             <div className="ml-auto flex items-center gap-1 sm:gap-2">
-              {/* Product search from every page: a field on wide screens, an icon to the shop's search on smaller ones. */}
+              {/* Product search from every page: a field in the bar on wide screens, its own row below it on smaller ones. */}
               {!play && <>
-              <form action="/shop" role="search" className="relative hidden 2xl:block">
+              <Form action="/shop" role="search" className="relative hidden 2xl:block">
                 <label htmlFor="header-q" className="sr-only">
                   Search products
                 </label>
@@ -155,14 +156,7 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
                   placeholder="Search products"
                   className="h-10 w-48 rounded-full border border-ink-800 bg-ink-900/60 pl-10 pr-4 text-sm text-white placeholder:text-ink-450 transition-[width] hover:border-ink-600 focus:w-60 focus:border-brand-500 focus:outline-none"
                 />
-              </form>
-              <Link
-                href="/shop?focus=1"
-                className={cn("grid h-11 w-11 place-items-center rounded-full text-ink-200 transition hover:bg-ink-850 hover:text-white 2xl:hidden", compact && "appframe:hidden")}
-                aria-label="Search products"
-              >
-                <Search className="h-[22px] w-[22px]" strokeWidth={1.8} />
-              </Link>
+              </Form>
               </>}
               <StorePicker current={current} className="hidden md:flex" />
               {compact && (
@@ -193,12 +187,32 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
               )}
             </div>
           </Container>
-          <div className={cn("border-t border-ink-850 md:hidden", compact && "appframe:hidden")}>
-            <Container>
-              <StorePicker current={current} variant="bar" />
-            </Container>
-          </div>
+          {!play && (
+            <Form action="/shop" role="search" className={cn("pb-3 2xl:hidden", compact && "appframe:hidden")}>
+              <Container className="relative">
+                <label htmlFor="header-q-sm" className="sr-only">
+                  Search the range
+                </label>
+                <Search className="pointer-events-none absolute left-8 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400 sm:left-10 lg:left-12" strokeWidth={1.9} />
+                <input
+                  id="header-q-sm"
+                  name="q"
+                  type="search"
+                  enterKeyHint="search"
+                  maxLength={60}
+                  placeholder="Search oils, flower, grinders…"
+                  className="h-11 w-full rounded-full border border-ink-700 bg-ink-900 pl-11 pr-4 text-base text-white placeholder:text-ink-400 focus:border-brand-500 focus:outline-none"
+                />
+              </Container>
+            </Form>
+          )}
         </header>
+        {/* Below the sticky header, so it scrolls away and leaves room for products. */}
+        <div className={cn("border-t border-ink-850 md:hidden", compact && "appframe:hidden")}>
+          <Container>
+            <StorePicker current={current} variant="bar" />
+          </Container>
+        </div>
 
         <main id="main" className="flex-1 app:pb-[calc(5rem+env(safe-area-inset-bottom))]">
           {children}

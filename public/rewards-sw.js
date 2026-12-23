@@ -20,7 +20,13 @@ const saveCard = () =>
     .catch(() => {});
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.add(new Request(OFFLINE, { cache: "reload" }))).catch(() => {}));
+  // Cloudflare redirects /offline.html to /offline, and a browser refuses a redirected answer for a page load, so the
+  // page is saved as a fresh response.
+  event.waitUntil(
+    fetch(OFFLINE, { cache: "reload" })
+      .then((r) => (r.ok ? caches.open(CACHE).then((c) => c.put(OFFLINE, new Response(r.body, { headers: r.headers }))) : null))
+      .catch(() => {}),
+  );
   self.skipWaiting();
 });
 self.addEventListener("activate", (event) =>

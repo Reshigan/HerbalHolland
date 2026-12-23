@@ -44,7 +44,7 @@ buckets the first time, migrates, deploys and checks `/api/health`. Once, in thi
 2. **Merge to main.** `deploy-shop.yml` runs (or start it by hand: Actions → Deploy shop.herbalholland.com → Run
    workflow): `npm ci`, `npm run generate`, `npm run build` (OpenNext), then it creates what is missing, the D1
    database `herbal-holland` (`--location weur`, Western Europe: the closest D1 can get to South Africa, and the Worker
-   runs next to it through `placement: smart`) and the EU-jurisdiction R2 buckets `herbal-holland-files` and
+   runs next to it, in London, through `placement.region`) and the EU-jurisdiction R2 buckets `herbal-holland-files` and
    `herbal-holland-backups`, writes the database's id into `wrangler.jsonc` for that run (the placeholder stays in
    git), prints the Time Travel bookmark, applies every file in `migrations/`, deploys the Worker with its Cron
    Triggers and custom domain, pushes the two secrets, and waits for `https://shop.herbalholland.com/api/health` to
@@ -108,9 +108,9 @@ buckets the first time, migrates, deploys and checks `/api/health`. Once, in thi
    - `/login` as the admin of step 5: the temporary password is refused until replaced, then HQ opens;
    - a till: `/pos/pair` on a phone pairs to a store with the code from HQ → Stores → the store → Tills, and the
      till's bootstrap loads (its catalogue and prices);
-   - the four jobs: `for j in frequent staff-push daily operations; do curl -fsS -X POST -H "Authorization: Bearer
+   - the five jobs: `for j in frequent staff-push daily operations morning; do curl -fsS -X POST -H "Authorization: Bearer
      $CRON_SECRET" https://shop.herbalholland.com/api/cron/$j; done` each answers a JSON summary with 200, and
-     `GET /api/health/jobs` answers 200 afterwards; the dashboard (the Worker → Settings → Triggers) lists the four
+     `GET /api/health/jobs` answers 200 afterwards; the dashboard (the Worker → Settings → Triggers) lists the five
      schedules;
    - Browser Rendering: signed in to HQ, open HQ → Marketing → Studio, any card, and its image address
      (`/hq/marketing/studio/card/<id>`, what the preview shows) returns a PNG rather than 503; a tax invoice PDF from
@@ -158,7 +158,7 @@ and `APP_ENQUIRY_SECRET` were deleted on 7 October 2026.
 The whole platform is Cloudflare: [CLOUDFLARE.md](CLOUDFLARE.md) is the architecture note (bindings, what D1 changes
 for the code, what replaced the server). No server of ours, nothing to patch, back up or keep awake. The static
 assets and the edge (TLS, WAF, caching) are served from Cloudflare's South African points of presence; the Worker
-itself runs next to the database (`placement: smart` in `wrangler.jsonc`), D1 in Western Europe (`--location weur`,
+itself runs next to the database (`placement.region` `aws:eu-west-2`, London, in `wrangler.jsonc`), D1 in Western Europe (`--location weur`,
 the closest D1 location to South Africa, so a page's dozen queries don't each cross the world) and R2 in the EU
 jurisdiction, both recorded in the POPIA register as a cross-border transfer.
 
@@ -299,8 +299,8 @@ first-access sign-up.
 1. HQ → Founding Members: confirm when the list closes (SAST). The shop trades normally while it's open. Stores
    that haven't opened are **opening soon** (HQ → Stores; members can pick them as home store) and switch to
    trading on the morning they open.
-2. When the list closes the scheduler numbers the first `foundingCap` places (or press "Assign founding numbers
-   now"); spot-check a Founding Member's card shows the number and Sprout.
+2. Members get their founding number as they join, up to `foundingCap`; the 15-minute job fills in any that are
+   missing. When the list closes, spot-check a Founding Member's card shows the number and Sprout.
 3. HQ → Drops / Events: first drop and opening weekends scheduled inside CPA send windows; stock allocated. At the
    door, the till checks guests in by scanning the ticket QR in their Rewards card (or typing `HHRSVP:` + code); the
    event's door list (CSV) is the paper fallback.
@@ -426,9 +426,10 @@ gets their stores ranked with an exceptions column (overdue cash-ups, alerts, ne
 | When | Task | Where |
 |---|---|---|
 | Continuous | Liveness (`/api/health`), job heartbeat (`/api/health/jobs`), error alerts (`ALERT_EMAIL`), errors and CPU time per request (Workers observability) | Uptime monitor + the Cloudflare dashboard |
-| Every 15 min | Release campaigns held for a legal send window; cancel unpaid online orders (stock released after `unpaidHoldMinutes`); retry failed invoice emails; number Founding Members once the list closes; drop alerts to watchers; email paid made-to-order orders (if any variant is made to order) to the merch partner | `/api/cron/frequent` |
+| Every 15 min | Release campaigns held for a legal send window; cancel unpaid online orders (stock released after `unpaidHoldMinutes`); retry failed invoice emails; give a founding number to any member still without one, while places remain; drop alerts to watchers; email paid made-to-order orders (if any variant is made to order) to the merch partner | `/api/cron/frequent` |
 | Every 5 min | Staff push notifications: new online orders (polled; nothing hooks the checkout), loss alerts about other people, HQ updates that need acknowledging | `/api/cron/staff-push` |
-| Daily 03:00 | Staff push digests (lots entering the expiry window, cash due at the bank, low stock per store); scheduled report exports emailed as signed CSV links; pruning of old push-event keys and export files | `/api/cron/operations` |
+| Daily 03:00 | Staff push digests (lots entering the expiry window, cash due at the bank, low stock per store); pruning of old push-event keys and export files | `/api/cron/operations` |
+| Daily 05:00 | Membership email; scheduled report exports emailed as signed CSV links; the back-office bots (HQ → Bots) | `/api/cron/morning` |
 | Daily (manager) | Work the **Today** list on the store overview: orders to pick or hand over, cycle counts due, cash to bank, open alerts, expiring lots, low stock, lapsing patient authorisations, HQ updates, supplier invoices due | Store → Overview |
 | As delivered | Capture an outside supplier's invoice (photo or PDF, ≤ 8 MB) under Finance → Supplier invoices; mark paid as settled, query one that doesn't match. A stock order (from the DC or another store) is put on automatically when received (for what was counted in) and settles on the franchise statement, so there's nothing to capture or pay; orders received before this was automatic were put on by the `20261005130000_backfill_statement_invoices` migration | Store → Finance |
 | Daily (DC), only while a variant is made to order | Merch partner's shipping emails → enter courier + tracking on each made-to-order order (**Merch shipped**); chase anything "sent" for more than 7 working days; mark delivered ones delivered | Store back office → DC → Online orders |
@@ -517,7 +518,7 @@ label shows the price on the day it was printed, the member price where there is
 
 ## Scheduled jobs (`/api/cron`)
 
-The jobs are Cron Triggers: `wrangler.jsonc` `triggers.crons` holds the four schedules (in UTC; SAST is UTC+2 all
+The jobs are Cron Triggers: `wrangler.jsonc` `triggers.crons` holds the five schedules (in UTC; SAST is UTC+2 all
 year) and `worker.ts` maps each one to its route, so a run is a `POST` to `/api/cron/<job>` with
 `Authorization: Bearer $CRON_SECRET` from inside the Worker, exactly as a host cron used to make it. Nothing to install
 or keep alive: the schedules deploy with the app and show under the Worker → Settings → Triggers. To watch a run,
@@ -542,8 +543,8 @@ what it queued and posted, and exits 1 if anything failed.
 | `/api/cron/frequent` | every 15 min | Campaign send windows, unpaid orders, invoice retries, Founding numbers, drop alerts, merch orders, wishlist stock notes; the books: queued postings (`processLedgerQueue`) |
 | `/api/cron/daily` | 02:00 SAST | Birthday points, uncollected orders, tier floors, loss-prevention rules and digest, lead purge, resolved support tickets deleted a year after they close, My Deals, reorder reminders, gift vouchers expired after three years (CPA s63), `settleStatementInvoices` (stock-order invoices from the DC or another store, from a month that's over, are marked settled on that month's franchise statement), sign-in housekeeping (`purgeAuthRecords`: expired sessions, sign-in codes after a day, rate-limit rows after two days, webhook receipts after 90); **trade**: `tradeEftExpiry` (EFT orders unpaid after `trade.eftHoldDays` are cancelled and the buyer told), `tradeOverdueHolds` (accounts on credit terms with an invoice open more than `trade.overdueGraceDays` past due go ON_HOLD with the reason "overdue", emailed; the hold lifts itself when a payment or credit clears what's past due), `tradeLicenceExpiry` (a reminder once per licence, 30 days before a required one lapses, unless a newer one is in; an approved account whose required licence has lapsed goes ON_HOLD with the reason "licence", emailed; verifying the renewal lifts it), `tradeStatements` (on `trade.statementDay`, last month's statement to every approved or held account with ledger activity, once per account and month; the receipt is the message-log row `trade-statement-<account>-<month>`); **POPIA**: message texts older than 12 months are blanked (`purgeMessageBodies`; the row stays); shop and app page views older than 400 days deleted (`purgePageViews`); **the books** (`ledgerNightly`, near the end): yesterday's store-days and HQ-given points, and on the 1st last month's franchise statements, plus what a missed night in the week before left, queued and posted; then **bank auto-match** (`autoMatchAll`: unmatched statement lines from the last 90 days, each bank account on its own) |
 | `/api/cron/staff-push` | every 5 min | Pushes to managers' and owners' phones (`src/server/staff-push.ts`): **new online orders** (polled, so an order shows up within 5 minutes; nothing hooks the checkout), **loss alerts** raised in the last day (never to the person they're about), **HQ updates that need acknowledging** (per store that hasn't). Each event is keyed in `StaffPushEvent`, so a poll never sends twice; dead subscriptions (404/410 from the push service) are pruned as they fail. |
-| `/api/cron/operations` | 03:00 SAST | **Expiring lots** (once per lot as it enters the 30-day window), **cash due at the bank** (once per store per day, today or overdue), the **low-stock digest** (one push per store from the replenishment plan), **scheduled report exports** (every `ScheduledExport` due today: the report is re-run as the person who scheduled it, stored as a CSV under `exports/` and emailed to the staff recipients as a link signed for 30 days, `/api/exports/{id}?e=…&t=…`), and pruning (push-event keys older than 60 days; export CSVs and their `Upload` rows older than 37 days). |
-| `/api/cron/morning` | 05:00 SAST | The **membership email** to `MEMBERSHIP_DIGEST_TO` (comma-separated, a `vars` entry in `wrangler.jsonc`): members in total, joined in the last 24 hours (with where they came from), age verified, and members by join link. Once a day per address (marked sent only after its email goes, so a re-run after a failure sends to whoever is still owed); empty `MEMBERSHIP_DIGEST_TO` sends nothing. |
+| `/api/cron/operations` | 03:00 SAST | **Expiring lots** (once per lot as it enters the 30-day window), **cash due at the bank** (once per store per day, today or overdue), the **low-stock digest** (one push per store from the replenishment plan) and pruning (push-event keys older than 60 days; export CSVs and their `Upload` rows older than 37 days). |
+| `/api/cron/morning` | 05:00 SAST | The **membership email** to `MEMBERSHIP_DIGEST_TO` (comma-separated, a `vars` entry in `wrangler.jsonc`): members in total, joined in the last 24 hours (with where they came from), age verified, and members by join link. Once a day per address (marked sent only after its email goes, so a re-run after a failure sends to whoever is still owed); empty `MEMBERSHIP_DIGEST_TO` sends nothing. Then **scheduled report exports** (every `ScheduledExport` due today: the report is re-run as the person who scheduled it, stored as a CSV under `exports/` and emailed to the staff recipients as a link signed for 30 days, `/api/exports/{id}?e=…&t=…`), and the **back-office bots** (HQ → Bots): draft reorders and reminders; a person still sends, approves and pays. |
 
 Without `WEB_PUSH_PUBLIC_KEY` / `WEB_PUSH_PRIVATE_KEY` every push is only written to the message log (HQ → Messages,
 `/hq/messages`, channel PUSH), which is how the demo runs. Staff turn notifications on per phone under Store → Settings → Notifications

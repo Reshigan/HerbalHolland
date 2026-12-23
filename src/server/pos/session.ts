@@ -55,12 +55,12 @@ async function pinAttempt(device: PosDevice, userId: string, pin: string) {
     }
     throw new PosError("That PIN isn't right", 401, "BAD_PIN");
   }
-  if (user.pinFails) await clearFailures(user.id, "pin");
-  await upgradeHash(user.id, "pinHash", user.pinHash, pin);
-  await endSession("pos");
+  await Promise.all([user.pinFails ? clearFailures(user.id, "pin") : null, upgradeHash(user.id, "pinHash", user.pinHash, pin), endSession("pos")]);
   await startSession("pos", { userId: user.id, storeId: device.storeId, deviceId: device.id }, POS_SESSION_HOURS);
-  await db.device.update({ where: { id: device.id }, data: { lastSeenAt: new Date() } });
-  await audit(db, { type: "USER", id: user.id, name: user.name }, "pos.sign_in", { storeId: device.storeId, entity: "Device", entityId: device.id });
+  await Promise.all([
+    db.device.update({ where: { id: device.id }, data: { lastSeenAt: new Date() } }),
+    audit(db, { type: "USER", id: user.id, name: user.name }, "pos.sign_in", { storeId: device.storeId, entity: "Device", entityId: device.id }),
+  ]);
   return user;
 }
 

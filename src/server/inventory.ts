@@ -1,7 +1,7 @@
 // Inventory control: batch-level stock, FEFO picking, FIFO cost, immutable ledger.
-import { db, Prisma, type Tx } from "./db";
+import { db, Prisma, prismaCode, type Tx } from "./db";
 import { allocate, allocationCost, type Allocation } from "@/lib/fefo";
-import { dayKey } from "@/lib/format";
+import { addDays, dayKey } from "@/lib/format";
 import { queueStoreDay } from "./ledger/core";
 import type { AdjustReason, MovementType } from "@/generated/prisma/client";
 import { inBatches } from "@/lib/json-list";
@@ -73,18 +73,55 @@ async function lockLots(t: Tx, storeId: string, variantId: string) {
 type Refs = { saleId?: string; orderId?: string; stockOrderId?: string; stockTakeId?: string; userId?: string | null; note?: string; at?: Date };
 
 export const OPENING_NOTE = "Opening count";
-/** Any stock movement that isn't the opening count's (one without a note counts too): the store has started trading. */
-export const TRADED: Prisma.StockMovementWhereInput = { OR: [{ note: null }, { note: { not: OPENING_NOTE } }] };
-/** Whether a store's opening count is still open. */
-export const openingCountOpen = async (storeId: string) => !(await db.stockMovement.findFirst({ where: { storeId, ...TRADED }, select: { id: true } }));
+/** Movements that set an item's stock some other way than the opening count: a receipt, a transfer, a stock count or a
+ * manual correction. Sales and refunds are not among them: an item sold before it was counted can still be counted. */
+export const TRADED: Prisma.StockMovementWhereInput = { type: { notIn: ["SALE", "ONLINE", "REFUND"] }, OR: [{ note: null }, { note: { not: OPENING_NOTE } }] };
+const OPENING_DAYS = 60; // the opening period ends this long after the store's first stock movement
+
+/** The items a store can no longer count in its opening count: counted already, or their stock was set another way. */
+export async function openingClosedItems(storeId: string) {
+  const [moved, taken] = await Promise.all([
+    db.stockMovement.findMany({ where: { storeId, OR: [{ note: OPENING_NOTE }, TRADED] }, select: { variantId: true, note: true }, distinct: ["variantId", "note"] }),
+    db.stockTakeLine.findMany({ where: { countedQty: { not: null }, stockTake: { storeId, status: "APPROVED" } }, select: { variantId: true }, distinct: ["variantId"] }),
+  ]);
+  return { begun: moved.some((m) => m.note === OPENING_NOTE), closed: new Set([...moved, ...taken].map((x) => x.variantId)) };
+}
+
+/** Whether a store may still take its opening count, and the items that are closed. Open for OPENING_DAYS, for a store
+ * that began the count or has an item left to count: one whose items all came in through receipts never needs it. */
+export async function openingCount(storeId: string) {
+  const first = await db.stockMovement.findFirst({ where: { storeId }, orderBy: { createdAt: "asc" }, select: { createdAt: true } });
+  if (first && first.createdAt < addDays(new Date(), -OPENING_DAYS)) return { open: false, closed: new Set<string>() };
+  const { begun, closed } = await openingClosedItems(storeId);
+  if (begun || !closed.size) return { open: true, closed };
+  const listed = await db.storeVariant.findMany({ where: { storeId, variant: { active: true, product: { status: "ACTIVE" } } }, select: { variantId: true } });
+  return { open: listed.some((l) => !closed.has(l.variantId)), closed };
+}
+export const openingCountOpen = async (storeId: string) => (await openingCount(storeId)).open;
 
 /** The "Opening stock" batch of an item at a store: found by its code, or created. Used by the opening count and by a first sale. */
 export async function openingBatch(t: Tx, storeCode: string, v: { id: string; sku: string }) {
   const code = `OPEN-${storeCode}-${v.sku}`;
-  return (
-    (await t.batch.findUnique({ where: { code }, select: { id: true } })) ??
-    (await t.batch.create({ data: { code, variantId: v.id, supplier: "Opening stock", packedAt: new Date() }, select: { id: true } }))
-  );
+  const find = () => t.batch.findUnique({ where: { code }, select: { id: true } });
+  const batch = await find();
+  if (batch) return batch;
+  try {
+    return await t.batch.create({ data: { code, variantId: v.id, supplier: "Opening stock", packedAt: new Date() }, select: { id: true } });
+  } catch (e) {
+    const other = prismaCode(e) === "P2002" ? await find() : null; // another request created it in between
+    if (!other) throw e;
+    return other;
+  }
+}
+
+/**
+ * Writes that must all land or none. On D1 `tx()` hands over the client itself, which sends them as one atomic batch.
+ * The local driver hands over an open transaction (it has no $connect), which is atomic already and cannot hold a batch.
+ */
+export async function writeAll(t: Tx, writes: Prisma.PrismaPromise<unknown>[]) {
+  const whole = t as typeof db;
+  if (typeof whole.$connect === "function") await whole.$transaction(writes);
+  else for (const w of writes) await w;
 }
 
 /**
@@ -122,45 +159,59 @@ export async function takeStock(
       allocations.push({ batchId: batch.id, qty: short, unitCostCents: variant.wholesaleCents });
     }
   }
-  for (const al of allocations) {
-    await t.stockLevel.update({
+  // Every lot's level and movement go in one batch: a Worker that stops here has written all of them or none, so
+  // undoHalfSale (sales.ts) always finds a movement for the stock that left.
+  const writes = allocations.flatMap((al) => [
+    t.stockLevel.update({
       where: { storeId_variantId_batchId: { storeId: a.storeId, variantId: a.variantId, batchId: al.batchId } },
       data: { onHand: { decrement: al.qty } },
-    });
-    await t.stockMovement.create({
+    }),
+    t.stockMovement.create({
       data: {
         storeId: a.storeId, variantId: a.variantId, batchId: al.batchId, qty: -al.qty, type: a.type,
         unitCostCents: al.unitCostCents, saleId: a.saleId, orderId: a.orderId, stockOrderId: a.stockOrderId, userId: a.userId, note: a.note, createdAt: a.at,
       },
-    });
-  }
+    }),
+  ]);
+  await writeAll(t, writes);
   return allocations;
 }
 
-/** Adds stock to a specific batch lot (receipts, transfers in, refunds, found stock). Weighted-average cost per lot. */
+/**
+ * Adds stock to a specific batch lot (receipts, transfers in, refunds, found stock). Weighted-average cost per lot.
+ * With `id` (the movement's own id) a receipt can only happen once: the movement and the stock level are written in one
+ * batch, so a repeat fails with P2002 and adds nothing. Pass `db` then, not the client of an open `tx()`.
+ */
 export async function putStock(
   t: Tx,
-  a: { storeId: string; variantId: string; batchId: string; qty: number; unitCostCents: number; type: MovementType; reason?: AdjustReason } & Refs,
+  a: { storeId: string; variantId: string; batchId: string; qty: number; unitCostCents: number; type: MovementType; reason?: AdjustReason; id?: string } & Refs,
 ) {
   const [lot] = await t.$queryRaw<{ id: string; onHand: number; unitCostCents: number }[]>`
     SELECT id, "onHand", "unitCostCents" FROM "StockLevel"
     WHERE "storeId" = ${a.storeId} AND "variantId" = ${a.variantId} AND "batchId" = ${a.batchId}`;
+  let level;
   let revalueCents = 0; // re-averaging the lot's cost moves its value by more than this movement (rounding, a negative lot)
   if (lot) {
     const base = Math.max(lot.onHand, 0);
-    const cost = base + a.qty > 0 ? Math.round((base * lot.unitCostCents + a.qty * a.unitCostCents) / (base + a.qty)) : a.unitCostCents;
+    const cost = a.qty > 0 ? Math.round((base * lot.unitCostCents + a.qty * a.unitCostCents) / (base + a.qty)) : lot.unitCostCents;
     revalueCents = (lot.onHand + a.qty) * cost - lot.onHand * lot.unitCostCents - a.qty * a.unitCostCents;
-    await t.stockLevel.update({ where: { id: lot.id }, data: { onHand: { increment: a.qty }, unitCostCents: cost } });
+    level = t.stockLevel.update({ where: { id: lot.id }, data: { onHand: { increment: a.qty }, unitCostCents: cost } });
   } else {
-    await t.stockLevel.create({ data: { storeId: a.storeId, variantId: a.variantId, batchId: a.batchId, onHand: a.qty, unitCostCents: a.unitCostCents } });
+    level = t.stockLevel.create({ data: { storeId: a.storeId, variantId: a.variantId, batchId: a.batchId, onHand: a.qty, unitCostCents: a.unitCostCents } });
   }
-  await t.stockMovement.create({
+  const movement = t.stockMovement.create({
     data: {
-      storeId: a.storeId, variantId: a.variantId, batchId: a.batchId, qty: a.qty, type: a.type, reason: a.reason,
+      id: a.id, storeId: a.storeId, variantId: a.variantId, batchId: a.batchId, qty: a.qty, type: a.type, reason: a.reason,
       unitCostCents: a.unitCostCents, revalueCents, saleId: a.saleId, orderId: a.orderId, stockOrderId: a.stockOrderId,
       stockTakeId: a.stockTakeId, userId: a.userId, note: a.note,
     },
   });
+  if (a.id) {
+    await db.$transaction([movement, level]);
+  } else {
+    await level;
+    await movement;
+  }
 }
 
 /** Manual adjustment against a specific lot, with a mandatory reason code. */

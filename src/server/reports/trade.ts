@@ -38,7 +38,7 @@ async function tradeSales(ctx: ReportCtx): Promise<ReportResult> {
   const prevR = previousRange(ctx.range);
   const rollup = (r: { fromDate: Date; toDate: Date }, channel?: "WHOLESALE") =>
     db.dailyStoreStat.aggregate({ where: { storeId: { in: ctx.storeIds }, date: { gte: r.fromDate, lte: r.toDate }, ...(channel && { channel }) }, _sum: { grossCents: true, vatCents: true } });
-  const [byAccount, byProduct, byMonth, before, all] = await Promise.all([
+  const [byAccount, byProduct, byMonth, before, all, info] = await Promise.all([
     db.$queryRaw<{ accountId: string | null; orders: number; credits: number; units: number; ex: number; vat: number; incl: number; stores: number; last: Date | string }[]>`
       SELECT s."tradeAccountId" AS "accountId",
         cast(COUNT(CASE WHEN s.kind = 'SALE' THEN 1 END) AS real) AS orders,
@@ -68,6 +68,7 @@ async function tradeSales(ctx: ReportCtx): Promise<ReportResult> {
       GROUP BY 1 ORDER BY 1`,
     rollup(prevR, "WHOLESALE"),
     rollup(ctx.range),
+    variantMap(),
   ]);
   const accounts = await accountMap(byAccount.flatMap((a) => (a.accountId ? [a.accountId] : [])));
   const totalEx = byAccount.reduce((s, a) => s + a.ex, 0);
@@ -87,7 +88,6 @@ async function tradeSales(ctx: ReportCtx): Promise<ReportResult> {
   const prevNet = (before._sum.grossCents ?? 0) - (before._sum.vatCents ?? 0);
   const allNet = (all._sum.grossCents ?? 0) - (all._sum.vatCents ?? 0);
   const buying = rows.filter((r) => (r.orders as number) > 0).length;
-  const info = await variantMap(byProduct.map((x) => x.variantId));
   const products: Row[] = byProduct.map((x) => {
     const v = info.get(x.variantId);
     return { product: v?.name ?? "Unknown item", sku: v?.sku ?? "", category: v?.category ?? "", units: x.units, unit: x.units ? Math.round(x.ex / x.units) : null, ex: x.ex, vat: x.vat, incl: x.incl, accounts: x.accounts, share: ratio(x.ex, totalEx) };

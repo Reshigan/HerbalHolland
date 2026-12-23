@@ -45,7 +45,9 @@ const STATIC = join(ROOT, "static");
 const BUDGET = { js: 90_000, css: 60_000 }; // bytes, before compression: the scripts; a page's inline CSS plus its own stylesheet
 const FONTS = {
   outfit: join(REPO, "node_modules/@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2"),
-  inter: join(REPO, "node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2"),
+  // @fontsource-variable/inter's inter-latin-wght-normal.woff2, a quarter smaller: every character and feature, but only the
+  // weights the site sets (400 to 700). Made with fontTools: varLib.instancer.instantiateVariableFont(font, {"wght": (400, 700)}).
+  inter: join(ROOT, "static/fonts/inter.woff2"),
 };
 
 type PageDef = { path: string; file: string; render: () => ReactElement; updated: string };
@@ -233,7 +235,7 @@ async function main() {
   };
   const hero = images("hero");
   if (!hero.metal) throw new Error("static/hero/metal.webp is missing (the founding card's brushed metal)");
-  const cssSource = readFileSync(join(ROOT, "styles/site.css"), "utf8").replace("__OUTFIT__", fonts.outfit).replace("__INTER__", fonts.inter).replace("__PATTERN__", patternUrl()).replace("__NIGHTSM__", hero["night-sm"]).replaceAll("__NIGHT__", hero.night).replace("__METAL__", hero.metal);
+  const cssSource = readFileSync(join(ROOT, "styles/site.css"), "utf8").replace("__OUTFIT__", fonts.outfit).replace("__INTER__", fonts.inter).replace("__PATTERN__", patternUrl()).replaceAll("__NIGHTSM__", hero["night-sm"]).replaceAll("__NIGHT__", hero.night).replace("__METAL__", hero.metal);
   // The first screen's CSS and the rest, split at the marker (tokens are shortened across both, so they agree).
   const whole = shortenTokens(precomputeColors(cssSource));
   const mark = whole.indexOf("/* @@rest");

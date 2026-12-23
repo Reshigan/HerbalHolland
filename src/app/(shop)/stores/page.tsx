@@ -127,13 +127,13 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
             key={p}
             href={big ? `?province=${p}#${p}` : `#${p}`}
             aria-current={p === chosen ? "true" : undefined}
-            className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm hover:border-brand-500 hover:text-white ${p === chosen ? "border-brand-500 text-white" : "border-ink-700 text-ink-200"}`}
+            className={`shrink-0 rounded-full border inline-flex min-h-11 items-center gap-1 px-3.5 text-sm hover:border-brand-500 hover:text-white ${p === chosen ? "border-brand-500 text-white" : "border-ink-700 text-ink-200"}`}
           >
             {PROVINCES[p as ProvinceCode]} <span className="tnum text-ink-450">{trading.filter((s) => s.province === p).length}</span>
           </a>
         ))}
         {soon.length > 0 && (
-          <a href="#soon" className="shrink-0 rounded-full border border-dashed border-ink-700 px-3.5 py-1.5 text-sm text-ink-300 hover:border-brand-500">
+          <a href="#soon" className="shrink-0 rounded-full border border-dashed border-ink-700 inline-flex min-h-11 items-center gap-1 px-3.5 text-sm text-ink-300 hover:border-brand-500">
             Opening soon <span className="tnum text-ink-450">{soon.length}</span>
           </a>
         )}

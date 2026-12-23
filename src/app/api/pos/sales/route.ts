@@ -20,7 +20,10 @@ export const POST = withStaff(async (req, pos) => {
   const b = await readBody(req, SaleBody);
   const storeId = pos.device.storeId;
 
-  const existing = await db.sale.findUnique({ where: { id: b.id }, select: { storeId: true } });
+  const [existing, open] = await Promise.all([
+    db.sale.findUnique({ where: { id: b.id }, select: { storeId: true } }),
+    db.shift.findFirst({ where: { storeId, deviceId: pos.device.id, closedAt: null }, select: { id: true } }),
+  ]);
   if (existing) {
     if (existing.storeId !== storeId) throw new PosError("That sale belongs to another store", 409);
     if (!(await undoHalfSale(b.id))) return json({ receipt: await receipt(b.id, storeId), duplicate: true, invoiceTo: null });
@@ -33,7 +36,6 @@ export const POST = withStaff(async (req, pos) => {
     if (u) staff = u;
   }
 
-  const open = await db.shift.findFirst({ where: { storeId, deviceId: pos.device.id, closedAt: null }, select: { id: true } });
   let shiftId: string | null;
   if (!b.offline) {
     if (!open) throw new PosError("Open a shift on this till before selling", 409, "NO_SHIFT");
@@ -88,8 +90,10 @@ export const POST = withStaff(async (req, pos) => {
     compCode: b.compCode || null,
   };
   const r = await postPosSale(input, { storeId, deviceId: pos.device.id, staffId: staff.id, staffName: staff.name });
-  const dto = await receipt(r.sale.id, storeId);
-  const customerEmail = customerId ? (await db.customer.findUnique({ where: { id: customerId }, select: { email: true } }))?.email : null;
-  const invoiceTo = b.trade ? b.invoiceEmail || account!.email : b.invoiceEmail || customerEmail || null;
+  const [dto, customer] = await Promise.all([
+    receipt(r.sale.id, storeId),
+    customerId ? db.customer.findUnique({ where: { id: customerId }, select: { email: true } }) : null,
+  ]);
+  const invoiceTo = b.trade ? b.invoiceEmail || account!.email : b.invoiceEmail || customer?.email || null;
   return json({ receipt: dto, duplicate: r.duplicate, invoiceTo }, r.duplicate ? 200 : 201);
 });

@@ -47,6 +47,7 @@ const GROUPS: { prefix: string; label: string; tone: Tone }[] = [
   { prefix: "ledger.", label: "Books", tone: "neutral" },
   { prefix: "expense.", label: "Store bills", tone: "neutral" },
   { prefix: "bank.", label: "Bank statements", tone: "neutral" },
+  { prefix: "bot.", label: "Bots", tone: "neutral" },
   { prefix: "announcement.", label: "Announcements", tone: "neutral" },
   { prefix: "pos.", label: "Till sign-ins", tone: "dark" },
   { prefix: "shift.", label: "Shifts & cash-ups", tone: "dark" },

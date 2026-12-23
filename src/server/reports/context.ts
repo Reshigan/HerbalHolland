@@ -1,7 +1,7 @@
 // Builds a report's context from the signed-in user, the scope and the query string.
 // Shared by the report pages and the CSV route so both apply exactly the same scope
 // checks and filters. Store ids only ever come from the user's scope, never the URL.
-import { db } from "../db";
+import { db, type Prisma } from "../db";
 import { scopeOf, storeWhere } from "../scope";
 import type { Staff } from "../auth";
 import { resolveRange } from "@/lib/ranges";
@@ -21,6 +21,14 @@ export type Controls = { range: { preset: string; from: string; to: string } | n
 
 type StoreArg = { id: string; code: string; name: string; companyId: string; company: { name: string } };
 
+/** Everything a report's StoreInfo and the store picker need, read once. */
+const INFO = {
+  id: true, code: true, name: true, kind: true, status: true,
+  region: { select: { code: true, name: true } },
+  company: { select: { id: true, name: true, vatNumber: true } },
+} as const;
+const findStores = (where: Prisma.StoreWhereInput) => db.store.findMany({ where, select: INFO, orderBy: { name: "asc" } });
+
 const validDay = (s?: string) => {
   if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return undefined;
   const d = new Date(`${s}T12:00:00Z`);
@@ -39,20 +47,26 @@ export async function reportContext(a: {
   const q = flat(a.sp);
   const now = new Date();
   const selects: Control[] = [];
-  let storeIds: string[];
   let scopeLabel: string;
   let storesValue = "";
   let networkWide = false;
+  const uses = (f: string) => a.def.filters?.includes(f as never) ?? false;
+  // The category list doesn't depend on the stores, so it loads alongside them.
+  const loadCats = () => (uses("category") ? db.category.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, slug: true, name: true } }) : null);
+  let cats: Awaited<ReturnType<typeof loadCats>>;
+  let infos: Awaited<ReturnType<typeof findStores>>;
 
   if (a.scope === "store") {
     const store = a.store!;
     // Owners (and HQ) can widen a store report to every store of the same company they may see.
-    const siblings = await db.store.findMany({
-      where: { AND: [storeWhere(scopeOf(a.user)), { companyId: store.companyId, kind: "RETAIL" }] },
-      select: { id: true },
-    });
+    const [found, c] = await Promise.all([
+      findStores({ OR: [{ id: store.id }, { AND: [storeWhere(scopeOf(a.user)), { companyId: store.companyId, kind: "RETAIL" }] }] }),
+      loadCats(),
+    ]);
+    cats = c;
+    const siblings = found.filter((s) => s.kind === "RETAIL");
     const company = siblings.length > 1 && q.stores === "company";
-    storeIds = company ? siblings.map((s) => s.id) : [store.id];
+    infos = company ? siblings : found.filter((s) => s.id === store.id);
     storesValue = company ? "company" : "";
     scopeLabel = company ? `All ${store.company.name} stores (${siblings.length})` : `${store.name} · ${store.code}`;
     if (siblings.length > 1)
@@ -64,11 +78,8 @@ export async function reportContext(a: {
       });
   } else {
     const scope = scopeOf(a.user);
-    const all = await db.store.findMany({
-      where: storeWhere(scope),
-      select: { id: true, code: true, name: true, kind: true, region: { select: { code: true, name: true } } },
-      orderBy: { name: "asc" },
-    });
+    const [all, c] = await Promise.all([findStores(storeWhere(scope)), loadCats()]);
+    cats = c;
     const regions = [...new Map(all.map((s) => [s.region.code, s.region.name]))].sort((x, y) => x[1].localeCompare(y[1]));
     const v = q.stores ?? "";
     let chosen = all;
@@ -79,7 +90,7 @@ export async function reportContext(a: {
       chosen = all.filter((s) => s.code === v);
       storesValue = v;
     }
-    storeIds = chosen.map((s) => s.id);
+    infos = chosen;
     networkWide = scope.kind === "HQ" && !storesValue;
     const everything = scope.kind === "HQ" ? "All stores" : `All stores in ${a.user.region?.name ?? "your region"}`;
     scopeLabel = !storesValue
@@ -94,12 +105,9 @@ export async function reportContext(a: {
     selects.push({ name: "stores", label: "Stores", value: storesValue, options });
   }
 
-  const infos = await db.store.findMany({
-    where: { id: { in: storeIds } },
-    select: { id: true, code: true, name: true, kind: true, status: true, region: { select: { name: true } }, company: { select: { id: true, name: true, vatNumber: true } } },
-  });
+  const storeIds = infos.map((s) => s.id);
   const stores = new Map<string, StoreInfo>(
-    infos.map((s) => [
+    [...infos].sort((x, y) => (x.id < y.id ? -1 : 1)).map((s) => [
       s.id,
       { id: s.id, code: s.code, name: s.name, kind: s.kind, status: s.status, region: s.region.name, company: s.company.name, companyId: s.company.id, vendor: !!s.company.vatNumber },
     ]),
@@ -114,11 +122,9 @@ export async function reportContext(a: {
     range = { ...resolveRange({ from: dayKey(addDays(new Date(`${range.to}T12:00:00+02:00`), -(MAX_DAYS - 1))), to: range.to }, "30d", now) };
     clamped = true;
   }
-  const uses = (f: string) => a.def.filters?.includes(f as never) ?? false;
 
   let category: ReportCtx["category"];
-  if (uses("category")) {
-    const cats = await db.category.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, slug: true, name: true } });
+  if (cats) {
     category = cats.find((c) => c.slug === q.category);
     selects.push({ name: "category", label: "Category", value: category?.slug ?? "", options: [{ value: "", label: "All categories" }, ...cats.map((c) => ({ value: c.slug, label: c.name }))] });
   }

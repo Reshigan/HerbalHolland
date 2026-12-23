@@ -2,7 +2,7 @@
 // register (every licensed sale line with patient, authorisation, batch and dispenser).
 import { db } from "@/server/db";
 import { inBatches } from "@/lib/json-list";
-import { gramsSince } from "@/server/compliance";
+import { OPEN_ORDER_STATUSES } from "@/server/inventory";
 import { getSettings } from "@/server/settings";
 import { addDays, type DateRange } from "@/lib/format";
 import type { Prisma } from "@/generated/prisma/client";
@@ -50,13 +50,32 @@ export async function authRegister(storeId: string, view: AuthView, q: string, p
     getSettings(),
   ]);
   const since = addDays(new Date(), -30);
-  const used = await Promise.all(rows.map((r) => gramsSince(r.customerId, settings.compliance.licensedOnly, since)));
-  const verifiers = await db.user.findMany({ where: { id: { in: rows.map((r) => r.verifiedById).filter((x): x is string => !!x) } }, select: { id: true, name: true } });
+  const [used, verifiers] = await Promise.all([
+    gramsByCustomer(rows.map((r) => r.customerId), settings.compliance.licensedOnly, since),
+    db.user.findMany({ where: { id: { in: rows.map((r) => r.verifiedById).filter((x): x is string => !!x) } }, select: { id: true, name: true } }),
+  ]);
   const vName = new Map(verifiers.map((u) => [u.id, u.name]));
-  return { total, rows: rows.map((r, i) => ({ ...r, usedGrams: used[i], verifiedBy: r.verifiedById ? vName.get(r.verifiedById) ?? null : null })) };
+  return { total, rows: rows.map((r) => ({ ...r, usedGrams: used.get(r.customerId) ?? 0, verifiedBy: r.verifiedById ? vName.get(r.verifiedById) ?? null : null })) };
 }
 
 type Alloc = { batchId: string; qty: number }[];
+
+/** `gramsSince` (../compliance) for many members in one query. Members with nothing bought or on order are left out. */
+async function gramsByCustomer(ids: string[], classes: string[], since: Date) {
+  const who = JSON.stringify(ids), regs = JSON.stringify(classes);
+  const rows = await db.$queryRaw<{ id: string; g: number }[]>`
+    SELECT x.id, SUM(x.g) * 1.0 AS g FROM (
+      SELECT s."customerId" AS id, l.qty * COALESCE(v.grams, 0) AS g FROM "SaleLine" l
+        JOIN "Sale" s ON s.id = l."saleId" JOIN "Variant" v ON v.id = l."variantId" JOIN "Product" p ON p.id = v."productId"
+        WHERE s."customerId" IN (SELECT value FROM json_each(${who})) AND s."createdAt" >= ${since} AND p."regClass" IN (SELECT value FROM json_each(${regs}))
+      UNION ALL
+      SELECT o."customerId", l.qty * COALESCE(v.grams, 0) FROM "OrderLine" l
+        JOIN "Order" o ON o.id = l."orderId" JOIN "Variant" v ON v.id = l."variantId" JOIN "Product" p ON p.id = v."productId"
+        WHERE o."customerId" IN (SELECT value FROM json_each(${who})) AND o."createdAt" >= ${since}
+          AND o.status IN (SELECT value FROM json_each(${JSON.stringify(OPEN_ORDER_STATUSES)})) AND p."regClass" IN (SELECT value FROM json_each(${regs}))
+    ) x GROUP BY x.id`;
+  return new Map(rows.map((r) => [r.id, r.g]));
+}
 
 /** Licensed sale lines at the store in the range, newest first. `take` undefined = all (CSV). */
 export async function dispensingRegister(storeId: string, r: DateRange, page = 1, take?: number) {

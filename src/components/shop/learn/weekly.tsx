@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { TIERS } from "@/lib/loyalty-rules";
 import { zarWhole } from "@/lib/money";
-import { H2, P } from "./bodies";
+import { fmtDay, num } from "@/lib/format";
+import { H2, P, type Launch } from "./bodies";
 import type { ArticleMeta } from "./articles"; // type-only, avoids a cycle
 
 const week = (slug: string, published: string, minutes: number, kicker: string, image: string, title: string, dek: string): ArticleMeta => ({
@@ -20,7 +21,7 @@ const week = (slug: string, published: string, minutes: number, kicker: string, 
 
 export const WEEKLY: ArticleMeta[] = [
   week("install-the-app", "2026-11-09", 2, "The app", "products/windmill-cap", "How to install the app", "Your card, points and orders, one tap away. Here is how to put the app on an Android phone or an iPhone."),
-  week("founding-members-list", "2026-11-16", 1, "Rewards", "products/harrington-jacket", "The Founding Members list, explained", "The list closes on 31 December, and the first 2,026 places get a numbered card. Here is how your place works."),
+  week("founding-members-list", "2026-11-16", 1, "Rewards", "products/harrington-jacket", "The Founding Members list, explained", "The first people to join get a numbered card. Here is how the list and your place on it work."),
   week("rewards-card-at-the-till", "2026-11-23", 2, "Rewards", "products/starter-kit", "Your Rewards card at the till", "We serve members only, so the till starts with your QR code. What to have ready when you come in."),
   week("how-we-check-age", "2026-11-30", 1, "Responsible use", "products/smell-proof-pouch", "How we check your age, once", "Every member is an adult 18+. Here are the two ways to confirm it, and what we keep afterwards."),
   week("gift-vouchers", "2026-12-07", 2, "Rewards", "products/heritage-crewneck", "How gift vouchers work", "Bought in the app, sent by email and good for three years. What to know before you give one."),
@@ -65,15 +66,19 @@ function InstallApp() {
   );
 }
 
-function FoundingMembers() {
+function FoundingMembers({ launch }: { launch: Launch }) {
   return (
     <>
       <P>
-        Herbal Holland Rewards is free to join, and no purchase is needed to get on the Founding Members list. Everyone who joins before the list closes on 31 December is on it. Your place is your joining order, and you can see it in the app.
+        Herbal Holland Rewards is free to join, and no purchase is needed{" "}
+        {launch.at && !launch.preLaunch
+          ? `to join. The Founding Members list closed on ${fmtDay(launch.at)}, and everyone who joined before then is on it.`
+          : `to get on the Founding Members list. Everyone who joins before the list closes${launch.at ? ` on ${fmtDay(launch.at)}` : ""} is on it.`}{" "}
+        Your place is your joining order, and you can see it in the app.
       </P>
       <H2>What the first places get</H2>
       <P>
-        The first 2,026 people to join before the list closes get a numbered Founding Member card. Those members also hold at least a set tier for a set time, whatever they spend. <To href="/club/join">The join page</To> shows which tier and how long while the list is open.
+        The first {num(launch.foundingCap)} people to join before the list closes get a numbered Founding Member card. Those members also hold at least a set tier for a set time, whatever they spend. <To href="/club/join">The join page</To> shows which tier and how long while the list is open.
       </P>
       <H2>Your number</H2>
       <P>
@@ -312,12 +317,12 @@ function Returns() {
   );
 }
 
-export function WeeklyBody({ slug }: { slug: string }) {
+export function WeeklyBody({ slug, launch }: { slug: string; launch: Launch }) {
   switch (slug) {
     case "install-the-app":
       return <InstallApp />;
     case "founding-members-list":
-      return <FoundingMembers />;
+      return <FoundingMembers launch={launch} />;
     case "rewards-card-at-the-till":
       return <RewardsCard />;
     case "how-we-check-age":

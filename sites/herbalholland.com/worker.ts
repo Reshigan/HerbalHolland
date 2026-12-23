@@ -1,4 +1,4 @@
-// herbalholland.com on Cloudflare: the static pages in dist/ (served before this Worker runs) and one API route, the
+// herbalholland.com on Cloudflare: the static pages in dist/ (served without this Worker: wrangler.jsonc, run_worker_first) and one API route, the
 // early-access list (kept in D1 until the shop opens). The site no longer takes franchise enquiries: the old franchise
 // page's addresses go to /about for good, and the enquiries received before it closed stay in D1 only until the daily
 // clean-up below deletes them (HQ → Franchise leads keeps the ones handed to it).

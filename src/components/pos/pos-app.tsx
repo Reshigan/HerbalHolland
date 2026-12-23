@@ -101,6 +101,8 @@ export function PosApp({ deviceId }: { deviceId: string }) {
   onlineRef.current = online;
   const busyRef = useRef(false);
   const syncingRef = useRef(false);
+  /** Till data requests under way: the timed and sign-in refreshes skip while one runs; a sale or a count always asks again. */
+  const bootAsks = useRef(0);
   const afterUnlock = useRef<(() => void) | null>(null);
   const handoffRef = useRef<{ prev: StaffTile | null; when: "now" | "later" }>({ prev: null, when: "later" });
   const sellApi = useRef<SellApi | null>(null);
@@ -157,6 +159,7 @@ export function PosApp({ deviceId }: { deviceId: string }) {
 
   // ── Data ────────────────────────────────────────────────────────────────
   const refreshBoot = useCallback(async () => {
+    bootAsks.current++;
     try {
       const b = await api<BootData>("/api/pos/bootstrap");
       setBoot(b);
@@ -164,6 +167,8 @@ export function PosApp({ deviceId }: { deviceId: string }) {
       return b;
     } catch (e) {
       if (!(e instanceof OfflineError) && !(e instanceof ApiError && e.status === 401)) setBootError(errorText(e));
+    } finally {
+      bootAsks.current--;
     }
   }, [setBoot]);
 
@@ -193,7 +198,7 @@ export function PosApp({ deviceId }: { deviceId: string }) {
     if (syncingRef.current) return;
     void flushAudit();
     const items = loadOutbox();
-    setOutbox(items);
+    setOutbox((cur) => (cur.length || items.length ? items : cur)); // an empty outbox stays the same one: no redraw every 15 s
     if (!items.length) return;
     syncingRef.current = true;
     setSyncing(true);
@@ -228,7 +233,7 @@ export function PosApp({ deviceId }: { deviceId: string }) {
         const cur = authRef.current;
         if (s.me && cur.me?.id === s.me.id && !cur.locked) {
           setAuth({ me: s.me, locked: false, at: Date.now() });
-          await refreshBoot();
+          if (!bootAsks.current) await refreshBoot();
         } else if (!cur.locked || (initial && cur.me && !s.me)) {
           // Signed in offline, or the session expired: ask for the PIN again.
           setExpired(!!cur.me && !cur.locked);
@@ -327,7 +332,7 @@ export function PosApp({ deviceId }: { deviceId: string }) {
   }, [ready, syncNow]);
   useEffect(() => {
     if (!unlocked) return;
-    const fresh = () => navigator.onLine && !busyRef.current && void refreshBoot();
+    const fresh = () => navigator.onLine && !busyRef.current && !bootAsks.current && void refreshBoot();
     const wake = () => document.visibilityState === "visible" && fresh();
     fresh();
     const t = setInterval(fresh, BOOT_EVERY_MS);

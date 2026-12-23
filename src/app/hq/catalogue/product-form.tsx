@@ -14,7 +14,7 @@ import { cn } from "@/lib/cn";
 import type { ActionState } from "@/server/hq/guard";
 
 export type ProductInput = {
-  name: string; slug: string; tagline: string | null; description: string; brand: string; line: string | null; categoryId: string;
+  name: string; slug: string; tagline: string | null; description: string; usage: string | null; brand: string; line: string | null; categoryId: string;
   status: string; strain: string | null; thcMin: number | null; thcMax: number | null; cbdMin: number | null; cbdMax: number | null;
   terpenes: { name: string; pct: number }[]; effects: string[]; flavours: string[]; lineage: string | null; origin: string | null;
   heritage: boolean; featured: boolean; regClass: string; legalBasis: string | null; cbdMgPerPack: number | null; cbdMgPerDay: number | null;
@@ -146,6 +146,10 @@ export function ProductForm({
               <Field label="Description" htmlFor="description" className="sm:col-span-2">
                 <Textarea id="description" name="description" defaultValue={p?.description ?? ""} className="min-h-28" />
                 <FieldError name="description" />
+              </Field>
+              <Field label="How to use" htmlFor="usage" hint="One step per line. Shown first under How to use on the product page." className="sm:col-span-2">
+                <Textarea id="usage" name="usage" defaultValue={p?.usage ?? ""} className="min-h-28" />
+                <FieldError name="usage" />
               </Field>
               <Field label="Category" htmlFor="categoryId">
                 <Select id="categoryId" name="categoryId" defaultValue={p?.categoryId ?? ""}>

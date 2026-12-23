@@ -17,6 +17,7 @@ import { connectDb, db } from "../src/server/db";
 import { openSqliteFile, prepareSqliteFile, sqlitePath } from "./sqlite-file";
 import { hashSecret } from "../src/server/crypto";
 import { DEMO_PASSWORD } from "../src/lib/password";
+import { CATEGORY_RULES, classFor, usageFor } from "../src/lib/new-item";
 import { allocate } from "../src/lib/fefo";
 import { pointsFor, tierFor, DEFAULT_TIER_SAVINGS, POINT_VALUE_CENTS, type TierKey } from "../src/lib/loyalty-rules";
 import { vatOf } from "../src/lib/money";
@@ -311,6 +312,7 @@ async function main() {
     const facts = PRODUCT_FACTS[p.reg] ?? [];
     productRows.push({
       id: pid, slug: p.slug, name: p.name, tagline: p.tagline, line: p.line, categoryId: catId[p.cat], description: p.desc, strain: p.strain,
+      usage: p.cat in CATEGORY_RULES && classFor(p.name, p.cat) === p.reg ? usageFor(p.name, p.cat).join("\n") : null,
       thcMin: p.thc?.[0] ?? (capped ? 0 : null), thcMax: p.thc?.[1] ?? (capped ? THC_CAP_PCT : null), cbdMin: p.cbd?.[0], cbdMax: p.cbd?.[1],
       terpenes: p.terps ? p.terps.map(([name, pct]) => ({ name, pct })) : undefined, effects: p.effects ?? [], flavours: p.flavours ?? [],
       lineage: p.lineage, origin: p.origin, heritage: !!p.heritage, regClass: p.reg, legalBasis, cbdMgPerPack: p.cbdPack, cbdMgPerDay: p.reg === "CBD" ? p.cbdDay : null,

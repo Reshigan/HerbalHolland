@@ -8,6 +8,7 @@ import { activePriceLists, activePromotions, priceContext, type PromotionRow } f
 import { asList } from "@/lib/json-list";
 import { availability, availKey } from "@/server/inventory";
 import { getClasses } from "./access";
+import { mainImages, type ProductPhoto } from "./images";
 import { STORE_SELECT } from "./context";
 import { resolvePrice, type Tier } from "@/lib/pricing-rules";
 import { tierInfo, type TierKey } from "@/lib/loyalty-rules";
@@ -124,6 +125,7 @@ export type ProductCard = {
   deal: { name: string; label: string } | null;
   stock: StockBadge;
   rating: { avg: number; count: number } | null;
+  photo: ProductPhoto | null;
   createdAt: Date;
   search: string;
 };
@@ -138,10 +140,13 @@ async function ratingsFor(productIds: string[]) {
   return new Map(rows.map((r) => [r.productId, { avg: Number(r.avg ?? 0), count: Number(r.count) }]));
 }
 
-export async function buildCards(products: CatalogueProduct[], who: Shopper): Promise<ProductCard[]> {
-  const variantIds = products.flatMap((p) => p.variants.map((v) => v.id));
-  const [pr, net, ratings, classes] = await Promise.all([getPricing(who.tier), getNetwork(), ratingsFor(products.map((p) => p.id)), getClasses()]);
-  const avail = variantIds.length ? await networkAvailability() : new Map();
+/** What every card needs whatever the products are, so a listing can read it at the same time as its products. */
+const cardReads = (who: Shopper) => Promise.all([getPricing(who.tier), getNetwork(), networkAvailability(), getClasses()]);
+
+export async function buildCards(products: CatalogueProduct[], who: Shopper, reads?: Awaited<ReturnType<typeof cardReads>>): Promise<ProductCard[]> {
+  if (!products.length) return [];
+  const ids = products.map((p) => p.id);
+  const [[pr, net, avail, classes], ratings, photos] = await Promise.all([reads ?? cardReads(who), ratingsFor(ids), mainImages(ids)]);
   const qty = (storeId: string, variantId: string) => Math.max(0, avail.get(availKey(storeId, variantId))?.available ?? 0);
 
   return products
@@ -196,6 +201,7 @@ export async function buildCards(products: CatalogueProduct[], who: Shopper): Pr
         deal: deal ? { name: deal.name, label: dealLabel(deal) } : null,
         stock,
         rating: ratings.get(p.id) ?? null,
+        photo: photos.get(p.id) ?? null,
         createdAt: p.createdAt,
         search: [p.name, p.tagline, p.description, p.category.name, ...asList<string>(p.effects), ...asList<string>(p.flavours), p.origin, p.lineage].filter(Boolean).join(" ").toLowerCase(),
       };
@@ -208,14 +214,24 @@ const sellable = (c: ProductCard) => c.stock.kind !== "out";
 /** Cards for arbitrary products, restricted to the given classes. Out-of-stock products are left out unless `withOut`
  *  (the wishlist keeps them, so a saved item can say it is back). */
 export async function cardsWhere(where: Prisma.ProductWhereInput, classes: RegClass[], who: Shopper, take?: number, withOut = false) {
-  const products = await db.product.findMany({
-    where: { AND: [where, { status: "ACTIVE", regClass: { in: classes }, ...SHOWN_RANGE }] },
-    include: PRODUCT_INCLUDE,
-    orderBy: [{ featured: "desc" }, { heritage: "desc" }, { name: "asc" }],
-    take,
-  });
-  const cards = await buildCards(products, who);
-  return withOut ? cards : cards.filter(sellable);
+  const [products, reads] = await Promise.all([
+    db.product.findMany({
+      where: { AND: [where, { status: "ACTIVE", regClass: { in: classes }, ...SHOWN_RANGE }] },
+      include: PRODUCT_INCLUDE,
+      orderBy: [{ featured: "desc" }, { heritage: "desc" }, { name: "asc" }],
+    }),
+    cardReads(who),
+  ]);
+  const cards = await buildCards(products, who, reads);
+  // The limit counts what is shown, so out-of-stock products never use up a place.
+  return (withOut ? cards : cards.filter(sellable)).slice(0, take);
+}
+
+/** How many of these cards carry each mood, the most common first. */
+export function moodCounts(cards: ProductCard[]) {
+  const counts = new Map<string, number>();
+  for (const c of cards) for (const e of c.effects) counts.set(e, (counts.get(e) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([key, count]) => ({ key, count }));
 }
 
 // ── Listing ──────────────────────────────────────────────────────────────────
@@ -234,18 +250,19 @@ export const PAGE_SIZE = 36;
 
 export async function listCatalogue(scope: "public" | "licensed", q: ListQuery, who: Shopper) {
   const classes = await getClasses();
-  const products = await db.product.findMany({
-    where: { status: "ACTIVE", regClass: { in: scope === "public" ? classes.public : classes.licensed }, ...SHOWN_RANGE },
-    include: PRODUCT_INCLUDE,
-  });
-  const all = (await buildCards(products, who)).filter(sellable);
+  const [products, reads] = await Promise.all([
+    db.product.findMany({
+      where: { status: "ACTIVE", regClass: { in: scope === "public" ? classes.public : classes.licensed }, ...SHOWN_RANGE },
+      include: PRODUCT_INCLUDE,
+    }),
+    cardReads(who),
+  ]);
+  const all = (await buildCards(products, who, reads)).filter(sellable);
 
   const categories = [...new Map(all.map((c) => [c.category.slug, c.category])).values()]
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .map((c) => ({ ...c, count: all.filter((x) => x.category.slug === c.slug).length }));
-  const moodCounts = new Map<string, number>();
-  for (const c of all) for (const e of c.effects) moodCounts.set(e, (moodCounts.get(e) ?? 0) + 1);
-  const moods = [...moodCounts].sort((a, b) => b[1] - a[1]).map(([key, count]) => ({ key, count }));
+  const moods = moodCounts(all);
 
   let rows = all;
   if (q.category) rows = rows.filter((c) => c.category.slug === q.category);
@@ -275,7 +292,7 @@ export async function listCatalogue(scope: "public" | "licensed", q: ListQuery, 
   const byName = (a: ProductCard, b: ProductCard) => a.name.localeCompare(b.name);
   const sorters: Record<SortKey, (a: ProductCard, b: ProductCard) => number> = {
     relevance: (a, b) => (relevance ? relevance.get(a.id)! - relevance.get(b.id)! : 0) || byName(a, b),
-    featured: (a, b) => Number(b.featured) - Number(a.featured) || Number(b.heritage) - Number(a.heritage) || a.category.sortOrder - b.category.sortOrder || byName(a, b),
+    featured: (a, b) => Number(!!b.deal) - Number(!!a.deal) || Number(b.featured) - Number(a.featured) || Number(b.heritage) - Number(a.heritage) || a.category.sortOrder - b.category.sortOrder || byName(a, b),
     "price-asc": (a, b) => a.priceCents - b.priceCents || byName(a, b),
     "price-desc": (a, b) => b.priceCents - a.priceCents || byName(a, b),
     rating: (a, b) => (b.rating?.avg ?? 0) - (a.rating?.avg ?? 0) || (b.rating?.count ?? 0) - (a.rating?.count ?? 0) || byName(a, b),

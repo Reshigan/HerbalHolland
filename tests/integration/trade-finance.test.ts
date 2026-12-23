@@ -8,7 +8,9 @@ import { db, tx } from "@/server/db";
 import { postPosSale, postSaleTx } from "@/server/sales";
 import { quote } from "@/server/pricing";
 import { franchiseStatement, profitAndLoss, salesByChannel, salesSummary, shiftCash, vatReport } from "@/server/finance";
-import { kpis, todayTakings, tradeQueue } from "@/server/dashboard";
+import { cashWaiting, kpis, todayTakings, tradeQueue } from "@/server/dashboard";
+import { waitingCash } from "@/server/banking";
+import { franchiseStatements } from "@/server/reports/statements";
 import { getReport } from "@/server/reports";
 import { reportContext } from "@/server/reports/context";
 import { invoiceData } from "@/server/invoices";
@@ -118,6 +120,33 @@ describe("finance", () => {
     expect(channels.map((c) => [c.channel, c.label])).toEqual([["POS", "In store"], ["ONLINE", "Online orders (click & collect)"], ["WHOLESALE", "Trade"]]);
     expect(channels[1].netCents).toBe(0);
     expect(channels[2].netCents).toBe(tillSale.totalCents - tillSale.vatCents);
+  });
+
+  it("reads many stores' statements at once with the figures each store's own statement shows", async () => {
+    // Received stock from HQ and from another store, so the wholesale and network lines carry money too.
+    const lines = { create: [{ variantId: w.coffeeV.id, qty: 3, receivedQty: 3, unitCostCents: 9_000 }] };
+    const base = { status: "RECEIVED" as const, receivedAt: now, lines };
+    const orders = await Promise.all([
+      db.stockOrder.create({ data: { number: "SO-ST-1", kind: "WHOLESALE", sellerId: w.dc.id, buyerId: w.store.id, ...base } }),
+      db.stockOrder.create({ data: { number: "SO-ST-2", kind: "NETWORK", sellerId: w.store.id, buyerId: w.dc.id, ...base } }),
+    ]);
+    const month = today.slice(0, 7);
+    const ids = [w.store.id, w.dc.id];
+    const many = await franchiseStatements(ids, month);
+    expect(many).toEqual(await Promise.all(ids.map((id) => franchiseStatement(id, month))));
+    expect(many[0].input.wholesaleCents).toBeGreaterThan(0);
+    await db.stockOrder.deleteMany({ where: { id: { in: orders.map((o) => o.id) } } });
+  });
+
+  it("adds up the cash still to bank as the banking page lists it", async () => {
+    const day = 86_400_000;
+    const cashUp = (ago: number, counted: number) => db.shift.create({ data: { storeId: w.store.id, openedById: w.manager.id, openingFloatCents: 50_000, countedCashCents: counted, closedAt: new Date(now.getTime() - ago * day) } });
+    const made = [await cashUp(10, 80_000), await cashUp(0, 60_000), await cashUp(1, 50_000)]; // the last has nothing to bank
+    const list = await waitingCash(w.store.id, now);
+    const late = list.filter((s) => s.overdue);
+    const cents = (xs: typeof list) => xs.reduce((t, s) => t + s.cashCents, 0);
+    expect(await cashWaiting([w.store.id, w.dc.id], now)).toEqual({ cents: cents(list), count: 2, overdueCents: cents(late), overdueCount: 1, dueOn: list[0].dueOn });
+    await db.shift.deleteMany({ where: { id: { in: made.map((s) => s.id) } } });
   });
 
   it("keeps cash-ups to cash: a trade sale on account in the shift is not expected in the drawer", async () => {

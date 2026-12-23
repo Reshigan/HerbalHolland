@@ -9,15 +9,16 @@ import { screenCopy } from "@/lib/compliance";
 import { DEFAULT_TIER_SAVINGS, TIERS } from "@/lib/loyalty-rules";
 import { LANDRACES, MOODS } from "@/components/shop/home-copy";
 import { ARTICLES } from "@/components/shop/learn/articles";
-import { ArticleBody } from "@/components/shop/learn/bodies";
+import { ArticleBody, type Launch } from "@/components/shop/learn/bodies";
 import type { Settings } from "@/server/settings";
 
 const loyalty = { earnPer100: 5, signupBonus: 25, referralBonus: 50, birthdayBonus: 100, tierSavingsPct: DEFAULT_TIER_SAVINGS, minRedeem: 20, maxRedeemPct: 50 };
 const settings = { loyalty } as unknown as Settings;
+const openList = { at: new Date("2027-03-15T22:00:00Z"), preLaunch: true, foundingCap: 500 } as unknown as Launch;
 
 /** An article's body as the reader sees it: the rendered page's text, tags and entities gone. */
-const bodyText = (slug: string) =>
-  renderToStaticMarkup(createElement(ArticleBody, { slug, settings }))
+const bodyText = (slug: string, launch = openList) =>
+  renderToStaticMarkup(createElement(ArticleBody, { slug, settings, launch }))
     .replace(/<[^>]+>/g, " ")
     .replace(/&#x27;/g, "'")
     .replace(/&quot;/g, '"')
@@ -52,6 +53,14 @@ describe("shop copy", () => {
     for (const a of ARTICLES) expect(bodyText(a.slug).length, a.slug).toBeGreaterThan(400);
     const all = GUIDES.map(([, t]) => t).join(" ");
     for (const w of WARNINGS) expect(all, w).toContain(w);
+  });
+
+  it("takes the Founding Members numbers and closing date from the settings, open, closed or without a list", () => {
+    for (const slug of ARTICLES.map((a) => a.slug)) expect(bodyText(slug), slug).not.toMatch(/2,026 people|31 December/);
+    const guide = "founding-members-list";
+    expect(bodyText(guide)).toMatch(/closes on 16 Mar is on it\..*The first 500 people/);
+    expect(bodyText(guide, { ...openList, preLaunch: false })).toContain("to join. The Founding Members list closed on 16 Mar");
+    expect(bodyText(guide, { ...openList, at: null, preLaunch: false })).toContain("before the list closes is on it.");
   });
 
   it("passes screenCopy: no medical claims, conditions, intoxication, minors or absolute claims", () => {

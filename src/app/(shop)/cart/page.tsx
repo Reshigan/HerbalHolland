@@ -62,12 +62,12 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
       </Container>
     );
 
-  const net = await getNetwork();
   const variantIds = q.lines.map((l) => l.variantId);
-  const voucher = voucherCode ? await voucherForCheckout(voucherCode) : null;
-  const [variants, avail, access, drops, dropMsgs, gifts, made] = await Promise.all([
+  const [net, voucher, variants, avail, access, drops, dropMsgs, gifts, made] = await Promise.all([
+    getNetwork(),
+    voucherCode ? voucherForCheckout(voucherCode) : null,
     db.variant.findMany({ where: { id: { in: variantIds } }, select: { id: true, product: { select: { slug: true, strain: true, regClass: true, name: true } } } }),
-    availability(net.all, variantIds),
+    getNetwork().then((n) => availability(n.all, variantIds)),
     q.lines.some((l) => classes.licensed.includes(l.regClass)) ? getDispensaryAccess() : null,
     dropsFor(variantIds),
     dropBlocks(customer?.id, q.lines),

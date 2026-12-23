@@ -81,6 +81,9 @@ export function skuFor(name: string, variant: string, category: string, taken: R
 const isBattery = (name: string, category: string) => category === "vapes" && /\bbatter(y|ies)\b|\bcharger\b/i.test(name) && !/cartridge|cart\b|disposable/i.test(name);
 
 export const classFor = (name: string, category: string): RegClass => (isBattery(name, category) ? "ACCESSORY" : CATEGORY_RULES[category].regClass);
+/** Papers, pipes, vapes and the like, which the Tobacco Bill covers. */
+export const tobaccoRelatedFor = (name: string, category: string): boolean =>
+  category === "vapes" || (category === "accessories" && /\b(papers?|cones?|tips|filters?|bongs?|pipes?|blunts?|wraps?|rigs?)\b/i.test(name));
 export const usageFor = (name: string, category: string): string[] => (isBattery(name, category) ? BATTERY_USAGE : CATEGORY_RULES[category].usage);
 
 /** Plain opening copy made from what we know. HQ improves it later. */
@@ -139,6 +142,7 @@ export function checkNewItem(input: NewItemInput, known: KnownItem[], takenSkus:
   if (["concentrates", "edibles"].includes(category) && variant && !/\d|single|pack/i.test(variant)) warnings.push(`Sizes here usually look like ${rule.units}`);
   if (category === "wellness" && !/\bthc\b/i.test(name)) errors.push("Ask HQ to load CBD and herbal products: their label facts must be checked first");
   if (category !== "wellness" && /\bcbd\b/i.test(name)) errors.push("Ask HQ to load CBD products: their label facts must be checked first");
+  if (/\b(pain|relief|medic\w*|therap\w*|sleep aid)\b/i.test(name)) errors.push("Take medical words out of the name, or ask HQ to load this product");
   for (const hit of screenCopy(name)) errors.push(`“${hit.term}” is not allowed in a name: ${hit.reason}`);
 
   // Category: the words in the name against the words each category uses.

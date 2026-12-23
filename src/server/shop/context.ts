@@ -71,8 +71,8 @@ export type ShopStore = Prisma.StoreGetPayload<{ select: typeof STORE_SELECT }>;
 /** The shopper's chosen store (cookie), else their Rewards home store. Only trading stores count. */
 export const getPreferredStore = cache(async (): Promise<ShopStore | null> => {
   const code = (await cookies()).get(SHOP_COOKIE.store)?.value;
-  const customer = await getCustomer();
-  const where: Prisma.StoreWhereInput | null = code ? { code } : customer?.homeStoreId ? { id: customer.homeStoreId } : null;
+  const homeStoreId = code ? null : (await getCustomer())?.homeStoreId;
+  const where: Prisma.StoreWhereInput | null = code ? { code } : homeStoreId ? { id: homeStoreId } : null;
   if (!where) return null;
   return db.store.findFirst({ where: { ...where, kind: "RETAIL", status: "ACTIVE" }, select: STORE_SELECT });
 });

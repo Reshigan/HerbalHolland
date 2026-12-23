@@ -9,7 +9,7 @@ import { getSettings } from "@/server/settings";
 import { canBuyOnline } from "@/lib/launch-phase";
 import { launchState, waitlistPlace } from "@/server/launch";
 import { getClasses } from "@/server/shop/access";
-import { cardsWhere, listCatalogue } from "@/server/shop/catalogue";
+import { cardsWhere, moodCounts } from "@/server/shop/catalogue";
 import { getFranchisor, getPreferredStore, getStoreFootprint } from "@/server/shop/context";
 import { featuredDrop, upcomingEvents } from "@/server/shop/launch";
 import { Lockup, Mark, PETAL } from "@/components/brand/logo";
@@ -73,11 +73,9 @@ export default async function Home() {
   ];
   const who = { tier: customer?.tier ?? null, storeId: store?.id, storeName: store?.name };
   const pre = launch.preLaunch ? launch.at : null;
-  const [featured, heritage, facets, categories, events, drop, place, listSize] = await Promise.all([
+  const [featured, categories, events, drop, place, listSize] = await Promise.all([
     cardsWhere({}, classes.public, who),
-    cardsWhere({ heritage: true }, classes.public, who, 3),
-    listCatalogue("public", { page: 1 }, who),
-    db.category.findMany({ where: { slug: { notIn: HIDDEN_CATEGORIES } }, orderBy: { sortOrder: "asc" }, include: { _count: { select: { products: { where: { status: "ACTIVE", regClass: { in: classes.public } } } } } } }),
+    db.category.findMany({ where: { slug: { notIn: HIDDEN_CATEGORIES } }, orderBy: { sortOrder: "asc" } }),
     upcomingEvents({ take: 3 }),
     featuredDrop((customer?.tier ?? null) as TierKey | null),
     pre && customer ? waitlistPlace(customer.id) : null,
@@ -93,8 +91,12 @@ export default async function Home() {
   const opening = !trading; // no store trades yet: the network is opening
   // Where the stores are, from the data: the province while there's one ("KwaZulu-Natal"), then "3 provinces".
   const where = provinces.length === 1 ? PROVINCES[provinces[0].code as ProvinceCode] : plural(provinces.length, "province");
-  const moods = facets.moods.filter((m) => MOODS[m.key]);
-  const publicCats = categories.filter((c) => c._count.products > 0);
+  const heritage = featured.filter((p) => p.heritage);
+  const moods = moodCounts(featured).filter((m) => MOODS[m.key]);
+  // Counts and tiles follow what is in stock, as the listing does.
+  const inStock = (slug: string) => featured.filter((p) => p.category.slug === slug).length;
+  const publicCats = categories.filter((c) => inStock(c.slug) > 0);
+  const deals = featured.filter((p) => p.deal).slice(0, 8);
   const loyalty = settings.loyalty;
 
   return (
@@ -193,6 +195,12 @@ export default async function Home() {
         </Container>
       )}
 
+      {deals.length > 0 && (
+        <Container className="pt-10">
+          <SectionHead eyebrow="Specials" title="On special now" action={<ButtonLink href="/specials" variant="ghost-dark" size="sm">All specials <ArrowRight className="h-4 w-4" /></ButtonLink>} />
+          <ProductGrid items={deals} />
+        </Container>
+      )}
       {/* Each block below the hero is its own Suspense boundary: the HTML is unchanged, the browser hydrates them in slices (see ProductGrid). */}
       {/* ── Trust strip ───────────────────────────────────────────── */}
       <Suspense>
@@ -349,7 +357,7 @@ export default async function Home() {
                 )}
                 <h3 className={`${img ? "mt-4" : "mt-6"} font-display text-lg font-semibold text-white`}>{c.name}</h3>
                 <p className="mt-1 line-clamp-2 text-sm text-ink-400">{c.blurb}</p>
-                <span className="mt-4 text-xs font-semibold text-ink-300 group-hover:text-brand-300">{plural(c._count.products, "product")} →</span>
+                <span className="mt-4 text-xs font-semibold text-ink-300 group-hover:text-brand-300">{plural(inStock(c.slug), "product")} →</span>
               </Link>
             );
           })}
@@ -475,7 +483,7 @@ export default async function Home() {
             </p>
             <div className="mt-6 flex flex-wrap gap-2">
               {provinces.map((p) => (
-                <Link key={p.code} href={`/stores?province=${p.code}#${p.code}`} className="rounded-full border border-ink-700 px-3.5 py-1.5 text-sm text-ink-200 hover:border-brand-500 hover:text-white">
+                <Link key={p.code} href={`/stores?province=${p.code}#${p.code}`} className="rounded-full border border-ink-700 inline-flex min-h-11 items-center gap-1 px-3.5 text-sm text-ink-200 hover:border-brand-500 hover:text-white">
                   {PROVINCES[p.code as ProvinceCode]} <span className="tnum text-ink-450">{p.stores}</span>
                 </Link>
               ))}

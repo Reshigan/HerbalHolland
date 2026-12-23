@@ -1,7 +1,9 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { BadgePercent } from "lucide-react";
-import { db } from "@/server/db";
+import { getClasses } from "@/server/shop/access";
+import { cardsWhere } from "@/server/shop/catalogue";
+import { getPreferredStore } from "@/server/shop/context";
 import { getCustomer } from "@/server/auth";
 import { activePromotions } from "@/server/pricing";
 import { APP_URL } from "@/server/invoices";
@@ -23,13 +25,15 @@ const WHERE = { both: "Online and in store", ONLINE: "Online", POS: "In store" }
 
 export default async function SpecialsPage() {
   // Network-wide specials that apply on their own: no codes, no first-purchase gifts (those live on the member's card).
-  const [online, inStore, customer] = await Promise.all([activePromotions({ channel: "ONLINE" }), activePromotions({ channel: "POS" }), getCustomer()]);
+  const [online, inStore, customer, store, classes] = await Promise.all([activePromotions({ channel: "ONLINE" }), activePromotions({ channel: "POS" }), getCustomer(), getPreferredStore(), getClasses()]);
   const byId = new Map<string, { p: (typeof online)[number]; where: keyof typeof WHERE }>();
   for (const p of online) byId.set(p.id, { p, where: "ONLINE" });
   for (const p of inStore) byId.set(p.id, { p, where: byId.has(p.id) ? "both" : "POS" });
-  const specials = [...byId.values()].filter(({ p }) => !p.code && !p.firstPurchaseOnly).sort((a, b) => +a.p.endsAt - +b.p.endsAt);
-  const ids = [...new Set(specials.flatMap(({ p }) => (p.productIds.length === 1 ? p.productIds : [])))];
-  const products = ids.length ? await db.product.findMany({ where: { id: { in: ids }, status: "ACTIVE" }, select: { id: true, slug: true, name: true, strain: true, regClass: true } }) : [];
+  const all = [...byId.values()].filter(({ p }) => !p.code && !p.firstPurchaseOnly).sort((a, b) => +a.p.endsAt - +b.p.endsAt);
+  const ids = [...new Set(all.flatMap(({ p }) => p.productIds))];
+  const products = ids.length ? await cardsWhere({ id: { in: ids } }, [...classes.public, ...classes.licensed], { tier: customer?.tier ?? null, storeId: store?.id, storeName: store?.name }) : [];
+  // A special on named products shows only while at least one of them is in stock.
+  const specials = all.filter(({ p }) => !p.productIds.length || products.some((x) => p.productIds.includes(x.id)));
   const base = APP_URL();
   const shareUrl = customer ? `${base}/club/join?ref=${customer.referralCode}&next=/specials` : `${base}/specials`;
 
@@ -46,7 +50,7 @@ export default async function SpecialsPage() {
       {specials.length ? (
         <Reveal stagger className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {specials.map(({ p, where }) => {
-            const product = products.find((x) => p.productIds.includes(x.id));
+            const product = p.productIds.length === 1 ? products.find((x) => x.id === p.productIds[0]) : undefined;
             return (
               <Panel key={p.id} className="flex h-full flex-col p-5">
                 <div className="flex items-start gap-4">

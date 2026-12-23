@@ -101,10 +101,9 @@ export default async function StorePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const s = await load(slug);
+  const [s, customer] = await Promise.all([load(slug), getCustomer()]);
   if (!s) notFound();
   const soon = s.status !== "ACTIVE";
-  const customer = await getCustomer();
   // Members see their member prices on top of the store's own shelf prices.
   const [preferred, memberMenu, deals, events] = await Promise.all([
     getPreferredStore(),

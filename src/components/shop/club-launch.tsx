@@ -43,7 +43,7 @@ export function DealsPanel({ deals, personalised }: { deals: Deal[]; personalise
         <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
           <BadgePercent className="h-5 w-5 text-brand-500" /> My Deals
         </h2>
-        <Link href="/club/settings#deals" className="text-sm font-semibold text-brand-400 hover:underline">
+        <Link href="/club/settings#deals" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-400 hover:underline">
           Profile
         </Link>
       </div>

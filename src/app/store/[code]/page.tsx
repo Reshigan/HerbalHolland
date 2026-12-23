@@ -199,7 +199,7 @@ export default async function StoreDashboard({ params, searchParams }: { params:
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-lg font-semibold text-ink-900">How {company ? "your stores are" : "the store is"} trading</h2>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           <ButtonLink href={`/store/${code}/reports/store-scorecard?${reportQS}`} variant="outline" size="sm">Scorecard</ButtonLink>
           <ButtonLink href={`/store/${code}/reports/thc-product-mix?${reportQS}`} variant="outline" size="sm">THC & product mix</ButtonLink>
           <RangeTabs path={`/store/${code}`} current={r.preset} params={{ stores: keep.stores }} />

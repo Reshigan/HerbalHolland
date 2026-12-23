@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, BadgeCheck } from "lucide-react";
 import { db } from "@/server/db";
 import { getCustomer } from "@/server/auth";
 import { getSettings } from "@/server/settings";
+import { launchState } from "@/server/launch";
 import { completeQuestAction } from "./actions";
 import { ArticlePicture } from "@/components/shop/learn/picture";
 import { Container } from "@/components/shop/ui";
@@ -43,7 +44,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function Article({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const a = articleFor(slug);
-  const [settings, customer] = await Promise.all([getSettings(), getCustomer()]);
+  const [settings, launch, customer] = await Promise.all([getSettings(), launchState(), getCustomer()]);
   const quest = publicQuest(a.slug);
   const done = quest && customer ? !!(await db.questCompletion.findUnique({ where: { customerId_key: { customerId: customer.id, key: a.slug } } })) : false;
   const articles = liveArticles();
@@ -97,7 +98,7 @@ export default async function Article({ params }: { params: Promise<{ slug: stri
           <div className="min-w-0">
             {/* The long article body hydrates later, in small slices, after the shell (see ProductGrid). */}
             <Suspense>
-              <ArticleBody slug={a.slug} settings={settings} />
+              <ArticleBody slug={a.slug} settings={settings} launch={launch} />
             </Suspense>
             {quest && (
               <QuestQuiz

@@ -101,8 +101,10 @@ async function variantSales(ctx: Parameters<ReportDef["run"]>[0]) {
       orderBy: { _sum: { netCents: "desc" } },
     });
   // A category's variants go in rounds (D1 binds at most 100 parameters; grouped by variant, so the rounds add up), then back into net order.
-  const rows = vids ? (await inBatches(vids, (part) => query({ in: part }))).sort((a, b) => (b._sum.netCents ?? 0) - (a._sum.netCents ?? 0)) : await query();
-  const info = await variantMap(rows.map((r) => r.variantId));
+  const [rows, info] = await Promise.all([
+    vids ? inBatches(vids, (part) => query({ in: part })).then((r) => r.sort((a, b) => (b._sum.netCents ?? 0) - (a._sum.netCents ?? 0))) : query(),
+    variantMap(),
+  ]);
   return rows.map((r) => ({ v: info.get(r.variantId), units: r._sum.units ?? 0, net: r._sum.netCents ?? 0, cost: r._sum.costCents ?? 0 }));
 }
 
@@ -162,7 +164,7 @@ export const salesByCategory: ReportDef = {
   scopes: ["store", "hq"],
   filters: ["range"],
   async run(ctx) {
-    const data = await variantSales(ctx);
+    const [data, cats] = await Promise.all([variantSales(ctx), db.category.findMany({ select: { name: true, slug: true } })]);
     const by = new Map<string, { name: string; skus: number; units: number; net: number; cost: number }>();
     for (const d of data) {
       const k = d.v?.category ?? "Other";
@@ -175,7 +177,7 @@ export const salesByCategory: ReportDef = {
     }
     const total = data.reduce((s, d) => s + d.net, 0);
     const list = [...by.values()].sort((a, b) => b.net - a.net);
-    const slugs = new Map((await db.category.findMany({ select: { name: true, slug: true } })).map((c) => [c.name, c.slug]));
+    const slugs = new Map(cats.map((c) => [c.name, c.slug]));
     const rows: Row[] = list.map((c) => ({
       _href: slugs.has(c.name) ? ctx.href("sales-by-product", { category: slugs.get(c.name)!, ...rangeQS(ctx) }) : undefined,
       category: c.name, skus: c.skus, units: c.units, net: c.net, cost: c.cost, gp: c.net - c.cost, margin: ratio(c.net - c.cost, c.net), share: ratio(c.net, total),

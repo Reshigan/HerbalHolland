@@ -78,11 +78,12 @@ describe("Rewards service worker", () => {
     expect(page).toMatch(/name="robots" content="noindex"/);
     // Nothing else is ever written to a cache except the member's own offline card (/club/card: name, number, QR),
     // which is deleted on sign-out and whenever the card answers 401. No other member page or API answer is kept.
-    expect(SW.match(/\.(add|addAll|put)\(/g)).toEqual([".put(", ".add("]);
+    expect(SW.match(/\.(add|addAll|put)\(/g)).toEqual([".put(", ".put("]);
     expect(SW).toContain("c.put(CARD, r)");
     expect(SW).toContain("r.ok && !r.redirected ? caches.open(CARD_CACHE)"); // never save the sign-in page as the card
     expect(SW).toContain("r.redirected || r.status === 401 ? caches.delete(CARD_CACHE)");
-    expect(SW).toContain("new Request(OFFLINE, { cache: \"reload\" })");
+    expect(SW).toContain("fetch(OFFLINE, { cache: \"reload\" })");
+    expect(SW).toContain("c.put(OFFLINE, new Response(r.body,"); // a redirected answer can't be shown for a page load
   });
   it("renames its cache whenever the offline page changes, so installed devices fetch the new one", () => {
     const hash = createHash("sha1").update(readFileSync(`public${offline}`)).digest("hex").slice(0, 8);

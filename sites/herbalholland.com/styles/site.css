@@ -12,7 +12,7 @@
 
 /* ── Fonts ─────────────────────────────────────────────────────────────── */
 @font-face { font-family: "Outfit Variable"; font-style: normal; font-display: swap; font-weight: 100 900; src: url(__OUTFIT__) format("woff2"); }
-@font-face { font-family: "Inter Variable"; font-style: normal; font-display: swap; font-weight: 100 900; src: url(__INTER__) format("woff2"); }
+@font-face { font-family: "Inter Variable"; font-style: normal; font-display: swap; font-weight: 400 700; src: url(__INTER__) format("woff2"); }
 /* Metric-matched fallbacks (next/font's maths), so swapping in the web fonts moves nothing. */
 @font-face { font-family: "Outfit Fallback"; src: local("Arial"), local("Liberation Sans"), local("Arimo"); ascent-override: 100.18%; descent-override: 26.05%; line-gap-override: 0%; size-adjust: 99.82%; }
 @font-face { font-family: "Inter Fallback"; src: local("Arial"), local("Liberation Sans"), local("Arimo"); ascent-override: 90.44%; descent-override: 22.52%; line-gap-override: 0%; size-adjust: 107.12%; }
@@ -880,7 +880,9 @@ html:not(.motion) .scene--night { background: linear-gradient(#070605, var(--ink
 /* ── Footer ────────────────────────────────────────────────────────────── */
 .ftr { position: relative; z-index: 1; overflow: clip; background: var(--ink-950); }
 /* The night plate rises behind the giant wordmark; scrims fade it into the page above and the legal line below. */
-.ftr::before { content: ""; position: absolute; inset: auto 0 0; height: min(78vw, 46rem); background: linear-gradient(var(--ink-950), transparent 45%, color-mix(in oklab, var(--ink-950) 55%, transparent) 80%, var(--ink-950)), url(__NIGHT__) 50% 60% / cover; opacity: .75; pointer-events: none; }
+.ftr::before { content: ""; position: absolute; inset: auto 0 0; height: min(78vw, 46rem); --plate: url(__NIGHT__); background: linear-gradient(var(--ink-950), transparent 45%, color-mix(in oklab, var(--ink-950) 55%, transparent) 80%, var(--ink-950)), var(--plate) 50% 60% / cover; opacity: .75; pointer-events: none; }
+/* A phone gets the small plate, which its 18+ gate has already fetched. */
+@media (max-width: 640px) { .ftr::before { --plate: url(__NIGHTSM__); } }
 .ftr > * { position: relative; }
 .band { height: 16px; background: var(--pat) 0 0 / 16px 16px repeat-x; }
 .ftr > .band { height: 10px; opacity: .85; margin-bottom: clamp(4.5rem, 9vw, 8rem); background-size: 20px 20px; }

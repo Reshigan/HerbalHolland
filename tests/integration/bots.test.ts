@@ -76,6 +76,15 @@ describe("bots", () => {
     expect(await db.stockOrder.count()).toBe(2);
   });
 
+  it("reorder: two runs at the same moment leave one draft and tell the store once", async () => {
+    await low();
+    const before = await pushes();
+    await Promise.all([runBot("reorder", now), runBot("reorder", now)]);
+    expect(await db.stockOrder.count()).toBe(1);
+    expect(await rows("reorder")).toHaveLength(1);
+    expect(await pushes()).toBe(before + 1);
+  });
+
   it("reorder: skips a store with a person's draft and one that never traded", async () => {
     await low();
     const d = await stockOrder({ status: "DRAFT", createdById: w.manager.id });
