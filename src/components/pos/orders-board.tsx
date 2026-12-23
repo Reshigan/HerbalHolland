@@ -145,9 +145,9 @@ export function OrdersBoard() {
     return (
       <li key={o.id} className={cn("rounded-2xl bg-ink-900 ring-1 ring-ink-800", done && "opacity-70")} data-testid={`order-${o.code}`}>
         <button type="button" onClick={() => (openOrder(o), setAction(null))} className="block w-full px-4 pt-4 text-left">
-          <div className="flex items-start justify-between gap-2">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <div className="font-mono text-base font-semibold tracking-wide text-white">{o.code}</div>
+              <div className="whitespace-nowrap font-mono text-base font-semibold tracking-wide text-white">{o.code}</div>
               <div className="mt-0.5 text-sm text-ink-300">{o.customer.name}</div>
             </div>
             {o.trade && (o.status === "PLACED" || o.status === "PICKING") ? (
@@ -189,7 +189,7 @@ export function OrdersBoard() {
               </Chip>
             )}
             {o.trade ? <Chip tone="green">{o.trade.payMethod === "ACCOUNT" ? "On account" : "Paid by EFT"}</Chip> : o.paid ? <Chip tone="green">Paid</Chip> : <Chip tone="amber">Pay {zar(o.dueCents)} in store</Chip>}
-            {o.licensed && (
+            {pos.boot.settings.compliance.thcMode === "MEDICAL" && o.licensed && (
               <Chip tone="orange" icon={<Pill className="h-3 w-3" />}>
                 Dispenser
               </Chip>
@@ -327,7 +327,9 @@ function OrderSheet({
     setError(null);
     setCode(qr.collectionCode);
   };
-  const needsDispenser = o.licensed && !pos.me.canDispense;
+  // The server asks for a dispenser only in medical mode (api/pos/orders/[id]); adult use has none, so any staff member hands over.
+  const medical = pos.boot.settings.compliance.thcMode === "MEDICAL";
+  const needsDispenser = medical && o.licensed && !pos.me.canDispense;
   const trade = o.trade ?? null;
 
   const post = async (body: Record<string, unknown>) => api<{ order: { trackingNo: string | null } }>(`/api/pos/orders/${o.id}`, { body });
@@ -509,7 +511,7 @@ function OrderSheet({
                   <span className="block font-mono text-xs text-ink-500">{l.sku}</span>
                 </span>
                 <span className="flex items-center gap-2">
-                  {l.licensed && <Chip tone="orange">Rx</Chip>}
+                  {medical && l.licensed && <Chip tone="orange">Rx</Chip>}
                   <span className="tnum font-display text-lg font-semibold text-white">×{l.qty}</span>
                 </span>
               </li>

@@ -24,6 +24,8 @@ export type SessionInfo = {
   staff: StaffTile[];
   me: StaffTile | null;
   demo: boolean;
+  /** Medical mode: only then do dispensers and licensed medicines exist. Adult use has neither. */
+  medical?: boolean;
 };
 
 export type BootVariant = {

@@ -75,11 +75,11 @@ export default async function CompliancePage({ searchParams }: { searchParams: P
         title="Compliance"
         description="The rules every till, the web shop and the Rewards app enforce. They're data, not code, so the network can follow South African regulation as it changes, without a release."
       />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className={`grid grid-cols-2 gap-3 ${c.thcMode === "MEDICAL" ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
         <Stat label="THC mode" value={c.thcMode === "MEDICAL" ? "Medical" : "Adult use"} sub={c.thcMode === "MEDICAL" ? "SAHPRA pathway, dispenser required" : `${c.dailyLimitGrams} g daily limit`} />
         <Stat label="Stores licensed for THC" value={`${num(licensed)} / ${num(retailCount)}`} />
         <Stat label="Sales blocked · 30 days" value={num(blocks)} sub="by the compliance engine" />
-        <Stat label="Authorisations expiring" value={num(expiringCount)} sub="in the next 30 days" />
+        {c.thcMode === "MEDICAL" && <Stat label="Authorisations expiring" value={num(expiringCount)} sub="in the next 30 days" />}
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
@@ -113,6 +113,7 @@ export default async function CompliancePage({ searchParams }: { searchParams: P
               ))}
             </CardBody>
           </Card>
+          {c.thcMode === "MEDICAL" && (
           <Card>
             <CardHeader
               title={
@@ -140,6 +141,7 @@ export default async function CompliancePage({ searchParams }: { searchParams: P
               {expiringCount > expiring.length && <li className="px-5 py-2 text-xs text-ink-500">+{num(expiringCount - expiring.length)} more</li>}
             </ul>
           </Card>
+          )}
         </div>
       </div>
 

@@ -49,7 +49,7 @@ export function AddToBag({ variantId, name, disabled, compact, plain, label = "A
               <Plus className="h-4 w-4" />
             </button>
           </div>
-          <button disabled={pending || disabled} className={buttonClass("primary", "xl", "flex-1")}>
+          <button disabled={pending || disabled} className={buttonClass("primary", "xl", "min-w-0 flex-1 whitespace-normal px-4 leading-tight")}>
             <ShoppingBag className="h-5 w-5" strokeWidth={1.9} />
             {pending ? "Adding…" : label}
           </button>

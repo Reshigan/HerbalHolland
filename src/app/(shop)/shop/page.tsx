@@ -110,7 +110,8 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
 
   // The editorial block for a category: its line, what its classes are (in plain words), the range, and the guide to read.
   const catClasses = cat && !licensedCategory && !q && !query.mood && query.page === 1 ? [...new Set(res.items.map((i) => i.regClass as RegClass))] : [];
-  const story = catClasses.map((c) => CLASS_STORY[c]).filter((s): s is string => !!s);
+  // Delivery opens with online payment; until then apparel is collected in store like everything else.
+  const story = catClasses.map((c) => (c === "APPAREL" && !onlinePaymentLive() ? "In stock: order it here, then pay and collect in store." : CLASS_STORY[c])).filter((s): s is string => !!s);
   const guide = catClasses.map((c) => CLASS_GUIDE[c]).find(Boolean);
   const article = guide ? articleBySlug(guide) : null;
   const prices = res.items.map((i) => i.priceCents);

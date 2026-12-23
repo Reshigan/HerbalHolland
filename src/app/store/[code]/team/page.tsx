@@ -143,7 +143,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
                   </Td>
                   <Td>
                     <div className="flex flex-wrap gap-1">
-                      {s.canDispense && (
+                      {medical && s.canDispense && (
                         <Badge tone="green">
                           <ShieldCheck className="h-3 w-3" aria-hidden /> Dispenser
                         </Badge>
@@ -199,7 +199,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
                               </Field>
                             </ConfirmAction>
                           )}
-                          {ownerLevel && s.active && (
+                          {medical && ownerLevel && s.active && (
                             <ActionButton action={setDispenser.bind(null, store.code, s.id, !s.canDispense)} variant="ghost">
                               {s.canDispense ? "Remove dispenser" : "Make dispenser"}
                             </ActionButton>

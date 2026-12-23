@@ -1,6 +1,7 @@
 // Till identity: which stores a signed-in manager may pair a device to, the staff tiles
 // on the lock screen, and PIN sign-in (rate limited, audited).
 import { db } from "@/server/db";
+import { getSettings } from "@/server/settings";
 import { endSession, pairDevice, startSession, upgradeHash, verifySecret } from "@/server/auth";
 import { hashSecret, NO_HASH } from "@/server/crypto";
 import { passwordProblem } from "@/lib/password";
@@ -31,6 +32,7 @@ export async function sessionInfo(device: PosDevice, me: { id: string; name: str
     staff: await staffTiles(device.storeId),
     me: me && { id: me.id, name: me.name, role: me.role, canDispense: me.canDispense },
     demo: process.env.DEMO_MODE === "true",
+    medical: (await getSettings()).compliance.thcMode === "MEDICAL",
   };
 }
 

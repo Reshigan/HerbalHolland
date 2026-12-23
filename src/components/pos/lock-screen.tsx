@@ -186,7 +186,7 @@ export function LockScreen({
                       <span className="block font-semibold text-white">{s.name}</span>
                       <span className="mt-0.5 block text-[0.8rem] text-ink-400">{ROLE[s.role] ?? s.role}</span>
                     </span>
-                    {s.canDispense && (
+                    {session.medical && s.canDispense && (
                       <Chip tone="orange" icon={<ShieldCheck className="h-3.5 w-3.5" />}>
                         Dispenser
                       </Chip>

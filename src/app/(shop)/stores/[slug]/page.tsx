@@ -222,7 +222,7 @@ export default async function StorePage({
             ) : null;
           })()}
           {photos.length > 0 && (
-            <div className={cn("mt-8 grid gap-2", photos.length > 1 && "grid-cols-2")}>
+            <div className={cn("mt-8 grid gap-2", photos.length === 3 ? "grid-cols-2" : photos.length > 3 ? "grid-cols-3" : "")}>
               {photos.map((id, i) => (
                 // eslint-disable-next-line @next/next/no-img-element -- served by /media, never the image optimiser
                 <img key={id} src={`/media/${id}`} alt={`Herbal Holland ${s.name}${i ? `, photo ${i + 1}` : ""}`} loading={i ? "lazy" : "eager"} className={cn("w-full rounded-2xl object-cover ring-1 ring-ink-800", i === 0 ? "col-span-full aspect-[16/10]" : "aspect-[4/3]")} />

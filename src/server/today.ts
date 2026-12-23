@@ -14,7 +14,7 @@ export type TodayStore = { id: string; code: string; format: string; region: { c
 
 /** Facts for the Today list. `user` decides which loss alerts count (nobody sees alerts about themselves). */
 export async function todayFacts(store: TodayStore, user: Pick<Staff, "id">, now = new Date()): Promise<TodayFacts> {
-  const { operations: ops } = await getSettings();
+  const { operations: ops, compliance } = await getSettings();
   const today = dayKey(now);
   const audience = { in: ["ALL", `format:${store.format}`, `region:${store.region.code}`] };
   const pendingAck = { audience, requiresAck: true, acks: { none: { storeId: store.id } } };
@@ -95,7 +95,8 @@ export async function todayFacts(store: TodayStore, user: Pick<Staff, "id">, now
     alerts: { open: alerts.reduce((t, a) => t + a._count, 0), high: alerts.find((a) => a.severity === "HIGH")?._count ?? 0 },
     batches: { lots: expiring._count, units: expiring._sum.onHand ?? 0, soonest: soonestLot?.batch.expiresAt ?? null, withinDays: ops.batchExpiryDays },
     lowStock: { skus: low.length, out: low.filter((r) => r.available <= 0).length, onOrder: low.filter((r) => r.available + r.onOrder > r.reorderPoint).length },
-    patients: { expiring: auths.length, soonest: auths[0]?.validTo ?? null, withinDays: ops.patientAuthDays },
+    // Adult use keeps no patient authorisations, so none are chased.
+    patients: { expiring: compliance.thcMode === "MEDICAL" ? auths.length : 0, soonest: auths[0]?.validTo ?? null, withinDays: ops.patientAuthDays },
     announcements: { pending: acks, urgent, latestTitle: latest?.title ?? null },
     supplierInvoices: { overdue: overdueInv._count, overdueCents: overdueInv._sum.totalCents ?? 0, dueSoon: dueSoonInv._count, dueSoonCents: dueSoonInv._sum.totalCents ?? 0 },
     tradeOrders: {
