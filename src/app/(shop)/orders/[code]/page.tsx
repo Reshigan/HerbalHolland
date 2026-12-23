@@ -75,7 +75,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const events = (order.events as Event[]) ?? [];
   const at = (s: OrderStatus) => events.filter((e) => e.status === s).at(-1)?.at;
   const collect = order.fulfilment === "COLLECT";
-  const medicine = order.lines.some((l) => settings.compliance.licensedOnly.includes(l.variant.product.regClass));
+  // Prescriber wording is for medical mode only: in adult use a licensed product is thanked like any other.
+  const medicine = settings.compliance.thcMode === "MEDICAL" && order.lines.some((l) => settings.compliance.licensedOnly.includes(l.variant.product.regClass));
   // Made-to-order merch is made for this order and ships on its own (the maker is never named to customers).
   const made = order.lines.filter((l) => l.variant.podSku);
   const merchOnly = made.length > 0 && made.length === order.lines.length;

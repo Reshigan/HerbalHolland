@@ -30,6 +30,7 @@ export function CheckoutForm(props: {
   deliveryOnly: boolean; // no store trading yet
   payInStoreOnly?: boolean; // licensed medicines in the bag: no online payment provider accepts them
   onlineOff?: boolean; // no live payment keys yet: every order is paid at the counter
+  medical?: boolean; // THC mode: "medicines" wording is for medical mode only
   onlineNote: string; // how "Pay online now" pays
   stores: CollectStore[];
   defaultStoreId: string | null;
@@ -72,6 +73,9 @@ export function CheckoutForm(props: {
   const due = afterPoints - voucherCents;
   const storesSorted = useMemo(() => props.stores, [props.stores]);
   const chosen = props.stores.find((s) => s.id === storeId);
+  // Why Place order is off when it's about the store: said in one line under the button's own alerts.
+  const noStore = fulfilment === "COLLECT" && !storeId;
+  const whyOff = !noStore ? null : !props.stores.length ? "No store can take this order for collection right now." : props.stores.some((s) => s.hasAll) ? "Choose a store to collect from." : "No store has everything in your bag. Choose a store to see what is short, or change your bag.";
   // The delivery address: the default saved address, else the last order's; a chip fills the fields, which stay editable.
   const initial = useMemo<AddressFields>(() => {
     if (typed) return { addressLine: typed.addressLine, suburb: typed.suburb, city: typed.city, province: typed.province, postalCode: typed.postalCode, notes: typed.notes };
@@ -269,7 +273,7 @@ export function CheckoutForm(props: {
                 </label>
                 <label className="flex items-center gap-2 text-sm text-ink-200">
                   as
-                  <select name="addressLabel" value={label} onChange={(e) => setLabel(e.target.value)} className={cn(inputClass, "h-9 w-28 cursor-pointer")} aria-label="Address label">
+                  <select name="addressLabel" value={label} onChange={(e) => setLabel(e.target.value)} className={cn(inputClass, "h-11 w-28 cursor-pointer")} aria-label="Address label">
                     {["Home", "Work", "Other"].map((l) => (
                       <option key={l} value={l}>
                         {l}
@@ -314,7 +318,7 @@ export function CheckoutForm(props: {
                   <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-full", on ? "bg-brand-500 text-ink-950" : "bg-ink-850 text-brand-400")}>{icon}</span>
                   <span>
                     <span className="block font-semibold text-white">{l}</span>
-                    <span className="block text-xs text-ink-400">{disabled ? (k === "ONLINE" ? props.onlineOff ? "Not open yet: order now, pay at the store" : "Licensed medicines are paid for at the counter" : "Only for click & collect") : sub}</span>
+                    <span className="block text-xs text-ink-400">{disabled ? (k === "ONLINE" ? props.onlineOff ? "Not open yet: order now, pay at the store" : props.medical ? "Licensed medicines are paid for at the counter" : "Licensed products are paid for at the counter" : "Only for click & collect") : sub}</span>
                   </span>
                 </button>
               );
@@ -327,7 +331,7 @@ export function CheckoutForm(props: {
                 <span>
                   <span className="block font-semibold text-white">Use my points</span>
                   <span className="block text-xs text-ink-400">
-                    You have {fmtPoints(props.balance)} · 1 point = 10c
+                    You have {fmtPoints(props.balance)}
                     {opt.maxPoints ? ` · up to ${fmtPoints(opt.maxPoints)} on this order` : props.balance < props.minRedeem ? ` · redeem from ${props.minRedeem}` : " · not available on this order"}
                   </span>
                 </span>
@@ -398,8 +402,8 @@ export function CheckoutForm(props: {
             <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-white">
               <Gift className="h-4 w-4 text-brand-500" /> Gift voucher
             </p>
-            <VoucherCode code={props.voucherCode} applied={props.voucher ? { balanceCents: props.voucher.balanceCents, appliedCents: voucherCents } : null} error={props.voucherError} />
-            {props.voucher && payIn === "IN_STORE" && <p className="mt-2 text-xs text-amber-100">Paying in store? Keep the code: the counter takes gift vouchers when you collect. To use it on this order now, choose Pay online.</p>}
+            <VoucherCode code={props.voucherCode} applied={props.voucher ? { balanceCents: props.voucher.balanceCents, appliedCents: voucherCents } : null} error={props.voucherError} payAtCounter={props.onlineOff} />
+            {props.voucher && payIn === "IN_STORE" && !props.onlineOff && <p className="mt-2 text-xs text-amber-100">Paying in store? Keep the code: the counter takes gift vouchers when you collect. To use it on this order now, choose Pay online.</p>}
           </div>
 
           {props.blocked && (
@@ -417,7 +421,7 @@ export function CheckoutForm(props: {
                   <p className="text-xs text-ink-300">These stores have everything:</p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {state.alternatives.map((a) => (
-                      <button key={a.id} type="button" onClick={() => setStoreId(a.id)} className={cn("rounded-full border px-3 py-1 text-xs font-semibold", a.id === storeId ? "border-brand-500 bg-brand-500 text-ink-950" : "border-ink-600 text-white hover:border-brand-500")}>
+                      <button key={a.id} type="button" onClick={() => setStoreId(a.id)} className={cn("min-h-11 rounded-full border px-4 text-xs font-semibold", a.id === storeId ? "border-brand-500 bg-brand-500 text-ink-950" : "border-ink-600 text-white hover:border-brand-500")}>
                         <MapPin className="mr-1 inline h-3 w-3" />
                         {a.name}
                       </button>
@@ -428,7 +432,12 @@ export function CheckoutForm(props: {
             </div>
           )}
 
-          <button form="checkout-form" disabled={pending || !!props.blocked || !opt.ok || (fulfilment === "COLLECT" && !storeId)} className={buttonClass("primary", "xl", "mt-5 w-full")}>
+          {whyOff && !props.blocked && (
+            <p id="co-why-off" className="mt-4 flex gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-100" role="status">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> {whyOff}
+            </p>
+          )}
+          <button form="checkout-form" disabled={pending || !!props.blocked || !opt.ok || noStore} aria-describedby={whyOff && !props.blocked ? "co-why-off" : undefined} className={buttonClass("primary", "xl", "mt-5 w-full")}>
             {pending ? "Placing your order…" : payIn === "ONLINE" && due > 0 ? `Continue to payment · ${zar(due)}` : `Place order · ${zar(due)}`}
             {!pending && <ArrowRight className="h-5 w-5" />}
           </button>

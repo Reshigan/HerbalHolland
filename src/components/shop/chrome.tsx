@@ -81,6 +81,7 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
   // Headline the newest public deal (code-only offers stay private; copy is screened defensively).
   const headline = promos.find((p) => !p.code && !screenCopy(p.name).length);
   const phase = settings.launch.phase;
+  const medical = settings.compliance.thcMode === "MEDICAL";
   const buy = canBuyOnline(phase) && !play;
   // While the Founding Members list is open, lead with its closing date.
   const messages = launch.preLaunch && launch.at
@@ -244,7 +245,7 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
               </Link>
             </div>
             <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
-              {!play && <FooterCol title="Shop" links={[["CBD wellness", "/shop?category=wellness"], ["Accessories", "/shop?category=accessories"], ["Grow", "/shop?category=grow"], ["Apparel", "/shop?category=apparel"], ["Gift vouchers", "/gift"], ["Dispensary (patients)", "/dispensary"]]} />}
+              {!play && <FooterCol title="Shop" links={[["CBD wellness", "/shop?category=wellness"], ["Accessories", "/shop?category=accessories"], ["Grow", "/shop?category=grow"], ["Apparel", "/shop?category=apparel"], ["Gift vouchers", "/gift"], [medical ? "Dispensary (patients)" : "Dispensary", "/dispensary"]]} />}
               <FooterCol title="Help" links={[["Store finder", "/stores"], ...(play ? [] : [["Track an order", "/club/orders"]] as [string, string][]), ["Learn", "/learn"], ["Contact us", `mailto:${contactEmailOf(company)}`]]} />
               <FooterCol title="Rewards" links={[...(customer ? [["Your card", "/club"], ["Profile", "/club/settings"]] as [string, string][] : [["Join free", "/club/join"], ["Sign in", "/club"]] as [string, string][]), ["How points work", "/learn/points"], ["Refer a friend", "/club/invite"], ...(play ? [] : [["Wishlist", "/club/wishlist"], ["Reorder reminders", "/club/reminders"]] as [string, string][])]} />
               <FooterCol title="Legal" links={[["Membership terms", "/legal/terms"], ["Privacy notice (POPIA)", "/legal/privacy"], ["Returns & refunds", "/legal/returns"], ["Delivery", "/legal/delivery"], ["Referral rules", "/legal/referrals"], ["PAIA manual", `${SITE}/paia`], ["Responsible use", "/learn/responsible-use"]]} />
@@ -271,7 +272,11 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
               <div className="flex items-start gap-3">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 border-brand-500 font-display text-[0.7rem] font-semibold text-brand-500">18+</span>
                 <p className="max-w-2xl">
-                  For adults 18 and older only. Keep all products out of reach of children and pets. Licensed medicines are supplied only to registered patients with a valid SAHPRA authorisation, by an authorised dispenser. Nothing on this site is medical advice.
+                  For adults 18 and older only. Keep all products out of reach of children and pets.{" "}
+                  {medical
+                    ? "Licensed medicines are supplied only to registered patients with a valid SAHPRA authorisation, by an authorised dispenser."
+                    : "Licensed products are sold only to members aged 18 and older, with ID checked in store."}{" "}
+                  Nothing on this site is medical advice.
                 </p>
               </div>
               <p className="md:max-w-sm md:text-right">

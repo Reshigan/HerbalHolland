@@ -18,6 +18,7 @@ import { getCustomer } from "@/server/auth";
 import { getPreferredStore, STORE_SELECT } from "@/server/shop/context";
 import { openState, parseHours, weekRows } from "@/server/shop/hours";
 import { storeDeals, storeMenu } from "@/server/shop/stores";
+import { getClasses } from "@/server/shop/access";
 import { upcomingEvents } from "@/server/shop/launch";
 import { EventCardView } from "@/components/shop/launch-cards";
 import { ProductArt } from "@/components/product/art";
@@ -102,7 +103,8 @@ export default async function StorePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [s, customer] = await Promise.all([load(slug), getCustomer()]);
+  const [s, customer, classes] = await Promise.all([load(slug), getCustomer(), getClasses()]);
+  const medical = classes.thcMode === "MEDICAL";
   if (!s) notFound();
   const soon = s.status !== "ACTIVE";
   // Members see their member prices on top of the store's own shelf prices.
@@ -375,10 +377,11 @@ export default async function StorePage({
                 tone="info"
                 icon={<ShieldCheck className="h-5 w-5" />}
                 className="mt-5"
-                title="Registered patient?"
+                title={medical ? "Registered patient?" : "Looking for licensed products?"}
               >
-                Licensed medicines aren&apos;t listed publicly. Our authorised
-                dispenser here can help.{" "}
+                {medical
+                  ? "Licensed medicines aren't listed publicly. Our authorised dispenser here can help."
+                  : "Licensed products aren't listed publicly. They are for members aged 18 and older."}{" "}
                 <Link
                   href="/dispensary"
                   className="font-semibold text-white underline"

@@ -65,15 +65,17 @@ export function DispensaryGate({ access, next = "/dispensary" }: { access: Extra
         <aside className="space-y-4 lg:pt-10">
           <Panel className="p-6">
             <Store className="h-7 w-7 text-brand-500" strokeWidth={1.6} />
-            <h2 className="mt-4 font-display text-xl font-semibold text-white">Ask an authorised dispenser in store</h2>
+            <h2 className="mt-4 font-display text-xl font-semibold text-white">{medical ? "Ask an authorised dispenser in store" : "Ask in store"}</h2>
             <p className="mt-2 text-sm leading-relaxed text-ink-400">
-              Stores with a dispensary have an authorised dispenser on the team, who can explain the process, check your paperwork and answer questions in private. The store finder shows which stores have one.
+              {medical
+                ? "Stores with a dispensary have an authorised dispenser on the team, who can explain the process, check your paperwork and answer questions in private. The store finder shows which stores have one."
+                : "Bring your ID or passport to any store and the team can verify your age at the counter. The store finder shows which stores have a dispensary."}
             </p>
             <ButtonLink href="/stores" variant="outline-dark" className="mt-5">
               Find a store
             </ButtonLink>
           </Panel>
-          <Panel className="p-6">
+          {medical && <Panel className="p-6">
             <h2 className="font-display text-lg font-semibold text-white">Good to know</h2>
             <ul className="mt-3 space-y-2.5 text-sm leading-relaxed text-ink-400">
               <li>• We never store your diagnosis, only the authorisation number, prescriber, scope, validity and monthly quantity.</li>
@@ -83,7 +85,7 @@ export function DispensaryGate({ access, next = "/dispensary" }: { access: Extra
             <Link href="/learn/section-21" className="mt-4 inline-block text-sm font-semibold text-brand-400 hover:underline">
               Read: Registered patients &amp; Section 21 →
             </Link>
-          </Panel>
+          </Panel>}
         </aside>
       </div>
     </Container>

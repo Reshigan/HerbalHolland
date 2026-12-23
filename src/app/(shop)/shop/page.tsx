@@ -77,12 +77,14 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   const sort = (SORTS.find((s) => s.key === sp.sort && (q || s.key !== "relevance"))?.key ?? defaultSort) as SortKey;
   const query = { category: sp.category || undefined, mood: sp.mood || undefined, sort, min: num(sp.min), max: num(sp.max), q: q || undefined, page: pageParam(sp.page) };
   if (query.category && isHiddenCategory(query.category)) notFound();
-  const [res, cat] = await Promise.all([
+  const [res, cat, classes] = await Promise.all([
     listCatalogue("public", query, { tier: customer?.tier ?? null, storeId: store?.id, storeName: store?.name }),
     query.category ? categoryBySlug(query.category) : null,
+    getClasses(),
   ]);
+  const medical = classes.thcMode === "MEDICAL";
   // Nothing found: perhaps it's a licensed medicine (said without naming it), or a store's name.
-  const [inDispensary, storeHit] = q && !res.total ? await Promise.all([getClasses().then((c) => dispensaryHasMatch(q, c)), storeMatching(q)]) : [false, null];
+  const [inDispensary, storeHit] = q && !res.total ? await Promise.all([dispensaryHasMatch(q, classes), storeMatching(q)]) : [false, null];
   const licensedCategory = !!cat && !res.categories.some((c) => c.slug === cat.slug);
   const crumbs = cat && !licensedCategory ? [{ name: "Shop", path: "/shop" }, { name: cat.name, path: `/shop?category=${cat.slug}` }] : null;
   const catCount = cat ? (res.categories.find((c) => c.slug === cat.slug)?.count ?? 0) : 0;
@@ -201,7 +203,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
         <div className="mt-8">
           {licensedCategory ? (
             <Callout tone="brand" icon={<ShieldCheck className="h-5 w-5" />} title={`${cat!.name} is in the dispensary`}>
-              Licensed products are medicines and are only available to registered patients with a SAHPRA authorisation.{" "}
+              {medical ? "Licensed products are medicines and are only available to registered patients with a SAHPRA authorisation." : "Licensed products are for members aged 18 and older, and are collected in store with an ID check."}{" "}
               <Link href="/dispensary" className="font-semibold text-white underline">
                 How the dispensary works
               </Link>
@@ -216,7 +218,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
             <>
             {inDispensary && (
               <Callout tone="brand" icon={<ShieldCheck className="h-5 w-5" />} title="This may be in the dispensary" className="mb-4">
-                Licensed medicines are for registered patients with a SAHPRA authorisation, so they aren&apos;t listed in the shop.{" "}
+                {medical ? "Licensed medicines are for registered patients with a SAHPRA authorisation, so they aren't listed in the shop." : "Licensed products are for signed-in members aged 18 and older, so they aren't listed in the shop."}{" "}
                 <Link href="/dispensary" className="font-semibold text-white underline">
                   How the dispensary works
                 </Link>

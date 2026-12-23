@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { ArrowRight, BadgePercent, Cake, CalendarClock, Crown, Gift, Pill, ShieldCheck, Sparkles, Trophy, Users } from "lucide-react";
 import { getCustomer } from "@/server/auth";
 import { getSettings } from "@/server/settings";
+import { getClasses } from "@/server/shop/access";
 import { CONSENT_WORDING } from "@/server/customers";
 import { APP_URL } from "@/server/invoices";
 import { foundingTaken, launchState } from "@/server/launch";
@@ -270,7 +271,9 @@ async function Standing({ rest, savings, earnPer100, canBuy, welcome }: { rest: 
 
 /** Deals, tickets, points, orders and the patient authorisation. */
 async function Activity({ rest, play }: { rest: Rest; play: boolean }) {
-  const { m, deals, tickets, coming } = await rest;
+  const [{ m, deals, tickets, coming }, classes] = await Promise.all([rest, getClasses()]);
+  // Adult use has no patients: the authorisation panel is for medical mode only.
+  const medical = classes.thcMode === "MEDICAL";
   return (
     <>
       <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -348,7 +351,7 @@ async function Activity({ rest, play }: { rest: Rest; play: boolean }) {
           )}
         </Panel>}
 
-        {!play && <Panel className="p-5">
+        {!play && medical && <Panel className="p-5">
           <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
             <Pill className="h-5 w-5 text-brand-500" /> Patient authorisation
           </h2>
@@ -436,7 +439,7 @@ async function Landing() {
             <span className="text-brand-500">Pay less, earn points.</span>
           </h1>
           <p className="mt-6 max-w-lg text-lg leading-relaxed text-ink-300">
-            Members pay less instantly, {trading.length ? `in ${plural(trading.length, "store")} and in the app` : "in the app"}, and earn {settings.loyalty.earnPer100} points for every R100 to spend like cash. 1 point = 10c.
+            Members pay less instantly, {trading.length ? `in ${plural(trading.length, "store")} and in the app` : "in the app"}, and earn {settings.loyalty.earnPer100} points for every R100 to spend like cash.
           </p>
           <ul className="mt-8 grid grid-cols-1 max-w-xl gap-3 sm:grid-cols-2">
             {[

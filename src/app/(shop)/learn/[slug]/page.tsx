@@ -12,7 +12,7 @@ import { ArticlePicture } from "@/components/shop/learn/picture";
 import { Container } from "@/components/shop/ui";
 import { JsonLd } from "@/components/shop/json-ld";
 import { QuestQuiz } from "@/components/shop/quest-quiz";
-import { articleImage, liveArticles, resolveArticle } from "@/components/shop/learn/articles";
+import { articleImage, articlesForMode, liveArticles, resolveArticle } from "@/components/shop/learn/articles";
 import { ArticleBody } from "@/components/shop/learn/bodies";
 import { fmtDate } from "@/lib/format";
 import { publicQuest } from "@/lib/quests";
@@ -47,7 +47,7 @@ export default async function Article({ params }: { params: Promise<{ slug: stri
   const [settings, launch, customer] = await Promise.all([getSettings(), launchState(), getCustomer()]);
   const quest = publicQuest(a.slug);
   const done = quest && customer ? !!(await db.questCompletion.findUnique({ where: { customerId_key: { customerId: customer.id, key: a.slug } } })) : false;
-  const articles = liveArticles();
+  const articles = articlesForMode(liveArticles(), settings.compliance.thcMode);
   const i = articles.indexOf(a);
   const next = articles[(i + 1) % articles.length];
   const more = articles.filter((x) => x.slug !== a.slug).slice(0, 3);

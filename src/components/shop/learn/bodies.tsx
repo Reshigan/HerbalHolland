@@ -437,6 +437,6 @@ export function ArticleBody({ slug, settings, launch }: { slug: string; settings
     case "kwazulu-natal-stores":
       return <KznStores launch={launch} />;
     default:
-      return <WeeklyBody slug={slug} launch={launch} />;
+      return <WeeklyBody slug={slug} launch={launch} medical={settings.compliance.thcMode === "MEDICAL"} />;
   }
 }

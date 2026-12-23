@@ -61,7 +61,8 @@ export function AddToBag({ variantId, name, disabled, compact, plain, label = "A
         </p>
       )}
       {toast && state.ok && (
-        <div role="status" className="fixed inset-x-4 bottom-4 z-[60] mx-auto flex max-w-md animate-rise items-center gap-3 rounded-2xl border border-ink-700 bg-ink-900/95 p-3 pl-4 text-sm text-ink-100 shadow-lift backdrop-blur sm:inset-x-auto sm:right-6 sm:bottom-6">
+        // In the installed app the toast sits above the tab bar (4rem) and the home indicator, at every width.
+        <div role="status" className="fixed inset-x-4 bottom-4 z-[60] mx-auto flex max-w-md animate-rise items-center gap-3 rounded-2xl border border-ink-700 bg-ink-900/95 p-3 pl-4 text-sm text-ink-100 shadow-lift backdrop-blur sm:inset-x-auto sm:right-6 sm:bottom-6 app:bottom-[calc(4.75rem+env(safe-area-inset-bottom))] app:sm:bottom-[calc(4.75rem+env(safe-area-inset-bottom))]">
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-500 text-ink-950">
             <Check className="h-4 w-4" strokeWidth={2.4} />
           </span>

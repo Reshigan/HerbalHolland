@@ -15,7 +15,7 @@ export function PromoCode({ code, error }: { code: string | null; error?: string
           <TagIcon className="h-4 w-4" /> {code} applied
         </span>
         <form action={removePromoCode}>
-          <button className="grid h-8 w-8 place-items-center rounded-full text-ink-300 hover:bg-ink-800 hover:text-white" aria-label={`Remove code ${code}`}>
+          <button className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-300 hover:bg-ink-800 hover:text-white" aria-label={`Remove code ${code}`}>
             <X className="h-4 w-4" />
           </button>
         </form>
@@ -37,7 +37,7 @@ export function PromoCode({ code, error }: { code: string | null; error?: string
           <span>{state.error || error}</span>
           {error && code && (
             <form action={removePromoCode}>
-              <button className="font-semibold underline">Remove code</button>
+              <button className="inline-flex min-h-11 items-center font-semibold underline">Remove code</button>
             </form>
           )}
         </div>

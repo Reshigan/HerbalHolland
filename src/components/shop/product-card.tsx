@@ -3,6 +3,7 @@ import { productImageUrl } from "@/server/shop/images";
 import { wishlistVariantIds } from "@/server/shop/wishlist";
 import { shopPhase } from "@/server/shop/context";
 import { canBuyOnline } from "@/lib/launch-phase";
+import { onlinePaymentLive } from "@/server/payments";
 import { ProductArt } from "@/components/product/art";
 import { ProductCardView } from "./product-card-view";
 import { Reveal } from "./motion";
@@ -33,6 +34,7 @@ export async function ProductGrid({ items, buyable, className, eager = false }: 
             p={p}
             buyable={buyable}
             online={online}
+            delivers={onlinePaymentLive()}
             wished={wished ? wished.has(p.firstVariantId) : null}
             art={
               photo ? (

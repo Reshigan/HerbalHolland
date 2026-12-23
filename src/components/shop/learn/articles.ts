@@ -134,6 +134,9 @@ assertArticleDates(ARTICLES);
 /** What a member can read today: the newest weekly article first, then the standing guides. */
 export const liveArticles = (today = dayKey(new Date())) => [...WEEKLY.filter((a) => a.published <= today).reverse(), ...GUIDES];
 
+/** Lists and links for the trading mode: the Section 21 guide is for patients, so adult use leaves it out. */
+export const articlesForMode = <A extends Pick<ArticleMeta, "slug">>(list: A[], thcMode: string) => (thcMode === "MEDICAL" ? list : list.filter((a) => a.slug !== "section-21"));
+
 export const articleBySlug = (slug: string) => ARTICLES.find((a) => a.slug === slug);
 
 /** The article for a URL slug, and whether that slug is an alias (the page then redirects to the canonical URL). */

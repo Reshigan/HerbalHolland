@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { AlertTriangle, ArrowRight, BadgePercent, Minus, Plus, ShieldCheck, ShoppingBag, Sparkles, Trash2, Truck } from "lucide-react";
+import { AlertTriangle, ArrowRight, BadgePercent, Minus, Plus, ShieldCheck, ShoppingBag, Sparkles, Store, Trash2, Truck } from "lucide-react";
 import { db } from "@/server/db";
 import { getCustomer } from "@/server/auth";
 import { getSettings } from "@/server/settings";
@@ -11,6 +11,8 @@ import { MADE_TO_ORDER_LEAD } from "@/lib/merch";
 import { dropBlocks, dropsFor } from "@/server/drops";
 import { isOffer } from "@/server/offers";
 import { getClasses, getDispensaryAccess } from "@/server/shop/access";
+import { onlinePaymentLive } from "@/server/payments";
+import { capFirst, noIncentiveNames } from "@/components/shop/no-incentive-copy";
 import { cardsWhere, getNetwork } from "@/server/shop/catalogue";
 import { getCart, getPreferredStore, getPromoCode, getVoucherCode } from "@/server/shop/context";
 import { redirect } from "next/navigation";
@@ -27,11 +29,10 @@ import { VoucherCode } from "@/components/shop/voucher-code";
 import { WelcomeGiftBanner } from "@/components/shop/club-launch";
 import { fmtWhen } from "@/components/shop/launch-cards";
 import { Callout, Container, Panel, Tag } from "@/components/shop/ui";
-import { ButtonLink } from "@/components/ui/button";
+import { ButtonLink, buttonClass } from "@/components/ui/button";
 import { opensFor } from "@/lib/drops";
 import { fmtPoints, pointsFor, type TierKey } from "@/lib/loyalty-rules";
 import { zar } from "@/lib/money";
-import { cn } from "@/lib/cn";
 import { asList } from "@/lib/json-list";
 import { Scene } from "@/components/brand/scene";
 
@@ -41,6 +42,9 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
   const [{ reorder }, items, code, customer, settings, classes, store, voucherCode] = await Promise.all([searchParams, getCart(), getPromoCode(), getCustomer(), getSettings(), getClasses(), getPreferredStore(), getVoucherCode()]);
   if (!canBuyOnline(settings.launch.phase)) redirect("/shop");
   const q = await quote({ channel: "ONLINE", items, code, customerId: customer?.id });
+  // Delivery needs online payment: until it is on, every order is collected and paid for in store.
+  const delivers = onlinePaymentLive();
+  const medical = classes.thcMode === "MEDICAL";
 
   if (!q.lines.length)
     return (
@@ -49,7 +53,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
           <Scene src="/scenes/empty" eager widths={[560, 960]} sizes="32rem" scrim="bg-gradient-to-b from-ink-950/70 via-ink-950/85 to-ink-950/95" />
           <ShoppingBag className="mx-auto h-10 w-10 text-brand-500" strokeWidth={1.5} />
           <h1 className="mt-5 font-display text-3xl font-semibold text-white">Your bag is empty</h1>
-          <p className="mx-auto mt-3 max-w-sm text-ink-400">Find something you love, then collect it in store or have it delivered anywhere in South Africa.</p>
+          <p className="mx-auto mt-3 max-w-sm text-ink-400">{delivers ? "Find something you love, then collect it in store or have it delivered anywhere in South Africa." : "Find something you love, then collect it in store and pay when you collect."}</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <ButtonLink href="/shop" size="lg">
               Shop the range
@@ -89,10 +93,14 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
   const byId = new Map(variants.map((v) => [v.id, v]));
   const stockOf = (variantId: string) => (made.has(variantId) ? 99 : net.all.reduce((s, id) => s + Math.max(0, avail.get(availKey(id, variantId))?.available ?? 0), 0));
   const licensedLines = q.lines.filter((l) => classes.licensed.includes(l.regClass));
-  // Medicines Act s18A: medicines and CBD supplements (noIncentives classes) carry no member prices or points.
-  const noIncentiveLines = q.lines.filter((l) => classes.noIncentives.includes(l.regClass) || classes.licensed.includes(l.regClass));
-  const noIncentiveWhat = noIncentiveLines.every((l) => classes.licensed.includes(l.regClass)) ? "Medicines" : licensedLines.length ? "Medicines and CBD supplements" : "CBD supplements";
+  // Medicines Act s18A: medicines (medical mode) and CBD supplements (noIncentives classes) carry no member prices or
+  // points. `classes.noIncentives` already holds the licensed classes in medical mode, and leaves them out in adult use.
+  const noIncentiveLines = q.lines.filter((l) => classes.noIncentives.includes(l.regClass));
+  const noIncentiveWhat = !medical
+    ? capFirst(noIncentiveNames(noIncentiveLines.map((l) => l.regClass)) ?? "")
+    : noIncentiveLines.every((l) => classes.licensed.includes(l.regClass)) ? "Medicines" : licensedLines.length ? "Medicines and CBD supplements" : "CBD supplements";
   const blockedLicensed = licensedLines.length > 0 && access && !access.allowed;
+  const blockReason = access && !access.allowed ? access.reason : null;
 
   const earnable = q.lines.filter((l) => !l.noEarn && !l.noPoints).reduce((s, l) => s + l.totalCents, 0);
   const tier = (customer?.tier ?? "SEED") as TierKey;
@@ -143,7 +151,27 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
           {giftHints.map((g) => (
             <WelcomeGiftBanner key={g.id} gift={g} where="bag" />
           ))}
-          {blockedLicensed && (
+          {blockedLicensed && !medical && (
+            <Callout tone="warn" icon={<ShieldCheck className="h-5 w-5" />} title={blockReason === "SIGN_IN" ? "Sign in to order licensed products" : "Verify your age to order licensed products"}>
+              {blockReason === "SIGN_IN" ? (
+                <>
+                  <Link href="/club/join?next=/cart" className="font-semibold text-white underline">
+                    Sign in
+                  </Link>{" "}
+                  to continue, or remove these items.
+                </>
+              ) : (
+                <>
+                  Add your SA ID number in{" "}
+                  <Link href="/club/settings" className="font-semibold text-white underline">
+                    your profile
+                  </Link>
+                  , or show your ID or passport at any store. You can also remove these items to continue.
+                </>
+              )}
+            </Callout>
+          )}
+          {blockedLicensed && medical && (
             <Callout tone="warn" icon={<ShieldCheck className="h-5 w-5" />} title="Dispensary items need a registered patient">
               {access && !access.allowed && access.reason === "SIGN_IN" ? (
                 <>
@@ -217,7 +245,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
                         <form action={setBagQty}>
                           <input type="hidden" name="variantId" value={l.variantId} />
                           <input type="hidden" name="qty" value={l.qty - 1} />
-                          <button className="grid h-10 w-10 place-items-center rounded-l-full text-ink-200 hover:text-white" aria-label="One less">
+                          <button className="grid h-11 w-11 place-items-center rounded-l-full text-ink-200 hover:text-white" aria-label="One less">
                             <Minus className="h-4 w-4" />
                           </button>
                         </form>
@@ -227,7 +255,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
                         <form action={setBagQty}>
                           <input type="hidden" name="variantId" value={l.variantId} />
                           <input type="hidden" name="qty" value={l.qty + 1} />
-                          <button disabled={l.qty >= 20} className="grid h-10 w-10 place-items-center rounded-r-full text-ink-200 hover:text-white disabled:opacity-40" aria-label="One more">
+                          <button disabled={l.qty >= 20} className="grid h-11 w-11 place-items-center rounded-r-full text-ink-200 hover:text-white disabled:opacity-40" aria-label="One more">
                             <Plus className="h-4 w-4" />
                           </button>
                         </form>
@@ -235,7 +263,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
                       <form action={setBagQty}>
                         <input type="hidden" name="variantId" value={l.variantId} />
                         <input type="hidden" name="qty" value={0} />
-                        <button className="flex h-10 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-ink-400 hover:bg-ink-850 hover:text-white">
+                        <button className="flex h-11 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-ink-400 hover:bg-ink-850 hover:text-white">
                           <Trash2 className="h-4 w-4" /> Remove
                         </button>
                       </form>
@@ -269,8 +297,8 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
                 </div>
               ))}
               <div className="flex justify-between">
-                <dt className="text-ink-300">Delivery</dt>
-                <dd className="text-ink-400">{made.size ? `${zar(settings.ecommerce.merchCourierCents)} merch courier${stockedTotal && toFree ? " + delivery" : ""}` : toFree === 0 ? "Free" : "At checkout"}</dd>
+                <dt className="text-ink-300">{delivers ? "Delivery" : "Collection"}</dt>
+                <dd className="text-ink-400">{!delivers ? "Free, in store" : made.size ? `${zar(settings.ecommerce.merchCourierCents)} merch courier${stockedTotal && toFree ? " + delivery" : ""}` : toFree === 0 ? "Free" : "At checkout"}</dd>
               </div>
               <div className="flex items-baseline justify-between border-t border-ink-800 pt-3">
                 <dt className="font-semibold text-white">Total</dt>
@@ -298,7 +326,11 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
                 <Truck className="h-4 w-4 shrink-0 text-brand-500" /> Made-to-order merch ships on its own from our merch partner in {MADE_TO_ORDER_LEAD}: {zar(settings.ecommerce.merchCourierCents)} courier on top. {settings.ecommerce.merchNotice}
               </p>
             )}
-            {licensedLines.length === q.lines.length || made.size === q.lines.length ? null : toFree > 0 ? (
+            {!delivers ? (
+              <p className="mt-4 flex items-center gap-2 rounded-xl bg-ink-850 px-3 py-2.5 text-xs text-ink-300">
+                <Store className="h-4 w-4 shrink-0 text-brand-500" /> Collect in store and pay when you collect.
+              </p>
+            ) : licensedLines.length === q.lines.length || made.size === q.lines.length ? null : toFree > 0 ? (
               <p className="mt-4 flex items-center gap-2 rounded-xl bg-ink-850 px-3 py-2.5 text-xs text-ink-300">
                 <Truck className="h-4 w-4 shrink-0 text-brand-500" /> Add {zar(toFree)} more for free delivery.
               </p>
@@ -309,19 +341,26 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
             )}
             <div className="mt-4 space-y-2">
               <PromoCode code={code} error={code ? q.codeError : null} />
-              <VoucherCode code={voucherCode} applied={voucher?.ok ? { balanceCents: voucher.voucher.balanceCents, appliedCents: Math.min(voucher.voucher.balanceCents, q.totalCents) } : null} error={voucher && !voucher.ok ? voucher.error : null} />
+              <VoucherCode code={voucherCode} applied={voucher?.ok ? { balanceCents: voucher.voucher.balanceCents, appliedCents: Math.min(voucher.voucher.balanceCents, q.totalCents) } : null} error={voucher && !voucher.ok ? voucher.error : null} payAtCounter={!delivers} />
             </div>
-            <ButtonLink href="/checkout" size="xl" className={cn("mt-5 w-full", blockedLicensed && "pointer-events-none opacity-45")} aria-disabled={!!blockedLicensed}>
-              Checkout <ArrowRight className="h-5 w-5" />
-            </ButtonLink>
+            {blockedLicensed ? (
+              // Not a link while the bag is blocked: nothing to focus or follow, and it says so to screen readers.
+              <span role="link" aria-disabled="true" className={buttonClass("primary", "xl", "mt-5 w-full cursor-not-allowed opacity-45")}>
+                Checkout <ArrowRight className="h-5 w-5" />
+              </span>
+            ) : (
+              <ButtonLink href="/checkout" size="xl" className="mt-5 w-full">
+                Checkout <ArrowRight className="h-5 w-5" />
+              </ButtonLink>
+            )}
             {!customer && <p className="mt-3 text-center text-xs text-ink-400">We sell to members only. Joining is free and takes a minute at checkout (adults 18+).</p>}
-            <p className="mt-3 text-center text-xs text-ink-450">Adults 18+ · ID checked on collection and delivery</p>
+            <p className="mt-3 text-center text-xs text-ink-450">{delivers ? "Adults 18+ · ID checked on collection and delivery" : "Adults 18+ · ID checked when you collect"}</p>
           </Panel>
           <Panel className="p-5">
             <div className="eyebrow text-brand-500">Herbal Holland Rewards</div>
             {earn === 0 && q.joinSavingsCents === 0 && noIncentiveLines.length > 0 ? (
               <p className="mt-2 text-sm leading-relaxed text-ink-300">
-                {noIncentiveWhat} don&apos;t carry member prices or points (Medicines Act).
+                {noIncentiveWhat} don&apos;t carry member prices or points{medical ? " (Medicines Act)" : ""}.
                 {customer ? (
                   <>
                     {" "}

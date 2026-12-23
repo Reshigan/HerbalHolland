@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { getCustomer } from "@/server/auth";
-import { getDispensaryAccess } from "@/server/shop/access";
+import { getClasses, getDispensaryAccess } from "@/server/shop/access";
 import { listCatalogue, PAGE_SIZE } from "@/server/shop/catalogue";
 import { getPreferredStore } from "@/server/shop/context";
 import { DispensaryGate } from "@/components/shop/dispensary-gate";
@@ -11,11 +11,16 @@ import { Chip, Container, Meter, Pager, Panel } from "@/components/shop/ui";
 import { pageParam } from "@/components/ui/pagination";
 import { fmtDate } from "@/lib/format";
 
-export const metadata: Metadata = {
-  title: "Dispensary",
-  description: "Licensed cannabis medicines for registered patients with a SAHPRA Section 21 authorisation, collected in store from an authorised dispenser.",
-  robots: { index: false, follow: true },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const medical = (await getClasses()).thcMode === "MEDICAL";
+  return {
+    title: "Dispensary",
+    description: medical
+      ? "Licensed cannabis medicines for registered patients with a SAHPRA Section 21 authorisation, collected in store from an authorised dispenser."
+      : "Licensed cannabis for members aged 18 and older, collected in store with an ID check.",
+    robots: { index: false, follow: true },
+  };
+}
 
 export default async function DispensaryPage({ searchParams }: { searchParams: Promise<{ category?: string; page?: string }> }) {
   const sp = await searchParams;
@@ -40,7 +45,9 @@ export default async function DispensaryPage({ searchParams }: { searchParams: P
           <div className="eyebrow text-brand-500">Dispensary</div>
           <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-white sm:text-5xl">Your dispensary</h1>
           <p className="mt-3 max-w-2xl text-[1.02rem] leading-relaxed text-ink-300">
-            Medicines are collect-only and handed over by an authorised dispenser after an ID check. Prices are the same for every patient: no promotions, member prices or points apply.
+            {access.mode === "MEDICAL"
+              ? "Medicines are collect-only and handed over by an authorised dispenser after an ID check. Prices are the same for every patient: no promotions, member prices or points apply."
+              : "Collect in store. We check your ID (18+) and the daily limit when you collect."}
           </p>
         </div>
         {access.mode === "MEDICAL" && (

@@ -13,7 +13,8 @@ import { ArticleBody, type Launch } from "@/components/shop/learn/bodies";
 import type { Settings } from "@/server/settings";
 
 const loyalty = { earnPer100: 5, signupBonus: 25, referralBonus: 50, birthdayBonus: 100, tierSavingsPct: DEFAULT_TIER_SAVINGS, minRedeem: 20, maxRedeemPct: 50 };
-const settings = { loyalty } as unknown as Settings;
+// Medical mode renders every sentence: adult use only leaves the patient and medicine lines out.
+const settings = { loyalty, compliance: { thcMode: "MEDICAL" } } as unknown as Settings;
 const openList = { at: new Date("2027-03-15T22:00:00Z"), preLaunch: true, foundingCap: 500 } as unknown as Launch;
 
 /** An article's body as the reader sees it: the rendered page's text, tags and entities gone. */

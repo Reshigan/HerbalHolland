@@ -109,6 +109,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
   const eligibleBase = q.lines.filter((l) => !l.noEarn).reduce((s, l) => s + l.totalCents, 0);
   // Only what some store can serve: no trading store yet (launch) → courier delivery only, from the distribution centre.
   const offered = offeredFulfilment(cands);
+  const medical = settings.compliance.thcMode === "MEDICAL";
   const options: FulfilOption[] = keys.map((k, i) => {
     const blocks = comps[i].blocks.filter((b) => !AGE_BLOCK.test(b));
     // Made-to-order merch is couriered by the merch partner, so a bag with merch goes by courier.
@@ -119,7 +120,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
       ok: blocks.length === 0,
       reason: /can't be sold via/.test(blocks[0] ?? "")
         ? k !== "COLLECT" && q.lines.some((l) => settings.compliance.licensedOnly.includes(l.regClass))
-          ? "Medicines are collect-only"
+          ? medical ? "Medicines are collect-only" : "Licensed products are collect only"
           : k === "COLLECT" ? "Not available for collection" : "Not available for delivery"
         : blocks[0],
       feeCents: fees[i],
@@ -166,7 +167,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
       )}
       {shared && !needsAge && (
         <Callout tone="warn" icon={<ShieldCheck className="h-5 w-5" />} title="We can't take this order yet" className="mb-8">
-          {shared}. Update your bag, or speak to an authorised dispenser in store.
+          {shared}. {medical ? "Update your bag, or speak to an authorised dispenser in store." : "Update your bag, or ask in store."}
         </Callout>
       )}
       {dropNotes.map((n) => (
@@ -190,6 +191,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
         deliveryOnly={offered.deliveryOnly}
         payInStoreOnly={required.length > 0 || !onlinePaymentLive()}
         onlineOff={!onlinePaymentLive()}
+        medical={medical}
         onlineNote={onlineGateway() === "PEACH" ? "Card and more, secured by Peach Payments" : onlineGateway() === "YOCO" ? "Card or Instant EFT, secured by Yoco" : "Card, Instant EFT or PayShap"}
         stores={collect}
         defaultStoreId={defaultStore?.id ?? null}

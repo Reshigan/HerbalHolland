@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import { Search } from "lucide-react";
 import { getRetailStores, getPreferredStore, shopPhase } from "@/server/shop/context";
 import { canBuyOnline } from "@/lib/launch-phase";
+import { getClasses } from "@/server/shop/access";
+import { onlinePaymentLive } from "@/server/payments";
 import { openState, parseHours } from "@/server/shop/hours";
 import { StoreCard } from "@/components/shop/store-card";
 import { NearMeButton } from "@/components/shop/nav-client";
@@ -30,8 +32,10 @@ const COORD = /^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/;
 const AND = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
 export default async function StoresPage({ searchParams }: { searchParams: Promise<{ province?: string; page?: string; q?: string; near?: string }> }) {
-  const [stores, preferred, sp, phase] = await Promise.all([getRetailStores(), getPreferredStore(), searchParams, shopPhase()]);
+  const [stores, preferred, sp, phase, classes] = await Promise.all([getRetailStores(), getPreferredStore(), searchParams, shopPhase(), getClasses()]);
   const online = canBuyOnline(phase);
+  // Delivery needs online payment: until it is on, nothing here promises it.
+  const delivers = online && onlinePaymentLive();
   const trading = stores.filter((s) => s.status === "ACTIVE");
   const soon = stores.filter((s) => s.status === "OPENING_SOON");
   const states = trading.map((s) => openState(parseHours(s.hours)));
@@ -41,8 +45,8 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
   // What the stores offer, from each store's own settings: what every store offers, then what only some do.
   const offers: [string, number][] = [
     ["click & collect", online ? trading.filter((s) => s.clickCollect).length : 0],
-    ["an authorised dispenser for registered patients", trading.filter((s) => asList(s.licences).length > 0).length],
-    ["same-day delivery", online ? trading.filter((s) => s.sameDay).length : 0],
+    [classes.thcMode === "MEDICAL" ? "an authorised dispenser for registered patients" : "a dispensary", trading.filter((s) => asList(s.licences).length > 0).length],
+    ["same-day delivery", delivers ? trading.filter((s) => s.sameDay).length : 0],
   ];
   const one = trading.length === 1;
   const everywhere = offers.filter(([, n]) => n > 0 && n === trading.length).map(([what]) => what);
@@ -195,7 +199,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
         </section>
       )}
 
-      {online && <p className="mt-14 text-sm text-ink-400">
+      {delivers && <p className="mt-14 text-sm text-ink-400">
         Can&apos;t get to a store?{" "}
         <Link href="/shop" className="font-semibold text-brand-400 hover:underline">
           We deliver nationwide
