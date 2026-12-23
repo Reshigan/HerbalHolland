@@ -3,7 +3,7 @@
 // here and keep that test green. `{name}` placeholders are filled at build time from ./facts by `fill`.
 // What .com may say (docs/MARKETING-PLAN.md §1, docs/COMPLIANCE.md): nutraceuticals, CBD and plant-based
 // wellbeing first, then the brand, standards, the categories we sell (never products), stores, press and careers, and the way into the online shop. No product names, prices, amounts,
-// deals or health claims; licensed medicines only as a pharmacist service for registered patients; facts only from
+// deals or health claims; facts only from
 // ./facts (no invented numbers, founders, partners, awards or dates).
 // In running text, {email}, {privacy}, {terms}, {press} and {regulator} become links (see Rich in ./src/ui).
 // Every page's `meta.updated` (YYYY-MM-DD) is the day its copy last changed: set it by hand when you edit a page's words.
@@ -83,7 +83,7 @@ export const CHROME = {
     line: ["Dutch heritage.", "African soil."],
     cols: { company: "Herbal Holland", members: "Members", contact: "Talk to us" },
     contact: { hello: "General", press: "Press", careers: "Careers" },
-    age: "For adults 18 and older only. Licensed medicines are supplied only to registered patients on a doctor's prescription, by an authorised dispenser. Nothing on this site is medical advice.",
+    age: "For adults 18 and older only. Products containing THC are for members aged 18 and over only, collected in store with an ID check. Nothing on this site is medical advice.",
     owned: "Every Herbal Holland store is owned and run by Herbal Holland, a VantaX company.",
     copy: "© {year} Herbal Holland",
     top: "Back to top",
@@ -96,7 +96,7 @@ export const CHROME = {
 export const HOME = {
   meta: {
     title: "Herbal Holland: plant-based wellbeing and CBD",
-    updated: "2026-12-22",
+    updated: "2026-12-23",
     // The page description, in the same three states as the hero's line (below); {opening} is the day without its weekday.
     description: {
       soon: "Nutraceuticals, CBD and plant-based wellbeing for adults 18+. Herbal Holland opens {opening} in {next}, with more towns to come.",
@@ -238,7 +238,7 @@ export const HOME = {
       { key: "stable", title: "Selected, then stabilised", body: "We grow lines out over seasons and keep only those that come true, plant after plant." },
       { key: "lab", title: "Tested and traceable", body: "Every batch is lab-tested, and its batch code shows where it came from and what the lab found." },
     ],
-    note: "Adults may use and grow cannabis in private in South Africa, but that doesn't make it lawful to buy or sell. Licensed cannabis medicines are supplied only to registered patients, through a pharmacist.",
+    note: "Adults may use and grow cannabis in private in South Africa. Products containing THC are for members aged 18 and over only, collected in store with an ID check.",
   },
   // Scene 5: night under the Southern Cross. Founding Members, and the one early-access sign-up.
   founding: {
@@ -329,7 +329,7 @@ export const MAP = {
 export const STORES = {
   meta: {
     title: "Stores",
-    updated: "2026-12-22",
+    updated: "2026-12-23",
     // In the same three states as the home page's line; {opening} is the day without its weekday.
     description: {
       soon: "Every Herbal Holland store: opening in {next} on {opening}, with more towns to come. Members only, adults 18+.",
@@ -341,7 +341,7 @@ export const STORES = {
     eyebrow: "Stores",
     title: "Our stores",
     // Beside "Shop online": the shop delivers wherever the stores aren't yet.
-    shopNote: "Not near a store yet? Our online shop delivers nationwide.",
+    shopNote: "Members can order in our online shop, then pay and collect in store.",
   },
   // Open stores first, then each opening day's.
   list: { open: "Open now", opening: "Opening {date}", count: ["{n} store", "{n} stores"] },
@@ -375,7 +375,7 @@ export const STORES = {
     art: "The Herbal Holland storefront, drawn: a charcoal front, the round windmill sign lit above the door and a beadwork panel beside it.",
     photo: "Herbal Holland {name}",
     nearby: { title: "Our other stores", all: "All our stores" },
-    shop: { title: "Not near {town}?", body: "Our online shop delivers nationwide, to members aged 18 and over." },
+    shop: { title: "Not near {town}?", body: "Members aged 18 and over can order in our online shop, then pay and collect at any Herbal Holland store." },
   },
 } as const;
 
@@ -383,8 +383,8 @@ export const STORES = {
 export const ABOUT = {
   meta: {
     title: "Our story and standards",
-    updated: "2026-12-22",
-    description: "Where Herbal Holland comes from and the standards we keep: members only, adults 18+, no medical advice, and licensed medicines only through a pharmacist.",
+    updated: "2026-12-23",
+    description: "Where Herbal Holland comes from and the standards we keep: members only, adults 18+, THC for members only and no medical advice.",
   },
   hero: {
     eyebrow: "About Herbal Holland",
@@ -420,7 +420,7 @@ export const ABOUT = {
       { name: "Mpondo Gold", origin: "Pondoland, Wild Coast", note: "From one of the country's oldest growing traditions. Some growers believe Durban Poison partly descends from Mpondo lines." },
     ],
     quote: "A landrace is a library. Every seed carries a season's worth of decisions made by the people who grew it.",
-    law: "Adults may use and grow cannabis in private in South Africa, but that doesn't make it lawful to buy or sell. Licensed cannabis medicines are supplied only to registered patients, through a pharmacist.",
+    law: "Adults may use and grow cannabis in private in South Africa. Products containing THC are for members aged 18 and over only, collected in store with an ID check.",
   },
   standards: {
     eyebrow: "How we work",
@@ -432,7 +432,15 @@ export const ABOUT = {
         title: "Members only, and ID every time",
         paragraphs: [
           "We sell to members only, online and at the till. Joining Herbal Holland Rewards is free, and the key terms are shown in plain language before anyone accepts them.",
-          "Every member is an adult: we check ID at the till and again at every collection and delivery. Membership keeps our records straight, and it never makes anything lawful that isn't.",
+          "Every member is an adult: we check ID at the till and again at every collection. Membership keeps our records straight, and it never makes anything lawful that isn't.",
+        ],
+      },
+      {
+        key: "thc",
+        title: "THC, for members only",
+        paragraphs: [
+          "Products containing THC are for members aged 18 and over only. Members order in the app, then pay and collect in store: we never send THC by courier.",
+          "We check ID at every collection, and a daily limit applies to every member. Nothing we say about THC is medical advice.",
         ],
       },
       {
@@ -441,14 +449,6 @@ export const ABOUT = {
         paragraphs: [
           "Schedule 0 (Government Notice 586 of 2020) sets how much CBD a supplement may hold when it's sold without a prescription, and allows only a short list of modest claims.",
           "Nothing on this site is medical advice, and our marketing is screened against the advertising code before it's published. We sell CBD to adults 18+ only: our own policy, stricter than Schedule 0 requires.",
-        ],
-      },
-      {
-        key: "medicines",
-        title: "Licensed medicines, through a pharmacist",
-        paragraphs: [
-          "Cannabis medicines that contain THC are supplied only to registered patients on a doctor's prescription, and only through our pharmacists, after an ID check.",
-          "They're never advertised, never discounted and never earn points: the Medicines Act prohibits incentives on medicines. We record what the law needs to dispense lawfully, and deliberately never a diagnosis.",
         ],
       },
       {
@@ -476,7 +476,7 @@ export const ABOUT = {
 export const PRESS = {
   meta: {
     title: "Press",
-    updated: "2026-12-22",
+    updated: "2026-12-23",
     description: "Herbal Holland's press room: releases, the fact sheet, notes on how to write about us, and the media contact for interviews, our logo and pictures.",
   },
   hero: {
@@ -503,7 +503,7 @@ export const PRESS = {
           "Herbal Holland's stores in Raisethorpe (Pietermaritzburg), on the Bluff in Durban, in Hillcrest and in Hilton are open, for members aged 18 and over. Joining Herbal Holland Rewards is free, takes about a minute in store or on a phone, and gives members their member price from the first visit.",
           "Hillcrest opened on Sunday 22 November 2026 and Hilton on Friday 27 November 2026. Every Herbal Holland store is owned and run by Herbal Holland, a VantaX company, on one platform for the till, stock and membership.",
           "The name nods to Amsterdam, where many of Southern Africa's landraces became famous; the roots are here. The stores carry supplements, CBD, functional food and drink, and skin care, with accessories, grow gear and Herbal Holland apparel alongside. Each store's opening hours are on herbalholland.com.",
-          "ID is checked at the till. Licensed medicines are supplied only to registered patients on a doctor's prescription, through a pharmacist, and are never advertised.",
+          "ID is checked at the till.",
         ],
       },
       // Held back until the online shop is live (FACTS.shop.url): set its date to that day, and check every line then.
@@ -516,10 +516,9 @@ export const PRESS = {
         summary:
           "Herbal Holland's online shop opens nationwide today, and so does its Founding Members list: joining Herbal Holland Rewards is free, and the first {cap} people on the list get a numbered Founding Member card. Its four stores in KwaZulu-Natal, in Raisethorpe (Pietermaritzburg), on the Bluff in Durban, in Hillcrest and in Hilton, are open.",
         body: [
-          "Herbal Holland's online shop opens across South Africa today, delivering nationwide to members aged 18 and over, with ID checked at every delivery.",
+          "Herbal Holland's online shop opens across South Africa today, for members aged 18 and over: order online, then pay and collect in store, with ID checked at collection.",
           "Joining Herbal Holland Rewards is free. The first {cap} members become Founding Members, with a numbered card and the {tier} tier for {months} months.",
           "Herbal Holland Hilton, in KwaZulu-Natal, opened on Friday 27 November 2026, joining the stores in Raisethorpe (Pietermaritzburg), on the Bluff in Durban and in Hillcrest. Every Herbal Holland store is owned and run by Herbal Holland, a VantaX company.",
-          "Licensed medicines are supplied only to registered patients on a doctor's prescription, through a pharmacist, and are never advertised.",
         ],
       },
     ] satisfies ReleaseDraft[],
@@ -543,7 +542,7 @@ export const PRESS = {
       membership: "Membership",
       founding: "Founding Members",
       age: "Age",
-      medicines: "Licensed medicines",
+      thc: "THC",
       online: "Online shop",
       office: "Head office",
       media: "Media contact",
@@ -556,8 +555,8 @@ export const PRESS = {
       model: "Company-owned: every store is owned and run by Herbal Holland, a VantaX company, on one platform.",
       membership: "Members only. Herbal Holland Rewards is free to join and works in every store and online.",
       founding: "The first {cap} members of Herbal Holland Rewards get a numbered Founding Member card.",
-      age: "Adults 18+ only, with ID checked at the till and at every collection and delivery.",
-      medicines: "Only for registered patients on a doctor's prescription, through a pharmacist. Never advertised.",
+      age: "Adults 18+ only, with ID checked at the till and at every collection.",
+      thc: "For members aged 18 and over only. Collected in store with an ID check, never sent by courier.",
       storesNone: "Our stores are on their way.",
       trading: "{n} trading: {names}",
       opening: "{n} opening on {opening}: {names}, in {provinces}. More to be announced.",
@@ -584,9 +583,8 @@ export const PRESS = {
     title: "A few notes for your story",
     items: [
       { key: "members", title: "Members", body: "We sell to members only, and joining Herbal Holland Rewards is free. Please call the people who buy from us members." },
-      { key: "adults", title: "Adults 18+", body: "Everything we do is for adults 18 and older. We check ID at the till and at every collection and delivery." },
+      { key: "adults", title: "Adults 18+", body: "Everything we do is for adults 18 and older. We check ID at the till and at every collection." },
       { key: "cbd", title: "CBD wellness", body: "Please don't describe our CBD wellness range as medicine or attach health claims to it." },
-      { key: "medicines", title: "Licensed medicines", body: "Licensed medicines are only for registered patients on a doctor's prescription, supplied through a pharmacist. They aren't for sale to the public." },
       { key: "pictures", title: "Pictures", body: "No consumption imagery, please: no smoking, no smoke and no cannabis leaves. Our brand is the windmill and the orange frame, and everyone in our pictures is over 25." },
       { key: "name", title: "Our name", body: "Herbal Holland, two words. Herbal Holland is wholly owned by VantaX. Our membership is Herbal Holland Rewards, and every store is owned and run by Herbal Holland." },
     ] satisfies Item[],
@@ -868,10 +866,10 @@ export const TERMS = {
   meta: {
     title: "Terms of Use",
     description: "The terms for using herbalholland.com: who we are, what the site is for, careers information, our content, and the law that applies.",
-    updated: "2026-11-24",
+    updated: "2026-12-23",
   },
   version: "1.3",
-  updated: "2026-11-24",
+  updated: "2026-12-23",
   hero: { eyebrow: "Legal", title: "Terms of Use", lede: "The terms for using herbalholland.com, in plain English." },
   summary: {
     title: "In short",
@@ -903,7 +901,6 @@ export const TERMS = {
       title: "No medical advice",
       body: [
         "Nothing on this site is medical advice. For advice about your health, speak to a doctor or pharmacist.",
-        "Licensed medicines are supplied only by our pharmacists, to registered patients on a doctor's prescription.",
         "Nothing on this site is an offer to supply any product.",
       ],
     },

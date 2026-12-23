@@ -46,6 +46,7 @@ const ICONS: Record<string, LucideIcon> = {
   lab: FlaskConical,
   members: IdCard,
   medicines: ShieldCheck,
+  thc: ShieldCheck,
   cbd: BadgeCheck,
   neighbours: Handshake,
   shop: ShoppingBag,
