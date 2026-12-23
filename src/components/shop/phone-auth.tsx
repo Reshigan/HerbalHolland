@@ -38,7 +38,10 @@ export function PhoneAuth({
   installStep,
   appScreen,
   turnstileSiteKey,
+  keyTerms,
 }: {
+  /** The key terms for the current trading mode (currentKeyTerms); the standing list when not given. */
+  keyTerms?: readonly string[];
   next?: string;
   stores: StoreOpt[];
   defaultStoreId?: string | null;
@@ -191,7 +194,7 @@ export function PhoneAuth({
       {state.step === "code" && <CodeStep state={state} action={action} pending={pending} hidden={hidden} bot={bot} botOk={botOk} pinned={appScreen} />}
 
       {state.step === "register" && (
-        <RegisterStep state={state} action={action} pending={pending} hidden={hidden} stores={stores} defaultStoreId={defaultStoreId} referral={referral} consentWording={consentWording} partner={partner} shareOffers={shareOffers} pinned={appScreen} />
+        <RegisterStep keyTerms={keyTerms} state={state} action={action} pending={pending} hidden={hidden} stores={stores} defaultStoreId={defaultStoreId} referral={referral} consentWording={consentWording} partner={partner} shareOffers={shareOffers} pinned={appScreen} />
       )}
     </div>
   );
@@ -376,7 +379,7 @@ function DobPicker({ initial, error }: { initial?: string; error?: string }) {
   );
 }
 
-function RegisterStep({ state, action, pending, hidden, stores, defaultStoreId, referral, consentWording, partner, shareOffers, pinned }: StepProps & { stores: StoreOpt[]; defaultStoreId?: string | null; referral?: { code: string; name: string } | null; consentWording: string; partner?: { name: string } | null; shareOffers?: ShareOffer[] }) {
+function RegisterStep({ keyTerms, state, action, pending, hidden, stores, defaultStoreId, referral, consentWording, partner, shareOffers, pinned }: StepProps & { stores: StoreOpt[]; defaultStoreId?: string | null; referral?: { code: string; name: string } | null; consentWording: string; partner?: { name: string } | null; shareOffers?: ShareOffer[]; keyTerms?: readonly string[] }) {
   const v = state.values ?? {};
   const cities = useMemo(() => [...new Set(stores.map((s) => s.city))].sort(), [stores]);
 
@@ -460,7 +463,7 @@ function RegisterStep({ state, action, pending, hidden, stores, defaultStoreId, 
       <div className="rounded-2xl border border-brand-500/30 bg-brand-500/[0.06] p-4" data-testid="key-terms">
         <div className="text-[0.8rem] font-semibold text-white">Before you join: the key membership terms</div>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed text-ink-300">
-          {KEY_TERMS.map((t) => (
+          {(keyTerms ?? KEY_TERMS).map((t) => (
             <li key={t}>{t}</li>
           ))}
         </ul>

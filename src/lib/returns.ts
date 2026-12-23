@@ -112,7 +112,7 @@ export function returnEligibility(order: ReturnOrder, reason: ReturnReasonKey, n
         : coolingOff && l.madeToOrder
           ? "Made to order for you, so it can't be returned for a change of mind (faulty merch can)"
           : coolingOff && NO_COOLING_OFF_CLASSES.includes(l.regClass)
-            ? "Licensed medicines can't be returned for a change of mind"
+            ? "THC products can't be returned for a change of mind"
             : null;
     return { variantId: l.variantId, name: l.name, qty: blocked ? 0 : left, blocked, sealed: coolingOff && !blocked && SEALED_CLASSES.includes(l.regClass) };
   });

@@ -39,12 +39,13 @@ import { PROVINCES, type ProvinceCode } from "@/lib/sa";
 import { cn } from "@/lib/cn";
 import { Scene } from "@/components/brand/scene";
 
-export const metadata: Metadata = {
+// Delivery opens with online payment: until then orders are placed in the app, then paid for and collected in store.
+export const generateMetadata = (): Metadata => ({
   title: { absolute: "Herbal Holland · Dutch heritage. African soil." },
-  description: "CBD wellness, accessories, grow and apparel for adults 18+. Click & collect in store, or delivery across South Africa. Free to join Herbal Holland Rewards.",
+  description: `CBD wellness, accessories, grow and apparel for adults 18+. ${onlinePaymentLive() ? "Click & collect in store, or delivery across South Africa." : "Order in the app, then pay and collect in store."} Free to join Herbal Holland Rewards.`,
   alternates: { canonical: "/" },
   openGraph: { title: "Herbal Holland · Dutch heritage. African soil.", description: "CBD wellness, accessories, grow and apparel. Adults 18+.", url: "/", type: "website", siteName: SITE_NAME, locale: LOCALE },
-};
+});
 
 // The words live in home-copy.ts (screened by tests/shop-copy.test.ts); the icon and colour are the page's.
 const MOODS: Record<string, { label: string; line: string; icon: React.ReactNode; hue: string }> = {

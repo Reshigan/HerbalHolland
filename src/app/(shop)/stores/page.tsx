@@ -17,11 +17,16 @@ import { PROVINCES, type ProvinceCode } from "@/lib/sa";
 import { asList } from "@/lib/json-list";
 import { Scene } from "@/components/brand/scene";
 
-export const metadata: Metadata = {
-  title: "Store finder",
-  description: "Find a Herbal Holland store near you: opening hours, directions, and whether it offers click & collect, same-day delivery or a dispensary.",
-  alternates: { canonical: "/stores" },
-};
+// Same-day delivery opens with online payment, and a dispensary is medical mode only.
+export async function generateMetadata(): Promise<Metadata> {
+  const medical = (await getClasses()).thcMode === "MEDICAL";
+  const offers = ["click & collect", ...(onlinePaymentLive() ? ["same-day delivery"] : []), ...(medical ? ["a dispensary"] : [])];
+  return {
+    title: "Store finder",
+    description: `Find a Herbal Holland store near you: opening hours, directions, and whether it offers ${offers.length > 1 ? `${offers.slice(0, -1).join(", ")} or ${offers.at(-1)}` : offers[0]}.`,
+    alternates: { canonical: "/stores" },
+  };
+}
 
 // A big network shows one province, a page of stores at a time, instead of every store on one page.
 const ALL_ON_ONE_PAGE = 60;

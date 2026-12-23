@@ -3,7 +3,8 @@
 // Figures that HQ can change (points, fees, holding periods) are read from the live settings.
 import Link from "next/link";
 import { H2, P } from "@/components/shop/learn/bodies";
-import { KEY_TERMS, TERMS_LABEL } from "@/lib/terms";
+import { keyTermsFor, TERMS_LABEL } from "@/lib/terms";
+export { keyTermsFor };
 import { TIERS, tierInfo } from "@/lib/loyalty-rules";
 import { MADE_TO_ORDER_LEAD } from "@/lib/merch";
 import { zar } from "@/lib/money";
@@ -33,7 +34,9 @@ export function Important({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function MembershipTerms({ c, s }: { c: Company; s: Settings }) {
+
+/** `delivers`: online payment is live, so orders can be paid in the app and delivered. Off, orders are paid and collected in store. */
+export function MembershipTerms({ c, s, delivers }: { c: Company; s: Settings; delivers: boolean }) {
   const entity = legalNameOf(c);
   const email = contactEmailOf(c);
   // ECTA s43 details from the franchisor's company record: a line whose details aren't on record yet is left out.
@@ -41,6 +44,8 @@ export function MembershipTerms({ c, s }: { c: Company; s: Settings }) {
   const phone = c?.phone?.trim();
   const directors = c?.directors?.trim();
   const { loyalty: l, ecommerce: e, launch: f, compliance } = s;
+  // The THC mode: the patient, dispenser and medicine wording is for medical mode only.
+  const medical = compliance.thcMode === "MEDICAL";
   return (
     <>
       <p className="mt-8 text-sm text-ink-400">
@@ -51,7 +56,7 @@ export function MembershipTerms({ c, s }: { c: Company; s: Settings }) {
       <H2>The key terms</H2>
       <Important>
         <ul className="list-disc space-y-2 pl-5">
-          {KEY_TERMS.map((t) => (
+          {keyTermsFor(medical, delivers).map((t) => (
             <li key={t}>{t}</li>
           ))}
         </ul>
@@ -76,19 +81,19 @@ export function MembershipTerms({ c, s }: { c: Company; s: Settings }) {
         ]}
       />
       <P>
-        Herbal Holland stores are independently owned and operated by franchisees. When you buy, in store or online, the store that sells to you is the supplier and issues your tax invoice; its name, address and VAT number are on the invoice. We run membership, Rewards and this website, and collect online payments on the store&apos;s behalf.
+        Herbal Holland stores are independently owned and operated by franchisees. When you buy, in store or online, the store that sells to you is the supplier and issues your tax invoice; its name, address and VAT number are on the invoice. We run membership, Rewards and this website{delivers ? ", and collect online payments on the store's behalf" : ""}.
       </P>
 
       <H2>3. Membership</H2>
       <P>
-        <b className="text-white">We sell to members only.</b> Membership lets us confirm that everyone who buys from us is an adult, keep the records the law requires (for licensed medicines and product recalls, for example), and give you member prices and Rewards. It&apos;s free.
+        <b className="text-white">We sell to members only.</b> Membership lets us confirm that everyone who buys from us is an adult, {medical ? "keep the records the law requires (for licensed medicines and product recalls, for example)" : "keep a record of what you buy (so we can reach you about a product recall, for example)"}, and give you member prices and Rewards. It&apos;s free.
       </P>
       <Important>
         <p>
           <b>Adults only.</b> You must be {compliance.minAge} or older to join and to buy. You join with your own South African mobile number and your date of birth, and before you buy we check your SA ID number or, if you&apos;re not a South African citizen, a passport we&apos;ve seen. One membership per person.
         </p>
         <p>
-          <b>True, current details.</b> Keep your details up to date in your profile. We may ask to see your ID at any time (at the till, on collection or on delivery), and we won&apos;t sell or hand over age-restricted products if we can&apos;t confirm your age.
+          <b>True, current details.</b> Keep your details up to date in your profile. We may ask to see your ID at any time {delivers ? "(at the till, on collection or on delivery)" : "(at the till or on collection)"}, and we won&apos;t sell or hand over age-restricted products if we can&apos;t confirm your age.
         </p>
         <p>
           <b>Your card is personal.</b> Your membership and the QR code in the Rewards app are for you only. Don&apos;t let anyone else use them, and tell us straight away if you think someone has.
@@ -108,18 +113,39 @@ export function MembershipTerms({ c, s }: { c: Company; s: Settings }) {
         <b className="text-white">What we sell.</b> Schedule 0 CBD products within their legal limits (no more than 600 mg of CBD per pack and 20 mg a day, with low-risk claims only), hemp products, accessories, apparel and grow equipment. We don&apos;t make medical claims, and nothing we say (in store, online or in Learn) is medical advice.
       </P>
       <Important>
-        <p>
-          <b>Licensed cannabis medicines.</b> Products containing THC are medicines under the Medicines and Related Substances Act 101 of 1965. We supply them only to members who are registered patients (with a valid authorisation issued by SAHPRA under section 21 of that Act on file, within its monthly quantity), and they&apos;re handed over in store by an authorised dispenser. Membership alone never entitles you to them, and a dispenser may refuse to dispense. They carry no promotions, discounts, member prices or points (section 18A of that Act).
-        </p>
+        {medical ? (
+          <p>
+            <b>Licensed cannabis medicines.</b> Products containing THC are medicines under the Medicines and Related Substances Act 101 of 1965. We supply them only to members who are registered patients (with a valid authorisation issued by SAHPRA under section 21 of that Act on file, within its monthly quantity), and they&apos;re handed over in store by an authorised dispenser. Membership alone never entitles you to them, and a dispenser may refuse to dispense. They carry no promotions, discounts, member prices or points (section 18A of that Act).
+          </p>
+        ) : (
+          <p>
+            <b>THC products.</b> Products containing THC are for members aged {compliance.minAge} and over. You collect them in store, where we check your ID before we hand them over. There is a daily limit of {compliance.dailyLimitGrams}g for each member, counted across the app and the till, and we don&apos;t sell past it. Membership doesn&apos;t promise that a product is in stock, and our staff may refuse a sale.
+          </p>
+        )}
       </Important>
       <P>
         <b className="text-white">Prices and payment.</b> Prices are in rand and include VAT. Each store sets its own shelf prices; online prices are shown before you pay. If a price is obviously wrong, we&apos;ll tell you before we process the order and you may cancel. We accept the payment methods shown at the till and at checkout.
       </P>
       <P>
-        <b className="text-white">Ordering online.</b> Before you place an order you can review it, correct mistakes and cancel (ECTA s43). Your order is accepted when we confirm it by SMS or email. An order not paid within {e.unpaidHoldMinutes} minutes is cancelled and its stock released. Collect click &amp; collect orders within {e.collectHoldDays} days; after that we cancel them and refund anything you paid. We deliver within 30 days unless we agree otherwise; if we can&apos;t, you may cancel and we&apos;ll refund you (ECTA s46).
+        <b className="text-white">Ordering online.</b> Before you place an order you can review it, correct mistakes and cancel (ECTA s43). Your order is accepted when we confirm it by SMS or email.{" "}
+        {delivers ? (
+          <>
+            An order not paid within {e.unpaidHoldMinutes} minutes is cancelled and its stock released. Collect click &amp; collect orders within {e.collectHoldDays} days; after that we cancel them and refund anything you paid. We deliver within 30 days unless we agree otherwise; if we can&apos;t, you may cancel and we&apos;ll refund you (ECTA s46).
+          </>
+        ) : (
+          <>
+            You place your order in the app, then pay for it and collect it in store. Collect it within {e.collectHoldDays} days; after that we cancel the order and release its stock.
+          </>
+        )}
       </P>
       <P>
-        <b className="text-white">Collection and delivery.</b> Age-restricted products are handed over only to an adult who shows ID, at the counter or at your door. Licensed medicines are collected in store only. Delivery costs are shown at checkout. Anything made to order for you (its product page says so) is couriered separately, in {MADE_TO_ORDER_LEAD}, with a {zar(e.merchCourierCents)} courier fee on top.
+        <b className="text-white">{delivers ? "Collection and delivery." : "Collection."}</b> Age-restricted products are handed over only to an adult who shows ID, {delivers ? "at the counter or at your door" : "at the counter"}. {medical ? "Licensed medicines" : "THC products"} are collected in store only.
+        {delivers && (
+          <>
+            {" "}
+            Delivery costs are shown at checkout. Anything made to order for you (its product page says so) is couriered separately, in {MADE_TO_ORDER_LEAD}, with a {zar(e.merchCourierCents)} courier fee on top.
+          </>
+        )}
       </P>
       <P>
         <b className="text-white">Limited drops.</b> Some releases are for members only, with a limit per member. We may cancel orders that go over it.
@@ -132,7 +158,9 @@ export function MembershipTerms({ c, s }: { c: Company; s: Settings }) {
           "After direct marketing (CPA s16): if you bought because we approached you directly, you may cancel in writing within 5 business days.",
           "Faulty goods (CPA s56): within 6 months after delivery you may return goods that are defective, unsafe or not fit for their purpose, and choose a repair, a replacement or a refund.",
           "Change of mind in store: unopened, non-consumable items within 7 days, with proof of purchase.",
-          "Health and safety: opened consumables, and medicines once dispensed, can't be returned unless they're faulty or recalled.",
+          medical
+            ? "Health and safety: opened consumables, and medicines once dispensed, can't be returned unless they're faulty or recalled."
+            : "Health and safety: opened consumables, and THC products once collected, can't be returned unless they're faulty or recalled.",
           "Refunds go back to the payment method you used. Points you used are returned, and points you earned on the refunded items are taken back.",
         ]}
       />
@@ -142,8 +170,10 @@ export function MembershipTerms({ c, s }: { c: Company; s: Settings }) {
       <List
         items={[
           `Instant member savings: your tier takes a percentage off eligible items at the till and online (${TIERS.map((t) => `${t.name} ${l.tierSavingsPct[t.key]}%`).join(", ")}). Your tier follows what you've spent over the last 12 months.`,
-          `Points: ${l.earnPer100} points for every R100 you pay on eligible items. Each point is worth 10c when you use it, from ${l.minRedeem} points and for up to ${l.maxRedeemPct}% of an eligible basket.`,
-          "Never on medicines: licensed medicines earn no points, get no member savings and can't be paid for with points (Medicines Act s18A).",
+          `Points: ${l.earnPer100} points for every R100 you pay on eligible items. Use them from ${l.minRedeem} points, for up to ${l.maxRedeemPct}% of an eligible basket.`,
+          medical
+            ? "Never on medicines: licensed medicines earn no points, get no member savings and can't be paid for with points (Medicines Act s18A)."
+            : "Where they don't apply: CBD supplements earn no points, get no member savings and can't be paid for with points. Member and card discounts never apply to sale or combo items.",
           `Bonuses: ${l.signupBonus} points when you join, ${l.birthdayBonus} in your birthday month, and ${l.referralBonus} each for you and a friend you refer, after their first purchase.`,
           "Points and savings have no cash value, can't be transferred or sold, and are taken back if a purchase is refunded.",
           "My Deals: personal offers based on what you buy, only while you allow it. Switch them off any time in your profile.",
@@ -164,7 +194,7 @@ export function MembershipTerms({ c, s }: { c: Company; s: Settings }) {
       <H2>8. Using products responsibly and within the law</H2>
       <Important>
         <p>Never drive or operate machinery while impaired. Driving under the influence of a drug with a narcotic effect is an offence under section 65 of the National Road Traffic Act 93 of 1996.</p>
-        <p>Read the label and follow your doctor&apos;s or pharmacist&apos;s advice. Keep products away from children and pets. Don&apos;t consume where it isn&apos;t allowed, and don&apos;t take products across borders: they may be illegal elsewhere.</p>
+        <p>{medical ? "Read the label and follow your doctor's or pharmacist's advice." : "Read the label and follow it."} Keep products away from children and pets. Don&apos;t consume where it isn&apos;t allowed, and don&apos;t take products across borders: they may be illegal elsewhere.</p>
       </Important>
 
       <H2>9. Recalls and safety messages</H2>
@@ -200,7 +230,7 @@ export function MembershipTerms({ c, s }: { c: Company; s: Settings }) {
           "Speak to the store manager first. Every store's contact details are on its store page.",
           `If that doesn't resolve it, email ${email}. We acknowledge complaints within 2 business days and aim to resolve them within 15.`,
           "Still unhappy? Contact the Consumer Goods and Services Ombud (cgso.org.za) or the National Consumer Commission (thencc.org.za).",
-          "About your personal information: the Information Regulator (inforegulator.org.za). About a medicine or a side effect: SAHPRA (sahpra.org.za). About advertising: the Advertising Regulatory Board (arb.org.za).",
+          `About your personal information: the Information Regulator (inforegulator.org.za).${medical ? " About a medicine or a side effect: SAHPRA (sahpra.org.za)." : ""} About advertising: the Advertising Regulatory Board (arb.org.za).`,
         ]}
       />
 

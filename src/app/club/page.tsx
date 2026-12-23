@@ -1,3 +1,4 @@
+import { currentKeyTerms } from "@/server/shop/context";
 import { Suspense } from "react";
 import Link from "next/link";
 import { cookies } from "next/headers";
@@ -467,7 +468,7 @@ async function Landing() {
         </div>
         {/* Phones: the form is the screen (first, no card, its button pinned to the bottom), like /club/join. */}
         <Panel className="h-fit max-sm:order-first max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent sm:p-8">
-          <PhoneAuth turnstileSiteKey={turnstileSiteKey()} next="/club" stores={homeStoreOptions(stores)} defaultStoreId={store?.id} consentWording={CONSENT_WORDING} appScreen />
+          <PhoneAuth keyTerms={await currentKeyTerms()} turnstileSiteKey={turnstileSiteKey()} next="/club" stores={homeStoreOptions(stores)} defaultStoreId={store?.id} consentWording={CONSENT_WORDING} appScreen />
         </Panel>
       </div>
       </Container>

@@ -6,7 +6,7 @@ import { ActionForm, FieldError, SubmitButton, type FormAction } from "@/compone
 import { DEALS_QUESTION, KEY_TERMS, TERMS_LABEL } from "@/lib/terms";
 import { INTERESTS, type InterestKey } from "@/lib/rfm";
 
-export function AddMember({ action, storeName }: { action: FormAction; storeName: string }) {
+export function AddMember({ action, storeName, keyTerms }: { action: FormAction; storeName: string; keyTerms?: readonly string[] }) {
   return (
     <Drawer label="Add member" icon={<UserPlus className="h-4 w-4" aria-hidden />} title="Add a member" description={`Herbal Holland Rewards · home store ${storeName}. Adults 18+ only.`}>
       <ActionForm action={action} className="space-y-4">
@@ -64,7 +64,7 @@ export function AddMember({ action, storeName }: { action: FormAction; storeName
         <div className="rounded-2xl bg-ink-50 p-4">
           <div className="text-[0.78rem] font-semibold text-ink-700">Key membership terms: the member reads these first</div>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed text-ink-600">
-            {KEY_TERMS.map((t) => (
+            {(keyTerms ?? KEY_TERMS).map((t) => (
               <li key={t}>{t}</li>
             ))}
           </ul>

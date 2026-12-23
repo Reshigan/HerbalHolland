@@ -85,7 +85,7 @@ const A = ({ href, children }: { href: string; children: React.ReactNode }) => (
 );
 
 // ── Articles ─────────────────────────────────────────────────────────────────
-function Heritage() {
+function Heritage({ medical }: { medical: boolean }) {
   return (
     <>
       <P>
@@ -105,11 +105,19 @@ function Heritage() {
       <P>
         Pondoland, on the Eastern Cape&apos;s Wild Coast, has one of the country&apos;s oldest growing traditions. Some growers believe Durban Poison itself partly descends from Mpondo lines.
       </P>
-      <Fact title="Where the law allows">
-        <p>
-          Licensed cannabis is supplied only through lawful channels. Today that means registered patients with a SAHPRA authorisation, through an authorised dispenser in our <A href="/dispensary">dispensary</A>.
-        </p>
-      </Fact>
+      {medical ? (
+        <Fact title="Where the law allows">
+          <p>
+            Licensed cannabis is supplied only through lawful channels. Today that means registered patients with a SAHPRA authorisation, through an authorised dispenser in our <A href="/dispensary">dispensary</A>.
+          </p>
+        </Fact>
+      ) : (
+        <Fact title="How we sell">
+          <p>
+            Herbal Holland is for members aged 18 and over. We check your ID, and there is a daily limit for each member. <A href="/learn/is-cannabis-legal-in-south-africa">See how shopping with us works</A>.
+          </p>
+        </Fact>
+      )}
     </>
   );
 }
@@ -223,14 +231,14 @@ function Section21() {
   );
 }
 
-function Responsible() {
+function Responsible({ medical }: { medical: boolean }) {
   const rules = [
-    { icon: <IdCard className="h-5 w-5" />, title: "Adults 18+ only", body: "We check ID at every collection and delivery, and we sell only to adults 18+, never on behalf of someone younger." },
+    { icon: <IdCard className="h-5 w-5" />, title: "Adults 18+ only", body: medical ? "We check ID at every collection and delivery, and we sell only to adults 18+, never on behalf of someone younger." : "We check your ID before we hand anything over. We sell only to adults 18+, and never to someone buying for a younger person." },
     { icon: <Baby className="h-5 w-5" />, title: "Lock it away from children and pets", body: "Keep products in their child-resistant packaging, out of sight and out of reach. Edibles can look like ordinary sweets, so store them separately from food." },
     { icon: <Car className="h-5 w-5" />, title: "Never drive or operate machinery", body: "Don't drive, cycle or operate machinery after using cannabis products that contain THC. Plan your journey home first." },
     { icon: <Clock className="h-5 w-5" />, title: "Start low, go slow", body: "Effects can take up to two hours with edibles. Start with a small amount and wait before taking more." },
     { icon: <Wine className="h-5 w-5" />, title: "Don't mix", body: "Combining cannabis with alcohol or other substances increases the risks. Keep it simple." },
-    { icon: <Lock className="h-5 w-5" />, title: "Private use, private places", body: "Private adult use is decriminalised in South Africa; public use and supplying others are not. Know the law where you are." },
+    { icon: <Lock className="h-5 w-5" />, title: "Private use, private places", body: medical ? "Private adult use is decriminalised in South Africa; public use and supplying others are not. Know the law where you are." : "What you buy from us is for your own use, in private. Please don't use it in public places, and don't pass it on to anyone else." },
   ];
   return (
     <>
@@ -261,10 +269,11 @@ function Responsible() {
 
 function Points({ settings }: { settings: Settings }) {
   const l = settings.loyalty;
+  const medical = settings.compliance.thcMode === "MEDICAL";
   return (
     <>
       <P>
-        Herbal Holland Rewards is free and works the same in every store and online. You earn points on what you spend, and every point is worth 10c off a future purchase.
+        Herbal Holland Rewards is free and works the same in every store and online. You earn points on what you spend, and you can use them towards a future purchase.
       </P>
       <H2>Earning</H2>
       <P>
@@ -298,7 +307,14 @@ function Points({ settings }: { settings: Settings }) {
         ))}
       </ul>
       <Fact title="The small print, kept small">
-        <p>• Medicines supplied on a SAHPRA authorisation don&apos;t get member prices, earn points or carry discounts, because the Medicines Act prohibits incentives on medicines.</p>
+        {medical ? (
+          <p>• Medicines supplied on a SAHPRA authorisation don&apos;t get member prices, earn points or carry discounts, because the Medicines Act prohibits incentives on medicines.</p>
+        ) : (
+          <>
+            <p>• CBD supplements don&apos;t get member prices or earn points, and points can&apos;t be used on them.</p>
+            <p>• Member and card discounts don&apos;t apply to sale or combo items.</p>
+          </>
+        )}
         <p>• Points are personal and can&apos;t be exchanged for cash.</p>
         <p>• Returns reverse the points earned on the returned items.</p>
       </Fact>
@@ -382,6 +398,61 @@ function CannabisLaw() {
   );
 }
 
+/** Adult use: the same URL describes how the store works, and says nothing about the law. */
+function HowWeWork({ settings, payInStore }: { settings: Settings; payInStore: boolean }) {
+  const { minAge, dailyLimitGrams } = settings.compliance;
+  return (
+    <>
+      <P>
+        Herbal Holland is a members-only store for adults aged {minAge} and over. This guide explains how shopping with us works, from joining to collecting your order.
+      </P>
+      <H2>Who can shop</H2>
+      <P>
+        You need to be a member, and you need to be {minAge} or older. Joining is free and takes about a minute. We check your ID before your first order, and we may ask to see it again when you collect.
+      </P>
+      <Steps
+        items={[
+          { icon: <IdCard className="h-5 w-5" />, title: "Join and show your ID", body: "Join in the app or at any store. We check your ID once, before your first order." },
+          {
+            icon: <ScanLine className="h-5 w-5" />,
+            title: "Order in the app",
+            body: payInStore ? "Choose your store and place your order in the app. You don't pay in the app." : "Choose your store and place your order in the app. The checkout shows how you can pay and how you can get your order.",
+          },
+          {
+            icon: <CheckCircle2 className="h-5 w-5" />,
+            title: "Collect in store",
+            body: payInStore ? "We tell you when your order is ready. Bring your ID, pay at the counter and collect it." : "We tell you when your order is ready. Bring your ID when you collect.",
+          },
+        ]}
+      />
+      <H2>The daily limit</H2>
+      <P>
+        There is a daily limit on THC products for each member: {dailyLimitGrams}g a day. The app and the till both count it for you, so an order that would go over the limit can&apos;t be placed.
+      </P>
+      <H2>At a glance</H2>
+      <Table
+        head={["", "How it works"]}
+        rows={[
+          ["Who can buy", `Members aged ${minAge} and over.`],
+          ["ID", "Checked before your first order, and again when you collect."],
+          ["THC products", `Collected in store, within the daily limit of ${dailyLimitGrams}g per member.`],
+          ["Who it is for", "You. What you buy is for your own use, so please don't buy for anyone else or pass it on."],
+        ]}
+      />
+      <H2>Member prices and points</H2>
+      <P>
+        Members pay a member price and earn points. CBD supplements are the exception: they get no member price and earn no points. Member and card discounts also don&apos;t apply to sale or combo items. <A href="/learn/points">How Rewards points work</A>.
+      </P>
+      <Fact title="Use it sensibly">
+        <p>
+          Keep every product locked away and out of reach, and never drive after using a product that contains THC. Our <A href="/learn/responsible-use">responsible use guide</A> has the basics.
+        </p>
+      </Fact>
+      <p className="mt-10 text-sm text-ink-450">This guide describes how our stores work. It is not legal advice.</p>
+    </>
+  );
+}
+
 function KznStores({ launch }: { launch: Launch }) {
   return (
     <>
@@ -416,27 +487,30 @@ function KznStores({ launch }: { launch: Launch }) {
   );
 }
 
-export function ArticleBody({ slug, settings, launch }: { slug: string; settings: Settings; launch: Launch }) {
+/** `payInStore`: online payment is off, so orders are paid and collected in store (the default: never promise more). */
+export function ArticleBody({ slug, settings, launch, payInStore = true }: { slug: string; settings: Settings; launch: Launch; payInStore?: boolean }) {
+  // The THC mode: the patient, prescriber and medicine wording is for medical mode only.
+  const medical = settings.compliance.thcMode === "MEDICAL";
   switch (slug) {
     case "heritage-landraces":
-      return <Heritage />;
+      return <Heritage medical={medical} />;
     case "reading-lab-results":
       return <LabResults />;
     case "cbd-schedule-0":
       return <Schedule0 />;
     case "section-21":
-      return <Section21 />;
+      return medical ? <Section21 /> : null;
     case "responsible-use":
-      return <Responsible />;
+      return <Responsible medical={medical} />;
     case "points":
       return <Points settings={settings} />;
     case "caring-for-accessories":
       return <Accessories />;
     case "is-cannabis-legal-in-south-africa":
-      return <CannabisLaw />;
+      return medical ? <CannabisLaw /> : <HowWeWork settings={settings} payInStore={payInStore} />;
     case "kwazulu-natal-stores":
       return <KznStores launch={launch} />;
     default:
-      return <WeeklyBody slug={slug} launch={launch} medical={settings.compliance.thcMode === "MEDICAL"} />;
+      return <WeeklyBody slug={slug} launch={launch} medical={medical} />;
   }
 }

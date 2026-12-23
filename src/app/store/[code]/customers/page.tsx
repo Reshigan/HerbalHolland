@@ -1,3 +1,4 @@
+import { currentKeyTerms } from "@/server/shop/context";
 import Link from "next/link";
 import { Mail, MessageCircle, MessageSquare, Smartphone, Users } from "lucide-react";
 import { requireStaff } from "@/server/auth";
@@ -91,7 +92,7 @@ export default async function MembersPage({ params, searchParams }: { params: Pr
         overline={`People · ${store.name}`}
         title="Members"
         description={`Herbal Holland Rewards members who call ${store.name} home. Spend and visits are what they bought here; tier, points and segment follow the network programme.`}
-        actions={canManage && <AddMember action={addMember.bind(null, store.code)} storeName={store.name} />}
+        actions={canManage && <AddMember action={addMember.bind(null, store.code)} storeName={store.name} keyTerms={await currentKeyTerms()} />}
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

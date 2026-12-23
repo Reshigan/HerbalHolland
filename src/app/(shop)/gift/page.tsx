@@ -1,3 +1,4 @@
+import { currentKeyTerms } from "@/server/shop/context";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Form from "next/form";
@@ -61,7 +62,7 @@ export default async function GiftPage({ searchParams }: { searchParams: Promise
               </Panel>
             ) : (
               <Panel className="p-6 sm:p-8">
-                <PhoneAuth turnstileSiteKey={turnstileSiteKey()} next="/gift" stores={homeStoreOptions(stores)} defaultStoreId={store?.id} consentWording={CONSENT_WORDING} title="Sign in to buy a voucher" intro="Vouchers are bought by members (joining is free and takes a minute) so the receipt and the code are always in your account." />
+                <PhoneAuth keyTerms={await currentKeyTerms()} turnstileSiteKey={turnstileSiteKey()} next="/gift" stores={homeStoreOptions(stores)} defaultStoreId={store?.id} consentWording={CONSENT_WORDING} title="Sign in to buy a voucher" intro="Vouchers are bought by members (joining is free and takes a minute) so the receipt and the code are always in your account." />
               </Panel>
             )}
           </div>

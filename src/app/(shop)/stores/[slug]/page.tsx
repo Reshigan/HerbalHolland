@@ -19,6 +19,7 @@ import { getPreferredStore, STORE_SELECT } from "@/server/shop/context";
 import { openState, parseHours, weekRows } from "@/server/shop/hours";
 import { storeDeals, storeMenu } from "@/server/shop/stores";
 import { getClasses } from "@/server/shop/access";
+import { onlinePaymentLive } from "@/server/payments";
 import { upcomingEvents } from "@/server/shop/launch";
 import { EventCardView } from "@/components/shop/launch-cards";
 import { ProductArt } from "@/components/product/art";
@@ -79,7 +80,7 @@ export async function generateMetadata({
     `${SITE_NAME} ${s.name}${soon ? " (opening soon)" : ""}: ${address}.`,
     soon
       ? "Join Rewards to hear the day the doors open."
-      : `Opening hours, what's in stock${s.clickCollect ? ", click & collect" : ""}${s.sameDay ? ", same-day delivery" : ""} and directions.`,
+      : `Opening hours, what's in stock${s.clickCollect ? ", click & collect" : ""}${s.sameDay && onlinePaymentLive() ? ", same-day delivery" : ""} and directions.`,
     "Adults 18+.",
   );
   return {

@@ -21,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
   openGraph: {
     title: "Learn · Herbal Holland",
     description:
-      "Straight answers about where our products come from, what the lab found, and what the law says.",
+      medical ? "Straight answers about where our products come from, what the lab found, and what the law says." : "Straight answers about where our products come from, what the lab found, and how shopping with us works.",
     url: "/learn",
     type: "website",
     images: [{ url: "/catalogue/products/heritage-seed-pack.webp", width: 900, height: 900 }],
@@ -33,7 +33,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export const dynamic = "force-dynamic";
 
 export default async function LearnIndex({ searchParams }: { searchParams: Promise<{ topic?: string }> }) {
-  const all = articlesForMode(liveArticles(), (await getClasses()).thcMode);
+  const { thcMode } = await getClasses();
+  const all = articlesForMode(liveArticles(), thcMode);
   const topics = [...new Set(all.map((a) => a.kicker))];
   const { topic: t } = await searchParams;
   const topic = t && topics.includes(t) ? t : undefined;
@@ -52,7 +53,7 @@ export default async function LearnIndex({ searchParams }: { searchParams: Promi
           </h1>
           <p className="mt-4 text-lg leading-relaxed text-ink-300">
             Straight answers about where our products come from, what the lab
-            found, and what the law says. No jargon, no hype.
+            found, and {thcMode === "MEDICAL" ? "what the law says" : "how shopping with us works"}. No jargon, no hype.
           </p>
           <p className="mt-3 text-sm text-ink-450">
             {all.length} guides · a new one every Monday

@@ -1,3 +1,4 @@
+import { currentKeyTerms } from "@/server/shop/context";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { CheckCircle2, ChevronDown, Download, Gift, MapPin, ShieldCheck, Smartphone, Sparkles } from "lucide-react";
@@ -146,7 +147,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
           <div className="[&>ul]:mt-6 [&>p:last-child]:mt-6">{detail}</div>
         </details>
         <Panel className="h-fit max-lg:order-2 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent sm:p-8 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          <PhoneAuth turnstileSiteKey={turnstileSiteKey()}
+          <PhoneAuth keyTerms={await currentKeyTerms()} turnstileSiteKey={turnstileSiteKey()}
             next={next}
             stores={homeStoreOptions(stores)}
             defaultStoreId={home?.id}

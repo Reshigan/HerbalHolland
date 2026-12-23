@@ -8,7 +8,8 @@ import { fmtPoints } from "@/lib/loyalty-rules";
 import { api, errorText, OfflineError } from "../lib/api";
 import { memberNoFrom, offlineMember } from "../lib/rules";
 import { wedgeBurst } from "../lib/wedge";
-import { DEALS_QUESTION, KEY_TERMS, TERMS_LABEL } from "@/lib/terms";
+import { usePos } from "../context";
+import { DEALS_QUESTION, KEY_TERMS, keyTermsFor, TERMS_LABEL } from "@/lib/terms";
 import { INTERESTS, type InterestKey } from "@/lib/rfm";
 import { Alert, CheckRow, Chip, Field, PosButton, Segmented, Sheet, Spinner, TextInput, TIER_CHIP, tierName } from "../ui";
 import { visitDate } from "./cart-panel";
@@ -197,6 +198,8 @@ function FindMember({ onPick, initialQuery, onSignUp }: { onPick: (c: CustomerDe
 }
 
 function NewMember({ onCreated, joinUrl, minAge, training, phone = "" }: { onCreated: (c: CustomerDetail) => void; joinUrl: string; minAge: number; training?: boolean; phone?: string }) {
+  // ponytail: the till has no "online payment is live" flag, so it shows the collect-in-store wording; pass it in the bootstrap when delivery opens.
+  const keyTerms = keyTermsFor(usePos().boot.settings.compliance.thcMode === "MEDICAL", false);
   const [f, setF] = useState({ phone, firstName: "", lastName: "", email: "", idNumber: "" });
   const [passport, setPassport] = useState(false);
   const [deals, setDeals] = useState<boolean | null>(null);
@@ -316,7 +319,7 @@ function NewMember({ onCreated, joinUrl, minAge, training, phone = "" }: { onCre
         <div className="rounded-2xl bg-ink-850 p-3 ring-1 ring-ink-800" data-testid="key-terms">
           <div className="px-1 text-[0.8rem] font-semibold text-ink-300">Key membership terms: turn the screen so they can read them</div>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed text-ink-300">
-            {KEY_TERMS.map((t) => (
+            {(keyTerms ?? KEY_TERMS).map((t) => (
               <li key={t}>{t}</li>
             ))}
           </ul>

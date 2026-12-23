@@ -2,7 +2,7 @@ import { SHOWN_RANGE } from "@/lib/range";
 import type { MetadataRoute } from "next";
 import { db } from "@/server/db";
 import { getClasses } from "@/server/shop/access";
-import { liveArticles } from "@/components/shop/learn/articles";
+import { articlesForMode, liveArticles } from "@/components/shop/learn/articles";
 import { appOnly } from "@/lib/install";
 import { LEGAL_DOCS } from "@/lib/policies";
 import { siteUrl } from "@/lib/seo";
@@ -41,7 +41,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ]);
   const categories = categoryStamps.length ? await db.category.findMany({ where: { id: { in: categoryStamps.map((c) => c.categoryId) } }, select: { id: true, slug: true }, orderBy: { sortOrder: "asc" } }) : [];
   const stamp = new Map(categoryStamps.map((c) => [c.categoryId, c._max.updatedAt ?? undefined]));
-  const articles = liveArticles();
+  const articles = articlesForMode(liveArticles(), classes.thcMode); // adult use has no Section 21 guide
   const learnUpdated = articles.map((a) => a.updated).sort().at(-1);
   return [
     { url: `${b}/`, changeFrequency: "daily", priority: 1 },

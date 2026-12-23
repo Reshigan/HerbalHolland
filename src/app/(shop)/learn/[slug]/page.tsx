@@ -12,7 +12,8 @@ import { ArticlePicture } from "@/components/shop/learn/picture";
 import { Container } from "@/components/shop/ui";
 import { JsonLd } from "@/components/shop/json-ld";
 import { QuestQuiz } from "@/components/shop/quest-quiz";
-import { articleImage, articlesForMode, liveArticles, resolveArticle } from "@/components/shop/learn/articles";
+import { articleForMode, articleImage, articlesForMode, liveArticles, resolveArticle } from "@/components/shop/learn/articles";
+import { onlinePaymentLive } from "@/server/payments";
 import { ArticleBody } from "@/components/shop/learn/bodies";
 import { fmtDate } from "@/lib/format";
 import { publicQuest } from "@/lib/quests";
@@ -22,16 +23,20 @@ export function generateStaticParams() {
   return liveArticles().map((a) => ({ slug: a.slug }));
 }
 
-/** The article for the URL. An alias slug is sent to the one canonical URL (308), so no guide exists at two addresses. */
-function articleFor(slug: string) {
+/**
+ * The article for the URL, as the trading mode shows it. An alias slug is sent to the one canonical URL (308), so no
+ * guide exists at two addresses. A guide the mode doesn't have (Section 21 in adult use) is not found, alias or not.
+ */
+function articleFor(slug: string, thcMode: string) {
   const r = resolveArticle(slug);
-  if (!r) notFound();
-  if (r.alias) permanentRedirect(`/learn/${r.article.slug}`);
-  return r.article;
+  const a = r && articleForMode(r.article, thcMode);
+  if (!a) notFound();
+  if (r.alias) permanentRedirect(`/learn/${a.slug}`);
+  return a;
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const a = articleFor((await params).slug);
+  const a = articleFor((await params).slug, (await getSettings()).compliance.thcMode);
   const path = `/learn/${a.slug}`;
   return {
     title: pageTitle(a.title),
@@ -43,12 +48,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function Article({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const a = articleFor(slug);
   const [settings, launch, customer] = await Promise.all([getSettings(), launchState(), getCustomer()]);
-  const quest = publicQuest(a.slug);
+  const a = articleFor(slug, settings.compliance.thcMode);
+  const quest = publicQuest(a.slug, settings.compliance.thcMode);
   const done = quest && customer ? !!(await db.questCompletion.findUnique({ where: { customerId_key: { customerId: customer.id, key: a.slug } } })) : false;
   const articles = articlesForMode(liveArticles(), settings.compliance.thcMode);
-  const i = articles.indexOf(a);
+  const i = articles.findIndex((x) => x.slug === a.slug);
   const next = articles[(i + 1) % articles.length];
   const more = articles.filter((x) => x.slug !== a.slug).slice(0, 3);
   // Named reviewer (E-E-A-T) only when HQ has set one; shown on the page and in the schema, never invented.
@@ -98,7 +103,7 @@ export default async function Article({ params }: { params: Promise<{ slug: stri
           <div className="min-w-0">
             {/* The long article body hydrates later, in small slices, after the shell (see ProductGrid). */}
             <Suspense>
-              <ArticleBody slug={a.slug} settings={settings} launch={launch} />
+              <ArticleBody slug={a.slug} settings={settings} launch={launch} payInStore={!onlinePaymentLive()} />
             </Suspense>
             {quest && (
               <QuestQuiz

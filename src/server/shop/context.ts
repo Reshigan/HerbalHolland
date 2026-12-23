@@ -116,3 +116,11 @@ export const getStoreFootprint = cache(async () => {
 
 /** Franchisor details for the footer, legal pages and emails. */
 export const getFranchisor = cache(async () => db.company.findFirst({ where: { kind: "FRANCHISOR" } }));
+
+/** The key membership terms as they stand today: adult use or medical, and with delivery only once online payment is live. */
+export async function currentKeyTerms() {
+  const { getSettings } = await import("@/server/settings");
+  const { onlinePaymentLive } = await import("@/server/payments");
+  const { keyTermsFor } = await import("@/lib/terms");
+  return keyTermsFor((await getSettings()).compliance.thcMode === "MEDICAL", onlinePaymentLive());
+}
