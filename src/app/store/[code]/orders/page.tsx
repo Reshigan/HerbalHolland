@@ -7,6 +7,7 @@ import { customerSearch } from "@/server/store/members";
 import { FULFIL_LABEL, hrefWith, sp1 } from "@/server/store/rules";
 import { zar } from "@/lib/money";
 import { fmtDateTime, timeAgo } from "@/lib/format";
+import { pickupLabel } from "@/server/shop/hours";
 import { cn } from "@/lib/cn";
 import { PageHeader, EmptyState } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
@@ -32,8 +33,10 @@ const TABS: Record<string, { label: string; statuses: OrderStatus[] }> = {
   all: { label: "All", statuses: ["PENDING_PAYMENT", "PLACED", "PICKING", "READY", "OUT_FOR_DELIVERY", "COMPLETED", "CANCELLED"] },
 };
 
-const SORTS = ["age", "member", "fulfilment", "total", "payment", "status"] as const;
+const SORTS = ["pickup", "age", "member", "fulfilment", "total", "payment", "status"] as const;
 const ORDER_BY: Record<(typeof SORTS)[number], (d: "asc" | "desc") => Prisma.OrderOrderByWithRelationInput[]> = {
+  // Orders with no chosen time (delivery, older orders) sort first: they are due now.
+  pickup: (d) => [{ pickupAt: d }, { createdAt: "asc" }],
   age: (d) => [{ createdAt: d }],
   member: (d) => [{ customer: { firstName: d } }, { customer: { lastName: d } }, { createdAt: "asc" }],
   fulfilment: (d) => [{ fulfilment: d }, { createdAt: "asc" }],
@@ -50,8 +53,8 @@ export default async function OrdersPage({ params, searchParams }: { params: Pro
   const tab = sp1(sp.tab) in TABS ? sp1(sp.tab) : "todo";
   const q = sp1(sp.q).trim();
   const page = pageParam(sp.page);
-  // Oldest first while there's work to do; newest first in the history tabs. Column headers override that.
-  const { sort, dir } = sortParams(SORTS, sp.sort, sp.dir, "age", tab === "todo" ? "asc" : "desc");
+  // By pick-up time, then oldest first, while there's work to do; newest first in the history tabs. Column headers override that.
+  const { sort, dir } = sortParams(SORTS, sp.sort, sp.dir, tab === "todo" ? "pickup" : "age", tab === "todo" ? "asc" : "desc");
 
   const search: Prisma.OrderWhereInput = q ? { OR: [{ code: { contains: q } }, { customer: customerSearch(q) }] } : {};
   const where: Prisma.OrderWhereInput = { storeId: store.id, status: { in: TABS[tab].statuses }, ...search };
@@ -77,7 +80,7 @@ export default async function OrdersPage({ params, searchParams }: { params: Pro
       <PageHeader
         overline={`Sell · ${store.name}`}
         title="Online orders"
-        description="Click & collect and delivery orders routed to your store. Stock is reserved until handover or dispatch; oldest first while there's work to do."
+        description="Click & collect and delivery orders routed to your store. Stock is reserved until handover or dispatch; soonest pick-up first while there's work to do."
       />
       {tradeOpen > 0 && (
         <Link href={`/store/${store.code}/trade`} className="mb-4 flex items-center gap-3 rounded-xl border border-brand-200 bg-brand-50/60 px-4 py-3 text-sm text-ink-800 transition hover:border-brand-300 hover:bg-brand-50">
@@ -97,12 +100,13 @@ export default async function OrdersPage({ params, searchParams }: { params: Pro
             {tab === "todo" ? "New click & collect and delivery orders will appear here as they come in." : "Try another tab or search."}
           </EmptyState>
         ) : (
-          <Table stickyFirst minWidth="56rem">
+          <Table stickyFirst minWidth="64rem">
             <thead>
               <tr>
                 <Th>Order</Th>
                 <SortableTh label="Member" sortKey="member" sort={sort} dir={dir} href={sortHref} />
                 <SortableTh label="Fulfilment" sortKey="fulfilment" sort={sort} dir={dir} href={sortHref} />
+                <SortableTh label="Pick-up" sortKey="pickup" sort={sort} dir={dir} href={sortHref} />
                 <Th align="right">Items</Th>
                 <SortableTh label="Total" sortKey="total" sort={sort} dir={dir} href={sortHref} align="right" />
                 <SortableTh label="Payment" sortKey="payment" sort={sort} dir={dir} href={sortHref} />
@@ -114,7 +118,12 @@ export default async function OrdersPage({ params, searchParams }: { params: Pro
               {orders.map((o) => {
                 const mins = (now - o.createdAt.getTime()) / 60_000;
                 const open = ["PLACED", "PICKING"].includes(o.status);
-                const late = open && mins > 180 ? "text-rose-600 font-semibold" : open && mins > 60 ? "text-amber-700 font-semibold" : "text-ink-500";
+                // A chosen pick-up time is the deadline; without one, the order's age is.
+                const toPickup = o.pickupAt ? (o.pickupAt.getTime() - now) / 60_000 : null;
+                const late =
+                  toPickup != null
+                    ? open && toPickup < 0 ? "text-rose-600 font-semibold" : open && toPickup <= 30 ? "text-amber-700 font-semibold" : "text-ink-700"
+                    : open && mins > 180 ? "text-rose-600 font-semibold" : open && mins > 60 ? "text-amber-700 font-semibold" : "text-ink-500";
                 return (
                   <Tr key={o.id} href={`${path}/${o.id}`}>
                     <Td>
@@ -132,6 +141,7 @@ export default async function OrdersPage({ params, searchParams }: { params: Pro
                     <Td>
                       <Badge tone={o.fulfilment === "COLLECT" ? "orange" : o.fulfilment === "SAME_DAY" ? "violet" : "blue"}>{FULFIL_LABEL[o.fulfilment]}</Badge>
                     </Td>
+                    <Td className={cn("whitespace-nowrap", o.pickupAt ? late : "text-ink-500")}>{o.pickupAt ? `${pickupLabel(o.pickupAt)}${open && toPickup! < 0 ? " · late" : ""}` : "—"}</Td>
                     <Td align="right">{o.lines.reduce((s, l) => s + l.qty, 0)}</Td>
                     <Td align="right" className="font-medium text-ink-900">{zar(o.totalCents)}</Td>
                     <Td>
@@ -140,7 +150,7 @@ export default async function OrdersPage({ params, searchParams }: { params: Pro
                     <Td>
                       <StatusBadge status={o.status} />
                     </Td>
-                    <Td align="right" className={cn("whitespace-nowrap", late)}>
+                    <Td align="right" className={cn("whitespace-nowrap", o.pickupAt ? "text-ink-500" : late)}>
                       {timeAgo(o.createdAt)}
                     </Td>
                   </Tr>

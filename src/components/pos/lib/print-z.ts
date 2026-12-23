@@ -8,7 +8,7 @@ import { EscPos, type Columns } from "./escpos";
 import { DENOMINATIONS, denomLabel } from "./rules";
 import { CASH_MOVE_LABEL, type ZReport } from "@/server/pos/types";
 
-export function zReportBytes(z: ZReport, o: { cols: Columns; codePage?: number; at?: Date; cut?: boolean }): Uint8Array {
+export function zReportBytes(z: ZReport, o: { cols: Columns; codePage?: number; at?: Date; cut?: boolean; /** Adult use (false) names the section "Licensed THC sold". */ medical?: boolean }): Uint8Array {
   const p = new EscPos(o.cols).init().codePage(o.codePage);
   p.align("centre").size({ width: 2, height: 2 }).bold(true).line("HERBAL HOLLAND").size().bold(false);
   p.bold(true).line(`${z.store.name} - ${z.store.code}`).bold(false);
@@ -36,7 +36,7 @@ export function zReportBytes(z: ZReport, o: { cols: Columns; codePage?: number; 
   p.row("Points issued / redeemed", `${fmtPoints(z.points.issued)} / ${fmtPoints(z.points.redeemed)}`);
   if (z.dispensing && z.dispensing.count > 0) {
     p.rule();
-    p.bold(true).line("Licensed medicine dispensed").bold(false);
+    p.bold(true).line(o.medical === false ? "Licensed THC sold" : "Licensed medicine dispensed").bold(false);
     p.row(`  Sales (${z.dispensing.count})`, zar(z.dispensing.cents));
     p.row("  Units / grams", `${z.dispensing.units} / ${z.dispensing.grams}g`);
   }

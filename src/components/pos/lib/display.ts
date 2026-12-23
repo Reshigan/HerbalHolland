@@ -83,6 +83,7 @@ export type SnapshotInput = {
   cart: Pick<Cart, "lines" | "customer"> & { trade?: Cart["trade"] };
   quote: QuoteDTO;
   productOf: (variantId: string) => { name: string; variantName: string; regClass: RegClass } | undefined;
+  /** Classes shown as "Dispensed medicine" without the product name. Medical mode only: empty in adult use. */
   licensedClasses: readonly string[];
   stage: "basket" | "pay" | "done";
   pay?: { dueCents: number; paidCents: number; tapping: boolean; method: string | null } | null;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { priceBasket, redeemableCents, livePromotions, type PricingData } from "@/components/pos/lib/pricing";
 import {
-  classifyBlock, countCash, DENOMINATIONS, denomLabel, dropIndex, maskPhone, maxRedeemable, memberNoFrom, orderSla, parseOrderQr, parseRands, quickCash, receiptNumber,
+  classifyBlock, countCash, DENOMINATIONS, denomLabel, dropIndex, maskPhone, maxRedeemable, memberNoFrom, orderSla, parseOrderQr, pickupSla, parseRands, quickCash, receiptNumber,
   offlineMember, rsvpTicketFrom, uuid, fmtWait,
 } from "@/components/pos/lib/rules";
 import { checkCompliance, DEFAULT_COMPLIANCE } from "@/lib/compliance";
@@ -209,6 +209,14 @@ describe("till rules", () => {
     expect(orderSla(placed, null, new Date("2026-09-27T10:11:00Z")).state).toBe("warn");
     expect(orderSla(placed, null, new Date("2026-09-27T10:16:00Z")).state).toBe("late");
     expect(orderSla(placed, "2026-09-27T10:09:00Z", new Date("2026-09-27T12:00:00Z"))).toEqual({ minutes: 9, state: "ok" });
+  });
+
+  it("times a scheduled pick-up against its chosen time, late only once that has passed", () => {
+    const pickup = "2026-09-27T14:00:00Z";
+    expect(pickupSla(pickup, new Date("2026-09-27T10:16:00Z"))).toEqual({ minutes: 224, state: "ok" });
+    expect(pickupSla(pickup, new Date("2026-09-27T13:40:00Z")).state).toBe("warn");
+    expect(pickupSla(pickup, new Date("2026-09-27T14:00:00Z")).state).toBe("warn");
+    expect(pickupSla(pickup, new Date("2026-09-27T14:05:00Z"))).toEqual({ minutes: -5, state: "late" });
   });
 
   it("caps points redemption", () => {

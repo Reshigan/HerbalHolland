@@ -4,6 +4,7 @@ import { storeForUser } from "@/server/scope";
 import { orderForStore } from "@/server/store/orders";
 import { FULFIL_LABEL, plural } from "@/server/store/rules";
 import { fmtDate, fmtDateTime } from "@/lib/format";
+import { pickupLabel } from "@/server/shop/hours";
 import { PROVINCES } from "@/lib/sa";
 import { Logo } from "@/components/brand/logo";
 import { BackLink, PrintStyles } from "@/components/store/ui";
@@ -17,7 +18,7 @@ export default async function PickListPage({ params }: { params: Promise<{ code:
   const store = await storeForUser(user, code);
   const d = await orderForStore(store.id, id);
   if (!d) notFound();
-  const { order: o, lines } = d;
+  const { order: o, lines, medical } = d;
   const units = lines.reduce((s, l) => s + l.qty, 0);
 
   return (
@@ -50,7 +51,10 @@ export default async function PickListPage({ params }: { params: Promise<{ code:
           <div>
             <div className="eyebrow text-ink-500">{o.fulfilment === "COLLECT" ? "Collection" : "Deliver to"}</div>
             {o.fulfilment === "COLLECT" ? (
-              <div className="mt-1 text-ink-700">At the counter: check the collection code and ID (18+).</div>
+              <div className="mt-1 text-ink-700">
+                {o.pickupAt && <div className="font-semibold text-ink-950">Pick-up: {pickupLabel(o.pickupAt)}</div>}
+                At the counter: check the collection code and ID (18+).
+              </div>
             ) : (
               <div className="mt-1 text-ink-700">
                 {o.addressLine}, {o.suburb}, {o.city}, {o.province ? PROVINCES[o.province] : ""} {o.postalCode}
@@ -80,7 +84,7 @@ export default async function PickListPage({ params }: { params: Promise<{ code:
                     {l.variant.product.name} · {l.variant.name}
                   </div>
                   <div className="font-mono text-xs text-ink-500">{l.variant.sku}</div>
-                  {l.licensed && <div className="text-xs font-semibold text-ink-700">Licensed: dispenser to hand over</div>}
+                  {l.licensed && <div className="text-xs font-semibold text-ink-700">{medical ? "Licensed: dispenser to hand over" : "Licensed THC: check ID (18+) at handover"}</div>}
                   {l.made && <div className="text-xs font-semibold text-ink-700">Made to order: the merch partner ships it; nothing to pick</div>}
                 </td>
                 <td className="py-3 pr-4">

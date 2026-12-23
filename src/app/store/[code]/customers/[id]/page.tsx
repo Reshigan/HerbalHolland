@@ -250,40 +250,43 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
             </CardBody>
           </Card>
 
-          <Card>
-            <CardHeader
-              title="Patient authorisations"
-              description="SAHPRA Section 21, for licensed medicines"
-              action={canManage && <ButtonLink href={`${base}/patients?member=${c.memberNo}`} variant="ghost" size="sm">Add</ButtonLink>}
-            />
-            <CardBody className="space-y-2 pt-3">
-              {auths.length === 0 && (
-                <p className="flex items-center gap-2 text-sm text-ink-500">
-                  <Stethoscope className="h-4 w-4" aria-hidden /> None on file.
-                </p>
-              )}
-              {auths.map((a) => {
-                const live = a.status === "ACTIVE" && a.validFrom <= now && a.validTo >= now;
-                return (
-                  <div key={a.id} className="rounded-xl border border-ink-150 p-3 text-sm">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-semibold text-ink-900">{a.authNumber}</span>
-                      {a.status === "REVOKED" ? <Badge tone="red">Revoked</Badge> : live ? <StatusBadge status="ACTIVE" /> : <Badge tone="neutral">{a.validTo < now ? "Expired" : "Not yet valid"}</Badge>}
+          {/* Adult use keeps no patient authorisations: the card shows only for a member who already has one on file. */}
+          {(settings.compliance.thcMode === "MEDICAL" || auths.length > 0) && (
+            <Card>
+              <CardHeader
+                title="Patient authorisations"
+                description="SAHPRA Section 21, for licensed medicines"
+                action={canManage && <ButtonLink href={`${base}/patients?member=${c.memberNo}`} variant="ghost" size="sm">Add</ButtonLink>}
+              />
+              <CardBody className="space-y-2 pt-3">
+                {auths.length === 0 && (
+                  <p className="flex items-center gap-2 text-sm text-ink-500">
+                    <Stethoscope className="h-4 w-4" aria-hidden /> None on file.
+                  </p>
+                )}
+                {auths.map((a) => {
+                  const live = a.status === "ACTIVE" && a.validFrom <= now && a.validTo >= now;
+                  return (
+                    <div key={a.id} className="rounded-xl border border-ink-150 p-3 text-sm">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-semibold text-ink-900">{a.authNumber}</span>
+                        {a.status === "REVOKED" ? <Badge tone="red">Revoked</Badge> : live ? <StatusBadge status="ACTIVE" /> : <Badge tone="neutral">{a.validTo < now ? "Expired" : "Not yet valid"}</Badge>}
+                      </div>
+                      <div className="mt-1 text-xs text-ink-600">
+                        {a.prescriber} · {a.monthlyLimitGrams} g / month · to {fmtDate(a.validTo)}
+                      </div>
+                      {live && <Meter value={a.validTo.getTime() - now.getTime()} max={a.validTo.getTime() - a.validFrom.getTime()} className="mt-2" />}
                     </div>
-                    <div className="mt-1 text-xs text-ink-600">
-                      {a.prescriber} · {a.monthlyLimitGrams} g / month · to {fmtDate(a.validTo)}
-                    </div>
-                    {live && <Meter value={a.validTo.getTime() - now.getTime()} max={a.validTo.getTime() - a.validFrom.getTime()} className="mt-2" />}
-                  </div>
-                );
-              })}
-              {auths.length > 0 && (
-                <Link href={`${base}/patients?q=${c.memberNo}`} className="block pt-1 text-xs font-semibold text-brand-700 hover:underline">
-                  Open in the patient register →
-                </Link>
-              )}
-            </CardBody>
-          </Card>
+                  );
+                })}
+                {auths.length > 0 && (
+                  <Link href={`${base}/patients?q=${c.memberNo}`} className="block pt-1 text-xs font-semibold text-brand-700 hover:underline">
+                    Open in the patient register →
+                  </Link>
+                )}
+              </CardBody>
+            </Card>
+          )}
         </div>
       </div>
     </>

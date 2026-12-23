@@ -635,7 +635,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
           const e = index.get(id);
           return e && { name: e.product.name, variantName: e.variant.name, regClass: e.product.regClass };
         },
-        licensedClasses,
+        licensedClasses: medical ? licensedClasses : [],
         stage: done ? "done" : stage === "payment" ? "pay" : "basket",
         pay: payProgress,
         done: done?.receipt ?? null,
@@ -643,7 +643,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
         training,
       }),
     );
-  }, [publishDisplay, boot.store.name, boot.store.code, cart, quote, index, licensedClasses, stage, payProgress, done, idleMessages, training]);
+  }, [publishDisplay, boot.store.name, boot.store.code, cart, quote, index, licensedClasses, medical, stage, payProgress, done, idleMessages, training]);
 
   /** Member card QR / member number → attach the member (prices re-quote at their tier). `scanned`: a real QR scan, not typed. */
   const attachSeq = useRef(0);
@@ -924,6 +924,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
       />
 
       <ComplianceSheet
+        medical={medical}
         open={stage === "compliance"}
         result={comp}
         customer={cart.customer}

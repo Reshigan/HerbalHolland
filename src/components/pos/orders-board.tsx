@@ -1,6 +1,6 @@
 "use client";
 // Online orders for this store: New → Picking → Ready → Handover, each card timed against
-// the 15-minute ready SLA. Handover checks the collection code, 18+ ID, a dispenser for
+// its chosen pick-up time, or the 15-minute ready SLA when none was chosen. Handover checks the collection code, 18+ ID, a dispenser for
 // licensed items and takes payment if unpaid; delivery orders are dispatched with tracking.
 // Trade click & collect orders (tagged "Trade · TO-…") sit alongside: packed in the back
 // office, then handed over here against the buyer's 6-digit code and an ID check. Nothing
@@ -12,7 +12,7 @@ import { zar } from "@/lib/money";
 import { fmtTime } from "@/lib/format";
 import { pickupLabel } from "@/server/shop/hours";
 import { api, errorText } from "./lib/api";
-import { fmtWait, orderSla, parseOrderQr } from "./lib/rules";
+import { fmtWait, orderSla, parseOrderQr, pickupSla } from "./lib/rules";
 import { usePos } from "./context";
 import { Alert, CheckRow, Chip, EmptyPanel, Field, PosButton, Segmented, SelectInput, Sheet, Spinner, TextInput, TextArea } from "./ui";
 import { PaymentSheet, type PaymentResult } from "./sell/payment-sheet";
@@ -43,7 +43,12 @@ export function OrdersBoard() {
   const [open, setOpen] = useState<OrderCard | null>(null);
   const [action, setAction] = useState<null | "handover" | "dispatch" | "delivered" | "cancel">(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [scannedCode, setScannedCode] = useState<string | null>(null);
+  // The code a customer proved for an order, kept until the sheet opens for a different order.
+  const [scanned, setScanned] = useState<{ id: string; code: string } | null>(null);
+  const openOrder = (o: OrderCard) => {
+    setScanned((s) => (s?.id === o.id ? s : null));
+    setOpen(o);
+  };
 
   useEffect(() => {
     void refreshOrders();
@@ -58,7 +63,7 @@ export function OrdersBoard() {
     const show = (order: OrderCard, code: string) => {
       clearOrderScan();
       setCol(COLUMNS.find((c) => c.statuses.includes(order.status))?.key ?? "ready");
-      setScannedCode(code);
+      setScanned({ id: order.id, code });
       setOpen(order);
       if (order.status === "READY") setAction(order.fulfilment === "COLLECT" ? "handover" : "dispatch");
       else {
@@ -113,12 +118,12 @@ export function OrdersBoard() {
 
   const primary = (o: OrderCard) => {
     // Trade orders are packed and marked ready in the back office; the till only hands them over.
-    if (o.trade) return o.status === "READY" ? { label: "Hand over", run: () => (setOpen(o), setAction("handover")), icon: ShoppingBag } : null;
+    if (o.trade) return o.status === "READY" ? { label: "Hand over", run: () => (openOrder(o), setAction("handover")), icon: ShoppingBag } : null;
     if (o.status === "PLACED") return { label: "Start picking", run: () => void advance(o, "PICKING"), icon: Package };
     if (o.status === "PICKING") return { label: "Mark ready", run: () => void advance(o, "READY"), icon: PackageCheck };
-    if (o.status === "READY" && o.fulfilment === "COLLECT") return { label: "Hand over", run: () => (setOpen(o), setAction("handover")), icon: ShoppingBag };
-    if (o.status === "READY") return { label: "Dispatch", run: () => (setOpen(o), setAction("dispatch")), icon: Truck };
-    if (o.status === "OUT_FOR_DELIVERY") return { label: "Mark delivered", run: () => (setOpen(o), setAction("delivered")), icon: PackageCheck };
+    if (o.status === "READY" && o.fulfilment === "COLLECT") return { label: "Hand over", run: () => (openOrder(o), setAction("handover")), icon: ShoppingBag };
+    if (o.status === "READY") return { label: "Dispatch", run: () => (openOrder(o), setAction("dispatch")), icon: Truck };
+    if (o.status === "OUT_FOR_DELIVERY") return { label: "Mark delivered", run: () => (openOrder(o), setAction("delivered")), icon: PackageCheck };
     return null;
   };
 
@@ -133,12 +138,13 @@ export function OrdersBoard() {
 
   const card = (o: OrderCard) => {
     const sla = orderSla(o.placedAt, o.readyAt, now);
+    const due = o.pickupAt ? pickupSla(o.pickupAt, now) : null;
     const F = FULFIL[o.fulfilment];
     const p = primary(o);
     const done = o.status === "COMPLETED";
     return (
       <li key={o.id} className={cn("rounded-2xl bg-ink-900 ring-1 ring-ink-800", done && "opacity-70")} data-testid={`order-${o.code}`}>
-        <button type="button" onClick={() => (setOpen(o), setAction(null))} className="block w-full px-4 pt-4 text-left">
+        <button type="button" onClick={() => (openOrder(o), setAction(null))} className="block w-full px-4 pt-4 text-left">
           <div className="flex items-start justify-between gap-2">
             <div>
               <div className="font-mono text-base font-semibold tracking-wide text-white">{o.code}</div>
@@ -149,9 +155,15 @@ export function OrdersBoard() {
                 Back office
               </Chip>
             ) : o.status === "PLACED" || o.status === "PICKING" ? (
-              <Chip tone={sla.state === "late" ? "red" : sla.state === "warn" ? "amber" : "green"} icon={<Clock className="h-3 w-3" />}>
-                {sla.minutes} min{sla.state === "late" ? " · late" : ""}
-              </Chip>
+              due ? (
+                <Chip tone={due.state === "late" ? "red" : due.state === "warn" ? "amber" : "green"} icon={<Clock className="h-3 w-3" />}>
+                  {due.state === "late" ? `${fmtWait(o.pickupAt!, now)} late` : `Due in ${fmtWait(now, o.pickupAt!)}`}
+                </Chip>
+              ) : (
+                <Chip tone={sla.state === "late" ? "red" : sla.state === "warn" ? "amber" : "green"} icon={<Clock className="h-3 w-3" />}>
+                  {sla.minutes} min{sla.state === "late" ? " · late" : ""}
+                </Chip>
+              )
             ) : o.status === "READY" && o.readyAt ? (
               <Chip tone="neutral" icon={<Clock className="h-3 w-3" />}>
                 Waiting since {fmtTime(o.readyAt)} · {fmtWait(o.readyAt, now)}
@@ -214,7 +226,7 @@ export function OrdersBoard() {
         <div>
           <h1 className="font-display text-xl font-semibold text-white">Online orders</h1>
           <p className="text-sm text-ink-400">
-            Click &amp; collect and delivery · ready within 15 minutes{ordersAt ? ` · updated ${fmtTime(ordersAt)}` : ""}
+            Click &amp; collect and delivery · ready by the chosen pick-up time, or within 15 minutes when none was chosen{ordersAt ? ` · updated ${fmtTime(ordersAt)}` : ""}
           </p>
         </div>
         <PosButton variant="outline" onClick={() => void refreshOrders()} aria-label="Refresh orders">
@@ -246,14 +258,14 @@ export function OrdersBoard() {
 
       <OrderSheet
         order={open}
-        initialCode={scannedCode}
+        initialCode={open && scanned?.id === open.id ? scanned.code : null}
         action={action}
         onAction={setAction}
-        onClose={() => (setOpen(null), setAction(null), setScannedCode(null))}
+        onClose={() => (setOpen(null), setAction(null))}
         onDone={async (msg) => {
           setOpen(null);
           setAction(null);
-          setScannedCode(null);
+          setScanned(null);
           pos.toast(msg);
           await refreshOrders();
         }}
@@ -430,7 +442,7 @@ function OrderSheet({
             <Field
               label="Collection code"
               htmlFor="collect-code"
-              hint={trade ? "The 6-digit code from the buyer's email or text, which must match this order" : initialCode && code === initialCode ? "From the member's collection QR (checked when you hand over)" : "The 6-digit code from the member's SMS, or scan their collection QR (the order code isn't accepted)"}
+              hint={trade ? "The 6-digit code from the buyer's email or text, which must match this order" : initialCode && code === initialCode ? (code === o.customer.memberNo ? "From their member card (checked when you hand over)" : "From the member's collection QR (checked when you hand over)") : !o.paid ? "Their 6-digit code, collection QR or member card" : "The 6-digit code from the member's SMS, or scan their collection QR (the order code isn't accepted)"}
             >
               <div className="flex gap-2">
                 <TextInput id="collect-code" autoFocus inputMode={trade ? "numeric" : "text"} autoComplete="off" value={code} onChange={(e) => takeCode(e.target.value)} className="h-14 font-mono text-2xl tracking-[0.3em]" placeholder="••••••" />
@@ -538,6 +550,7 @@ function OrderSheet({
         title={`Payment for order ${o.code}`}
         dueCents={o.dueCents}
         reference={o.code}
+        allowComp={false}
         online={pos.online}
         tapProvider={pos.boot.tapProvider}
         onComplete={payAndHandover}

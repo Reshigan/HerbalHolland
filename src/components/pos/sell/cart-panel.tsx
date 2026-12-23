@@ -197,7 +197,7 @@ export function CustomerCard({
             onClick={() => onReferralCredit?.(customer.referralCredit!.code)}
             disabled={!online || !onReferralCredit}
             title={online ? "Pay with the member's referral credit (not on medicines)" : "Referral credit needs a connection"}
-            className="disabled:opacity-60"
+            className="inline-flex min-h-11 items-center disabled:opacity-60"
             data-testid="referral-credit"
           >
             <Chip tone="green" icon={<Gift className="h-3 w-3" />}>

@@ -130,7 +130,7 @@ export default async function PricingPage({ params, searchParams }: { params: Pr
               <ReadOnlyNote>{hq ? "Shelf prices are the franchisee's to set." : undefined}</ReadOnlyNote>
             )}
             <p className="mt-4 text-xs text-ink-500">
-              Prices include VAT{store.company.vatNumber ? "" : " where applicable. Your company isn't VAT-registered, so receipts show no VAT"}. Promotions and Rewards prices never apply to licensed medicines (Medicines Act s18A).
+              Prices include VAT{store.company.vatNumber ? "" : " where applicable. Your company isn't VAT-registered, so receipts show no VAT"}. Promotions and Rewards prices never apply to {settings.compliance.thcMode === "MEDICAL" ? "licensed medicines" : "CBD supplements"} (Medicines Act s18A).
             </p>
           </CardBody>
         </Card>

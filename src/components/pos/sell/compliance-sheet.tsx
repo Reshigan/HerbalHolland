@@ -66,6 +66,7 @@ export function ComplianceSheet({
   onRemoveDrops,
   onRemoveTrade,
   onSwitchUser,
+  medical = true,
 }: {
   open: boolean;
   result: ComplianceDTO | null;
@@ -86,6 +87,8 @@ export function ComplianceSheet({
   /** Trade-sale mode: takes the lines the trade basket rule refused (wrong range for the account, THC) out of the basket. */
   onRemoveTrade?: () => void;
   onSwitchUser: () => void;
+  /** MEDICAL mode wording (patient, medicines); adult use says member and licensed THC. */
+  medical?: boolean;
 }) {
   const [idNumber, setIdNumber] = useState("");
   const id = useMemo(() => {
@@ -162,7 +165,7 @@ export function ComplianceSheet({
                 <div className="mt-4 flex flex-wrap gap-2">
                   {b.kind === "PATIENT" && (
                     <PosButton variant="primary" onClick={onFindPatient} disabled={!online}>
-                      <UserRound className="h-4 w-4" /> {customer ? "Change member" : "Find the patient"}
+                      <UserRound className="h-4 w-4" /> {customer ? "Change member" : medical ? "Find the patient" : "Find the member"}
                     </PosButton>
                   )}
                   <PosButton variant="secondary" onClick={onRemoveLicensed}>
@@ -223,7 +226,7 @@ export function ComplianceSheet({
           );
         })}
       </ul>
-      {!online && <p className="mt-4 text-xs text-ink-400">Offline: checks run on this till with the rules it downloaded. Licensed medicines and limited drops can&apos;t be sold without a connection.</p>}
+      {!online && <p className="mt-4 text-xs text-ink-400">Offline: checks run on this till with the rules it downloaded. {medical ? "Licensed medicines" : "Licensed THC"} and limited drops can&apos;t be sold without a connection.</p>}
     </Sheet>
   );
 }

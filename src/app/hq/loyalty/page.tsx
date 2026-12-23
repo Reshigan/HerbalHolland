@@ -57,6 +57,7 @@ export default async function LoyaltyPage({ searchParams }: { searchParams: Prom
     db.customer.count({ where: { ...members, personalisedOffers: false } }),
   ]);
   const o = settings.offers;
+  const medical = settings.compliance.thcMode === "MEDICAL";
   const l = settings.loyalty;
   const admin = can(user, "admin");
   const kindSum = (k: LoyaltyKind) => movement.find((m) => m.kind === k)?._sum.points ?? 0;
@@ -91,7 +92,7 @@ export default async function LoyaltyPage({ searchParams }: { searchParams: Prom
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2">
-          <CardHeader title="Tiers" description="Rolling 12-month spend sets the tier; each tier gets an instant saving at the till and online (never on medicines)" />
+          <CardHeader title="Tiers" description={`Rolling 12-month spend sets the tier; each tier gets an instant saving at the till and online (${medical ? "never on medicines" : "never on CBD supplements"})`} />
           <Table stickyFirst className="relative mt-4">
             <thead>
               <tr>
@@ -128,7 +129,7 @@ export default async function LoyaltyPage({ searchParams }: { searchParams: Prom
       <Card className="mt-6">
         <CardHeader
           title="My Deals"
-          description="A weekly personal deal on each opted-in member's favourite product: applied automatically at the till and online, single use, funded from the marketing fund and credited to the selling store. Never on licensed medicines."
+          description={`A weekly personal deal on each opted-in member's favourite product: applied automatically at the till and online, single use, funded from the marketing fund and credited to the selling store. Never on ${medical ? "licensed medicines" : "CBD supplements"}.`}
           action={
             <Badge tone={o.enabled ? "green" : "neutral"} dot>
               {o.enabled ? `On · ${o.percent}% off for ${o.validDays} days` : "Off"}

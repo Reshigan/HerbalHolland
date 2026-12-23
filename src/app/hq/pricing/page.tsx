@@ -306,7 +306,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
                 <Input id="markdownDays" name="markdownDays" defaultValue={settings.pricing.markdownDays} inputMode="numeric" />
                 <FieldError name="markdownDays" />
               </Field>
-              <Field label="Near-expiry markdown %" htmlFor="markdownPct" hint="0 switches markdowns off. Never on licensed medicines.">
+              <Field label="Near-expiry markdown %" htmlFor="markdownPct" hint={`0 switches markdowns off. Never on ${settings.compliance.thcMode === "MEDICAL" ? "licensed medicines" : "CBD supplements"}.`}>
                 <Input id="markdownPct" name="markdownPct" defaultValue={settings.pricing.markdownPct} inputMode="numeric" />
                 <FieldError name="markdownPct" />
               </Field>

@@ -44,6 +44,7 @@ export function PaymentSheet({
   needsBuyer,
   voucherScan,
   trade,
+  allowComp = true,
   onComplete,
   onProgress,
   onClose,
@@ -62,6 +63,8 @@ export function PaymentSheet({
   voucherScan?: VoucherScan | null;
   /** Trade-sale mode: the account buying (its terms decide whether "On account" is offered, and for how much). */
   trade?: TradeAccountDTO | null;
+  /** Off when paying for an online order: a comp only works on a till sale. */
+  allowComp?: boolean;
   onComplete: (r: PaymentResult) => Promise<void>;
   /** For the customer display: what is due, what has been tendered, and whether a card tap is in progress. */
   onProgress?: (p: { dueCents: number; paidCents: number; tapping: boolean; method: string | null } | null) => void;
@@ -91,7 +94,9 @@ export function PaymentSheet({
   const keySeq = useRef(0);
   const completing = useRef(false);
   // The ShapID the store's bank issued (store settings): no ShapID, no PayShap tender.
-  const shapId = usePos().boot.store.payshapId?.trim() || null;
+  const { boot } = usePos();
+  const shapId = boot.store.payshapId?.trim() || null;
+  const medical = boot.settings.compliance.thcMode === "MEDICAL";
 
   const paid = tenders.reduce((s, t) => s + t.amountCents, 0) + pts * POINT_VALUE_CENTS;
   const remaining = Math.max(0, dueCents - paid);
@@ -424,10 +429,10 @@ export function PaymentSheet({
                 method("account", "On account", <Building2 className="h-5 w-5" />, !tradeRules.account, tradeRules.account ? `${zar(accountLeft)} available on account` : (tradeRules.accountReason ?? "Needs a connection"))}
               {!trade && points && method("points", "Points", <Sparkles className="h-5 w-5" />, !online || maxPts === 0, !online ? "Needs a connection" : points.balance < points.minRedeem ? `Min ${points.minRedeem} pts to redeem` : `${fmtPoints(points.balance)} available`)}
               {!trade && method("voucher", "Gift voucher", <Gift className="h-5 w-5" />, !online, online ? "Type or scan the code" : "Needs a connection")}
-              {!trade && method("comp", "Comp", <Gift className="h-5 w-5" />, !online || tenders.length > 0 || pts > 0, !online ? "Needs a connection" : tenders.length || pts ? "Remove the payments first" : "Owner's code from their phone")}
+              {!trade && allowComp && method("comp", "Comp", <Gift className="h-5 w-5" />, !online || tenders.length > 0 || pts > 0, !online ? "Needs a connection" : tenders.length || pts ? "Remove the payments first" : "Owner's code from their phone")}
             </div>
 
-            {panel === "comp" && !trade && (
+            {panel === "comp" && !trade && allowComp && (
               <form
                 className="mt-4 space-y-3 rounded-2xl bg-ink-850 p-4 ring-1 ring-ink-800"
                 data-testid="comp-panel"
@@ -437,7 +442,7 @@ export function PaymentSheet({
                 }}
               >
                 <p className="text-sm text-ink-300">
-                  The owner gives <b className="text-white">{zar(dueCents)}</b> free. They open Comps in the back office on their phone and read you the 6-digit code; it works once, for 15 minutes. No points are earned and medicines can&apos;t be comped.
+                  The owner gives <b className="text-white">{zar(dueCents)}</b> free. They open Comps in the back office on their phone and read you the 6-digit code; it works once, for 15 minutes. No points are earned and {medical ? "medicines" : "CBD supplements"} can&apos;t be comped.
                 </p>
                 <Field label="Comp code" htmlFor="comp-code">
                   <TextInput
@@ -667,7 +672,7 @@ export function PaymentSheet({
             {panel === "points" && points && (
               <div className="mt-4 rounded-2xl bg-ink-850 p-4 ring-1 ring-ink-800">
                 <p className="text-sm text-ink-300">
-                  {fmtPoints(points.balance)} available · 1 point = 10c. Points can&apos;t be used on medicines (licensed or CBD supplements).
+                  {fmtPoints(points.balance)} available · 1 point = 10c. {medical ? "Points can't be used on medicines (licensed or CBD supplements)." : "Points can't be used on CBD supplements."}
                 </p>
                 <PosButton
                   variant="primary"

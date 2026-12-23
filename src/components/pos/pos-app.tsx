@@ -500,12 +500,13 @@ export function PosApp({ deviceId }: { deviceId: string }) {
       if (printerPaired(p) && b) {
         try {
           const excluded = incentiveExcluded(b.settings.compliance);
-          const licensed = (id: string) => b.settings.compliance.licensedOnly.includes(classRef.current.get(id) as never);
+          const medical = b.settings.compliance.thcMode === "MEDICAL"; // the dispensing wording is for medical mode only
+          const licensed = (id: string) => medical && b.settings.compliance.licensedOnly.includes(classRef.current.get(id) as never);
           const noIncentive = (id: string) => excluded.includes(classRef.current.get(id) as never);
           const bytes =
             doc.kind === "receipt"
               ? receiptBytes(doc.receipt, { cols: p.cols, codePage: p.codePage, store: b.store, devicePrefix: b.device.prefix, licensed, noIncentive, training: !!trainingRef.current, drawer: doc.drawer && p.drawerOnCash ? p.drawerPin : null })
-              : zReportBytes(doc.report, { cols: p.cols, codePage: p.codePage });
+              : zReportBytes(doc.report, { cols: p.cols, codePage: p.codePage, medical });
           await sendBytes(p, bytes);
           toast(doc.kind === "receipt" ? "Receipt printed" : "Report printed");
           return;

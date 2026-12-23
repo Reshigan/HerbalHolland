@@ -96,7 +96,7 @@ function Row({ label, value, indent, strong, tone }: { label: React.ReactNode; v
 }
 
 /** The report itself. `printedAt` is fixed by the caller so server and client render the same document. */
-export function ZReportDocument({ z, printedAt, address }: { z: ZReport; printedAt: Date | string; address?: string | null }) {
+export function ZReportDocument({ z, printedAt, address, medical = true }: { z: ZReport; printedAt: Date | string; address?: string | null; /** Adult use (false): licensed THC is sold, not dispensed as medicine. */ medical?: boolean }) {
   const variance = z.cash.varianceCents;
   const tone = variance == null ? "" : variance === 0 ? " ok" : variance < 0 ? " short" : " over";
   const d = z.dispensing;
@@ -205,16 +205,16 @@ export function ZReportDocument({ z, printedAt, address }: { z: ZReport; printed
         </section>
 
         <section className="zr-sec">
-          <h2>Dispensing (licensed medicines)</h2>
+          <h2>{medical ? "Dispensing (licensed medicines)" : "Licensed THC"}</h2>
           {d && d.count > 0 ? (
             <>
-              <Row label={`Dispensed (${d.count} sale${d.count === 1 ? "" : "s"})`} value={zar(d.cents)} strong />
+              <Row label={`${medical ? "Dispensed" : "Sold"} (${d.count} sale${d.count === 1 ? "" : "s"})`} value={zar(d.cents)} strong />
               <Row label="Units" value={String(d.units)} indent />
               <Row label="Dried-flower equivalent" value={`${d.grams.toFixed(1)} g`} indent />
-              <Row label="Prices, points, deals" value="None (s18A)" indent />
+              {medical && <Row label="Prices, points, deals" value="None (s18A)" indent />}
             </>
           ) : (
-            <Row label="No licensed medicines dispensed" value="—" />
+            <Row label={medical ? "No licensed medicines dispensed" : "No licensed THC sold"} value="—" />
           )}
         </section>
 
@@ -268,12 +268,12 @@ export function ZReportDocument({ z, printedAt, address }: { z: ZReport; printed
 }
 
 /** The till's print area version: paper size follows the printer (80 mm roll or A4), so no @page size is forced. */
-export function ZReportPrint({ z }: { z: ZReport }) {
+export function ZReportPrint({ z, medical }: { z: ZReport; medical?: boolean }) {
   return (
     <>
       <style>{"@media print{@page{size:auto;margin:6mm}html,body{background:#fff!important}}"}</style>
       <ZReportStyles />
-      <ZReportDocument z={z} printedAt={new Date()} />
+      <ZReportDocument z={z} printedAt={new Date()} medical={medical} />
     </>
   );
 }

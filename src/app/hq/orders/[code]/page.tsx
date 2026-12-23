@@ -8,6 +8,7 @@ import { nextStatuses } from "@/server/orders";
 import { invoiceUrl } from "@/server/invoices";
 import { zar } from "@/lib/money";
 import { fmtDateTime, num } from "@/lib/format";
+import { pickupLabel } from "@/server/shop/hours";
 import { fmtPoints, POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 import { displayPhone, PROVINCES } from "@/lib/sa";
 import { PageHeader } from "@/components/ui/page";
@@ -61,11 +62,11 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             <StatusBadge status={order.paymentStatus} />
           </span>
         }
-        description={`${num(units)} item${units === 1 ? "" : "s"} · ${zar(order.totalCents)} · fulfilled by ${order.store.name}`}
+        description={`${num(units)} item${units === 1 ? "" : "s"} · ${zar(order.totalCents)} · fulfilled by ${order.store.name}${order.pickupAt ? ` · pick-up ${pickupLabel(order.pickupAt)}` : ""}`}
         actions={
           order.store.kind === "RETAIL" && (
-            <ButtonLink href={`/store/${order.store.code}/orders`} variant="outline">
-              Store&apos;s order queue <ExternalLink className="h-4 w-4" />
+            <ButtonLink href={`/store/${order.store.code}/orders/${order.id}`} variant="outline">
+              Open at the store <ExternalLink className="h-4 w-4" />
             </ButtonLink>
           )
         }
