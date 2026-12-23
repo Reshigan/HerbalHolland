@@ -145,9 +145,9 @@ export function OrdersBoard() {
     return (
       <li key={o.id} className={cn("rounded-2xl bg-ink-900 ring-1 ring-ink-800", done && "opacity-70")} data-testid={`order-${o.code}`}>
         <button type="button" onClick={() => (openOrder(o), setAction(null))} className="block w-full px-4 pt-4 text-left">
-          <div className="flex items-start justify-between gap-2">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <div className="font-mono text-base font-semibold tracking-wide text-white">{o.code}</div>
+              <div className="whitespace-nowrap font-mono text-base font-semibold tracking-wide text-white">{o.code}</div>
               <div className="mt-0.5 text-sm text-ink-300">{o.customer.name}</div>
             </div>
             {o.trade && (o.status === "PLACED" || o.status === "PICKING") ? (
