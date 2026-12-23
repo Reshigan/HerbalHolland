@@ -1,5 +1,5 @@
 "use client";
-import { GRADES } from "@/lib/grades";
+import { gradeOf } from "@/lib/grades";
 import { useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, Lock, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -167,10 +167,7 @@ export function ProductForm({
                   <Select id="line" name="line" defaultValue={p?.line ?? ""}>
                     <option value="">No line</option>
                     {[...PRODUCT_LINES, ...(p?.line && !(PRODUCT_LINES as readonly string[]).includes(p.line) ? [p.line] : [])].map((l) => (
-                      <option key={l} value={l}>{l.startsWith("HH_") ? `HH ${l.charAt(3)}${l.slice(4).toLowerCase()}` : l.charAt(0) + l.slice(1).toLowerCase().replaceAll("_", " ")}</option>
-                    ))}
-                    {GRADES.map((g) => (
-                      <option key={g.key} value={g.key}>{g.name} (flower and pre-roll grade)</option>
+                      <option key={l} value={l}>{gradeOf(l) ? `${gradeOf(l)!.name} (flower and pre-roll grade)` : l.charAt(0) + l.slice(1).toLowerCase().replaceAll("_", " ")}</option>
                     ))}
                   </Select>
                   <FieldError name="line" />
