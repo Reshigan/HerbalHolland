@@ -265,9 +265,10 @@ a, button, input, select, textarea, label, summary { touch-action: manipulation;
   .hh-splash { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--color-ink-950); pointer-events: none; animation: hh-splash-out 450ms ease-in 2300ms forwards; }
   .hh-splash-name { animation: hh-rise 600ms var(--ease-out-expo) 350ms both; }
   .hh-splash-line { animation: hh-rise 600ms var(--ease-out-expo) 650ms both; }
+  .hh-splash-frame { animation: hh-fade 900ms ease-out 150ms both; }
   @media (prefers-reduced-motion: reduce) {
     .hh-splash { animation-delay: 1200ms; }
-    .hh-splash-name, .hh-splash-line, .hh-splash .animate-spin-slow { animation: none; }
+    .hh-splash-name, .hh-splash-line, .hh-splash-frame, .hh-splash .animate-spin-slow { animation: none; }
   }
 }
 @keyframes hh-splash-out { to { opacity: 0; visibility: hidden; } }

@@ -1,3 +1,4 @@
+import { hourSA } from "@/lib/format";
 import { cache } from "react";
 import { notFound } from "next/navigation";
 import { isHiddenCategory } from "@/lib/range";
@@ -108,7 +109,9 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   const guide = catClasses.map((c) => CLASS_GUIDE[c]).find(Boolean);
   const article = guide ? articleBySlug(guide) : null;
   const prices = res.items.map((i) => i.priceCents);
-  const heroTitle = q ? `Results for “${q}”` : cat && !licensedCategory ? cat.name : query.mood ? `For ${query.mood}` : "The range";
+  const front = !q && !(cat && !licensedCategory) && !query.mood;
+  const hour = hourSA(new Date());
+  const heroTitle = q ? `Results for “${q}”` : cat && !licensedCategory ? cat.name : query.mood ? `For ${query.mood}` : customer ? `Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${customer.firstName}` : "The range";
   const heroLine = cat && !licensedCategory ? cat.blurb : query.mood ? "Everyday CBD and hemp products, grouped by the moment they're made for." : "CBD wellness, accessories, grow and apparel for adults 18+.";
 
   return (
@@ -120,7 +123,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
         <Container className="py-5 sm:py-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
-              <div className="eyebrow text-brand-500">{cat && !licensedCategory ? "Shop · category" : query.mood ? "Shop · by mood" : "Shop"}</div>
+              <div className={cn("eyebrow", front && customer ? "text-gold-400" : "text-brand-500")}>{cat && !licensedCategory ? "Shop · category" : query.mood ? "Shop · by mood" : front && customer ? "The range, at your member price" : "Shop"}</div>
               <h1 className="mt-1 break-words font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">{heroTitle}</h1>
               <p className={cn("mt-3 max-w-xl text-[1.02rem] leading-relaxed text-ink-200", q ? "hidden" : "max-sm:hidden")}>
                 {heroLine}

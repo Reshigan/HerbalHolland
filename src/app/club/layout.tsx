@@ -46,7 +46,7 @@ async function ClubBody({ children }: { children: React.ReactNode }) {
   const play = (await cookies()).has("hh_play");
   return (
     <>
-      <MemberSplash firstName={customer.firstName} line={customer.foundingNo ? `Founding member ${foundingLabel(customer.foundingNo)}` : `${memberStanding(customer).tier.name} member`} />
+      <MemberSplash firstName={customer.firstName} founding={!!customer.foundingNo} line={customer.foundingNo ? `Founding member ${foundingLabel(customer.foundingNo)}` : `${memberStanding(customer).tier.name} member`} />
       <Container className="pt-2 sm:pt-6">
         <Suspense fallback={<ClubNav play={play} />}>
           <MemberNav customer={customer} play={play} />

@@ -107,7 +107,7 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
       <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-12">
         <div id="founding" className="hh-enter mx-auto w-full max-w-md scroll-mt-28 space-y-4 md:max-w-none">
           <MemberCard name={name} memberNo={customer.memberNo} tierName={tier.name} tierIndex={tierIndex(customer.tier)} points={customer.points} founding={customer.foundingNo} firstYear={!customer.foundingNo && !!floor && !!launch.at && customer.createdAt < launch.at} floorUntil={floorUntil} countFrom={countFrom} earned={earned} className={sp.welcome ? "hh-shimmer-once" : undefined} />
-          <p className="text-center text-xs text-ink-400">Scan at the till to earn and spend points · worth {zar(customer.points * POINT_VALUE_CENTS)}</p>
+          <p className="text-center text-xs text-ink-400">Scan at the till to earn and spend points</p>
           {/* The card's QR is the only one on this page: a till must never pick up the invite code by mistake. */}
           <div id="refer" className="scroll-mt-28">
             <ButtonLink href="/club/invite" variant="outline-dark" size="lg" className="w-full">
