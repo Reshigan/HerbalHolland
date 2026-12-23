@@ -23,7 +23,7 @@ export function PrintArea({ doc, boot }: { doc: PrintDoc; boot: BootData }) {
   if (doc.kind === "z")
     return (
       <div className="hidden bg-white print:block" data-testid="print-area">
-        <ZReportPrint z={doc.report} />
+        <ZReportPrint z={doc.report} medical={boot.settings.compliance.thcMode === "MEDICAL"} />
       </div>
     );
   return (
@@ -59,7 +59,9 @@ function ReceiptPrint({ r, boot }: { r: ReceiptDTO; boot: BootData }) {
   const offer = Math.max(0, r.offerCents ?? 0);
   const training = !!r.training;
   const classOf = new Map(boot.products.flatMap((p) => p.variants.map((v) => [v.id, p.regClass] as const)));
-  const licensed = (id: string) => boot.settings.compliance.licensedOnly.includes(classOf.get(id) as never);
+  // The dispensing wording ("(Rx)", the SAHPRA line) belongs to medical mode; adult use prints the product as it is.
+  const medical = boot.settings.compliance.thcMode === "MEDICAL";
+  const licensed = (id: string) => medical && boot.settings.compliance.licensedOnly.includes(classOf.get(id) as never);
   const excluded = incentiveExcluded(boot.settings.compliance);
   const anyLicensed = r.lines.some((l) => licensed(l.variantId));
   const anyCbd = r.lines.some((l) => !licensed(l.variantId) && excluded.includes(classOf.get(l.variantId) as never));

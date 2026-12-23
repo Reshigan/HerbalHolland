@@ -2,13 +2,14 @@ import { HIDDEN_CATEGORIES } from "@/lib/range";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ArrowRight, Crown, Gift, Leaf, Moon, ShieldCheck, Store, Sun, Truck, Dumbbell } from "lucide-react";
+import { ArrowRight, Crown, Gift, Leaf, Moon, ShieldCheck, Store, Sun, Truck, Dumbbell, Wallet } from "lucide-react";
 import { db } from "@/server/db";
 import { getCustomer } from "@/server/auth";
 import { getSettings } from "@/server/settings";
 import { canBuyOnline } from "@/lib/launch-phase";
 import { launchState, waitlistPlace } from "@/server/launch";
 import { getClasses } from "@/server/shop/access";
+import { onlinePaymentLive } from "@/server/payments";
 import { cardsWhere, moodCounts } from "@/server/shop/catalogue";
 import { getFranchisor, getPreferredStore, getStoreFootprint } from "@/server/shop/context";
 import { featuredDrop, upcomingEvents } from "@/server/shop/launch";
@@ -28,7 +29,7 @@ import { Container, Panel, SectionHead } from "@/components/shop/ui";
 import { Countdown } from "@/components/shop/countdown";
 import { DropCardView, EventCardView, fmtWhen } from "@/components/shop/launch-cards";
 import { ArticlePicture } from "@/components/shop/learn/picture";
-import { liveArticles } from "@/components/shop/learn/articles";
+import { articlesForMode, liveArticles } from "@/components/shop/learn/articles";
 import { LANDRACES, MOODS as MOOD_COPY } from "@/components/shop/home-copy";
 import { TIERS, fmtPoints, tierInfo, type TierKey } from "@/lib/loyalty-rules";
 import { fmtDay, num, weekdaySA } from "@/lib/format";
@@ -38,12 +39,13 @@ import { PROVINCES, type ProvinceCode } from "@/lib/sa";
 import { cn } from "@/lib/cn";
 import { Scene } from "@/components/brand/scene";
 
-export const metadata: Metadata = {
+// Delivery opens with online payment: until then orders are placed in the app, then paid for and collected in store.
+export const generateMetadata = (): Metadata => ({
   title: { absolute: "Herbal Holland · Dutch heritage. African soil." },
-  description: "CBD wellness, accessories, grow and apparel for adults 18+. Click & collect in store, or delivery across South Africa. Free to join Herbal Holland Rewards.",
+  description: `CBD wellness, accessories, grow and apparel for adults 18+. ${onlinePaymentLive() ? "Click & collect in store, or delivery across South Africa." : "Order in the app, then pay and collect in store."} Free to join Herbal Holland Rewards.`,
   alternates: { canonical: "/" },
   openGraph: { title: "Herbal Holland · Dutch heritage. African soil.", description: "CBD wellness, accessories, grow and apparel. Adults 18+.", url: "/", type: "website", siteName: SITE_NAME, locale: LOCALE },
-};
+});
 
 // The words live in home-copy.ts (screened by tests/shop-copy.test.ts); the icon and colour are the page's.
 const MOODS: Record<string, { label: string; line: string; icon: React.ReactNode; hue: string }> = {
@@ -88,6 +90,8 @@ export default async function Home() {
   const newIn = [...featured].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).filter((p) => !pickIds.has(p.id)).slice(0, 4);
   const { trading, provinces } = footprint;
   const open = canBuyOnline(settings.launch.phase);
+  const medical = classes.thcMode === "MEDICAL";
+  const delivers = onlinePaymentLive();
   const opening = !trading; // no store trades yet: the network is opening
   // Where the stores are, from the data: the province while there's one ("KwaZulu-Natal"), then "3 provinces".
   const where = provinces.length === 1 ? PROVINCES[provinces[0].code as ProvinceCode] : plural(provinces.length, "province");
@@ -210,7 +214,12 @@ export default async function Home() {
             [<ShieldCheck key="a" className="h-5 w-5" />, "Adults 18+ only", "ID checked at the till"],
             [<Crown key="b" className="h-5 w-5" />, "Free to join Rewards", "Member prices and welcome points"],
             [<Store key="c" className="h-5 w-5" />, open ? "Click & collect" : "In store", opening ? `Soon, at ${plural(footprint.total, "store")}` : `${open ? "At " : ""}${plural(trading, "store")}${provinces.length ? ` in ${where}` : ""}${footprint.total > trading ? `, ${footprint.total - trading} opening soon` : ""}`],
-            [<Truck key="d" className="h-5 w-5" />, open ? "Nationwide delivery" : "Online shopping", open ? `Free over ${zarWhole(settings.ecommerce.freeDeliveryOverCents)} · ID checked` : "Opens soon. Join Rewards to hear first"],
+            // Delivery needs online payment: until it is on, orders are collected and paid for in store.
+            !open
+              ? [<Truck key="d" className="h-5 w-5" />, "Online shopping", "Opens soon. Join Rewards to hear first"]
+              : delivers
+                ? [<Truck key="d" className="h-5 w-5" />, "Nationwide delivery", `Free over ${zarWhole(settings.ecommerce.freeDeliveryOverCents)} · ID checked`]
+                : [<Wallet key="d" className="h-5 w-5" />, "Pay when you collect", "Order in the app, pay at the counter"],
           ].map(([icon, title, sub]) => (
             <div key={String(title)} className="flex items-start gap-3">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-500/10 text-brand-400">{icon}</span>
@@ -364,7 +373,7 @@ export default async function Home() {
           <Link href="/dispensary" className="group col-span-2 flex flex-col rounded-2xl border border-dashed border-ink-700 p-5 transition hover:border-brand-500/60 lg:col-span-1">
             <ShieldCheck className="h-7 w-7 text-brand-500" strokeWidth={1.6} />
             <h3 className="mt-6 font-display text-lg font-semibold text-white">Dispensary</h3>
-            <p className="mt-1 text-sm text-ink-400">For registered patients with a SAHPRA authorisation. Sign in to view.</p>
+            <p className="mt-1 text-sm text-ink-400">{medical ? "For registered patients with a SAHPRA authorisation. Sign in to view." : "For members aged 18 and older. Sign in to view."}</p>
             <span className="mt-4 text-xs font-semibold text-ink-300 group-hover:text-brand-300">How it works →</span>
           </Link>
         </div>
@@ -394,7 +403,9 @@ export default async function Home() {
             </div>
             <p className="mt-6 flex items-start gap-3 text-sm leading-relaxed text-ink-400">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-400" aria-hidden />
-              Licensed cannabis is supplied only through lawful channels. Today that means registered patients, through an authorised dispenser.
+              {medical
+                ? "Licensed cannabis is supplied only through lawful channels. Today that means registered patients, through an authorised dispenser."
+                : "Licensed cannabis is for members aged 18 and older, collected in store with an ID check."}
             </p>
             <ButtonLink href="/learn/heritage-landraces" variant="outline-dark" size="lg" className="mt-8">
               Read the full story <ArrowRight className="h-4 w-4" />
@@ -443,7 +454,7 @@ export default async function Home() {
               <div className="eyebrow text-brand-500">Herbal Holland Rewards</div>
               <h2 className="mt-3 font-display text-4xl font-semibold tracking-tight text-white sm:text-5xl">Pay less. Earn more.</h2>
               <p className="mt-4 max-w-md text-[1.02rem] leading-relaxed text-ink-300">
-                Members get instant prices ({loyalty.tierSavingsPct.SEED}% off from day one, up to {loyalty.tierSavingsPct.HARVEST}% at Harvest), plus {loyalty.earnPer100} points for every R100, each worth 10c. Free to join, with {fmtPoints(loyalty.signupBonus)} to welcome you.
+                Members get instant prices ({loyalty.tierSavingsPct.SEED}% off from day one, up to {loyalty.tierSavingsPct.HARVEST}% at Harvest), plus {loyalty.earnPer100} points for every R100. Free to join, with {fmtPoints(loyalty.signupBonus)} to welcome you.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <ButtonLink href={customer ? "/club" : "/club/join"} size="lg">
@@ -516,7 +527,7 @@ export default async function Home() {
       <Container className="pt-24">
         <SectionHead eyebrow="Learn" title="Know what you're buying" action={<ButtonLink href="/learn" variant="ghost-dark" size="sm">All guides <ArrowRight className="h-4 w-4" /></ButtonLink>} />
         <Reveal stagger className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {liveArticles().slice(0, 3).map((a) => (
+          {articlesForMode(liveArticles(), classes.thcMode).slice(0, 3).map((a) => (
             <Link key={a.slug} href={`/learn/${a.slug}`} className="hh-lift hh-press group overflow-hidden hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 hover:border-brand-500/60">
               <ArticlePicture a={a} className="aspect-[16/10]" />
               <div className="p-5">

@@ -12,7 +12,7 @@ export const IMPORT_MAX_BYTES = 2 * 1024 * 1024;
 export const IMPORT_MAX_ROWS = 5_000;
 export const IMPORT_MAX_COLUMNS = 100; // the template has fewer than 40: more means the wrong delimiter, or not a catalogue
 export const IMPORT_MAX_IMAGES = 6;
-export const PRODUCT_LINES = ["HOUSE", "HERITAGE", "CLASSIC", "RESERVE", "PARTNER"] as const;
+export const PRODUCT_LINES = ["HOUSE", "HERITAGE", "CLASSIC", "RESERVE", "PARTNER", "GREENHOUSE", "INDOOR", "EXOTICS", "HH_CRAFT"] as const; // the last four are the flower and pre-roll grades
 const STATUSES = ["ACTIVE", "DRAFT", "ARCHIVED"] as const;
 const STRAINS = ["INDICA", "SATIVA", "HYBRID", "CBD"] as const;
 

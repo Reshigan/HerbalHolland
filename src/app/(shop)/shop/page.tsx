@@ -1,3 +1,4 @@
+import { hourSA } from "@/lib/format";
 import { cache } from "react";
 import { notFound } from "next/navigation";
 import { isHiddenCategory } from "@/lib/range";
@@ -10,6 +11,7 @@ import { getCustomer } from "@/server/auth";
 import { listCatalogue, PAGE_SIZE, SORTS, type SortKey } from "@/server/shop/catalogue";
 import { getPreferredStore, getStoreFootprint } from "@/server/shop/context";
 import { getClasses } from "@/server/shop/access";
+import { onlinePaymentLive } from "@/server/payments";
 import { dispensaryHasMatch, storeMatching } from "@/server/shop/search";
 import { db } from "@/server/db";
 import { ProductGrid } from "@/components/shop/product-card";
@@ -30,7 +32,8 @@ type SP = { category?: string; mood?: string; sort?: string; min?: string; max?:
 
 const num = (v?: string) => (v && /^\d{1,6}$/.test(v) ? Number(v) : undefined);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const RANGE = "CBD wellness, accessories, grow and apparel, delivered nationwide or ready to collect in store. Free to join Herbal Holland Rewards. Adults 18+.";
+// Delivery opens with online payment: until then orders are placed in the app, then paid for and collected in store.
+const range = () => `CBD wellness, accessories, grow and apparel, ${onlinePaymentLive() ? "delivered nationwide or ready to collect in store" : "ordered in the app, then paid for and collected in store"}. Free to join Herbal Holland Rewards. Adults 18+.`;
 
 // Why this category: one plain sentence per class in it (approved facts, never a health claim), and the guide to read.
 const CLASS_STORY: Partial<Record<RegClass, string>> = {
@@ -54,6 +57,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   if (sp.category && isHiddenCategory(sp.category)) notFound();
   const cat = sp.category ? await categoryBySlug(sp.category) : null;
   const mood = !cat && sp.mood && /^[a-z]{1,20}$/.test(sp.mood) ? sp.mood : null;
+  const RANGE = range();
   const title = cat ? cat.name : mood ? `For ${mood}` : "Shop the range";
   const description = cat ? metaDescription(cat.blurb, `${cat.name} from ${SITE_NAME}: ${RANGE}`) : mood ? metaDescription(`Everyday CBD and hemp products for ${mood}, grouped by the moment they're made for.`, RANGE) : RANGE;
   const path = cat ? `/shop?category=${sp.category}` : mood ? `/shop?mood=${mood}` : "/shop";
@@ -76,12 +80,14 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   const sort = (SORTS.find((s) => s.key === sp.sort && (q || s.key !== "relevance"))?.key ?? defaultSort) as SortKey;
   const query = { category: sp.category || undefined, mood: sp.mood || undefined, sort, min: num(sp.min), max: num(sp.max), q: q || undefined, page: pageParam(sp.page) };
   if (query.category && isHiddenCategory(query.category)) notFound();
-  const [res, cat] = await Promise.all([
+  const [res, cat, classes] = await Promise.all([
     listCatalogue("public", query, { tier: customer?.tier ?? null, storeId: store?.id, storeName: store?.name }),
     query.category ? categoryBySlug(query.category) : null,
+    getClasses(),
   ]);
+  const medical = classes.thcMode === "MEDICAL";
   // Nothing found: perhaps it's a licensed medicine (said without naming it), or a store's name.
-  const [inDispensary, storeHit] = q && !res.total ? await Promise.all([getClasses().then((c) => dispensaryHasMatch(q, c)), storeMatching(q)]) : [false, null];
+  const [inDispensary, storeHit] = q && !res.total ? await Promise.all([dispensaryHasMatch(q, classes), storeMatching(q)]) : [false, null];
   const licensedCategory = !!cat && !res.categories.some((c) => c.slug === cat.slug);
   const crumbs = cat && !licensedCategory ? [{ name: "Shop", path: "/shop" }, { name: cat.name, path: `/shop?category=${cat.slug}` }] : null;
   const catCount = cat ? (res.categories.find((c) => c.slug === cat.slug)?.count ?? 0) : 0;
@@ -108,7 +114,9 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   const guide = catClasses.map((c) => CLASS_GUIDE[c]).find(Boolean);
   const article = guide ? articleBySlug(guide) : null;
   const prices = res.items.map((i) => i.priceCents);
-  const heroTitle = q ? `Results for “${q}”` : cat && !licensedCategory ? cat.name : query.mood ? `For ${query.mood}` : "The range";
+  const front = !q && !(cat && !licensedCategory) && !query.mood;
+  const hour = hourSA(new Date());
+  const heroTitle = q ? `Results for “${q}”` : cat && !licensedCategory ? cat.name : query.mood ? `For ${query.mood}` : customer ? `Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${customer.firstName}` : "The range";
   const heroLine = cat && !licensedCategory ? cat.blurb : query.mood ? "Everyday CBD and hemp products, grouped by the moment they're made for." : "CBD wellness, accessories, grow and apparel for adults 18+.";
 
   return (
@@ -120,7 +128,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
         <Container className="py-5 sm:py-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
-              <div className="eyebrow text-brand-500">{cat && !licensedCategory ? "Shop · category" : query.mood ? "Shop · by mood" : "Shop"}</div>
+              <div className={cn("eyebrow", front && customer ? "text-gold-400" : "text-brand-500")}>{cat && !licensedCategory ? "Shop · category" : query.mood ? "Shop · by mood" : front && customer ? "The range, at your member price" : "Shop"}</div>
               <h1 className="mt-1 break-words font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">{heroTitle}</h1>
               <p className={cn("mt-3 max-w-xl text-[1.02rem] leading-relaxed text-ink-200", q ? "hidden" : "max-sm:hidden")}>
                 {heroLine}
@@ -154,15 +162,15 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
           <Chip href={href({ category: undefined, page: undefined })} active={!query.category}>
             All
           </Chip>
+          <Chip href="/dispensary" className="border-dashed">
+            <ShieldCheck className="h-4 w-4 text-brand-500" /> Dispensary
+          </Chip>
           <Chip href="/specials">Specials</Chip>
           {res.categories.map((c) => (
             <Chip key={c.slug} href={href({ category: c.slug, page: undefined })} active={query.category === c.slug} count={c.count}>
               {c.name}
             </Chip>
           ))}
-          <Chip href="/dispensary" className="border-dashed">
-            <ShieldCheck className="h-4 w-4 text-brand-500" /> Dispensary
-          </Chip>
         </div>
 
         {/* Mood, price, sort */}
@@ -198,7 +206,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
         <div className="mt-8">
           {licensedCategory ? (
             <Callout tone="brand" icon={<ShieldCheck className="h-5 w-5" />} title={`${cat!.name} is in the dispensary`}>
-              Licensed products are medicines and are only available to registered patients with a SAHPRA authorisation.{" "}
+              {medical ? "Licensed products are medicines and are only available to registered patients with a SAHPRA authorisation." : "Licensed products are for members aged 18 and older, and are collected in store with an ID check."}{" "}
               <Link href="/dispensary" className="font-semibold text-white underline">
                 How the dispensary works
               </Link>
@@ -213,7 +221,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
             <>
             {inDispensary && (
               <Callout tone="brand" icon={<ShieldCheck className="h-5 w-5" />} title="This may be in the dispensary" className="mb-4">
-                Licensed medicines are for registered patients with a SAHPRA authorisation, so they aren&apos;t listed in the shop.{" "}
+                {medical ? "Licensed medicines are for registered patients with a SAHPRA authorisation, so they aren't listed in the shop." : "Licensed products are for signed-in members aged 18 and older, so they aren't listed in the shop."}{" "}
                 <Link href="/dispensary" className="font-semibold text-white underline">
                   How the dispensary works
                 </Link>

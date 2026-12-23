@@ -23,6 +23,9 @@ export async function savePromotion(code: string, promoId: string | null, _: Act
     if (promoId && !existing) return fail("That promotion isn't one of your store's");
     const name = str(fd, "name").slice(0, 80);
     if (name.length < 3) return fail("Give the promotion a name members will understand", "name");
+    // The name and description print on receipts and shelf talkers: the same copy screen HQ promotions go through.
+    const flags = screenCopy(`${name} ${str(fd, "description")}`);
+    if (flags.length) return fail(`“${flags[0].term}”: ${flags[0].reason}`, "name");
     const kind = str(fd, "kind") as PromoKind;
     if (!KINDS.includes(kind)) return fail("Choose a deal type", "kind");
 
@@ -99,7 +102,7 @@ export async function savePromotion(code: string, promoId: string | null, _: Act
       days,
       startMinute: from,
       endMinute: to,
-      active: true,
+      active: existing ? existing.active : true, // an edit keeps a paused deal paused
       maxUses,
       firstPurchaseOnly: bool(fd, "firstPurchaseOnly"), // welcome gift: only for a member with no purchases yet
     };

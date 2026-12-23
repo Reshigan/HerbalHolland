@@ -519,6 +519,15 @@ export async function advanceOrder(
     // Claim the order as it was read, so two people (or a double tap) can't both move it, or both refund it.
     const claimed = await t.order.updateMany({ where: { id: o.id, status: o.status, paymentStatus: o.paymentStatus }, data: { status: to } });
     if (!claimed.count) throw new OrderError("This order changed while you were on it. Refresh and try again.");
+    try {
+      return await body();
+    } catch (e) {
+      // D1 can't roll back: with no sale posted, put the order back where it was so the step can be tried again.
+      if ((handover || dispatch) && !(await t.sale.count({ where: { orderId: o.id } })))
+        await t.order.updateMany({ where: { id: o.id, status: to }, data: { status: o.status } });
+      throw e;
+    }
+    async function body() {
     // The sale takes stock and then updates the member: lock the member first, as checkout does (@/server/locks).
     if (handover || dispatch) await lockCustomer(t, o.customerId);
     // A paid Peach or Yoco order is refunded in full before it's cancelled. If the gateway refuses, nothing changes and staff see why.
@@ -583,6 +592,7 @@ export async function advanceOrder(
     if (dispatch) (data.courier = opts.courier ?? (o.fulfilment === "SAME_DAY" ? "Herbal Holland driver" : "Courier")), (data.trackingNo = opts.trackingNo ?? `HH${shortCode(8)}`);
     await audit(t, actor, `order.${to.toLowerCase()}`, { storeId: o.storeId, entity: "Order", entityId: o.id, data: refund ? { refundId: refund.refundId, refundStatus: refund.status, amount: due } : undefined });
     return t.order.update({ where: { id: o.id }, data });
+    }
   });
 
   const event: Partial<Record<OrderStatus, "ready" | "dispatched" | "delivered" | "collected" | "cancelled">> = {

@@ -123,7 +123,7 @@ export async function orderBoard(storeId: string): Promise<OrderCard[]> {
     }),
     tradeCards(storeId),
   ]);
-  return [...orders.map((o) => toCard(o, settings)), ...trade].sort((a, b) => a.placedAt.localeCompare(b.placedAt));
+  return [...orders.map((o) => toCard(o, settings)), ...trade].sort((a, b) => (a.pickupAt ?? a.placedAt).localeCompare(b.pickupAt ?? b.placedAt));
 }
 
 /** Customer's collection QR ("HHORDER:{orderCode}:{collectionCode}") → the order, if it's this store's and the code matches. */

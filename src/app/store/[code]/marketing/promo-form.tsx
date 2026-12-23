@@ -74,13 +74,15 @@ function Picker({ name, options, value, onChange, placeholder }: { name: string;
   );
 }
 
-export function PromoForm({ action, initial, categories, products, storeName, submitLabel }: {
+export function PromoForm({ action, initial, categories, products, storeName, submitLabel, medical = true }: {
   action: FormAction;
   initial: PromoDraft;
   categories: Option[];
   products: Option[];
   storeName: string;
   submitLabel: string;
+  /** MEDICAL mode: deals never touch licensed medicines. Adult use: only the no-incentive classes (CBD supplements). */
+  medical?: boolean;
 }) {
   const [d, setD] = useState(initial);
   const set = <K extends keyof PromoDraft>(k: K, v: PromoDraft[K]) => setD((x) => ({ ...x, [k]: v }));
@@ -110,7 +112,7 @@ export function PromoForm({ action, initial, categories, products, storeName, su
           {d.code && ` · code ${d.code.toUpperCase()}`}
           {d.firstPurchaseOnly && " · welcome gift: a member's first purchase only"}
         </div>
-        <div className="mt-2 text-[0.7rem] text-ink-400">At {storeName}&apos;s tills only. Never applies to licensed medicines (Medicines Act s18A).</div>
+        <div className="mt-2 text-[0.7rem] text-ink-400">At {storeName}&apos;s tills only. Never applies to {medical ? "licensed medicines" : "CBD supplements"} (Medicines Act s18A).</div>
       </div>
 
       <Field label="Name" htmlFor="pr-name" hint="Shown on receipts and the till">

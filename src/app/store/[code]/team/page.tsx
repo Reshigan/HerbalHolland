@@ -2,6 +2,7 @@ import { CreditCard, KeyRound, ShieldCheck, UserPlus, UsersRound } from "lucide-
 import { requireStaff } from "@/server/auth";
 import { canManageStore, storeForUser } from "@/server/scope";
 import { db } from "@/server/db";
+import { getSettings } from "@/server/settings";
 import { sp1 } from "@/server/store/rules";
 import { timeAgo } from "@/lib/format";
 import { addStaff, resetPassword, resetPin, setActive, setDispenser, setMemberCard } from "./actions";
@@ -32,6 +33,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
     db.user.findMany({ where: { companyId: store.companyId, role: "OWNER" }, select: { id: true, name: true, email: true, lastLoginAt: true } }),
   ]);
   const active = staff.filter((s) => s.active);
+  const medical = (await getSettings()).compliance.thcMode === "MEDICAL";
   // lastLoginAt isn't written by sign-in, so "last active" also looks at sessions (back office or till PIN) and sales rung up here.
   const ids = staff.map((s) => s.id);
   const [sessions, sold, cards] = await Promise.all([
@@ -85,7 +87,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
                   </Field>
                 </fieldset>
                 {ownerLevel && (
-                  <Checkbox name="canDispense" label="Authorised dispenser" description="May complete sales of licensed medicines (SAHPRA). Only tick for your responsible pharmacist or trained, authorised staff." />
+                  <Checkbox name="canDispense" label="Authorised dispenser" description={medical ? "May complete sales of licensed medicines (SAHPRA). Only tick for your responsible pharmacist or trained, authorised staff." : "Only matters if the network trades in medical mode: adult-use sales need an ID check (18+), not a dispenser."} />
                 )}
                 <SubmitButton className="w-full" pendingLabel="Adding…">Add to team</SubmitButton>
               </ActionForm>
@@ -95,9 +97,11 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
       />
 
       <Flash message={sp1(sp.m) || undefined} />
-      <Notice tone="info" className="mb-6">
-        {active.filter((s) => s.canDispense).length} of {active.length} active staff are authorised dispensers. Licensed medicines can only be sold when one of them is signed in at the till.
-      </Notice>
+      {medical && (
+        <Notice tone="info" className="mb-6">
+          {active.filter((s) => s.canDispense).length} of {active.length} active staff are authorised dispensers. Licensed medicines can only be sold when one of them is signed in at the till.
+        </Notice>
+      )}
 
       <Card>
         {staff.length === 0 ? (

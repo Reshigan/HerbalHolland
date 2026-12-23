@@ -155,7 +155,7 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
                       </Link>
                       <div className="flex items-center gap-2 text-xs text-ink-500">
                         <span className="font-mono">{l.variant.sku}</span>
-                        {l.licensed && <Badge tone="violet">Licensed</Badge>}
+                        {l.licensed && <Badge tone="violet">{d.medical ? "Licensed" : "THC · 18+"}</Badge>}
                         {l.made && <Badge tone="orange">Made to order · ships from the merch partner</Badge>}
                       </div>
                     </Td>

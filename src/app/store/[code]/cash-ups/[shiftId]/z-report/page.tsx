@@ -5,6 +5,7 @@ import { requireStaff } from "@/server/auth";
 import { storeForUser } from "@/server/scope";
 import { db } from "@/server/db";
 import { zReport } from "@/server/pos/shift";
+import { getSettings } from "@/server/settings";
 import { fmtDateTime } from "@/lib/format";
 import { PageHeader } from "@/components/ui/page";
 import { BackLink } from "@/components/store/ui";
@@ -20,7 +21,7 @@ export default async function ZReportPage({ params }: { params: Promise<{ code: 
   const store = await storeForUser(user, code);
   const shift = await db.shift.findFirst({ where: { id: shiftId, storeId: store.id }, select: { id: true, closedAt: true, openedAt: true } });
   if (!shift) notFound();
-  const z = await zReport(shift.id);
+  const [z, settings] = await Promise.all([zReport(shift.id), getSettings()]);
   const address = `${store.addressLine}, ${store.suburb}, ${store.city}`;
 
   return (
@@ -36,7 +37,7 @@ export default async function ZReportPage({ params }: { params: Promise<{ code: 
           actions={<PrintButton label="Print or save as PDF" />}
         />
       </div>
-      <ZReportDocument z={z} printedAt={new Date()} address={address} />
+      <ZReportDocument z={z} printedAt={new Date()} address={address} medical={settings.compliance.thcMode === "MEDICAL"} />
     </>
   );
 }

@@ -11,16 +11,19 @@ import { cn } from "@/lib/cn";
 import { zar } from "@/lib/money";
 import type { ProductCard as Card } from "@/server/shop/catalogue";
 
-export function StockLine({ stock, online = true, className }: { stock: Card["stock"]; online?: boolean; className?: string }) {
+/** `delivers={false}`: online payment is off, so nothing ships yet and the line says collect in store. */
+export function StockLine({ stock, online = true, delivers = true, className }: { stock: Card["stock"]; online?: boolean; delivers?: boolean; className?: string }) {
   const [icon, text, tone] =
     !online && stock.kind !== "out"
       ? [<Sparkles key="i" className="h-3.5 w-3.5" />, "Online shopping opens soon", "text-ink-300"]
       : stock.kind === "made"
-      ? [<Shirt key="i" className="h-3.5 w-3.5" />, "Made to order · ships nationwide", "text-ink-300"]
+      ? [<Shirt key="i" className="h-3.5 w-3.5" />, delivers ? "Made to order · ships nationwide" : "Made to order", "text-ink-300"]
       : stock.kind === "store"
       ? [<Store key="i" className="h-3.5 w-3.5" />, `In stock at ${stock.store}`, "text-leaf-100"]
       : stock.kind === "ships"
-        ? [<Truck key="i" className="h-3.5 w-3.5" />, "Ships nationwide", "text-ink-300"]
+        ? delivers
+          ? [<Truck key="i" className="h-3.5 w-3.5" />, "Ships nationwide", "text-ink-300"]
+          : [<Store key="i" className="h-3.5 w-3.5" />, "In stock · collect in store", "text-ink-300"]
         : stock.kind === "collect"
           ? [<Package key="i" className="h-3.5 w-3.5" />, stock.store ? `Collect at ${stock.store}` : `Collect from ${stock.stores} store${stock.stores === 1 ? "" : "s"}`, "text-leaf-100"]
           : [<CircleOff key="i" className="h-3.5 w-3.5" />, "Out of stock", "text-ink-400"];
@@ -31,7 +34,7 @@ export function StockLine({ stock, online = true, className }: { stock: Card["st
  * `art` is the server-rendered picture; `buyable={false}` drops the quick-add (e.g. a limited drop that isn't open to
  * this shopper yet); `wished` (a member's wishlist state for the first variant) shows the heart (null for guests).
  */
-export function ProductCardView({ p, art, buyable = true, online = true, wished = null }: { p: Card; art: React.ReactNode; buyable?: boolean; online?: boolean; wished?: boolean | null }) {
+export function ProductCardView({ p, art, buyable = true, online = true, delivers = true, wished = null }: { p: Card; art: React.ReactNode; buyable?: boolean; online?: boolean; delivers?: boolean; wished?: boolean | null }) {
   const low = (p.stock.kind === "store" || p.stock.kind === "ships") && p.stock.low;
   return (
     <article className="hh-surface hh-lift hh-press group relative flex flex-col overflow-hidden hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 hover:border-ink-600">
@@ -45,7 +48,7 @@ export function ProductCardView({ p, art, buyable = true, online = true, wished 
         {wished != null && <WishlistButton compact variantId={p.firstVariantId} on={wished} signedIn name={p.name} next={`/p/${p.slug}`} className="absolute right-2 top-2" />}
       </div>
       <div className="flex flex-1 flex-col p-4">
-        <div className="eyebrow text-[0.62rem] text-ink-400">{p.category.name}</div>
+        <div className="eyebrow text-[0.62rem] text-ink-400">{p.category.name}{p.grade ? ` · ${p.grade.name}` : ""}</div>
         <h3 className="mt-1 font-display text-[1.05rem] font-semibold leading-snug text-white">
           <Link href={`/p/${p.slug}`} className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none">
             {p.name}
@@ -78,7 +81,7 @@ export function ProductCardView({ p, art, buyable = true, online = true, wished 
             </p>
           )}
         </div>
-        <StockLine stock={p.stock} online={online} className="mt-3 border-t border-ink-800 pt-3" />
+        <StockLine stock={p.stock} online={online} delivers={delivers} className="mt-3 border-t border-ink-800 pt-3" />
       </div>
     </article>
   );

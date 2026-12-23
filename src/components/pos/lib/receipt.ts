@@ -26,7 +26,7 @@ export type ReceiptOptions = {
   cols: Columns;
   store: ReceiptStore;
   devicePrefix: string;
-  /** Which lines are licensed medicine (by variant id): they get the dispensing wording. */
+  /** Which lines are licensed medicine (by variant id): they get the dispensing wording. Medical mode only: in adult use the caller passes none. */
   licensed?: (variantId: string) => boolean;
   /** Which lines are medicines that carry no incentives (CBD supplements by default). */
   noIncentive?: (variantId: string) => boolean;

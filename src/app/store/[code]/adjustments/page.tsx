@@ -75,6 +75,7 @@ export default async function AdjustmentsPage({ params, searchParams }: { params
           <CardBody>
             {canManage ? (
               <AdjustForm
+                storeCode={store.code}
                 action={postAdjustment.bind(null, store.code)}
                 items={items}
                 initialVariant={sp1(sp.variant) || undefined}

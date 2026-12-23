@@ -10,11 +10,13 @@ import { api, errorText } from "../lib/api";
 import { updateQueued } from "../lib/storage";
 import { tenderLine } from "../lib/rules";
 import { servedBy, tradeTenderLabel } from "../lib/receipt";
-import { Alert, PosButton, Sheet, TextInput } from "../ui";
+import { Alert, PosButton, Sheet, TextInput, UnsavedSales } from "../ui";
+import { usePos } from "../context";
 import type { ReceiptDTO } from "@/server/pos/types";
 import { isEmail } from "@/lib/email";
 
 export function ReceiptSheet({ receipt, invoiceTo, onPrint, onDone }: { receipt: ReceiptDTO | null; invoiceTo: string | null; onPrint: () => void; onDone: () => void }) {
+  const pos = usePos();
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -127,7 +129,8 @@ export function ReceiptSheet({ receipt, invoiceTo, onPrint, onDone }: { receipt:
           <span data-testid="training-receipt">Training mode: this sale was not posted, no stock moved and no points were awarded.</span>
         </Alert>
       )}
-      {receipt.queued && (
+      {receipt.queued && pos.unsaved && <UnsavedSales className="mt-5 rounded-2xl" />}
+      {receipt.queued && !pos.unsaved && (
         <Alert tone="warn" className="mt-5">
           No connection right now. This sale is stored on the till as <b>{receipt.number}</b> and syncs automatically when you&apos;re back online.
         </Alert>

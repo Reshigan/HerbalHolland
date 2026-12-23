@@ -2,6 +2,7 @@ import { BadgePercent, Megaphone, Pencil, Plus } from "lucide-react";
 import { requireStaff } from "@/server/auth";
 import { canManageStore, storeForUser } from "@/server/scope";
 import { db } from "@/server/db";
+import { getSettings } from "@/server/settings";
 import { segmentLabel } from "@/server/marketing";
 import { storeCampaigns, storePromotions, type PromoState } from "@/server/store/marketing";
 import { hrefWith, scheduleLabel, sp1, toLocalInput } from "@/server/store/rules";
@@ -88,6 +89,7 @@ export default async function MarketingPage({ params, searchParams }: { params: 
 type StoreCtx = Awaited<ReturnType<typeof storeForUser>>;
 
 async function Promotions({ store, canManage, sp }: { store: StoreCtx; canManage: boolean; sp: SP }) {
+  const medical = (await getSettings()).compliance.thcMode === "MEDICAL";
   const [{ own, network }, categories, products] = await Promise.all([
     storePromotions(store),
     db.category.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, name: true } }),
@@ -180,6 +182,7 @@ async function Promotions({ store, canManage, sp }: { store: StoreCtx; canManage
               categories={categories}
               products={productOptions}
               storeName={store.name}
+              medical={medical}
               submitLabel={editing ? "Save changes" : "Create promotion"}
             />
           </Drawer>

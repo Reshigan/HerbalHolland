@@ -7,8 +7,11 @@ import { inputClass } from "./ui";
 import { zar } from "@/lib/money";
 import { cn } from "@/lib/cn";
 
-/** The gift voucher field beside the promo code. `applied` says what the voucher will pay on this order. */
-export function VoucherCode({ code, applied, error }: { code: string | null; applied: { balanceCents: number; appliedCents: number } | null; error?: string | null }) {
+/**
+ * The gift voucher field beside the promo code. `applied` says what the voucher will pay on this order.
+ * `payAtCounter`: online payment is off, so the voucher is taken at the till when the order is collected.
+ */
+export function VoucherCode({ code, applied, error, payAtCounter }: { code: string | null; applied: { balanceCents: number; appliedCents: number } | null; error?: string | null; payAtCounter?: boolean }) {
   const [state, action, pending] = useActionState<VoucherState, FormData>(applyVoucherCode, {});
   if (code && applied && !error)
     return (
@@ -18,11 +21,13 @@ export function VoucherCode({ code, applied, error }: { code: string | null; app
             <Gift className="h-4 w-4 shrink-0" /> <span className="truncate">Gift voucher {code}</span>
           </span>
           <span className="block text-xs text-ink-300">
-            {applied.appliedCents > 0 ? `${zar(applied.appliedCents)} will come off this order` : "Applies once you continue to checkout"} · {zar(applied.balanceCents)} on the voucher
+            {payAtCounter
+              ? `Keep this code and pay with it at the counter when you collect. ${zar(applied.balanceCents)} on the voucher.`
+              : `${applied.appliedCents > 0 ? `${zar(applied.appliedCents)} will come off this order` : "Applies once you continue to checkout"} · ${zar(applied.balanceCents)} on the voucher`}
           </span>
         </span>
         <form action={removeVoucherCode}>
-          <button className="grid h-8 w-8 place-items-center rounded-full text-ink-300 hover:bg-ink-800 hover:text-white" aria-label={`Remove voucher ${code}`}>
+          <button className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-300 hover:bg-ink-800 hover:text-white" aria-label={`Remove voucher ${code}`}>
             <X className="h-4 w-4" />
           </button>
         </form>
@@ -44,7 +49,7 @@ export function VoucherCode({ code, applied, error }: { code: string | null; app
           <span>{state.error || error}</span>
           {error && code && (
             <form action={removeVoucherCode}>
-              <button className="font-semibold underline">Remove voucher</button>
+              <button className="inline-flex min-h-11 items-center font-semibold underline">Remove voucher</button>
             </form>
           )}
         </div>

@@ -17,3 +17,28 @@ export const KEY_TERMS = [
 
 /** The question staff ask when someone joins in store. Their answer is recorded as consent with this wording (POPIA s69). */
 export const DEALS_QUESTION = "Can we send you member deals, drops and news by SMS and email? You can opt out any time: just reply STOP.";
+
+/**
+ * The key terms as the trading mode states them. Adult use has no patients or medicines: THC products are for members
+ * 18 and over, with an ID check and a daily limit. `delivers` is false while online payment is off (collect only).
+ */
+export function keyTermsFor(medical: boolean, delivers: boolean): readonly string[] {
+  if (medical && delivers) return KEY_TERMS;
+  const swap: Record<string, string> = {
+    ...(medical
+      ? {}
+      : {
+          "Licensed cannabis medicines need your doctor's SAHPRA authorisation, within its limits. Membership alone never entitles you to them.":
+            "THC products are for members aged 18 and over. You collect them in store, where we check your ID, and there is a daily limit for each member.",
+          "Points and member savings have no cash value and never apply to licensed medicines.":
+            "Points and member savings have no cash value. They never apply to CBD supplements, and member and card discounts never apply to sale or combo items.",
+        }),
+    ...(delivers
+      ? {}
+      : {
+          "Most online orders can be cancelled within 7 days of delivery, and faulty goods can be repaired, replaced or refunded within 6 months.":
+            "Orders are placed in the app, then paid for and collected in store. Faulty goods can be repaired, replaced or refunded within 6 months.",
+        }),
+  };
+  return KEY_TERMS.map((t) => swap[t] ?? t);
+}

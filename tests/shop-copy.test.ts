@@ -8,17 +8,20 @@ import { describe, expect, it } from "vitest";
 import { screenCopy } from "@/lib/compliance";
 import { DEFAULT_TIER_SAVINGS, TIERS } from "@/lib/loyalty-rules";
 import { LANDRACES, MOODS } from "@/components/shop/home-copy";
-import { ARTICLES } from "@/components/shop/learn/articles";
+import { ARTICLES, articlesForMode } from "@/components/shop/learn/articles";
 import { ArticleBody, type Launch } from "@/components/shop/learn/bodies";
 import type { Settings } from "@/server/settings";
 
 const loyalty = { earnPer100: 5, signupBonus: 25, referralBonus: 50, birthdayBonus: 100, tierSavingsPct: DEFAULT_TIER_SAVINGS, minRedeem: 20, maxRedeemPct: 50 };
-const settings = { loyalty } as unknown as Settings;
+// Both trading modes are read: medical mode has the patient and medicine wording, adult use has its own in their place.
+const settingsFor = (thcMode: string) => ({ loyalty, compliance: { thcMode, minAge: 18, dailyLimitGrams: 30 } }) as unknown as Settings;
+const settings = settingsFor("MEDICAL");
+const adultUse = settingsFor("ADULT_USE");
 const openList = { at: new Date("2027-03-15T22:00:00Z"), preLaunch: true, foundingCap: 500 } as unknown as Launch;
 
 /** An article's body as the reader sees it: the rendered page's text, tags and entities gone. */
-const bodyText = (slug: string, launch = openList) =>
-  renderToStaticMarkup(createElement(ArticleBody, { slug, settings, launch }))
+const bodyText = (slug: string, launch = openList, s = settings, payInStore = true) =>
+  renderToStaticMarkup(createElement(ArticleBody, { slug, settings: s, launch, payInStore }))
     .replace(/<[^>]+>/g, " ")
     .replace(/&#x27;/g, "'")
     .replace(/&quot;/g, '"')
@@ -33,6 +36,13 @@ const GUIDES: [string, string][] = ARTICLES.flatMap((a) => [
   [`learn/${a.slug}.dek`, a.dek],
   [`learn/${a.slug}`, bodyText(a.slug)],
 ]);
+// Adult use, as members read it: its own list (no Section 21), its own headings, paying in store and paying in the app.
+const ADULT_GUIDES: [string, string][] = articlesForMode(ARTICLES, "ADULT_USE").flatMap((a) => [
+  [`adult-use learn/${a.slug}.title`, a.title],
+  [`adult-use learn/${a.slug}.dek`, a.dek],
+  [`adult-use learn/${a.slug}`, bodyText(a.slug, openList, adultUse)],
+  [`adult-use, paying in the app, learn/${a.slug}`, bodyText(a.slug, openList, adultUse, false)],
+]);
 
 // Safety warnings and legal explainers that have to name what they're about.
 const WARNINGS = [
@@ -45,7 +55,7 @@ const COPY: [string, string][] = [
   ...LANDRACES.flatMap((l, i) => [[`LANDRACES[${i}].note`, l.note], [`LANDRACES[${i}].origin`, l.origin]] as [string, string][]),
   ...Object.entries(MOODS).flatMap(([k, m]) => [[`MOODS.${k}.label`, m.label], [`MOODS.${k}.line`, m.line]] as [string, string][]),
   ...TIERS.flatMap((t) => t.perks.map((p, i) => [`TIERS.${t.key}.perks[${i}]`, p] as [string, string])),
-  ...GUIDES.map(([path, text]) => [path, WARNINGS.reduce((s, w) => s.replaceAll(w, "…"), text)] as [string, string]),
+  ...[...GUIDES, ...ADULT_GUIDES].map(([path, text]) => [path, WARNINGS.reduce((s, w) => s.replaceAll(w, "…"), text)] as [string, string]),
 ];
 
 describe("shop copy", () => {
@@ -53,6 +63,24 @@ describe("shop copy", () => {
     for (const a of ARTICLES) expect(bodyText(a.slug).length, a.slug).toBeGreaterThan(400);
     const all = GUIDES.map(([, t]) => t).join(" ");
     for (const w of WARNINGS) expect(all, w).toContain(w);
+  });
+
+  it("adult use has no Section 21 guide, and no patient, medicine or legal wording in any guide", () => {
+    expect(articlesForMode(ARTICLES, "ADULT_USE").map((a) => a.slug)).not.toContain("section-21");
+    expect(articlesForMode(ARTICLES, "MEDICAL")).toBe(ARTICLES);
+    expect(bodyText("section-21", openList, adultUse)).toBe("");
+    for (const a of articlesForMode(ARTICLES, "ADULT_USE")) expect(bodyText(a.slug, openList, adultUse).length, a.slug).toBeGreaterThan(400);
+    const MEDICAL_WORDING = /\b(patients|registered patient|prescri\w+|dispens\w+|section 21|SAHPRA|licensed medicines?|Medicines Act|decriminalised|not allowed|illegal)\b/i;
+    expect(ADULT_GUIDES.filter(([, t]) => MEDICAL_WORDING.test(t)).map(([p, t]) => `${p}: "${t.match(MEDICAL_WORDING)![0]}"`)).toEqual([]);
+    // The law guide's address describes how the store works instead: who can buy, the ID check, the daily limit, collection.
+    const how = bodyText("is-cannabis-legal-in-south-africa", openList, adultUse);
+    for (const said of ["members-only", "aged 18 and over", "We check your ID", "daily limit", "30g a day", "pay at the counter", "Collected in store"]) expect(how, said).toContain(said);
+    expect(bodyText("is-cannabis-legal-in-south-africa", openList, adultUse, false)).not.toContain("pay at the counter");
+    expect(bodyText("is-cannabis-legal-in-south-africa")).toContain("Constitutional Court"); // medical mode keeps the law guide
+  });
+
+  it("never states a rand value for a point, in either mode", () => {
+    for (const [path, text] of [...GUIDES, ...ADULT_GUIDES]) expect(text, path).not.toMatch(/\b10c\b|worth R?\d/);
   });
 
   it("takes the Founding Members numbers and closing date from the settings, open, closed or without a list", () => {

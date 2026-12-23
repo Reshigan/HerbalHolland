@@ -7,8 +7,9 @@ import { Container, Pager, Panel } from "@/components/shop/ui";
 import { ButtonLink } from "@/components/ui/button";
 import { pageParam } from "@/components/ui/pagination";
 import { fmtDateTime } from "@/lib/format";
-import { fmtPoints, POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
-import { zar } from "@/lib/money";
+import { fmtPoints } from "@/lib/loyalty-rules";
+import { getClasses } from "@/server/shop/access";
+import { capFirst, noIncentiveNames } from "@/components/shop/no-incentive-copy";
 import { cn } from "@/lib/cn";
 
 export const metadata = { title: "Points" };
@@ -18,7 +19,8 @@ export default async function ClubPoints({ searchParams }: { searchParams: Promi
   const customer = await getCustomer();
   if (!customer) redirect("/club/join?next=/club/points");
   const page = pageParam((await searchParams).page);
-  const [{ rows, total }, settings] = await Promise.all([memberLedger(customer.id, page, PAGE), getSettings()]);
+  const [{ rows, total }, settings, classes] = await Promise.all([memberLedger(customer.id, page, PAGE), getSettings(), getClasses()]);
+  const noEarn = noIncentiveNames(classes.noIncentives);
 
   return (
     <Container className="pt-8">
@@ -26,7 +28,7 @@ export default async function ClubPoints({ searchParams }: { searchParams: Promi
         <div>
           <h1 className="font-display text-3xl font-semibold tracking-tight text-white">Points activity</h1>
           <p className="mt-1 text-sm text-ink-400">
-            <strong className="tnum font-display text-2xl font-semibold text-white">{fmtPoints(customer.points)}</strong> worth {zar(customer.points * POINT_VALUE_CENTS)}
+            <strong className="tnum font-display text-2xl font-semibold text-white">{fmtPoints(customer.points)}</strong>
           </p>
           {rows.length ? (
             <Panel className="mt-6">
@@ -66,7 +68,7 @@ export default async function ClubPoints({ searchParams }: { searchParams: Promi
             <ul className="mt-2 list-disc space-y-1.5 pl-4">
               <li>Earn on what you pay, not on points you spend.</li>
               <li>Spend from {settings.loyalty.minRedeem} points, up to {settings.loyalty.maxRedeemPct}% of an order.</li>
-              <li>Medicines don&apos;t earn points or carry discounts.</li>
+              {classes.thcMode === "MEDICAL" ? <li>Medicines don&apos;t earn points or carry discounts.</li> : noEarn && <li>{capFirst(noEarn)} don&apos;t earn points or carry discounts.</li>}
             </ul>
           </Panel>
         </aside>

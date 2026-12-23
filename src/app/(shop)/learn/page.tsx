@@ -3,33 +3,38 @@ import { Reveal } from "@/components/shop/motion";
 import type { Metadata } from "next";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { Container } from "@/components/shop/ui";
-import { liveArticles } from "@/components/shop/learn/articles";
+import { articlesForMode, liveArticles } from "@/components/shop/learn/articles";
+import { getClasses } from "@/server/shop/access";
 import { ArticlePicture as Picture } from "@/components/shop/learn/picture";
 import { Tag } from "@/components/shop/ui";
 import { publicQuest } from "@/lib/quests";
 import { cn } from "@/lib/cn";
 import { Scene } from "@/components/brand/scene";
 
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  const medical = (await getClasses()).thcMode === "MEDICAL";
+  return {
   title: "Learn: plain-English guides",
   description:
-    "Plain-English guides from Herbal Holland: heritage landraces, reading lab results, CBD and Schedule 0, Section 21 for patients, responsible use and Rewards points.",
+    `Plain-English guides from Herbal Holland: heritage landraces, reading lab results, CBD and Schedule 0, ${medical ? "Section 21 for patients, " : ""}responsible use and Rewards points.`,
   alternates: { canonical: "/learn" },
   openGraph: {
     title: "Learn · Herbal Holland",
     description:
-      "Straight answers about where our products come from, what the lab found, and what the law says.",
+      medical ? "Straight answers about where our products come from, what the lab found, and what the law says." : "Straight answers about where our products come from, what the lab found, and how shopping with us works.",
     url: "/learn",
     type: "website",
     images: [{ url: "/catalogue/products/heritage-seed-pack.webp", width: 900, height: 900 }],
   },
-};
+  };
+}
 
 // A new article goes live each Monday, so the list is read per request.
 export const dynamic = "force-dynamic";
 
 export default async function LearnIndex({ searchParams }: { searchParams: Promise<{ topic?: string }> }) {
-  const all = liveArticles();
+  const { thcMode } = await getClasses();
+  const all = articlesForMode(liveArticles(), thcMode);
   const topics = [...new Set(all.map((a) => a.kicker))];
   const { topic: t } = await searchParams;
   const topic = t && topics.includes(t) ? t : undefined;
@@ -48,7 +53,7 @@ export default async function LearnIndex({ searchParams }: { searchParams: Promi
           </h1>
           <p className="mt-4 text-lg leading-relaxed text-ink-300">
             Straight answers about where our products come from, what the lab
-            found, and what the law says. No jargon, no hype.
+            found, and {thcMode === "MEDICAL" ? "what the law says" : "how shopping with us works"}. No jargon, no hype.
           </p>
           <p className="mt-3 text-sm text-ink-450">
             {all.length} guides · a new one every Monday

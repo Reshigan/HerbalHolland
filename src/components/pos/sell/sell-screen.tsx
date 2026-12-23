@@ -56,6 +56,9 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
   const [compBusy, setCompBusy] = useState(false);
   const [compError, setCompError] = useState<string | null>(null);
   const [payQuote, setPayQuote] = useState<QuoteDTO | null>(null);
+  /** The pay quote came from the till's cached price book (no connection when it was asked for): the sale is an
+   *  offline sale even if the connection is back by the time it completes, or the server would re-price a paid basket. */
+  const payLocalRef = useRef(false);
   const [payRef, setPayRef] = useState("");
   const [done, setDone] = useState<{ receipt: ReceiptDTO; invoiceTo: string | null } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -373,14 +376,17 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
         const check = c.trade ? null : runCompliance(c);
         check?.catch(() => {}); // awaited below; a quote that fails first must not leave this one unhandled
         let q: QuoteDTO;
+        let local = false;
         if (c.trade) {
           // Priced, checked and invoiced by the server: no cached price book stands in for trade prices.
           q = await api<QuoteDTO>("/api/pos/quote", { body: { items: c.lines, code: c.code, tradeAccountId: c.trade.id } });
         } else {
           q = priceBasket(pricing, c.lines, { code: c.code, member: !!c.customer, tier: c.customer?.tier ?? null });
+          local = true;
           if (onlineRef.current) {
             try {
               q = await api<QuoteDTO>("/api/pos/quote", { body: { items: c.lines, code: c.code, customerId: c.customer?.id || null } });
+              local = false;
             } catch (e) {
               // A lost connection flips the till offline (cached prices, cash only). A slow answer doesn't: charging on cached
               // prices would miss the member's My Deals, and the server would then refuse the paid sale. Ask to try again.
@@ -394,6 +400,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
         }
         const result = check ? await check : tradeCompliance(c, q);
         setPayQuote(q);
+        payLocalRef.current = local;
         setComp(result);
         if (!result.ok) {
           setStage("compliance");
@@ -534,8 +541,16 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
     const c = cartRef.current;
     const { seq, number } = pos.nextNumber();
     const unit = new Map(q.lines.map((l) => [l.variantId, l.unitPriceCents]));
+    // Priced from the cached price book: an offline sale, even when the connection came back before Complete.
+    const pricedOffline = payLocalRef.current && !c.trade;
+    const offline = !onlineRef.current || pricedOffline;
     // A gift voucher is redeemed on the server as the sale posts: never on a sale rung up or queued offline.
     const hasVoucher = r.tenders.some((t) => t.method === "VOUCHER");
+    if (pricedOffline && onlineRef.current && !training && (hasVoucher || r.compCode))
+      throw new TillError(
+        hasVoucher ? "Gift voucher can't be used on this sale" : "Comp can't be used on this sale",
+        `This basket was priced while the till was offline, so it goes through as an offline sale and ${hasVoucher ? "a gift voucher can't be redeemed on it. Remove the voucher payment and take another tender" : "a comp code can't be checked on it. Take a payment instead"}, or go back to the basket and tap Pay again now the till is online.`,
+      );
     if (hasVoucher && !onlineRef.current && !training)
       throw new TillError("Gift voucher needs a connection", "The till is offline, so the gift voucher can't be redeemed and this sale won't be queued with it. Remove the voucher payment and take another tender, or wait for the connection and try again.");
     // A trade sale is priced, checked and invoiced on the account by the server: it can't be queued for later.
@@ -549,7 +564,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
       number,
       seq,
       createdAt: new Date().toISOString(),
-      offline: !onlineRef.current,
+      offline,
       shiftId: boot.shift?.id ?? null,
       customerId: c.customer?.id || null,
       memberNo: c.customer?.offline ? c.customer.memberNo : null,
@@ -574,7 +589,8 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
       finish(receipt, null, c);
       return;
     }
-    if (!payload.offline) {
+    // Online now: post it straight away (as an offline sale when it was priced offline, so the server keeps the prices charged).
+    if (onlineRef.current) {
       try {
         const res = await api<{ receipt: ReceiptDTO; invoiceTo: string | null }>("/api/pos/sales", { body: payload, timeoutMs: 30_000 });
         pos.commitSeq(seq);
@@ -607,7 +623,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
         payload.offline = true; // the customer has paid: keep the sale and sync it later
       }
     }
-    pos.queueSale(payload, q.totalCents);
+    if (!pos.queueSale(payload, q.totalCents)) pos.toast("This sale could not be saved to the tablet. Do not close the till. Get it online now so the sale can sync.", "error");
     pos.commitSeq(seq);
     finish(localReceipt(payload, q, c), c.customer?.email ?? null, c);
   };
@@ -635,7 +651,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
           const e = index.get(id);
           return e && { name: e.product.name, variantName: e.variant.name, regClass: e.product.regClass };
         },
-        licensedClasses,
+        licensedClasses: medical ? licensedClasses : [],
         stage: done ? "done" : stage === "payment" ? "pay" : "basket",
         pay: payProgress,
         done: done?.receipt ?? null,
@@ -643,7 +659,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
         training,
       }),
     );
-  }, [publishDisplay, boot.store.name, boot.store.code, cart, quote, index, licensedClasses, stage, payProgress, done, idleMessages, training]);
+  }, [publishDisplay, boot.store.name, boot.store.code, cart, quote, index, licensedClasses, medical, stage, payProgress, done, idleMessages, training]);
 
   /** Member card QR / member number → attach the member (prices re-quote at their tier). `scanned`: a real QR scan, not typed. */
   const attachSeq = useRef(0);
@@ -924,6 +940,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
       />
 
       <ComplianceSheet
+        medical={medical}
         open={stage === "compliance"}
         result={comp}
         customer={cart.customer}

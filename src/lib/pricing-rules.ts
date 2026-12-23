@@ -2,7 +2,7 @@
 //   shelf  = store's own price → else best matching ZONE/CHANNEL list (priority, then newest) → else RRP
 //   member = instant Rewards price: the member's tier % off shelf, or a MEMBER list price (tier-aware), whichever is lower
 //   breaks = lowest quantity-break price with minQty ≤ qty if it beats the above
-//   markdown (POS) = % off for stock nearing expiry
+//   markdown (POS) = % off the shelf price for stock nearing expiry; it never stacks on a member price (lower of the two)
 import { tierInfo } from "./loyalty-rules";
 
 export type Tier = "SEED" | "SPROUT" | "BLOOM" | "HARVEST";
@@ -87,10 +87,10 @@ export function resolvePrice(
     if (l.kind === "MEMBER") (unit = p.price), (rule = l.name), (validUntil = l.endsAt ?? null);
     else if (p.minQty > 1) (unit = p.price), (rule = `${l.name} (${p.minQty}+)`), (validUntil = l.endsAt ?? null);
   }
-  if (v.markdownPct) {
-    unit = Math.round((unit * (100 - v.markdownPct)) / 100);
-    rule = `Near-expiry −${v.markdownPct}%`;
-  }
+  // A marked-down item is on sale: the markdown comes off the shelf price, never on top of a member price. The member
+  // keeps their own price when it is the lower of the two.
+  const marked = v.markdownPct ? Math.round((shelf * (100 - v.markdownPct)) / 100) : null;
+  if (marked != null && marked <= unit) (unit = marked), (rule = `Near-expiry −${v.markdownPct}%`), (validUntil = null);
   return { rrpCents: v.rrpCents, shelfCents: shelf, unitCents: unit, rule, validUntil };
 }
 

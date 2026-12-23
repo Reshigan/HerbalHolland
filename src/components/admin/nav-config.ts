@@ -4,7 +4,8 @@ export type NavGroup = { title?: string; items: NavItem[] };
 
 // Six plain groups, the same on every device: Today, Sell, Stock, Money, People, More.
 // The least-used screens wait under "More", which the sidebar folds away.
-export const storeNav = (code: string, slug: string, companyId: string): NavGroup[] => [
+/** `medical` false (adult use) leaves out the patient register: there are no patient authorisations to keep. */
+export const storeNav = (code: string, slug: string, companyId: string, medical = true): NavGroup[] => [
   {
     title: "Today",
     items: [
@@ -53,7 +54,7 @@ export const storeNav = (code: string, slug: string, companyId: string): NavGrou
     items: [
       { label: "Team", href: `/store/${code}/team`, icon: "UsersRound", keywords: "staff pin people add" },
       { label: "Members", href: `/store/${code}/customers`, icon: "Users", keywords: "customers rewards loyalty" },
-      { label: "Patient register", href: `/store/${code}/patients`, icon: "Stethoscope", keywords: "sahpra authorisation prescription dispensing" },
+      ...(medical ? [{ label: "Patient register", href: `/store/${code}/patients`, icon: "Stethoscope", keywords: "sahpra authorisation prescription dispensing" }] : []),
       { label: "Local marketing", href: `/store/${code}/marketing`, icon: "Megaphone", keywords: "campaign sms" },
     ],
   },

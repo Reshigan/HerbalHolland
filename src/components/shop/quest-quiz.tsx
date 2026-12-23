@@ -5,8 +5,6 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { ArrowLeft, Check, CheckCircle2, RotateCcw, Sparkles } from "lucide-react";
 import type { QuestResult } from "@/app/(shop)/learn/[slug]/actions";
 import { buttonClass } from "@/components/ui/button";
-import { POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
-import { zarWhole } from "@/lib/money";
 import { cn } from "@/lib/cn";
 
 type Quest = { key: string; title: string; points: number; questions: { q: string; options: string[] }[] };
@@ -84,7 +82,7 @@ export function QuestQuiz({ quest, signedIn, done, joinHref, action }: { quest: 
           Quiz yourself on this guide
         </h2>
         <p className="mt-1.5 text-sm text-ink-300">
-          {total} quick questions. Herbal Holland Rewards members earn {quest.points} points (worth {zarWhole(quest.points * POINT_VALUE_CENTS)}) for getting them all right (once per guide).
+          {total} quick questions. Herbal Holland Rewards members earn {quest.points} points for getting them all right (once per guide).
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Link href={joinHref} className={buttonClass("primary", "lg")}>

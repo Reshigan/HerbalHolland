@@ -75,3 +75,24 @@ describe("the member's card at the counter", () => {
     expect((await handover(o.id, collectionCode!)).status).toBe(200);
   });
 });
+
+describe("after ordering", () => {
+  it("an order placed yesterday for pick-up today counts toward today's limit", async () => {
+    const { gramsSince } = await import("@/server/compliance");
+    const c = await member();
+    const v = await db.variant.update({ where: { id: w.coffeeV.id }, data: { grams: 2 }, include: { product: true } });
+    const o = await order(c.id);
+    const today = new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z");
+    await db.order.update({ where: { id: o.id }, data: { createdAt: new Date(today.getTime() - 3_600_000), pickupAt: new Date(today.getTime() + 3_600_000) } });
+    expect(await gramsSince(c.id, [v.product.regClass], today)).toBe(2);
+    await db.order.update({ where: { id: o.id }, data: { pickupAt: null } });
+    expect(await gramsSince(c.id, [v.product.regClass], today)).toBe(0);
+  });
+
+  it("the member can cancel an unpaid order that is still waiting", async () => {
+    const c = await member();
+    const o = await order(c.id);
+    const done = await advanceOrder(o.id, "CANCELLED", { type: "CUSTOMER", id: c.id, name: c.firstName }, { note: "Cancelled by the member in the app" });
+    expect(done.status).toBe("CANCELLED");
+  });
+});

@@ -50,6 +50,12 @@ export function orderSla(placedAt: Date | string, doneAt: Date | string | null, 
   return { minutes, state: minutes >= limitMin ? "late" : minutes >= Math.ceil((limitMin * 2) / 3) ? "warn" : "ok" };
 }
 
+/** A scheduled pick-up: on time until the chosen time passes, amber in the last 30 minutes. `minutes` is the time left (negative once late). */
+export function pickupSla(pickupAt: Date | string, now: Date): { minutes: number; state: SlaState } {
+  const minutes = Math.floor((new Date(pickupAt).getTime() - now.getTime()) / 60_000);
+  return { minutes, state: minutes < 0 ? "late" : minutes <= 30 ? "warn" : "ok" };
+}
+
 /** "4h 30m", "25m", "2d 3h": how long something took or has been waiting. */
 export function fmtWait(from: Date | string, to: Date | string): string {
   const m = Math.max(0, Math.floor((new Date(to).getTime() - new Date(from).getTime()) / 60_000));
@@ -233,3 +239,14 @@ export function tradeSummary(rows: { kind: string; channel: string; count: numbe
     onAccountCents: tenders.filter((t) => t.method === "ACCOUNT").reduce((a, t) => a + t.amountCents, 0),
   };
 }
+
+/**
+ * New click and collect orders since the board was last read: how many of the waiting (PLACED) ids were not seen before.
+ * The first read (`seen` null) only sets the baseline, so opening the till doesn't announce what was already there.
+ */
+export function freshOrders(seen: ReadonlySet<string> | null, waitingIds: readonly string[]): number {
+  return seen ? waitingIds.filter((id) => !seen.has(id)).length : 0;
+}
+
+/** "1 new order waiting" / "3 new orders waiting": a count only, so it can show on a locked till. */
+export const ordersWaitingText = (n: number) => `${n} new order${n === 1 ? "" : "s"} waiting`;

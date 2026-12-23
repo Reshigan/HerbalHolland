@@ -1,4 +1,5 @@
 "use server";
+import { onlinePaymentLive } from "@/server/payments";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { getCustomer } from "@/server/auth";
@@ -22,12 +23,13 @@ async function run<T>(fn: (c: { id: string; firstName: string }) => Promise<T>):
 }
 
 export async function subscribeForm(form: FormData) {
-  const { orderId } = await run((c) =>
-    subscribe({
+  const { orderId } = await run((c) => {
+    if (!onlinePaymentLive()) throw new SubscriptionError("Paying in the app isn't open yet, so plans can't be started here for now.");
+    return subscribe({
       customerId: c.id, planId: str(form, "planId"), storeId: str(form, "storeId"), fulfilment: str(form, "fulfilment") as Fulfilment,
       addressId: str(form, "addressId") || null, acceptTerms: form.get("acceptTerms") === "yes",
-    }),
-  );
+    });
+  });
   redirect(`/checkout/pay/${orderId}`);
 }
 
@@ -48,7 +50,10 @@ export async function changeForm(form: FormData) {
     const a = { customerId: c.id, firstName: c.firstName, subscriptionId };
     if (act === "cancel") await cancelSubscription(a);
     else if (act === "store") await changeStore({ ...a, storeId: str(form, "storeId") });
-    else if (act === "resume") return (await resumeSubscription(a)).orderId;
+    else if (act === "resume") {
+      if (!onlinePaymentLive()) throw new SubscriptionError("Paying in the app isn't open yet, so a plan can't be resumed here for now.");
+      return (await resumeSubscription(a)).orderId;
+    }
     return null;
   });
   if (orderId) redirect(`/checkout/pay/${orderId}`);

@@ -10,6 +10,7 @@ import { rescheduleChecklist, seedChecklist } from "@/server/store-tasks";
 import type { Province, StoreFormat, StoreStatus } from "@/generated/prisma/client";
 import { isEmail } from "@/lib/email";
 import { asList } from "@/lib/json-list";
+import { filesIn, storePhotos, UploadError } from "@/server/uploads";
 
 const FORMATS: StoreFormat[] = ["FLAGSHIP", "STANDARD", "EXPRESS"];
 const STATUSES: StoreStatus[] = ["ACTIVE", "OPENING_SOON", "CLOSED"];
@@ -195,4 +196,43 @@ export async function createStore(_: ActionState, fd: FormData): Promise<ActionS
   });
   revalidatePath("/hq/stores");
   redirect(`/hq/stores/${store.code}?created=1`);
+}
+
+const STORE_PHOTOS_MAX = 4;
+
+/** Adds real photos of the store to its page in the app (up to STORE_PHOTOS_MAX; the first one leads). */
+export async function addStorePhotos(storeId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const g = await guard("network");
+  if (!g || !(await inScope(g.scope, storeId))) return DENIED;
+  const store = await db.store.findUnique({ where: { id: storeId }, select: { code: true, slug: true, photoUploadIds: true } });
+  if (!store) return fail("Store not found.");
+  const have = asList(store.photoUploadIds);
+  const files = filesIn(fd, "photos");
+  if (!files.length) return fail("Choose a photo first.", { photos: "Choose a photo" });
+  const room = STORE_PHOTOS_MAX - have.length;
+  if (room <= 0) return fail(`This store already has ${STORE_PHOTOS_MAX} photos. Remove one first.`);
+  let ids: string[];
+  try {
+    ids = await storePhotos({ files, max: room, folder: "stores", uploadedById: g.actor.id, storeId });
+  } catch (e) {
+    if (e instanceof UploadError) return fail(`${e.message}.`, { photos: e.message });
+    throw e;
+  }
+  await db.store.update({ where: { id: storeId }, data: { photoUploadIds: [...have, ...ids] } });
+  await audit(db, g.actor, "store.photos_add", { entity: "Store", entityId: storeId, storeId, data: { added: ids.length } });
+  revalidatePath(`/hq/stores/${store.code}`);
+  revalidatePath(`/stores/${store.slug}`);
+  return done(`${ids.length === 1 ? "Photo" : `${ids.length} photos`} added. Members see ${ids.length === 1 ? "it" : "them"} on the store's page.`);
+}
+
+export async function removeStorePhoto(storeId: string, uploadId: string, _: ActionState): Promise<ActionState> {
+  const g = await guard("network");
+  if (!g || !(await inScope(g.scope, storeId))) return DENIED;
+  const store = await db.store.findUnique({ where: { id: storeId }, select: { code: true, slug: true, photoUploadIds: true } });
+  if (!store) return fail("Store not found.");
+  await db.store.update({ where: { id: storeId }, data: { photoUploadIds: asList(store.photoUploadIds).filter((id) => id !== uploadId) } });
+  await audit(db, g.actor, "store.photos_remove", { entity: "Store", entityId: storeId, storeId, data: { uploadId } });
+  revalidatePath(`/hq/stores/${store.code}`);
+  revalidatePath(`/stores/${store.slug}`);
+  return done("Photo removed.");
 }

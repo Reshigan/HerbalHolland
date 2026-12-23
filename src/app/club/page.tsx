@@ -1,9 +1,11 @@
+import { currentKeyTerms } from "@/server/shop/context";
 import { Suspense } from "react";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { ArrowRight, BadgePercent, Cake, CalendarClock, Crown, Gift, Pill, ShieldCheck, Sparkles, Trophy, Users } from "lucide-react";
 import { getCustomer } from "@/server/auth";
 import { getSettings } from "@/server/settings";
+import { getClasses } from "@/server/shop/access";
 import { CONSENT_WORDING } from "@/server/customers";
 import { APP_URL } from "@/server/invoices";
 import { foundingTaken, launchState } from "@/server/launch";
@@ -107,7 +109,7 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
       <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-12">
         <div id="founding" className="hh-enter mx-auto w-full max-w-md scroll-mt-28 space-y-4 md:max-w-none">
           <MemberCard name={name} memberNo={customer.memberNo} tierName={tier.name} tierIndex={tierIndex(customer.tier)} points={customer.points} founding={customer.foundingNo} firstYear={!customer.foundingNo && !!floor && !!launch.at && customer.createdAt < launch.at} floorUntil={floorUntil} countFrom={countFrom} earned={earned} className={sp.welcome ? "hh-shimmer-once" : undefined} />
-          <p className="text-center text-xs text-ink-400">Scan at the till to earn and spend points · worth {zar(customer.points * POINT_VALUE_CENTS)}</p>
+          <p className="text-center text-xs text-ink-400">Scan at the till to earn and spend points</p>
           {/* The card's QR is the only one on this page: a till must never pick up the invite code by mistake. */}
           <div id="refer" className="scroll-mt-28">
             <ButtonLink href="/club/invite" variant="outline-dark" size="lg" className="w-full">
@@ -270,7 +272,9 @@ async function Standing({ rest, savings, earnPer100, canBuy, welcome }: { rest: 
 
 /** Deals, tickets, points, orders and the patient authorisation. */
 async function Activity({ rest, play }: { rest: Rest; play: boolean }) {
-  const { m, deals, tickets, coming } = await rest;
+  const [{ m, deals, tickets, coming }, classes] = await Promise.all([rest, getClasses()]);
+  // Adult use has no patients: the authorisation panel is for medical mode only.
+  const medical = classes.thcMode === "MEDICAL";
   return (
     <>
       <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -348,7 +352,7 @@ async function Activity({ rest, play }: { rest: Rest; play: boolean }) {
           )}
         </Panel>}
 
-        {!play && <Panel className="p-5">
+        {!play && medical && <Panel className="p-5">
           <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
             <Pill className="h-5 w-5 text-brand-500" /> Patient authorisation
           </h2>
@@ -436,7 +440,7 @@ async function Landing() {
             <span className="text-brand-500">Pay less, earn points.</span>
           </h1>
           <p className="mt-6 max-w-lg text-lg leading-relaxed text-ink-300">
-            Members pay less instantly, {trading.length ? `in ${plural(trading.length, "store")} and in the app` : "in the app"}, and earn {settings.loyalty.earnPer100} points for every R100 to spend like cash. 1 point = 10c.
+            Members pay less instantly, {trading.length ? `in ${plural(trading.length, "store")} and in the app` : "in the app"}, and earn {settings.loyalty.earnPer100} points for every R100 to spend like cash.
           </p>
           <ul className="mt-8 grid grid-cols-1 max-w-xl gap-3 sm:grid-cols-2">
             {[
@@ -464,7 +468,7 @@ async function Landing() {
         </div>
         {/* Phones: the form is the screen (first, no card, its button pinned to the bottom), like /club/join. */}
         <Panel className="h-fit max-sm:order-first max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent sm:p-8">
-          <PhoneAuth turnstileSiteKey={turnstileSiteKey()} next="/club" stores={homeStoreOptions(stores)} defaultStoreId={store?.id} consentWording={CONSENT_WORDING} appScreen />
+          <PhoneAuth keyTerms={await currentKeyTerms()} turnstileSiteKey={turnstileSiteKey()} next="/club" stores={homeStoreOptions(stores)} defaultStoreId={store?.id} consentWording={CONSENT_WORDING} appScreen />
         </Panel>
       </div>
       </Container>

@@ -317,7 +317,8 @@ export async function postPosSale(input: PosSaleInput, ctx: { storeId: string; d
   if (input.payments.some((p) => p.method === "ACCOUNT")) throw new SaleError("On account is for trade sales only: choose the trade account first");
   if (!input.customerId && input.memberNo)
     input = { ...input, customerId: (await db.customer.findUnique({ where: { memberNo: input.memberNo.toUpperCase() }, select: { id: true } }))?.id ?? null };
-  const quoteArgs = { storeId: ctx.storeId, channel: "POS" as const, items: input.lines, code: input.promoCode, customerId: input.customerId };
+  // An offline sale is priced as of when it was rung up, so a deal that ended (or began) before it synced doesn't move the total.
+  const quoteArgs = { storeId: ctx.storeId, channel: "POS" as const, items: input.lines, code: input.promoCode, customerId: input.customerId, at: createdAtOf(input) };
   const priced = await quote({ ...quoteArgs, trustClientPrices: offline });
   if (!priced.lines.length) throw new SaleError("The sale has no items");
   if (input.compCode) {
@@ -672,6 +673,11 @@ export async function refundSale(a: {
     if (orig.customerId) {
       if (loyaltyBack) await addPoints(t, { customerId: orig.customerId, points: loyaltyBack / POINT_VALUE_CENTS, kind: "REVERSAL", storeId: orig.storeId, saleId: refund.id, note: "points returned on refund" });
       if (earnedBack) await addPoints(t, { customerId: orig.customerId, points: -earnedBack, kind: "REVERSAL", storeId: orig.storeId, saleId: refund.id, note: "points reversed on refund" });
+      // A first purchase refunded in full takes the referral bonus back from both sides (entries carry the sale's id).
+      if (orig.totalCents > 0 && orig.refunds.reduce((s, r) => s - r.totalCents, 0) + amount >= orig.totalCents) {
+        for (const e of await t.loyaltyEntry.findMany({ where: { saleId: orig.id, kind: "REFERRAL" }, select: { customerId: true, points: true } }))
+          await addPoints(t, { customerId: e.customerId, points: -e.points, kind: "REVERSAL", storeId: orig.storeId, saleId: refund.id, note: "referral bonus reversed on refund" });
+      }
       // The referrer's affiliate credit comes back in proportion, from what is left in their wallet.
       await clawbackAffiliateTx(t, { origSaleId: orig.id, refundSaleId: refund.id, refundCents: amount, origTotalCents: orig.totalCents });
       await t.customer.update({ where: { id: orig.customerId }, data: { lifetimeCents: { decrement: amount } } });

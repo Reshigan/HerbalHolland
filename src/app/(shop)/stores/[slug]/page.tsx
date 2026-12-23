@@ -18,6 +18,8 @@ import { getCustomer } from "@/server/auth";
 import { getPreferredStore, STORE_SELECT } from "@/server/shop/context";
 import { openState, parseHours, weekRows } from "@/server/shop/hours";
 import { storeDeals, storeMenu } from "@/server/shop/stores";
+import { getClasses } from "@/server/shop/access";
+import { onlinePaymentLive } from "@/server/payments";
 import { upcomingEvents } from "@/server/shop/launch";
 import { EventCardView } from "@/components/shop/launch-cards";
 import { ProductArt } from "@/components/product/art";
@@ -40,6 +42,7 @@ import {
 } from "@/lib/seo";
 import { cn } from "@/lib/cn";
 import { asList } from "@/lib/json-list";
+import { socialUrl } from "@/lib/seo";
 
 // generateMetadata and the page share one lookup per request.
 const load = cache(async (slug: string) =>
@@ -77,7 +80,7 @@ export async function generateMetadata({
     `${SITE_NAME} ${s.name}${soon ? " (opening soon)" : ""}: ${address}.`,
     soon
       ? "Join Rewards to hear the day the doors open."
-      : `Opening hours, what's in stock${s.clickCollect ? ", click & collect" : ""}${s.sameDay ? ", same-day delivery" : ""} and directions.`,
+      : `Opening hours, what's in stock${s.clickCollect ? ", click & collect" : ""}${s.sameDay && onlinePaymentLive() ? ", same-day delivery" : ""} and directions.`,
     "Adults 18+.",
   );
   return {
@@ -101,7 +104,8 @@ export default async function StorePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [s, customer] = await Promise.all([load(slug), getCustomer()]);
+  const [s, customer, classes] = await Promise.all([load(slug), getCustomer(), getClasses()]);
+  const medical = classes.thcMode === "MEDICAL";
   if (!s) notFound();
   const soon = s.status !== "ACTIVE";
   // Members see their member prices on top of the store's own shelf prices.
@@ -139,6 +143,7 @@ export default async function StorePage({
     ]),
   ];
 
+  const photos = asList(s.photoUploadIds);
   return (
     <Container className="pt-6">
       <JsonLd data={jsonLd} />
@@ -208,6 +213,22 @@ export default async function StorePage({
               <Navigation className="h-4 w-4" /> Directions
             </a>
           </div>
+          {(() => {
+            const tiktok = socialUrl("tiktok");
+            return tiktok ? (
+              <a href={tiktok} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-brand-300 hover:underline">
+                See what&apos;s happening in store on TikTok
+              </a>
+            ) : null;
+          })()}
+          {photos.length > 0 && (
+            <div className={cn("mt-8 grid gap-2", photos.length > 1 && "grid-cols-2")}>
+              {photos.map((id, i) => (
+                // eslint-disable-next-line @next/next/no-img-element -- served by /media, never the image optimiser
+                <img key={id} src={`/media/${id}`} alt={`Herbal Holland ${s.name}${i ? `, photo ${i + 1}` : ""}`} loading={i ? "lazy" : "eager"} className={cn("w-full rounded-2xl object-cover ring-1 ring-ink-800", i === 0 ? "col-span-full aspect-[16/10]" : "aspect-[4/3]")} />
+              ))}
+            </div>
+          )}
           {soon && (
             <Callout tone="brand" className="mt-8" title="We're getting ready">
               This store is opening soon.{" "}
@@ -357,10 +378,11 @@ export default async function StorePage({
                 tone="info"
                 icon={<ShieldCheck className="h-5 w-5" />}
                 className="mt-5"
-                title="Registered patient?"
+                title={medical ? "Registered patient?" : "Looking for licensed products?"}
               >
-                Licensed medicines aren&apos;t listed publicly. Our authorised
-                dispenser here can help.{" "}
+                {medical
+                  ? "Licensed medicines aren't listed publicly. Our authorised dispenser here can help."
+                  : "Licensed products aren't listed publicly. They are for members aged 18 and older."}{" "}
                 <Link
                   href="/dispensary"
                   className="font-semibold text-white underline"

@@ -9,6 +9,7 @@ import type { Metadata } from "next";
 import { CheckCircle2, Circle, Clock, CreditCard, FileText, Gift, IdCard, Loader2, MapPin, Navigation, Package, Phone, Truck, Undo2, XCircle } from "lucide-react";
 import { db } from "@/server/db";
 import { getCustomer } from "@/server/auth";
+import { cancelMyOrder } from "./actions";
 import { getSettings } from "@/server/settings";
 import { invoiceUrl } from "@/server/invoices";
 import { hostedGateway, HOSTED_GATEWAYS } from "@/server/payments";
@@ -47,7 +48,7 @@ const STATUS: Record<OrderStatus, [string, TagTone]> = {
   CANCELLED: ["Cancelled", "red"],
 };
 
-export default async function OrderPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ placed?: string; paid?: string; pay?: string; status?: string }> }) {
+export default async function OrderPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ placed?: string; paid?: string; pay?: string; status?: string; cancel?: string }> }) {
   const [{ code }, sp] = await Promise.all([params, searchParams]);
   const [order, customer, settings] = await Promise.all([
     db.order.findUnique({
@@ -75,7 +76,8 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const events = (order.events as Event[]) ?? [];
   const at = (s: OrderStatus) => events.filter((e) => e.status === s).at(-1)?.at;
   const collect = order.fulfilment === "COLLECT";
-  const medicine = order.lines.some((l) => settings.compliance.licensedOnly.includes(l.variant.product.regClass));
+  // Prescriber wording is for medical mode only: in adult use a licensed product is thanked like any other.
+  const medicine = settings.compliance.thcMode === "MEDICAL" && order.lines.some((l) => settings.compliance.licensedOnly.includes(l.variant.product.regClass));
   // Made-to-order merch is made for this order and ships on its own (the maker is never named to customers).
   const made = order.lines.filter((l) => l.variant.podSku);
   const merchOnly = made.length > 0 && made.length === order.lines.length;
@@ -501,6 +503,19 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               </ButtonLink>
             </Panel>
           )}
+
+          {mine && order.status === "PLACED" && order.paymentStatus === "UNPAID" && !gift && (
+            <Panel className="p-5 text-sm text-ink-300">
+              <details>
+                <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-ink-100">Changed your mind? Cancel this order</summary>
+                <p className="mt-2">Nothing has been paid, so there is nothing to refund. The items go back on the shelf{order.pointsRedeemed ? " and your points come back" : ""}.</p>
+                <form action={cancelMyOrder.bind(null, order.code)} className="mt-3">
+                  <button type="submit" className="inline-flex min-h-11 items-center rounded-full border border-ink-600 px-5 text-sm font-semibold text-white hover:border-brand-500">Yes, cancel my order</button>
+                </form>
+              </details>
+            </Panel>
+          )}
+          {sp.cancel === "no" && <Callout tone="brand" title="This order can't be cancelled here any more">The store has started on it. Call the store and quote your order code.</Callout>}
 
           <Panel className="p-5 text-sm text-ink-400">
             <p>

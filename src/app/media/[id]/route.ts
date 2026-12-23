@@ -1,5 +1,5 @@
 // Photos served through the app (never a storage link). A product photo (catalogue import) and a photo on a
-// published review are public (cached); a photo on a return request or a support message is shown only to the member
+// published review and a store's own photos are public (cached); a photo on a return request or a support message is shown only to the member
 // it belongs to and to the staff who may see that record (HQ, or the fulfilling store's team). Anything else is a
 // 404, so ids can't be guessed into.
 import { getCustomer, getStaff, isHq } from "@/server/auth";
@@ -22,6 +22,9 @@ async function access(uploadId: string): Promise<"product" | "public" | "private
   const [review] = await db.$queryRaw<{ hidden: number | boolean; customerId: string }[]>`
     SELECT "hidden", "customerId" FROM "Review" WHERE EXISTS (SELECT 1 FROM json_each("photoUploadIds") WHERE value = ${uploadId}) LIMIT 1`;
   if (review && !review.hidden) return "public";
+  const [storePhoto] = await db.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "Store" WHERE EXISTS (SELECT 1 FROM json_each("photoUploadIds") WHERE value = ${uploadId}) LIMIT 1`;
+  if (storePhoto) return "public";
   const [customer, staff] = await Promise.all([getCustomer(), getStaff()]);
   if (review) return (customer && customer.id === review.customerId) || (staff && isHq(staff)) ? "private" : null;
   const [ret] = await db.$queryRaw<{ customerId: string; storeId: string }[]>`

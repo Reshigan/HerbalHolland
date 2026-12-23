@@ -228,7 +228,7 @@ function SaleDetail({ id, onBack, onChanged, onOpen }: { id: string; onBack: () 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         <div className="mx-auto max-w-xl">
           {r.refundOf && (
-            <button type="button" onClick={() => onOpen(r.refundOf!.id)} className="mb-3 text-sm font-semibold text-brand-400 hover:underline">
+            <button type="button" onClick={() => onOpen(r.refundOf!.id)} className="mb-3 inline-flex min-h-11 items-center text-sm font-semibold text-brand-400 hover:underline">
               Refund of {r.refundOf.number} →
             </button>
           )}

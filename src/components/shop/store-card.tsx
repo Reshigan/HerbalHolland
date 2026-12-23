@@ -78,6 +78,10 @@ export function StoreCard({
         className,
       )}
     >
+      {asList(s.photoUploadIds)[0] && (
+        // eslint-disable-next-line @next/next/no-img-element -- served by /media, never the image optimiser
+        <img src={`/media/${asList(s.photoUploadIds)[0]}`} alt={`Herbal Holland ${s.name}`} loading="lazy" className="-mx-5 -mt-5 mb-4 aspect-[16/9] w-[calc(100%+2.5rem)] max-w-none rounded-t-[inherit] object-cover" />
+      )}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="font-display text-lg font-semibold text-white">

@@ -3,6 +3,7 @@
 // from the product's facts, the batch's certificate of analysis as a panel, delivery and returns in one glance,
 // verified reviews with members' photos, related products, and a sticky buy bar on phones. Licensed medicines
 // stay behind the dispensary gate, without reviews, promotions or structured data.
+import { gradeOf } from "@/lib/grades";
 import { effectNotes } from "@/lib/effect-notes";
 import { isHiddenCategory } from "@/lib/range";
 import Link from "next/link";
@@ -17,6 +18,7 @@ import { canBuyOnline, PHASE_CLOSED } from "@/lib/launch-phase";
 import { quote } from "@/server/pricing";
 import { availability, availKey } from "@/server/inventory";
 import { getClasses, getDispensaryAccess } from "@/server/shop/access";
+import { onlinePaymentLive } from "@/server/payments";
 import { cardsWhere, currentBatch, dealsFor, directDeal, getNetwork, getPricing, getProductBySlug, productReviews, rewardsPrice, storesWithStock, withDeal } from "@/server/shop/catalogue";
 import { getPreferredStore } from "@/server/shop/context";
 import { tierMeta } from "@/server/shop/club";
@@ -69,7 +71,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   if (!p || p.status !== "ACTIVE" || isHiddenCategory(p.category.slug)) return { title: "Not found" };
   // Licensed medicines are never advertised: generic title, kept out of search.
   if (classes.licensed.includes(p.regClass)) return { title: "Dispensary", robots: { index: false, follow: false } };
-  const description = metaDescription(p.tagline, p.description, `${p.category.name} from ${SITE_NAME}: click & collect in store or delivered nationwide. Adults 18+.`, "Free to join Herbal Holland Rewards.");
+  const description = metaDescription(p.tagline, p.description, `${p.category.name} from ${SITE_NAME}: ${onlinePaymentLive() ? "click & collect in store or delivered nationwide" : "click & collect in store"}. Adults 18+.`, "Free to join Herbal Holland Rewards.");
   const path = `/p/${p.slug}`;
   const photos = await productImages(p.id);
   return {
@@ -81,7 +83,8 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
 }
 
 /** What to do with it, from the class and the label. Never a health claim. */
-function howToUse(p: { regClass: RegClass; cbdMgPerDay: number | null; netContent: number | null; netUnit: string | null }, licensed: boolean): string[] {
+function howToUse(p: { regClass: RegClass; cbdMgPerDay: number | null; netContent: number | null; netUnit: string | null }, licensed: boolean, medical: boolean): string[] {
+  if (licensed && !medical) return ["Keep it sealed in its original pack, locked away and out of reach of children and pets.", "Collect in store. We check your ID (18+) and the daily limit when you collect."];
   if (licensed) return ["Use only as directed by your prescriber, and keep it in its original pack.", "Handed over by an authorised dispenser after an ID check, within your authorised monthly quantity."];
   switch (p.regClass) {
     case "CBD":
@@ -107,6 +110,9 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   const [product, classes, settings, customer, store, net] = await Promise.all([getProductBySlug(slug), getClasses(), getSettings(), getCustomer(), getPreferredStore(), getNetwork()]);
   if (!product || product.status !== "ACTIVE" || !product.variants.length || isHiddenCategory(product.category.slug)) notFound();
   const licensed = classes.licensed.includes(product.regClass);
+  const medical = classes.thcMode === "MEDICAL";
+  // Delivery needs online payment: until it is on, the page offers collection only (pay in store).
+  const delivers = onlinePaymentLive();
   const access = licensed ? await getDispensaryAccess() : null;
   if (access && !access.allowed) return <DispensaryGate access={access} next={`/p/${slug}`} />;
 
@@ -152,7 +158,8 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
     .filter(Boolean)
     .join(" · ");
   const guestRewards = customer ? null : rewardsPrice(variant, product.regClass, pricing);
-  const rewardsCents = guestRewards != null ? withDeal(guestRewards, directDeal(product, pricing)) : null;
+  const direct = directDeal(product, pricing);
+  const rewardsCents = guestRewards == null || (direct && pricing.noStack) ? null : withDeal(guestRewards, direct);
   const channels = settings.compliance.channels;
   const inStoreOnly = settings.compliance.tobaccoBillMode && product.tobaccoRelated;
   // Made-to-order merch is printed by our partner for each order: always available, courier only.
@@ -253,7 +260,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
         : product.regClass === "CBD_FOOD" && product.netContent
           ? `${product.cbdMgPerPack} mg in ${netLabel} (limit: ${Math.round(cbdFoodLimitMg(product.netContent) * 100) / 100} mg, 0.0075%)`
           : `${product.cbdMgPerPack} mg`;
-  const usage = howToUse(product, licensed);
+  const usage = howToUse(product, licensed, medical);
   const steps = [...new Set([...(product.usage ?? "").split("\n").map((s) => s.trim()).filter(Boolean), ...usage])]; // the product's own steps, then its class's
   const contents: [string, string][] = [
     ...(netLabel ? [["Net content", netLabel] as [string, string]] : []),
@@ -298,7 +305,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
           Heritage
         </Tag>
       )}
-      {product.line && product.line !== "HERITAGE" && <Tag className="bg-ink-950/85">{product.line.charAt(0) + product.line.slice(1).toLowerCase()} line</Tag>}
+      {product.line && product.line !== "HERITAGE" && <Tag className="bg-ink-950/85">{gradeOf(product.line)?.name ?? `${product.line.charAt(0) + product.line.slice(1).toLowerCase()} line`}</Tag>}
     </>
   );
   const reminderChannels = REMINDER_CHANNELS.map((c) => ({ ...c, disabled: c.key === "EMAIL" && !customer?.email ? "add an email in Settings" : c.key === "PUSH" && !devices ? "turn on app notifications" : undefined }));
@@ -539,7 +546,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                   </div>
                 </div>
               )}
-              {canShip && (
+              {canShip && delivers && (
                 <div className="flex items-start gap-3 p-4">
                   <Truck className={cn("mt-0.5 h-5 w-5 shrink-0", networkQty > 0 ? "text-leaf-500" : "text-ink-450")} />
                   <div className="text-sm">
@@ -556,9 +563,11 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                 <div className="flex items-start gap-3 p-4">
                   <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand-500" />
                   <div className="text-sm">
-                    <div className="font-semibold text-white">Collect only · from an authorised dispenser</div>
+                    <div className="font-semibold text-white">{medical ? "Collect only · from an authorised dispenser" : "Collect only · in store"}</div>
                     <div className="text-ink-400">
-                      Handed over after an ID check, within your authorised monthly quantity{access?.allowed && access.mode === "MEDICAL" ? ` (${Math.round(access.remainingGrams * 10) / 10} g left in the last 30 days)` : ""}. No promotions or points apply to medicines.
+                      {medical
+                        ? `Handed over after an ID check, within your authorised monthly quantity${access?.allowed && access.mode === "MEDICAL" ? ` (${Math.round(access.remainingGrams * 10) / 10} g left in the last 30 days)` : ""}. No promotions or points apply to medicines.`
+                        : "We check your ID (18+) and the daily limit when you collect."}
                     </div>
                   </div>
                 </div>
@@ -672,7 +681,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
             {open && <DeliveryReturns
               className="mt-8"
               f={{
-                regClass: product.regClass, licensed, made, canCollect, canShip,
+                regClass: product.regClass, licensed, medical, payInStore: !delivers, made, canCollect, canShip: canShip && delivers,
                 sameDay: sameDayHere && store ? { store: store.name, feeCents: eco.sameDayFeeCents, cutoffHour: eco.sameDayCutoffHour } : null,
                 courier: { feeCents: eco.courierFeeCents, freeOverCents: eco.freeDeliveryOverCents, merchCents: eco.merchCourierCents, estimate: estimate.label, note: estimate.note },
               }}
@@ -779,7 +788,9 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                             : product.regClass === "SUPPLEMENT"
                               ? "A food supplement: don't take more than the serving on the label, and use it alongside a varied diet. If you're pregnant, breastfeeding or take medication, speak to a pharmacist or doctor first."
                               : licensed
-                                ? "A medicine supplied on a SAHPRA Section 21 authorisation. Use only as directed by your prescriber."
+                                ? medical
+                                  ? "A medicine supplied on a SAHPRA Section 21 authorisation. Use only as directed by your prescriber."
+                                  : "For adults 18+. Keep sealed, locked away and out of reach of children and pets."
                                 : "For adults 18+. Keep out of reach of children."}
                     </p>
                   </Panel>

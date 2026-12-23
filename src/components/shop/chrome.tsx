@@ -9,7 +9,8 @@ import { getCustomer } from "@/server/auth";
 import { getSettings } from "@/server/settings";
 import { activePromotions } from "@/server/pricing";
 import { foundingTaken, launchState } from "@/server/launch";
-import { foundingPlaces } from "@/server/shop/launch-rules";
+import { foundingLabel, foundingPlaces } from "@/server/shop/launch-rules";
+import { onlinePaymentLive } from "@/server/payments";
 import { canBuyOnline } from "@/lib/launch-phase";
 import { confirmAge, declineAge } from "@/server/shop/actions";
 import { getAgeState, getCartCount, getFranchisor, getPreferredStore, getStoreFootprint } from "@/server/shop/context";
@@ -80,6 +81,7 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
   // Headline the newest public deal (code-only offers stay private; copy is screened defensively).
   const headline = promos.find((p) => !p.code && !screenCopy(p.name).length);
   const phase = settings.launch.phase;
+  const medical = settings.compliance.thcMode === "MEDICAL";
   const buy = canBuyOnline(phase) && !play;
   // While the Founding Members list is open, lead with its closing date.
   const messages = launch.preLaunch && launch.at
@@ -96,10 +98,15 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
         ]
       : [
           ...(headline ? [{ text: headline.name, href: "/specials" }] : []),
-          { text: `Free delivery on orders over ${zarWhole(settings.ecommerce.freeDeliveryOverCents)}`, href: "/shop" },
+          // Delivery is only worth saying once it can be paid for.
+          ...(onlinePaymentLive() ? [{ text: `Free delivery on orders over ${zarWhole(settings.ecommerce.freeDeliveryOverCents)}`, href: "/shop" }] : []),
           ...(phase === "STORES" ? [{ text: "Click & collect at your nearest store", href: "/stores" }] : [{ text: "Stores opening soon", href: "/stores" }]),
         ];
   const tier = customer ? tierMeta(customer.tier) : null;
+  // A member is known here: the strip leads with their name and standing, and goes quiet (black, the cards' gold).
+  const strip = customer && tier && !launch.preLaunch
+    ? [{ text: `${customer.firstName} · ${customer.foundingNo ? `Founding member ${foundingLabel(customer.foundingNo)}` : `${tier.name} member`}`, href: "/club" }, ...messages]
+    : messages;
 
   return (
     <>
@@ -110,15 +117,15 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
       <div className="flex min-h-dvh flex-col bg-ink-950 text-ink-100" inert={age === "unknown" || undefined} data-appframe={compact || undefined}>
         {/* iOS draws the status bar over the page in the installed app: this strip keeps its white text on black, and content from sliding under it. */}
         <div aria-hidden className="fixed inset-x-0 top-0 z-50 hidden h-[env(safe-area-inset-top)] bg-ink-950 app:block" />
-        <nav aria-label="Offers" className="bg-brand-500 pt-[env(safe-area-inset-top)] text-ink-950">
+        <nav aria-label="Offers" className={cn("pt-[env(safe-area-inset-top)]", strip !== messages ? "hh-edge-b bg-ink-950 text-gold-200" : "bg-brand-500 text-ink-950")}>
           <Container className={cn("flex h-9 items-center justify-center gap-6 text-[0.78rem] font-semibold", compact && "appframe:hidden")}>
-            {messages.filter((m) => !play || !["/shop", "/specials"].includes(m.href)).map((m, i) => (
+            {strip.filter((m) => !play || !["/shop", "/specials"].includes(m.href)).map((m, i) => (
               <Link key={m.text} href={m.href} className={cn("truncate hover:underline", i > 0 && "hidden md:inline", i > 1 && "md:hidden lg:inline")}>
                 {m.text}
               </Link>
             ))}
             <span className="hidden shrink-0 items-center gap-1.5 xl:inline-flex">
-              <span className="rounded-full bg-ink-950 px-1.5 py-px text-[0.62rem] font-semibold text-brand-500">18+</span>
+              <span className={cn("rounded-full px-1.5 py-px text-[0.62rem] font-semibold", strip !== messages ? "bg-gold-400 text-ink-950" : "bg-ink-950 text-brand-500")}>18+</span>
               Adults only
             </span>
           </Container>
@@ -238,7 +245,7 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
               </Link>
             </div>
             <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
-              {!play && <FooterCol title="Shop" links={[["CBD wellness", "/shop?category=wellness"], ["Accessories", "/shop?category=accessories"], ["Grow", "/shop?category=grow"], ["Apparel", "/shop?category=apparel"], ["Gift vouchers", "/gift"], ["Dispensary (patients)", "/dispensary"]]} />}
+              {!play && <FooterCol title="Shop" links={[["CBD wellness", "/shop?category=wellness"], ["Accessories", "/shop?category=accessories"], ["Grow", "/shop?category=grow"], ["Apparel", "/shop?category=apparel"], ["Gift vouchers", "/gift"], [medical ? "Dispensary (patients)" : "Dispensary", "/dispensary"]]} />}
               <FooterCol title="Help" links={[["Store finder", "/stores"], ...(play ? [] : [["Track an order", "/club/orders"]] as [string, string][]), ["Learn", "/learn"], ["Contact us", `mailto:${contactEmailOf(company)}`]]} />
               <FooterCol title="Rewards" links={[...(customer ? [["Your card", "/club"], ["Profile", "/club/settings"]] as [string, string][] : [["Join free", "/club/join"], ["Sign in", "/club"]] as [string, string][]), ["How points work", "/learn/points"], ["Refer a friend", "/club/invite"], ...(play ? [] : [["Wishlist", "/club/wishlist"], ["Reorder reminders", "/club/reminders"]] as [string, string][])]} />
               <FooterCol title="Legal" links={[["Membership terms", "/legal/terms"], ["Privacy notice (POPIA)", "/legal/privacy"], ["Returns & refunds", "/legal/returns"], ["Delivery", "/legal/delivery"], ["Referral rules", "/legal/referrals"], ["PAIA manual", `${SITE}/paia`], ["Responsible use", "/learn/responsible-use"]]} />
@@ -265,7 +272,11 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
               <div className="flex items-start gap-3">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 border-brand-500 font-display text-[0.7rem] font-semibold text-brand-500">18+</span>
                 <p className="max-w-2xl">
-                  For adults 18 and older only. Keep all products out of reach of children and pets. Licensed medicines are supplied only to registered patients with a valid SAHPRA authorisation, by an authorised dispenser. Nothing on this site is medical advice.
+                  For adults 18 and older only. Keep all products out of reach of children and pets.{" "}
+                  {medical
+                    ? "Licensed medicines are supplied only to registered patients with a valid SAHPRA authorisation, by an authorised dispenser."
+                    : "Licensed products are sold only to members aged 18 and older, with ID checked in store."}{" "}
+                  Nothing on this site is medical advice.
                 </p>
               </div>
               <p className="md:max-w-sm md:text-right">

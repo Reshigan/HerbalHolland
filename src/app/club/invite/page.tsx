@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { ArrowLeft, Trophy } from "lucide-react";
 import { getCustomer } from "@/server/auth";
 import { getSettings } from "@/server/settings";
+import { getClasses } from "@/server/shop/access";
+import { noIncentiveNames } from "@/components/shop/no-incentive-copy";
 import { APP_URL } from "@/server/invoices";
 import { memberOverview, tierIndex } from "@/server/shop/club";
 import { QrCode } from "@/components/shop/qr";
@@ -19,7 +21,9 @@ export const metadata = { title: "Invite a friend" };
 export default async function InvitePage() {
   const customer = await getCustomer();
   if (!customer) redirect("/club/join?next=/club/invite");
-  const [m, settings] = await Promise.all([memberOverview(customer.id), getSettings()]);
+  const [m, settings, classes] = await Promise.all([memberOverview(customer.id), getSettings(), getClasses()]);
+  // Where the credit can't be spent: "medicines" is medical-mode wording only.
+  const noCredit = classes.thcMode === "MEDICAL" ? "medicines" : noIncentiveNames(classes.noIncentives);
   const code = m.customer.referralCode;
   const referUrl = `${APP_URL()}/club/join?ref=${code}`;
   const idx = tierIndex(m.customer.tier);
@@ -45,7 +49,7 @@ export default async function InvitePage() {
         <p className="text-sm leading-relaxed text-ink-300">
           When a friend (18+) joins with your link and makes their first purchase, you each get {fmtPoints(settings.loyalty.referralBonus)}.
           {settings.loyalty.affiliatePct > 0 &&
-            ` After that you earn ${settings.loyalty.affiliatePct}% of what they spend, as rand credit. Spend it on products in any of our stores (not on medicines), or take it as cash at the till${settings.loyalty.affiliateCashMinCents > 0 ? ` from ${zarWhole(settings.loyalty.affiliateCashMinCents)}` : ""}.`}
+            ` After that you earn ${settings.loyalty.affiliatePct}% of what they spend, as rand credit. Spend it on products in any of our stores${noCredit ? ` (not on ${noCredit})` : ""}, or take it as cash at the till${settings.loyalty.affiliateCashMinCents > 0 ? ` from ${zarWhole(settings.loyalty.affiliateCashMinCents)}` : ""}.`}
           {m.referrals > 0 && ` You've invited ${m.referrals} member${m.referrals === 1 ? "" : "s"} so far.`}
         </p>
         {m.referralCredit && (

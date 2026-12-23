@@ -1,4 +1,5 @@
 "use client";
+import { gradeOf } from "@/lib/grades";
 import { useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, Lock, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -10,6 +11,7 @@ import {
   type RegClass,
 } from "@/lib/compliance";
 import { slugify } from "@/server/hq/form";
+import { PRODUCT_LINES } from "@/lib/catalogue-import";
 import { cn } from "@/lib/cn";
 import type { ActionState } from "@/server/hq/guard";
 
@@ -162,11 +164,13 @@ export function ProductForm({
               </Field>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Line" htmlFor="line">
-                  <Select id="line" name="line" defaultValue={p?.line ?? "HOUSE"}>
-                    {["HOUSE", "HERITAGE", "CLASSIC", "RESERVE", "PARTNER"].map((l) => (
-                      <option key={l} value={l}>{l.charAt(0) + l.slice(1).toLowerCase()}</option>
+                  <Select id="line" name="line" defaultValue={p?.line ?? ""}>
+                    <option value="">No line</option>
+                    {[...PRODUCT_LINES, ...(p?.line && !(PRODUCT_LINES as readonly string[]).includes(p.line) ? [p.line] : [])].map((l) => (
+                      <option key={l} value={l}>{gradeOf(l) ? `${gradeOf(l)!.name} (flower and pre-roll grade)` : l.charAt(0) + l.slice(1).toLowerCase().replaceAll("_", " ")}</option>
                     ))}
                   </Select>
+                  <FieldError name="line" />
                 </Field>
                 <Field label="Status" htmlFor="status">
                   <Select id="status" name="status" defaultValue={p?.status ?? "DRAFT"}>

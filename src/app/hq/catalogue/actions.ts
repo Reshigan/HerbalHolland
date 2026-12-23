@@ -13,6 +13,8 @@ import { ALLERGENS, PRODUCT_FACTS, REG_CLASS_LABEL, CBD_CLASSES, complianceChang
 import { filesIn } from "@/server/uploads";
 import { orderProductImages, removeProductImage, uploadProductImages } from "@/server/shop/images";
 import { plural } from "@/lib/plural";
+import { PRODUCT_LINES } from "@/lib/catalogue-import";
+import { asList } from "@/lib/json-list";
 import type { Prisma, ProductStatus, RegClass, StoreFormat, StrainType } from "@/generated/prisma/client";
 
 const STRAINS: StrainType[] = ["INDICA", "SATIVA", "HYBRID", "CBD"];
@@ -35,6 +37,9 @@ export async function saveProduct(productId: string | null, _: ActionState, fd: 
   if (!REG_CLASSES.includes(regClass)) fields.regClass = "Choose a regulatory class";
   const status = str(fd, "status") as ProductStatus;
   if (!PRODUCT_STATUSES.includes(status)) fields.status = "Choose a status";
+  // One of the known lines, none, or the value the product already has (an older line is kept, never rewritten).
+  const line = opt(fd, "line");
+  if (line && !(PRODUCT_LINES as readonly string[]).includes(line) && !(productId && (await db.product.count({ where: { id: productId, line } })))) fields.line = "Choose a line";
   const strainRaw = str(fd, "strain");
   const strain = STRAINS.includes(strainRaw as StrainType) ? (strainRaw as StrainType) : null;
 
@@ -90,7 +95,7 @@ export async function saveProduct(productId: string | null, _: ActionState, fd: 
     name, slug, description, usage: usage || null, categoryId, regClass, status, strain, thcMin, thcMax, cbdMin, cbdMax,
     tagline: opt(fd, "tagline"),
     brand: str(fd, "brand") || "Herbal Holland",
-    line: opt(fd, "line"),
+    line,
     terpenes: terpenes.length ? (terpenes as Prisma.InputJsonValue) : undefined,
     effects: splitList(str(fd, "effects")).map((s) => s.toLowerCase()),
     flavours: splitList(str(fd, "flavours")),
@@ -184,7 +189,22 @@ export async function saveVariant(productId: string, variantId: string | null, _
     data: { sku, ...(priceChange && { before: { rrp: before.priceCents, wholesale: before.wholesaleCents, cost: before.costCents }, after: { rrp: data.priceCents, wholesale: data.wholesaleCents, cost: data.costCents } }), active: data.active, ...(before.caseQty !== data.caseQty && { caseQty: { before: before.caseQty, after: data.caseQty } }) },
   });
   revalidatePath(`/hq/catalogue/${productId}`);
-  return done(`${sku} saved.`);
+  return done(`${sku} saved.${before.priceCents !== data.priceCents ? await dealsToCheck(productId) : ""}`);
+}
+
+/**
+ * A rand-off deal is stored as an amount off the RRP and a multibuy as a bundle price against it, so a new RRP changes
+ * what the customer pays or saves. Names the live deals on this product (by product or by category) for the save message.
+ */
+async function dealsToCheck(productId: string) {
+  const [product, promos] = await Promise.all([
+    db.product.findUnique({ where: { id: productId }, select: { categoryId: true } }),
+    db.promotion.findMany({ where: { active: true, kind: { in: ["FIXED", "MULTIBUY"] }, endsAt: { gt: new Date() } }, select: { name: true, kind: true, productIds: true, categoryIds: true }, orderBy: { name: "asc" } }),
+  ]);
+  const hit = promos.filter((p) => asList(p.productIds).includes(productId) || (!!product && asList(p.categoryIds).includes(product.categoryId)));
+  if (!hit.length) return "";
+  const names = hit.slice(0, 3).map((p) => `“${p.name}” (${p.kind === "FIXED" ? "rand off" : "multibuy"})`).join(", ") + (hit.length > 3 ? ` and ${hit.length - 3} more` : "");
+  return ` This product is in ${hit.length === 1 ? "the deal" : "the deals"} ${names}. A rand-off deal moves with the RRP and a multibuy saving changes with it, so check ${hit.length === 1 ? "it" : "them"} under Promotions.`;
 }
 
 /** One variant's recommended retail price, from the catalogue list. Audited as a price change like the full editor. */
@@ -204,7 +224,7 @@ export async function saveVariantPrice(variantId: string, _: ActionState, fd: Fo
   });
   revalidatePath("/hq/catalogue");
   revalidatePath(`/hq/catalogue/${before.productId}`);
-  return done(`${before.sku}: RRP ${zar(priceCents)} saved.`);
+  return done(`${before.sku}: RRP ${zar(priceCents)} saved.${await dealsToCheck(before.productId)}`);
 }
 
 /** Range or unrange a variant at every matching store (by format and/or region). */

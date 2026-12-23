@@ -123,6 +123,7 @@ model Store {
   levyBps       Int         @default(200)
   ecomBps       Int         @default(1000)
   receiptFooter String?
+  photoUploadIds Json       @default("[]") // real photos of the store (Upload ids), shown on its page; first one leads
   commissionOn  Boolean     @default(false) // staff commission, switched on by the owner (who pays it)
   openedAt      DateTime?
   createdAt     DateTime    @default(now())

@@ -25,7 +25,7 @@ import { AreaChart } from "@/components/charts/area-chart";
 import { ActionButton, ActionForm, ConfirmAction, FieldError, SubmitButton } from "@/components/ui/action-form";
 import { Flash } from "@/components/hq/flash";
 import { BackLink, ViewOnly } from "@/components/hq/ui";
-import { saveCompany, saveStoreFees, saveStoreProfile, saveStoreStatus } from "../actions";
+import { addStorePhotos, removeStorePhoto, saveCompany, saveStoreFees, saveStoreProfile, saveStoreStatus } from "../actions";
 import { addOwner, markTaskDone, markTaskOpen, resetOwnerPassword, setOwnerActive, startChecklist } from "./actions";
 import { TodayList } from "@/components/store/today-list";
 import { OpeningChecklist } from "@/components/hq/checklist";
@@ -108,6 +108,37 @@ export default async function StoreDetail({ params, searchParams }: { params: Pr
               {c.sales ? <AreaChart labels={k.trend.labels} series={[{ name: "Net sales", color: "var(--color-series-1)", values: k.trend.net }]} height={200} /> : <p className="py-10 text-center text-sm text-ink-500">No trading yet in this period.</p>}
             </CardBody>
           </Card>
+
+          {retail && (
+            <Card>
+              <CardHeader title="Store photos" description="Real photos of the shop front and inside, shown on the store's page in the app. Up to 4; the first one leads" />
+              <CardBody className="space-y-4">
+                {asList(store.photoUploadIds).length > 0 && (
+                  <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {asList(store.photoUploadIds).map((id, i) => (
+                      <li key={id} className="space-y-2">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- served by /media */}
+                        <img src={`/media/${id}`} alt={`Photo ${i + 1} of ${store.name}`} loading="lazy" className="aspect-[4/3] w-full rounded-lg object-cover ring-1 ring-ink-200" />
+                        {editProfile && <ActionButton action={removeStorePhoto.bind(null, store.id, id)} pendingLabel="Removing…">Remove</ActionButton>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {editProfile && asList(store.photoUploadIds).length < 4 && (
+                  <ActionForm action={addStorePhotos.bind(null, store.id)} resetOnSuccess className="flex flex-wrap items-end gap-3">
+                    <label className="block text-sm font-medium text-ink-800">
+                      Add photos
+                      <input type="file" name="photos" accept="image/jpeg,image/png" multiple className="mt-1 block text-sm" />
+                      <span className="mt-1 block text-xs font-normal text-ink-500">JPG or PNG, 5 MB or less each. Landscape works best.</span>
+                      <FieldError name="photos" />
+                    </label>
+                    <SubmitButton pendingLabel="Uploading…">Add</SubmitButton>
+                  </ActionForm>
+                )}
+                {!editProfile && asList(store.photoUploadIds).length === 0 && <p className="text-sm text-ink-500">No photos yet.</p>}
+              </CardBody>
+            </Card>
+          )}
 
           <Card>
             <CardHeader title="Store profile" description="Location, contact details and services shown to members and on invoices" />

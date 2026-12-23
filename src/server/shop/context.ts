@@ -64,7 +64,7 @@ export async function saveAge(adult: boolean) {
 export const STORE_SELECT = {
   id: true, code: true, slug: true, name: true, format: true, status: true, addressLine: true, suburb: true, city: true,
   province: true, postalCode: true, lat: true, lng: true, phone: true, whatsapp: true, email: true, hours: true,
-  clickCollect: true, sameDay: true, licences: true,
+  clickCollect: true, sameDay: true, licences: true, photoUploadIds: true,
 } satisfies Prisma.StoreSelect;
 export type ShopStore = Prisma.StoreGetPayload<{ select: typeof STORE_SELECT }>;
 
@@ -116,3 +116,11 @@ export const getStoreFootprint = cache(async () => {
 
 /** Franchisor details for the footer, legal pages and emails. */
 export const getFranchisor = cache(async () => db.company.findFirst({ where: { kind: "FRANCHISOR" } }));
+
+/** The key membership terms as they stand today: adult use or medical, and with delivery only once online payment is live. */
+export async function currentKeyTerms() {
+  const { getSettings } = await import("@/server/settings");
+  const { onlinePaymentLive } = await import("@/server/payments");
+  const { keyTermsFor } = await import("@/lib/terms");
+  return keyTermsFor((await getSettings()).compliance.thcMode === "MEDICAL", onlinePaymentLive());
+}

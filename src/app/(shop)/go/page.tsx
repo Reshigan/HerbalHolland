@@ -1,7 +1,7 @@
 // The link in our social bios (@herbalhollandza on Instagram, and our Facebook and TikTok): one screen of big buttons on a phone.
 // Social is brand-led only, so the join links carry ?src=bio and this page stays out of search.
 import type { Metadata } from "next";
-import { ArrowRight, BookOpen, Hash, MapPin, MessageCircle, ShoppingBag, Sparkles } from "lucide-react";
+import { ArrowRight, BookOpen, Hash, MapPin, MessageCircle, Play, ShoppingBag, Sparkles } from "lucide-react";
 import { Mark } from "@/components/brand/logo";
 import { Container } from "@/components/shop/ui";
 import { ButtonLink } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { getFranchisor } from "@/server/shop/context";
 import { getSettings } from "@/server/settings";
 import { tierInfo } from "@/lib/loyalty-rules";
 import { num } from "@/lib/format";
+import { socialUrl } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "@herbalhollandza",
@@ -19,6 +20,7 @@ export const metadata: Metadata = {
 export default async function GoPage() {
   const [franchisor, { launch }] = await Promise.all([getFranchisor(), getSettings()]);
   // wa.me wants the number in international form: a local 0xx number becomes 27xx.
+  const tiktok = socialUrl("tiktok");
   const whatsapp = franchisor?.phone?.replace(/\D/g, "").replace(/^0/, "27") || null;
   const links: { href: string; label: string; note?: string; icon: React.ReactNode; primary?: boolean; external?: boolean }[] = [
     { href: "/club/join?src=bio", label: "Join Rewards", note: "free", icon: <Sparkles className="h-5 w-5" strokeWidth={1.9} />, primary: true },
@@ -27,6 +29,7 @@ export default async function GoPage() {
     { href: "/learn", label: "Learn", icon: <BookOpen className="h-5 w-5" strokeWidth={1.9} /> },
     ...(whatsapp ? [{ href: `https://wa.me/${whatsapp}`, label: "WhatsApp us", icon: <MessageCircle className="h-5 w-5" strokeWidth={1.9} />, external: true }] : []),
     { href: "/shop", label: "The range", icon: <ShoppingBag className="h-5 w-5" strokeWidth={1.9} /> },
+    ...(tiktok ? [{ href: tiktok, label: "Watch us on TikTok", icon: <Play className="h-5 w-5" strokeWidth={1.9} />, external: true }] : []),
   ];
 
   return (
@@ -36,7 +39,7 @@ export default async function GoPage() {
           <Mark className="h-16 w-16" />
         </span>
         <h1 className="mt-5 font-display text-2xl font-semibold tracking-tight text-white">@herbalhollandza</h1>
-        <p className="mt-2 text-[0.95rem] leading-relaxed text-ink-300">Sawubona, Hillcrest and Hilton. Plain-spoken, members-only, and glad to be your neighbour. Adults 18+.</p>
+        <p className="mt-2 text-[0.95rem] leading-relaxed text-ink-300">Hello, KwaZulu-Natal. Plain-spoken, members-only, and glad to be your neighbour. Adults 18+.</p>
 
         <nav aria-label="Links" className="mt-8 flex w-full flex-col gap-3">
           {links.map((l) => (

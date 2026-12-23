@@ -92,7 +92,7 @@ function FoundingMembers({ launch }: { launch: Launch }) {
   );
 }
 
-function RewardsCard() {
+function RewardsCard({ medical }: { medical: boolean }) {
   return (
     <>
       <P>
@@ -104,7 +104,7 @@ function RewardsCard() {
       </P>
       <H2>What happens when it&apos;s scanned</H2>
       <P>
-        Your tier price comes off, and any My Deals on your card apply automatically. You earn points on the amount you actually pay. If you&apos;d like to spend points, just say so at the till. Some products earn no points and carry no member price, and licensed medicines are among them.
+        Your tier price comes off, and any My Deals on your card apply automatically. You earn points on the amount you actually pay. If you&apos;d like to spend points, just say so at the till. Some products earn no points and carry no member price{medical ? ", and licensed medicines are among them" : ""}.
       </P>
       <P>
         If we haven&apos;t confirmed your age yet, bring your ID or passport and we can do that at the counter in the same visit. For the detail on earning and spending, read the <To href="/learn/points">Rewards guide</To>.
@@ -185,7 +185,7 @@ function Tiers() {
   );
 }
 
-function BringFriend() {
+function BringFriend({ medical }: { medical: boolean }) {
   return (
     <>
       <P>
@@ -201,7 +201,7 @@ function BringFriend() {
       </P>
       <H2>The fair-play rules</H2>
       <P>
-        A person can be referred once, by one member, and you can&apos;t refer yourself. Fake or duplicate accounts, or paying people to join, can cost you the rewards or your account. Referral rewards never apply to licensed medicines. The full wording is in the <To href="/legal/referrals">referral rules</To>.
+        A person can be referred once, by one member, and you can&apos;t refer yourself. Fake or duplicate accounts, or paying people to join, can cost you the rewards or your account.{medical ? " Referral rewards never apply to licensed medicines." : ""} The full wording is in the <To href="/legal/referrals">referral rules</To>.
       </P>
       <End />
     </>
@@ -317,14 +317,15 @@ function Returns() {
   );
 }
 
-export function WeeklyBody({ slug, launch }: { slug: string; launch: Launch }) {
+/** `medical` is the THC mode: the patient and medicine wording is for medical mode only. */
+export function WeeklyBody({ slug, launch, medical }: { slug: string; launch: Launch; medical: boolean }) {
   switch (slug) {
     case "install-the-app":
       return <InstallApp />;
     case "founding-members-list":
       return <FoundingMembers launch={launch} />;
     case "rewards-card-at-the-till":
-      return <RewardsCard />;
+      return <RewardsCard medical={medical} />;
     case "how-we-check-age":
       return <AgeCheck />;
     case "gift-vouchers":
@@ -332,7 +333,7 @@ export function WeeklyBody({ slug, launch }: { slug: string; launch: Launch }) {
     case "tiers-and-moving-up":
       return <Tiers />;
     case "bringing-a-friend":
-      return <BringFriend />;
+      return <BringFriend medical={medical} />;
     case "storing-products-safely":
       return <Storing />;
     case "batch-number-and-batch-page":

@@ -115,7 +115,11 @@ export async function savePromotion(promoId: string | null, _: ActionState, fd: 
   await audit(db, g.actor, "promotion.update", { storeId: before.ownerStoreId, entity: "Promotion", entityId: promoId, data: { changed } });
   revalidatePath(`/hq/promotions/${promoId}`);
   revalidatePath("/hq/promotions");
-  return done(changed.length ? "Promotion saved. Tills pick it up on the next basket." : "No changes to save.");
+  if (!changed.length) return done("No changes to save.");
+  // A deal targets whole products: say which sizes it now covers, so a price meant for one size is caught here.
+  const sized = (await db.product.findMany({ where: { id: { in: allProducts } }, select: { name: true, variants: { where: { active: true }, select: { name: true }, orderBy: { sortOrder: "asc" } } }, orderBy: { name: "asc" } })).filter((p) => p.variants.length > 1);
+  const covers = sized.length ? ` It covers every size of ${sized.slice(0, 3).map((p) => `${p.name} (${p.variants.map((x) => x.name).join(", ")})`).join("; ")}${sized.length > 3 ? ` and ${sized.length - 3} more` : ""}.${kind === "MULTIBUY" ? " Each size counts on its own." : ""}` : "";
+  return done(`Promotion saved. Tills pick it up on the next basket.${covers}`);
 }
 
 export async function setPromotionActive(promoId: string, active: boolean, _: ActionState): Promise<ActionState> {

@@ -74,6 +74,9 @@ export function parseSameAs(raw: string | undefined | null): string[] {
   return [...new Set(raw.split(/[\s,]+/).map((s) => s.trim()).filter((s) => /^https?:\/\/\S+$/.test(s)))];
 }
 
+/** The brand's profile on one network, from ORG_SAME_AS (null until it's set): socialUrl("tiktok"). */
+export const socialUrl = (host: string, raw: string | undefined | null = process.env.ORG_SAME_AS) => parseSameAs(raw).find((u) => new URL(u).hostname.replace(/^www\./, "").startsWith(host)) ?? null;
+
 // ── Articles: dates and aliases ──────────────────────────────────────────────
 
 export const DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;

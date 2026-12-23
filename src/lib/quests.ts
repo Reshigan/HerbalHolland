@@ -60,7 +60,7 @@ export const QUESTS: Record<string, Quest> = {
     title: "How Rewards points work",
     points: 10,
     questions: [
-      { q: "What is one Rewards point worth?", options: ["10c", "R10", "R1"], answer: 2 },
+      { q: "What do you earn points on?", options: ["Only your first order", "The points you spend", "The amount you actually pay"], answer: 2 },
       { q: "When do members get their instant savings?", options: ["As soon as they're identified at the till or signed in online", "Only on their birthday", "At the end of each month"], answer: 0 },
     ],
   },
@@ -72,8 +72,11 @@ export const questPassed = (key: string, answers: number[]) => {
   return !!q && q.questions.length === answers.length && q.questions.every((x, i) => x.answer === answers[i]);
 };
 
-/** What the browser may see: questions and options, no answers. */
-export const publicQuest = (key: string) => {
-  const q = QUESTS[key];
+/** Quizzes about patients and medicines: offered in medical mode only. */
+const MEDICAL_ONLY = ["section-21"];
+
+/** What the browser may see: questions and options, no answers. Pass the THC mode: adult use has no patient quiz. */
+export const publicQuest = (key: string, thcMode = "MEDICAL") => {
+  const q = thcMode !== "MEDICAL" && MEDICAL_ONLY.includes(key) ? undefined : QUESTS[key];
   return q ? { key, title: q.title, points: q.points, questions: q.questions.map(({ q: text, options }) => ({ q: text, options })) } : null;
 };

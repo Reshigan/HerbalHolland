@@ -9,6 +9,8 @@ import { signOut } from "@/server/shop/actions";
 import { partnerOffers } from "@/server/partners";
 import { consentTrail } from "@/server/shop/club";
 import { getFranchisor, getRetailStores, homeStoreOptions } from "@/server/shop/context";
+import { getClasses } from "@/server/shop/access";
+import { capFirst, noIncentiveNames } from "@/components/shop/no-incentive-copy";
 import { disablePush, enablePush, linkOwnerCard, setChannelConsent, setPersonalisedOffers } from "../actions";
 import { ConsentToggles, SignOutButton } from "@/components/shop/club-client";
 import { PrefSwitch } from "@/components/shop/launch-forms";
@@ -35,6 +37,8 @@ export default async function ClubSettings() {
   const [staff, cardHolder, passkeys] = await Promise.all([getStaff(), db.user.findUnique({ where: { memberId: customer.id }, select: { id: true } }), db.passkey.count({ where: { customerId: customer.id } })]);
   const mayLinkCard = !!staff && INSIGHT_ROLES.includes(staff.role) && !staff.memberId && !cardHolder;
   const privacyEmail = contactEmailOf(company);
+  const classes = await getClasses();
+  const noDeals = classes.thcMode === "MEDICAL" ? "Medicines" : noIncentiveNames(classes.noIncentives);
   const note = (ch: string, on: boolean) => {
     const e = trail.get(ch);
     return e ? `${on ? "On" : "Off"} since ${fmtDate(e.createdAt)}, ${SOURCE[e.source] ?? e.source.toLowerCase()}` : on ? "On" : "Off";
@@ -97,7 +101,7 @@ export default async function ClubSettings() {
               note="We use your purchase history (what you buy, where and when) to pick your deals."
             />
             <p className="mt-3 text-xs leading-relaxed text-ink-450">
-              Switching off stops new deals, and doesn&apos;t change your tier price or points. Medicines are never part of a deal.
+              Switching off stops new deals, and doesn&apos;t change your tier price or points.{noDeals ? ` ${capFirst(noDeals)} are never part of a deal.` : ""}
             </p>
           </Panel>
         </div>

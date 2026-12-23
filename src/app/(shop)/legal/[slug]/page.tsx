@@ -6,13 +6,16 @@ import { getFranchisor } from "@/server/shop/context";
 import { getSettings } from "@/server/settings";
 import { MembershipTerms } from "@/components/shop/legal/membership-terms";
 import { PolicyBody } from "@/components/shop/legal/policy";
+import { COLLECTION_DOC, collectionPolicy, policyForMode } from "@/components/shop/legal/adult-use";
+import { onlinePaymentLive } from "@/server/payments";
 import { Callout, Container } from "@/components/shop/ui";
 import { H2, P } from "@/components/shop/learn/bodies";
 import { LEGAL_DOCS as DOCS, deletionPolicy, deliveryPolicy, referralRules, returnsPolicy, subscriptionTerms, type LegalSlug as Slug } from "@/lib/policies";
 import { metaDescription, pageTitle } from "@/lib/seo";
 import { contactEmailOf, legalNameOf } from "@/lib/contact";
 
-const docOf = (slug: string) => (Object.hasOwn(DOCS, slug) ? DOCS[slug as Slug] : null);
+/** The document's title and dek. While online payment is off there is no delivery, so /legal/delivery is the collection policy. */
+const docOf = (slug: string, delivers = onlinePaymentLive()) => (!Object.hasOwn(DOCS, slug) ? null : slug === "delivery" && !delivers ? COLLECTION_DOC : DOCS[slug as Slug]);
 
 export function generateStaticParams() {
   return Object.keys(DOCS).map((slug) => ({ slug }));
@@ -38,6 +41,10 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
   const address = c?.address?.trim();
   const facts = { entity, email, phone: c?.phone?.trim() || null, minAge: settings.compliance.minAge, ecommerce: settings.ecommerce };
   const underReview = !settings.legal.reviewed;
+  // The THC mode: patient, dispenser and medicine wording is for medical mode only. Delivery opens with online payment.
+  const medical = settings.compliance.thcMode === "MEDICAL";
+  const delivers = onlinePaymentLive();
+  const policy = (blocks: Parameters<typeof policyForMode>[0]) => <PolicyBody blocks={policyForMode(blocks, medical)} counsel={underReview} />;
 
   return (
     <Container className="max-w-3xl pt-10 sm:pt-14">
@@ -52,18 +59,18 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
       <nav className="mt-6 flex flex-wrap gap-2 text-sm" aria-label="Legal documents">
         {(Object.keys(DOCS) as Slug[]).map((k) => (
           <Link key={k} href={`/legal/${k}`} aria-current={k === slug ? "page" : undefined} className={k === slug ? "rounded-full bg-brand-500 px-3.5 py-1.5 font-semibold text-ink-950" : "rounded-full border border-ink-700 px-3.5 py-1.5 text-ink-200 hover:border-ink-500"}>
-            {DOCS[k].title}
+            {docOf(k, delivers)!.title}
           </Link>
         ))}
       </nav>
 
       <div className="pb-8">
-        {slug === "terms" && <MembershipTerms c={c} s={settings} />}
-        {slug === "returns" && <PolicyBody blocks={returnsPolicy(facts)} counsel={underReview} />}
-        {slug === "delivery" && <PolicyBody blocks={deliveryPolicy(facts)} counsel={underReview} />}
-        {slug === "subscriptions" && <PolicyBody blocks={subscriptionTerms(facts, settings.subscriptions.graceDays)} counsel={underReview} />}
-        {slug === "delete-account" && <PolicyBody blocks={deletionPolicy(facts)} counsel={underReview} />}
-        {slug === "referrals" && <PolicyBody blocks={referralRules(facts, settings.loyalty.referralBonus, settings.loyalty.affiliatePct, settings.loyalty.affiliateCashMinCents)} counsel={underReview} />}
+        {slug === "terms" && <MembershipTerms c={c} s={settings} delivers={delivers} />}
+        {slug === "returns" && policy(returnsPolicy(facts))}
+        {slug === "delivery" && policy(delivers ? deliveryPolicy(facts) : collectionPolicy(facts, { medical, dailyLimitGrams: settings.compliance.dailyLimitGrams, collectHoldDays: settings.ecommerce.collectHoldDays }))}
+        {slug === "subscriptions" && policy(subscriptionTerms(facts, settings.subscriptions.graceDays))}
+        {slug === "delete-account" && policy(deletionPolicy(facts))}
+        {slug === "referrals" && policy(referralRules(facts, settings.loyalty.referralBonus, settings.loyalty.affiliatePct, settings.loyalty.affiliateCashMinCents))}
         {slug === "privacy" && (
           <>
             <H2>Responsible party</H2>
@@ -76,7 +83,7 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
             </P>
             <H2>What we collect and why</H2>
             <P>
-              We sell to members only, so we need enough to know who you are and that you&apos;re an adult: your mobile number (to sign you in and send order updates), first name, optional email (for invoices), date of birth or a secure fingerprint of your SA ID number (to confirm you&apos;re 18+; we keep only the last four digits in readable form), your purchases and points, your home store, and the version of the membership terms you accepted and when. For registered patients, we keep the SAHPRA authorisation number, prescriber, scope, validity and monthly quantity, never your diagnosis. We process this to provide your membership (our agreement with you), to meet legal obligations such as tax, medicine and recall records, and, only with your consent, for marketing.
+              We sell to members only, so we need enough to know who you are and that you&apos;re an adult: your mobile number (to sign you in and send order updates), first name, optional email (for invoices), date of birth or a secure fingerprint of your SA ID number (to confirm you&apos;re 18+; we keep only the last four digits in readable form), your purchases and points, your home store, and the version of the membership terms you accepted and when.{medical ? " For registered patients, we keep the SAHPRA authorisation number, prescriber, scope, validity and monthly quantity, never your diagnosis." : ""} We process this to provide your membership (our agreement with you), to meet legal obligations such as {medical ? "tax, medicine and recall records" : "tax and recall records"}, and, only with your consent, for marketing.
             </P>
             <H2>Marketing</H2>
             <P>We only send marketing on the channels you opt into, only in permitted hours, with an opt-out in every message. Every consent change is recorded. You can change your choices any time in Rewards settings or by replying STOP.</P>
@@ -91,10 +98,10 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
             </P>
             <H2>Where your information is kept</H2>
             <P>
-              The platform runs on our own server in South Africa. Files uploaded to it (photos you send with a review, a return or a support request, stores&apos; bank deposit slips and trade customers&apos; licence documents) and our encrypted nightly backups are stored with Cloudflare R2 in the European Union, so some of your information is kept outside South Africa (POPIA section 72). Text messages go out through SMSPortal and emails through our email delivery provider. App notifications pass through your browser&apos;s push service (for example Google&apos;s or Apple&apos;s).
+              This service runs on Cloudflare&apos;s cloud platform, not on a server of our own. Our database is kept and processed in Cloudflare&apos;s data centres outside South Africa. Files uploaded to the service (photos you send with a review, a return or a support request, stores&apos; bank deposit slips and trade customers&apos; licence documents) and our encrypted nightly backups are stored with Cloudflare R2 in the European Union. So your information is stored and processed outside South Africa (POPIA section 72). Text messages go out through SMSPortal and emails through our email delivery provider. App notifications pass through your browser&apos;s push service (for example Google&apos;s or Apple&apos;s).
             </P>
             <H2>Sharing and storage</H2>
-            <P>We share information with the store that fulfils your order, our payment and messaging providers, and couriers for delivery (only what each needs). We don&apos;t sell personal information. Information is stored securely and kept only as long as needed for the purposes above and our legal obligations (for example, tax records).</P>
+            <P>{delivers ? "We share information with the store that fulfils your order, our payment and messaging providers, and couriers for delivery (only what each needs)." : "We share information with the store that fulfils your order and with our payment and messaging providers (only what each needs)."} We don&apos;t sell personal information. Information is stored securely and kept only as long as needed for the purposes above and our legal obligations (for example, tax records).</P>
             <H2>Your rights</H2>
             <P>You may ask to see, correct or delete your information, object to processing, and complain to the Information Regulator (inforegulator.org.za). Email our Information Officer to make a request.</P>
           </>

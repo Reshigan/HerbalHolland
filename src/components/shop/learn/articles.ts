@@ -34,7 +34,7 @@ const GUIDES: ArticleMeta[] = [
     dek: "Durban Poison, Swazi Gold, Malawi Gold and the Wild Coast's own: where Southern Africa's landraces come from, and the growers who kept their seed.",
     minutes: 2,
     published: "2026-09-28",
-    updated: "2026-10-07",
+    updated: "2026-12-23",
     image: "products/heritage-seed-pack",
   },
   {
@@ -78,7 +78,7 @@ const GUIDES: ArticleMeta[] = [
     dek: "Keep it locked away from children, start low, never drive: the plain-English basics we ask every member to live by.",
     minutes: 4,
     published: "2026-09-28",
-    updated: "2026-10-07",
+    updated: "2026-12-23",
     image: "products/uv-stash-jar",
   },
   {
@@ -89,7 +89,7 @@ const GUIDES: ArticleMeta[] = [
     dek: "Instant member prices from day one, points on every rand, and a climb from Seed to Harvest, in any store or online.",
     minutes: 3,
     published: "2026-09-28",
-    updated: "2026-10-07",
+    updated: "2026-12-23",
     image: "categories/apparel",
   },
   {
@@ -110,7 +110,7 @@ const GUIDES: ArticleMeta[] = [
     dek: "Private use by adults, the Cannabis for Private Purposes Act, why buying and selling is still closed, and where CBD and hemp fit: the law as it stands in 2026.",
     minutes: 5,
     published: "2026-10-27",
-    updated: "2026-10-27",
+    updated: "2026-12-23",
     image: "products/living-soil",
   },
   {
@@ -133,6 +133,25 @@ assertArticleDates(ARTICLES);
 
 /** What a member can read today: the newest weekly article first, then the standing guides. */
 export const liveArticles = (today = dayKey(new Date())) => [...WEEKLY.filter((a) => a.published <= today).reverse(), ...GUIDES];
+
+/** Adult use: the guide at this URL describes how the store works and is silent about the law, so its heading changes too. */
+const ADULT_USE_META: Record<string, Pick<ArticleMeta, "kicker" | "title" | "dek">> = {
+  "is-cannabis-legal-in-south-africa": {
+    kicker: "How we work",
+    title: "How shopping at Herbal Holland works",
+    dek: "Members only, adults 18 and over, ID checked, a daily limit on THC products and collection in store: how it works, step by step.",
+  },
+};
+
+/**
+ * Lists and links for the trading mode: the Section 21 guide is for patients, so adult use leaves it out, and a guide
+ * with adult-use wording gets its adult-use heading. Medical mode returns the list untouched.
+ */
+export const articlesForMode = <A extends Pick<ArticleMeta, "slug">>(list: A[], thcMode: string): A[] =>
+  thcMode === "MEDICAL" ? list : list.filter((a) => a.slug !== "section-21").map((a) => (ADULT_USE_META[a.slug] ? { ...a, ...ADULT_USE_META[a.slug] } : a));
+
+/** One article as the trading mode shows it, or null when the mode has no such guide (the page then says not found). */
+export const articleForMode = <A extends Pick<ArticleMeta, "slug">>(a: A, thcMode: string): A | null => articlesForMode([a], thcMode)[0] ?? null;
 
 export const articleBySlug = (slug: string) => ARTICLES.find((a) => a.slug === slug);
 

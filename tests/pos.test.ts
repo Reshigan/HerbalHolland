@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { priceBasket, redeemableCents, livePromotions, type PricingData } from "@/components/pos/lib/pricing";
 import {
-  classifyBlock, countCash, DENOMINATIONS, denomLabel, dropIndex, maskPhone, maxRedeemable, memberNoFrom, orderSla, parseOrderQr, parseRands, quickCash, receiptNumber,
+  classifyBlock, countCash, DENOMINATIONS, denomLabel, dropIndex, maskPhone, maxRedeemable, memberNoFrom, orderSla, parseOrderQr, pickupSla, parseRands, quickCash, receiptNumber,
   offlineMember, rsvpTicketFrom, uuid, fmtWait,
 } from "@/components/pos/lib/rules";
 import { checkCompliance, DEFAULT_COMPLIANCE } from "@/lib/compliance";
@@ -211,6 +211,14 @@ describe("till rules", () => {
     expect(orderSla(placed, "2026-09-27T10:09:00Z", new Date("2026-09-27T12:00:00Z"))).toEqual({ minutes: 9, state: "ok" });
   });
 
+  it("times a scheduled pick-up against its chosen time, late only once that has passed", () => {
+    const pickup = "2026-09-27T14:00:00Z";
+    expect(pickupSla(pickup, new Date("2026-09-27T10:16:00Z"))).toEqual({ minutes: 224, state: "ok" });
+    expect(pickupSla(pickup, new Date("2026-09-27T13:40:00Z")).state).toBe("warn");
+    expect(pickupSla(pickup, new Date("2026-09-27T14:00:00Z")).state).toBe("warn");
+    expect(pickupSla(pickup, new Date("2026-09-27T14:05:00Z"))).toEqual({ minutes: -5, state: "late" });
+  });
+
   it("caps points redemption", () => {
     expect(maxRedeemable({ balance: 5000, eligibleCents: 30000, dueCents: 45000, minRedeem: 20 })).toBe(3000);
     expect(maxRedeemable({ balance: 120, eligibleCents: 30000, dueCents: 45000, minRedeem: 20 })).toBe(120);
@@ -325,5 +333,60 @@ describe("till receipts: who sold it, and where refunds went", () => {
     } satisfies ZReport;
     const zt = text(zReportBytes(z, { cols: 48, cut: false }));
     expect(zt).toMatch(/Refunds \(1\) +-R390\.00\n {2}Card \(1\) +-R290\.00\n {2}Cash \(1\) +-R100\.00/);
+  });
+});
+
+describe("new online orders at the till", () => {
+  it("announces only orders not seen before, and nothing on the first read", async () => {
+    const { freshOrders, ordersWaitingText } = await import("@/components/pos/lib/rules");
+    expect(freshOrders(null, ["a", "b"])).toBe(0); // opening the till sets the baseline
+    expect(freshOrders(new Set(["a"]), ["a"])).toBe(0);
+    expect(freshOrders(new Set(["a"]), ["a", "b", "c"])).toBe(2);
+    expect(freshOrders(new Set(["a", "b"]), ["c"])).toBe(1); // two packed, one new: the count fell but one is new
+    expect(ordersWaitingText(1)).toBe("1 new order waiting");
+    expect(ordersWaitingText(3)).toBe("3 new orders waiting");
+  });
+});
+
+describe("outbox when the tablet's storage is full", () => {
+  it("reports the failed write, keeps the sale in memory and saves it once the storage takes it", async () => {
+    const { vi } = await import("vitest");
+    const disk = new Map<string, string>();
+    let full = false;
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => disk.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        if (full) throw new Error("QuotaExceededError");
+        disk.set(k, v);
+      },
+      removeItem: (k: string) => void disk.delete(k),
+    });
+    const { enqueue, loadOutbox, outboxUnsaved, retryOutboxSave, updateQueued } = await import("@/components/pos/lib/storage");
+    const item = (id: string) => ({ payload: { id, number: id }, deviceId: "d1", totalCents: 1000, queuedAt: "2026-01-01T00:00:00Z", attempts: 0 }) as never;
+    try {
+      expect(enqueue(item("s1"))).toBe(true);
+      expect(outboxUnsaved()).toBe(false);
+
+      full = true;
+      expect(enqueue(item("s2"))).toBe(false);
+      expect(outboxUnsaved()).toBe(true);
+      expect(loadOutbox().map((i) => i.payload.id)).toEqual(["s1", "s2"]); // still there for this session
+      expect(JSON.parse(disk.get("hh-pos:v1:outbox")!)).toHaveLength(1); // but not on disk
+      expect(retryOutboxSave()).toBe(false);
+
+      full = false;
+      expect(retryOutboxSave()).toBe(true);
+      expect(outboxUnsaved()).toBe(false);
+      expect(JSON.parse(disk.get("hh-pos:v1:outbox")!)).toHaveLength(2);
+
+      // Synced while the storage is full: an emptied outbox is a removal, which always sticks.
+      full = true;
+      expect(enqueue(item("s3"))).toBe(false);
+      for (const id of ["s1", "s2", "s3"]) updateQueued(id, () => null);
+      expect(outboxUnsaved()).toBe(false);
+      expect(loadOutbox()).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
