@@ -12,6 +12,9 @@ import { AnalyticsBeacon } from "@/components/shop/analytics-beacon";
 import { AppOnlyWall } from "@/components/shop/app-only";
 import { appOnly } from "@/lib/install";
 import { splashStartupImages } from "@/lib/pwa-splash";
+import { MemberSplash } from "@/components/shop/member-splash";
+import { memberStanding } from "@/server/shop/club";
+import { foundingLabel } from "@/server/shop/launch-rules";
 
 export const metadata: Metadata = {
   title: { default: "Rewards", template: "%s · Herbal Holland Rewards" },
@@ -43,6 +46,7 @@ async function ClubBody({ children }: { children: React.ReactNode }) {
   const play = (await cookies()).has("hh_play");
   return (
     <>
+      <MemberSplash firstName={customer.firstName} line={customer.foundingNo ? `Founding member ${foundingLabel(customer.foundingNo)}` : `${memberStanding(customer).tier.name} member`} />
       <Container className="pt-2 sm:pt-6">
         <Suspense fallback={<ClubNav play={play} />}>
           <MemberNav customer={customer} play={play} />

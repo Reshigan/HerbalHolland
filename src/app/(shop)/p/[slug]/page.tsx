@@ -3,6 +3,7 @@
 // from the product's facts, the batch's certificate of analysis as a panel, delivery and returns in one glance,
 // verified reviews with members' photos, related products, and a sticky buy bar on phones. Licensed medicines
 // stay behind the dispensary gate, without reviews, promotions or structured data.
+import { effectNotes } from "@/lib/effect-notes";
 import { isHiddenCategory } from "@/lib/range";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -240,6 +241,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   const netLabel = netContentLabel(product.netContent, product.netUnit);
   const allergens = asList(product.allergens);
   const effects = asList(product.effects);
+  const feel = effectNotes(effects);
   const flavours = asList(product.flavours);
   const claims = asList(product.claims);
   const allergenText = allergenStatement(allergens);
@@ -592,6 +594,22 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                       {licensed ? e : `For ${e}`}
                     </Link>
                   ))}
+                </div>
+              )}
+              {licensed && feel.length > 0 && (
+                <div className="mt-6">
+                  <h3 className="font-display text-lg font-semibold text-white">What you might feel</h3>
+                  <dl className="mt-3 divide-y divide-ink-800 rounded-2xl border border-ink-800">
+                    {feel.map((n) => (
+                      <div key={n.effect} className="grid grid-cols-[6.5rem_1fr] gap-3 px-4 py-3 text-sm">
+                        <dt className="font-semibold capitalize text-brand-500">{n.effect}</dt>
+                        <dd className="text-ink-100">
+                          {n.feel} <span className="block text-ink-400">Members reach for it: {n.when.charAt(0).toLowerCase() + n.when.slice(1)}</span>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <p className="mt-2 text-xs text-ink-450">How members describe it. Everyone responds differently, so start low and go slow. Not medical advice.</p>
                 </div>
               )}
             </section>
