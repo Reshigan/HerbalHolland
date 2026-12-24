@@ -107,7 +107,7 @@ export async function TradeChrome({ children }: { children: React.ReactNode }) {
             <Container className="flex flex-col gap-4 py-6 text-xs leading-relaxed text-ink-400 md:flex-row md:items-start md:justify-between">
               <div className="flex items-start gap-3">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 border-brand-500 font-display text-[0.7rem] font-semibold text-brand-500">18+</span>
-                <p className="max-w-2xl">{FOOTER.adults} Licensed medicines are never traded. Nothing on this site is medical advice.</p>
+                <p className="max-w-2xl">{FOOTER.adults} THC products are never traded. Nothing on this site is medical advice.</p>
               </div>
               <p className="md:max-w-sm md:text-right">
                 © {new Date().getFullYear()} {legalNameOf(company)}

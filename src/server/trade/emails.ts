@@ -54,7 +54,7 @@ export function tradeApplicationReceivedEmail(a: { account: TradeAccountInfo; bu
       ["Ranges requested", esc(classList(a.account.classes))],
     ]) +
     para("Our trade team reads every application and replies by email within a few working days. Once the account is approved you'll be able to sign in with a code sent to this address, see trade prices and place your first order.") +
-    para("Licensed medicines aren't part of the trade range. Everything else is priced ex VAT, with VAT shown on every line.", { muted: true, small: true });
+    para("THC products aren't part of the trade range. Everything else is priced ex VAT, with VAT shown on every line.", { muted: true, small: true });
   return {
     subject: `${SUBJECT}: application ${a.account.number} received`,
     html: emailLayout({ preheader: `Application ${a.account.number} received. We'll reply within a few working days`, eyebrow: "Trade account", heading: "We've got your application", body, footerHtml: FOOTER(a.account.legalName) }),

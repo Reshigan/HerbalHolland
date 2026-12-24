@@ -165,7 +165,7 @@ export function ApplyForm({ termsVersion }: { termsVersion: string }) {
         )}
       </Section>
 
-      <Section n="3" title="What you'd like to stock" lead="Tick every range you're interested in. Licensed medicines are never traded.">
+      <Section n="3" title="What you'd like to stock" lead="Tick every range you're interested in. THC products are never traded.">
         <fieldset id="f-classes" aria-describedby={f.classes ? "f-classes-error" : undefined}>
           <legend className="sr-only">Ranges</legend>
           <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
