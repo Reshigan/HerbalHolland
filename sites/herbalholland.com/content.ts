@@ -238,7 +238,7 @@ export const HOME = {
       { key: "stable", title: "Selected, then stabilised", body: "We grow lines out over seasons and keep only those that come true, plant after plant." },
       { key: "lab", title: "Tested and traceable", body: "Every batch is lab-tested, and its batch code shows where it came from and what the lab found." },
     ],
-    note: "Adults may use and grow cannabis in private in South Africa, but that doesn't make it lawful to buy or sell.",
+    note: "Adults may use and grow cannabis in private in South Africa.",
   },
   // Scene 5: night under the Southern Cross. Founding Members, and the one early-access sign-up.
   founding: {
@@ -420,7 +420,7 @@ export const ABOUT = {
       { name: "Mpondo Gold", origin: "Pondoland, Wild Coast", note: "From one of the country's oldest growing traditions. Some growers believe Durban Poison partly descends from Mpondo lines." },
     ],
     quote: "A landrace is a library. Every seed carries a season's worth of decisions made by the people who grew it.",
-    law: "Adults may use and grow cannabis in private in South Africa, but that doesn't make it lawful to buy or sell.",
+    law: "Adults may use and grow cannabis in private in South Africa.",
   },
   standards: {
     eyebrow: "How we work",
