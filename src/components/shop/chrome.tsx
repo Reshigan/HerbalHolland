@@ -103,7 +103,7 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
           ...(phase === "STORES" ? [{ text: "Click & collect at your nearest store", href: "/stores" }] : [{ text: "Stores opening soon", href: "/stores" }]),
         ];
   const tier = customer ? tierMeta(customer.tier) : null;
-  // A member is known here: the strip leads with their name and standing, and goes quiet (black, the cards' gold).
+  // A member is known here: the strip leads with their name and standing, and goes quiet (black, brand orange; gold is for the Founding card alone).
   const strip = customer && tier && !launch.preLaunch
     ? [{ text: `${customer.firstName} · ${customer.foundingNo ? `Founding member ${foundingLabel(customer.foundingNo)}` : `${tier.name} member`}`, href: "/club" }, ...messages]
     : messages;
@@ -117,7 +117,7 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
       <div className="flex min-h-dvh flex-col bg-ink-950 text-ink-100" inert={age === "unknown" || undefined} data-appframe={compact || undefined}>
         {/* iOS draws the status bar over the page in the installed app: this strip keeps its white text on black, and content from sliding under it. */}
         <div aria-hidden className="fixed inset-x-0 top-0 z-50 hidden h-[env(safe-area-inset-top)] bg-ink-950 app:block" />
-        <nav aria-label="Offers" className={cn("pt-[env(safe-area-inset-top)]", strip !== messages ? "hh-edge-b bg-ink-950 text-gold-200" : "bg-brand-500 text-ink-950")}>
+        <nav aria-label="Offers" className={cn("pt-[env(safe-area-inset-top)]", strip !== messages ? "hh-edge-b bg-ink-950 text-brand-400" : "bg-brand-500 text-ink-950")}>
           <Container className={cn("flex h-9 items-center justify-center gap-6 text-[0.78rem] font-semibold", compact && "appframe:hidden")}>
             {strip.filter((m) => !play || !["/shop", "/specials"].includes(m.href)).map((m, i) => (
               <Link key={m.text} href={m.href} className={cn("truncate hover:underline", i > 0 && "hidden md:inline", i > 1 && "md:hidden lg:inline")}>
@@ -125,7 +125,7 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
               </Link>
             ))}
             <span className="hidden shrink-0 items-center gap-1.5 xl:inline-flex">
-              <span className={cn("rounded-full px-1.5 py-px text-[0.62rem] font-semibold", strip !== messages ? "bg-gold-400 text-ink-950" : "bg-ink-950 text-brand-500")}>18+</span>
+              <span className={cn("rounded-full px-1.5 py-px text-[0.62rem] font-semibold", strip !== messages ? "bg-brand-500 text-ink-950" : "bg-ink-950 text-brand-500")}>18+</span>
               Adults only
             </span>
           </Container>

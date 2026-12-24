@@ -15,7 +15,7 @@ export const metadata = { title: "Inbox" };
 
 /** The button says where it goes: a bare "Open" on a story that led to Help read as a broken link. */
 const linkLabel = (url: string) =>
-  url.startsWith("/club/support") ? "Send us a message" : url === "/club" ? "See your card" : url.startsWith("/stores") ? "See the store" : url.startsWith("/events") ? "See the event" : /^\/(shop|p|drops|specials|dispensary)/.test(url) ? "See it in the shop" : "Open";
+  url.startsWith("/club/support") ? "Send us a message" : url.startsWith("/learn") ? "Read more" : url === "/club" ? "See your card" : url.startsWith("/stores") ? "See the store" : url.startsWith("/events") ? "See the event" : /^\/(shop|p|drops|specials|dispensary)/.test(url) ? "See it in the shop" : "Open";
 
 export default async function ClubInbox() {
   const c = await getCustomer();

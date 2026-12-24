@@ -2,6 +2,8 @@
 // Earn on what the member actually pays (not on points redeemed).
 export type TierKey = "SEED" | "SPROUT" | "BLOOM" | "HARVEST";
 
+const DELIVERY_PERK = "Free same-day delivery, where available";
+
 /**
  * The tiers. `perks` are what a tier adds to the tiers below it (a tier keeps every perk under it), and only perks the
  * platform delivers: the birthday bonus (jobs), members-only drops and members' evenings (any member), early access to
@@ -10,18 +12,21 @@ export type TierKey = "SEED" | "SPROUT" | "BLOOM" | "HARVEST";
 export const TIERS: { key: TierKey; name: string; minCents: number; multiplier: number; perks: string[] }[] = [
   { key: "SEED", name: "Seed", minCents: 0, multiplier: 1, perks: ["Birthday bonus", "Member-only drops", "Members' evenings"] },
   { key: "SPROUT", name: "Sprout", minCents: 250_000, multiplier: 1, perks: ["Early access to selected drops"] },
-  { key: "BLOOM", name: "Bloom", minCents: 750_000, multiplier: 1, perks: ["Free same-day delivery, where available", "Early access to more drops"] },
+  { key: "BLOOM", name: "Bloom", minCents: 750_000, multiplier: 1, perks: [DELIVERY_PERK, "Early access to more drops"] },
   { key: "HARVEST", name: "Harvest", minCents: 1_500_000, multiplier: 1, perks: ["Early access whenever a drop opens early"] },
 ];
+
+/** A tier's own perks as a member should read them: the delivery perk is left out while delivery is closed. */
+export const tierPerks = (key: TierKey, delivery = true) => tierInfo(key).perks.filter((p) => delivery || p !== DELIVERY_PERK);
 
 /** Instant savings % per tier (HQ can change them in settings). Applied at the till and online, never on medicines. */
 export const DEFAULT_TIER_SAVINGS: Record<TierKey, number> = { SEED: 3, SPROUT: 5, BLOOM: 7, HARVEST: 10 };
 
 /** Everything a tier gets, headline first: "7% off instantly", "5 points per R100", then its perks. */
-export const tierBenefits = (key: TierKey, savingsPct: Record<TierKey, number>, earnPer100: number) => [
+export const tierBenefits = (key: TierKey, savingsPct: Record<TierKey, number>, earnPer100: number, delivery = true) => [
   ...(savingsPct[key] ? [`${savingsPct[key]}% off instantly`] : []),
   ...(earnPer100 ? [`${earnPer100} points per R100`] : []),
-  ...tierInfo(key).perks,
+  ...tierPerks(key, delivery),
 ];
 
 export const POINT_VALUE_CENTS = 10;

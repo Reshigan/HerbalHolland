@@ -29,6 +29,7 @@ import { InstallPrompt } from "@/components/ui/install-prompt";
 import { fmtDate, timeAgo } from "@/lib/format";
 import { plural } from "@/lib/plural";
 import { fmtPoints, tierBenefits, tierInfo, TIERS, type TierKey, POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
+import { deliveryLive } from "@/server/payments";
 import { zar, zarWhole } from "@/lib/money";
 import { cn } from "@/lib/cn";
 import { turnstileSiteKey } from "@/server/turnstile";
@@ -240,7 +241,7 @@ async function Standing({ rest, savings, earnPer100, canBuy, welcome }: { rest: 
           <div>
             <h3 className="text-xs font-semibold text-ink-400">Your perks</h3>
             <ul className="mt-2 space-y-1.5 text-sm text-ink-100">
-              {tierBenefits(m.tier.key, savings, earnPer100).map((p) => (
+              {tierBenefits(m.tier.key, savings, earnPer100, deliveryLive()).map((p) => (
                 <li key={p} className="flex gap-2">
                   <Gift className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" /> {p}
                 </li>
@@ -256,7 +257,7 @@ async function Standing({ rest, savings, earnPer100, canBuy, welcome }: { rest: 
             <div>
               <h3 className="text-xs font-semibold text-ink-400">Unlock at {m.goal.tier.name}</h3>
               <ul className="mt-2 space-y-1.5 text-sm text-ink-400">
-                {tierBenefits(m.goal.tier.key, savings, earnPer100).map((p) => (
+                {tierBenefits(m.goal.tier.key, savings, earnPer100, deliveryLive()).map((p) => (
                   <li key={p} className="flex gap-2">
                     <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-ink-600" /> {p}
                   </li>
