@@ -179,6 +179,8 @@ export async function buildCards(products: CatalogueProduct[], who: Shopper, rea
       let stock: StockBadge;
       const atStore = who.storeId ? p.variants.reduce((s, v) => s + qty(who.storeId!, v.id), 0) : 0;
       if (p.variants.every((v) => v.podSku)) stock = { kind: "made" };
+      // With a store chosen, the shop is that store's shelf: what it has none of is left out, whoever else has it.
+      else if (who.storeId && atStore <= 0) stock = { kind: "out" };
       else if (licensed) {
         const stores = net.all.filter((id) => !net.dcs.includes(id) && p.variants.some((v) => qty(id, v.id) > 0)).length;
         stock = atStore > 0 ? { kind: "collect", store: who.storeName ?? null, stores } : stores ? { kind: "collect", store: null, stores } : { kind: "out" };

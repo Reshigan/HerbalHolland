@@ -28,6 +28,8 @@
   // created with `--jurisdiction eu` and bound with it.
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "herbal-holland-files", "jurisdiction": "eu" }],
   "browser": { "binding": "BROWSER" },
+  // Workers AI: draws the photo of a flower strain added at the till (generateProductPhoto in src/server/shop/images.ts).
+  "ai": { "binding": "AI" },
   "triggers": {
     // The four jobs of src/server/jobs.ts (JOB_WINDOWS in src/lib/jobs.ts), in UTC: SAST is UTC+2 all year.
     "crons": ["*/15 * * * *", "*/5 * * * *", "0 0 * * *", "0 1 * * *", "0 3 * * *"]

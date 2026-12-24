@@ -5,6 +5,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { cache } from "react";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { db } from "@/server/db";
 import { deleteObject, putObject } from "@/server/storage";
 import { extFor, sniffType, type UploadType } from "@/lib/files";
@@ -145,7 +146,9 @@ export async function uploadProductImages(productId: string, files: File[], opts
 export async function removeProductImage(productId: string, uploadId: string) {
   const row = await db.productImage.findUnique({ where: { productId_uploadId: { productId, uploadId } }, select: { id: true } });
   if (!row) return false;
-  const upload = await db.upload.findUnique({ where: { id: uploadId }, select: { key: true } });
+  // A stand-in photo is shared by several products (see standInPhoto): the file goes only with its last product.
+  const shared = (await db.productImage.count({ where: { uploadId } })) > 1;
+  const upload = shared ? null : await db.upload.findUnique({ where: { id: uploadId }, select: { key: true } });
   await db.$transaction([db.productImage.delete({ where: { id: row.id } }), ...(upload ? [db.upload.delete({ where: { id: uploadId } })] : [])]);
   if (upload) await deleteObject(upload.key).catch((e) => console.error("[images] delete failed", upload.key, e));
   return true;
@@ -157,4 +160,42 @@ export async function orderProductImages(productId: string, uploadIds: string[])
   const rank = (u: string) => (uploadIds.includes(u) ? uploadIds.indexOf(u) : uploadIds.length);
   const ordered = [...rows].sort((a, b) => rank(a.uploadId) - rank(b.uploadId));
   await db.$transaction(ordered.map((r, i) => db.productImage.update({ where: { id: r.id }, data: { sortOrder: i } })));
+}
+
+/** Categories whose products look alike enough to borrow a photo: a bud for a bud, a pre-roll for a pre-roll. */
+const STAND_IN = ["flower", "pre-rolls"];
+
+/** A photo for a flower or pre-roll added at the till, borrowed from the newest product with one in the same category,
+ *  so the member app never shows an empty frame. Null for other categories (a borrowed photo there would show the wrong
+ *  thing) and when the category has no photo yet. */
+export async function standInPhoto(categoryId: string, categorySlug: string) {
+  if (!STAND_IN.includes(categorySlug)) return null;
+  const ids = (await db.product.findMany({ where: { categoryId, status: "ACTIVE" }, select: { id: true } })).map((p) => p.id);
+  const from = await db.productImage.findFirst({ where: { productId: { in: ids } }, orderBy: [{ createdAt: "desc" }, { id: "asc" }], select: { uploadId: true } });
+  return from?.uploadId ?? null;
+}
+
+const PHOTO_MODEL = "@cf/leonardo/lucid-origin";
+const budPrompt = (strain: string) =>
+  `Studio product photograph of a single dried cannabis flower bud, ${strain} strain, true to how that strain looks. Resting on a plain seamless warm cream backdrop, flat even soft daylight, gentle natural shadow under the bud, sharp macro detail, photorealistic, centred, no light streaks, no text, no props, no hands, no leaves.`;
+
+/**
+ * Draws a flower strain's own photo in the catalogue's studio style and makes it the product's photo, in place of the
+ * borrowed one. Flower only: pre-rolls look alike, and a drawing of a branded product would be a guess. Never throws;
+ * false leaves the product as it was. Needs the AI binding (wrangler.jsonc), so it does nothing in local development.
+ */
+export async function generateProductPhoto(productId: string, name: string, categorySlug: string) {
+  if (categorySlug !== "flower") return false;
+  try {
+    const ai = (getCloudflareContext().env as { AI?: { run: (model: string, input: object) => Promise<unknown> } }).AI;
+    if (!ai) return false;
+    const out = (await ai.run(PHOTO_MODEL, { prompt: budPrompt(name), width: 1024, height: 1024 })) as { image?: string };
+    if (!out.image) return false;
+    const bytes = new Uint8Array(Buffer.from(out.image, "base64"));
+    await db.productImage.deleteMany({ where: { productId } }); // the borrowed photo: its file stays with its own product
+    return await keepImage(productId, bytes, `${name}.jpg`, await galleryOf(productId), { alt: name });
+  } catch (e) {
+    console.error("[images] photo not drawn", productId, e);
+    return false;
+  }
 }

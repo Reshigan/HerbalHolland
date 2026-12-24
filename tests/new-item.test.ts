@@ -35,6 +35,12 @@ describe("new stock item", () => {
     expect([r.errors, r.warnings, r.exact, r.similar]).toEqual([[], [], null, []]);
     expect(r.name).toBe("Wedding Cake");
   });
+  it("reads back a strain word it does not know, and catches a slip in one it does", () => {
+    expect(check("grape otonia", "1 pre-roll", "pre-rolls", 5000).warnings).toContain("Check the spelling of “otonia”: it is a new word for us");
+    expect(check("sour deisel", "greenhouse 1g", "flower").warnings).toContain("Did you mean “diesel” instead of “deisel”?");
+    expect(check("grape octane", "1 pre-roll", "pre-rolls", 5000).warnings).toEqual([]);
+    expect(check("glass ashtray", "Large", "accessories").warnings.join()).not.toContain("spelling");
+  });
   it("finds the same item, a new size and a near miss", () => {
     expect(check("BANANA  haze", "Indoor 1 G", "flower").exact?.name).toBe("Banana Haze");
     expect(check("banana haze", "Greenhouse 1g", "flower").sameProduct?.name).toBe("Banana Haze");

@@ -118,6 +118,11 @@ export type NewItemCheck = {
   sameProduct: KnownItem | null;
 };
 
+// Words in strain names the stores commonly carry, so a slip in one ("Deisel", "Gelatto") is caught before the item is
+// saved. ponytail: a fixed list; words the catalogue already uses are added to it at check time.
+const STRAIN_WORDS =
+  "afghan amnesia animal banana berry biscuit black blockberry blueberry bruce bubba buddha butter candy cheese cherry chocolate cookies cream critical diesel dream durban forbidden frosting fruit garlic gelato glue gorilla grape granddaddy guava haze headband herer honey jack kush lemon lemonade lions mango marker mimosa mints mulberry northern octane orange papaya passion payton permanent pineapple poison pride punch purple rainbow runtz scented sherbet skunk skywalker sorbet sour strawberry sunset super swazi tangie trainwreck tropical wedding white widow zkittlez zushi".split(" ");
+
 const key = (s: string) => normaliseSearch(s).split(" ").filter(Boolean).map(stem).sort().join(" ");
 const rand = (c: number) => `R${(c / 100).toFixed(2)}`;
 
@@ -153,11 +158,13 @@ export function checkNewItem(input: NewItemInput, known: KnownItem[], takenSkus:
   if (hits(best) > hits(category)) warnings.push(`This sounds like ${label(best)}, not ${label(category)}`);
 
   // Spelling: a word one letter away from a word the catalogue already uses.
-  const vocabulary = new Set(known.flatMap((k) => k.name.toLowerCase().split(/[^a-z]+/)).filter((w) => w.length >= 5));
+  // or a strain name uses. On flower and pre-rolls, where the name is a strain, any other new word is read back to check.
+  const vocabulary = new Set([...known.flatMap((k) => k.name.toLowerCase().split(/[^a-z]+/)), ...STRAIN_WORDS].filter((w) => w.length >= 5));
   for (const w of name.toLowerCase().split(/[^a-z]+/)) {
     if (w.length < 5 || vocabulary.has(w)) continue;
     const near = [...vocabulary].find((v) => withinOneEdit(v, w) && stem(v) !== stem(w));
     if (near) warnings.push(`Did you mean “${near}” instead of “${w}”?`);
+    else if (["flower", "pre-rolls"].includes(category)) warnings.push(`Check the spelling of “${w}”: it is a new word for us`);
   }
 
   const inCategory = known.filter((k) => k.category === category && k.priceCents > 0).map((k) => k.priceCents);
