@@ -8,8 +8,8 @@ import { ageOn } from "@/lib/sa";
 import { addDays, startOfDaySA } from "@/lib/format";
 
 /**
- * Grams of the given classes bought since `since` (posted sales + open online orders). An open order counts when it
- * was placed in the window or is to be picked up in it, so one placed yesterday for today is part of today's limit.
+ * Grams of the given classes bought since `since` (posted sales + open online orders). Every open order counts,
+ * whenever it was placed: it is still to be handed over, so it is part of the limit on the day it is collected.
  */
 export async function gramsSince(customerId: string, classes: string[], since: Date) {
   if (!classes.length) return 0;
@@ -21,8 +21,7 @@ export async function gramsSince(customerId: string, classes: string[], since: D
       UNION ALL
       SELECT l.qty * COALESCE(v.grams, 0) FROM "OrderLine" l
         JOIN "Order" o ON o.id = l."orderId" JOIN "Variant" v ON v.id = l."variantId" JOIN "Product" p ON p.id = v."productId"
-        WHERE o."customerId" = ${customerId} AND (o."createdAt" >= ${since} OR o."pickupAt" >= ${since})
-          AND o.status IN (${Prisma.join([...OPEN_ORDER_STATUSES])}) AND p."regClass" IN (${Prisma.join(classes)})
+        WHERE o."customerId" = ${customerId} AND o.status IN (${Prisma.join([...OPEN_ORDER_STATUSES])}) AND p."regClass" IN (${Prisma.join(classes)})
     ) x`;
   return Number(r?.g ?? 0);
 }

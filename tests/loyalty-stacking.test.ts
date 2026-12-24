@@ -71,3 +71,24 @@ describe("loyalty guards", () => {
     expect(g.reason[0]).toBe("special");
   });
 });
+
+// The paid units of a unit deal are part of the deal: no member saving on them, no points.
+import { applyGuarded as guard } from "@/lib/promotions";
+import { resolvePrice as price } from "@/lib/pricing-rules";
+describe("deals and sales never stack with the member price", () => {
+  const promo = (o: object) => ({ id: "p", name: "Deal", code: null, minSpendCents: 0, productIds: ["a"], categoryIds: [], rewardProductIds: [], rewardCategoryIds: [], value: 0, ...o }) as never;
+  it("buy 2 get 1 free: the two paid units are at the walk-in price and earn nothing", () => {
+    const g = guard([{ key: "v", productId: "a", categoryId: "c", qty: 3, unitPriceCents: 9000, altUnitCents: 10000 }], [promo({ kind: "BUY_X_GET_Y", buyQty: 2, getQty: 1, rewardPercent: 100 })], null, { noStack: true, earnPer100: 5 });
+    expect(g.units[0]).toBe(10000);
+    expect(g.reason[0]).toBe("special");
+    expect(g.r.totalCents).toBe(20000);
+  });
+  it("a dated sale price list: member pays the sale price, or their own price when lower", () => {
+    const list = (p: number) => [{ id: "l", name: "Sale", kind: "ZONE", priority: 1, createdAt: new Date(0), active: true, startsAt: null, endsAt: new Date(Date.now() + 864e5), storeIds: [], regionIds: [], channels: [], adjustPct: null, items: [{ variantId: "v", priceCents: p, minQty: 1 }] }] as never;
+    const ctx = { storeId: "s", regionId: null, channel: "ONLINE", member: true, tier: "SEED", tierPct: 10, at: new Date() } as never;
+    const deep = price({ variantId: "v", rrpCents: 10000, qty: 1 }, list(8000), ctx);
+    expect([deep.unitCents, deep.onSale]).toEqual([8000, true]);
+    const shallow = price({ variantId: "v", rrpCents: 10000, qty: 1 }, list(9500), ctx);
+    expect([shallow.unitCents, shallow.onSale]).toEqual([9000, false]);
+  });
+});

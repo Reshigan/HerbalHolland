@@ -72,7 +72,7 @@ async function place(form: FormData): Promise<CheckoutState> {
     if (wanted < settings.loyalty.minRedeem) return { error: `You can redeem from ${settings.loyalty.minRedeem} points.` };
     const q = await quote({ channel: "ONLINE", items, code, customerId: customer.id });
     const fee = await deliveryFee(fulfilment, q.lines, customer.tier);
-    const eligible = q.lines.filter((l) => !l.noEarn).reduce((s, l) => s + l.totalCents, 0) + fee;
+    const eligible = q.lines.filter((l) => !l.noEarn && l.noPoints !== "special").reduce((s, l) => s + l.totalCents, 0) + fee;
     points = Math.min(wanted, redeemablePoints({ balance: customer.points, eligibleCents: eligible, maxPct: settings.loyalty.maxRedeemPct, min: settings.loyalty.minRedeem }));
   }
 

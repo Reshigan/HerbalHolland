@@ -107,7 +107,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
     return { slug: d?.slug, ...readableDropBlock(m, d && { name: d.name, perMemberLimit: d.perMemberLimit, opensLabel: opens ? `on ${fmtWhen(opens)}` : undefined }) };
   });
   const needsAge = comps.some((c) => c.blocks.some((b) => AGE_BLOCK.test(b)));
-  const eligibleBase = q.lines.filter((l) => !l.noEarn).reduce((s, l) => s + l.totalCents, 0);
+  const eligibleBase = q.lines.filter((l) => !l.noEarn && l.noPoints !== "special").reduce((s, l) => s + l.totalCents, 0);
   // Only what some store can serve: no trading store yet (launch) → courier delivery only, from the distribution centre.
   const offered = offeredFulfilment(cands);
   const medical = settings.compliance.thcMode === "MEDICAL";

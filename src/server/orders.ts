@@ -144,7 +144,9 @@ export async function placeOrder(input: CheckoutInput) {
 
   const fee = await deliveryFee(input.fulfilment, q.lines, customer.tier);
   const total = q.totalCents + fee;
-  const maxPoints = Math.floor((total * settings.loyalty.maxRedeemPct) / 100 / 100);
+  // Points pay for up to the set share of what may be paid in points: never licensed lines, never a special.
+  const payable = q.lines.filter((l) => !l.noEarn && l.noPoints !== "special").reduce((s, l) => s + l.totalCents, 0) + fee;
+  const maxPoints = Math.floor((payable * settings.loyalty.maxRedeemPct) / 100 / POINT_VALUE_CENTS);
   const points = Math.max(0, Math.min(Math.floor(input.points ?? 0), customer.points, maxPoints));
   // A gift voucher is money (allowed on everything, medicines included) and pays after points, with online payment.
   // A pay-in-store order doesn't carry one at checkout: the member pays with the voucher at the counter instead, where

@@ -33,7 +33,7 @@ export type PricedLine = { key: string; productId: string; categoryId: string; q
 export type Suggestion = { promoId: string; name: string; message: string; productIds: string[]; categoryIds: string[] };
 
 export type PromoResult = {
-  lines: { key: string; grossCents: number; discountCents: number; totalCents: number; promoId?: string; byPromo: Record<string, number> }[];
+  lines: { key: string; grossCents: number; discountCents: number; totalCents: number; promoId?: string; byPromo: Record<string, number>; deal?: boolean }[];
   subtotalCents: number;
   discountCents: number;
   totalCents: number;
@@ -176,7 +176,8 @@ export function applyPromotions(lines: PricedLine[], promos: PromoInput[], code?
     const promoId = mine.find((u) => u.promoId)?.promoId;
     const byPromo: Record<string, number> = {}; // unit-level discount per promotion (funding attribution)
     for (const u of mine) if (u.promoId) byPromo[u.promoId] = (byPromo[u.promoId] ?? 0) + u.discount;
-    return { key: l.key, grossCents: gross, discountCents: discount, totalCents: gross - discount, promoId, byPromo };
+    // `deal`: a unit deal used this line, paid units included (the two you pay for in "buy 2 get 1 free", the trigger in "buy A get B").
+    return { key: l.key, grossCents: gross, discountCents: discount, totalCents: gross - discount, promoId, byPromo, deal: !l.noPromo && mine.some((u) => u.claimed) };
   });
 
   // 3. Basket-level fixed amount ("R50 off orders over R500").
@@ -240,6 +241,7 @@ export type GuardedLine = PricedLine & {
   altUnitCents: number; // the walk-in price (no tier saving)
   floorCents?: number; // floorUnitCents for this line; 0 = no floor
   qtyBreak?: boolean; // priced by a quantity-break price list ("5g for R100" as a list)
+  onSale?: boolean; // priced by a dated sale price list below the usual price
 };
 
 /**
@@ -255,7 +257,7 @@ export function applyGuarded(lines: GuardedLine[], promos: PromoInput[], code: s
   let units = lines.map(clamp);
   const run = () => applyPromotions(lines.map((l, i) => ({ ...l, unitPriceCents: units[i] })), promos, code);
   let r = run();
-  const special = lines.map((l, i) => opts.noStack && !l.noPromo && (!!l.qtyBreak || Object.values(r.lines[i].byPromo).some((c) => c > 0)));
+  const special = lines.map((l, i) => opts.noStack && !l.noPromo && (!!l.qtyBreak || !!l.onSale || r.lines[i].deal || Object.values(r.lines[i].byPromo).some((c) => c > 0)));
   if (!opts.fixed && special.some((s, i) => s && units[i] < lines[i].altUnitCents)) {
     units = units.map((u, i) => (special[i] ? Math.max(u, lines[i].altUnitCents) : u));
     r = run();

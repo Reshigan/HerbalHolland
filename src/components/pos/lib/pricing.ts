@@ -76,7 +76,7 @@ export function priceBasket(
   const g = applyGuarded(
     base.map(({ i, v, price, alt, noPromo }) => ({
       key: i.variantId, productId: v.productId, categoryId: v.categoryId, qty: i.qty, unitPriceCents: price.unitCents, noPromo,
-      altUnitCents: member ? alt : price.unitCents, qtyBreak: /\(\d+\+\)$/.test(price.rule ?? ""),
+      altUnitCents: member ? alt : price.unitCents, qtyBreak: /\(\d+\+\)$/.test(price.rule ?? ""), onSale: price.onSale,
     })),
     livePromotions(data.promotions, at),
     opts.code,
@@ -131,4 +131,4 @@ export function priceBasket(
 }
 
 /** Rand value of a basket that points may pay for (never medicines under s18A). */
-export const redeemableCents = (q: Pick<QuoteDTO, "lines">) => q.lines.filter((l) => !l.noEarn).reduce((s, l) => s + l.totalCents, 0);
+export const redeemableCents = (q: Pick<QuoteDTO, "lines">) => q.lines.filter((l) => !l.noEarn && l.noPoints !== "special").reduce((s, l) => s + l.totalCents, 0);

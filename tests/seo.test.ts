@@ -222,7 +222,7 @@ describe("price validity for offers", () => {
     const sale = mk({ id: "s", channel: "ONLINE", endsAt: ends, items: [{ variantId: "v", priceCents: 59000, minQty: 1 }] });
     expect(resolvePrice(v, [sale], ctx)).toMatchObject({ unitCents: 59000, validUntil: ends });
     expect(resolvePrice(v, [mk({ id: "open", channel: "ONLINE", items: [{ variantId: "v", priceCents: 59000, minQty: 1 }] })], ctx).validUntil).toBeNull();
-    // A tier saving on top has no end date of its own.
-    expect(resolvePrice(v, [sale], { ...ctx, member: true, tier: "SEED", tierPct: 3 }).validUntil).toBeNull();
+    // No tier saving on top of a sale: the member pays the sale price, until the sale ends.
+    expect(resolvePrice(v, [sale], { ...ctx, member: true, tier: "SEED", tierPct: 3 })).toMatchObject({ unitCents: 59000, validUntil: ends, onSale: true });
   });
 });
