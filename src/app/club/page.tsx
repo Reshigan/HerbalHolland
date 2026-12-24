@@ -322,7 +322,7 @@ async function Activity({ rest, play }: { rest: Rest; play: boolean }) {
               {m.orders.map((o) => {
                 const [label, tone] = ORDER_TONE[o.status];
                 return (
-                  <li key={o.id} className="flex items-center gap-3 py-3 text-sm">
+                  <li key={o.id} className="py-3 text-sm sm:flex sm:items-center sm:gap-3">
                     <Link href={`/orders/${o.code}`} className="flex min-w-0 flex-1 items-center justify-between gap-3 hover:text-white">
                       <div className="min-w-0">
                         <div className="font-medium text-ink-100">
@@ -337,7 +337,7 @@ async function Activity({ rest, play }: { rest: Rest; play: boolean }) {
                         <div className="tnum mt-1 text-xs text-ink-400">{zar(o.totalCents - o.pointsRedeemed * POINT_VALUE_CENTS)}</div>
                       </div>
                     </Link>
-                    {o.status === "COMPLETED" && <ReorderButton orderId={o.id} size="sm" variant="ghost-dark" label="Buy again" className="shrink-0" />}
+                    {o.status === "COMPLETED" && <ReorderButton orderId={o.id} size="sm" variant="ghost-dark" label="Buy again" className="mt-2 shrink-0 sm:mt-0" />}
                   </li>
                 );
               })}

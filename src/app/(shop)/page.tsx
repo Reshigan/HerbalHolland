@@ -324,7 +324,7 @@ export default async function Home() {
         <Suspense>
         <Container className="pt-20">
           <SectionHead eyebrow="Shop by mood" title="How do you want to feel?" description="Everyday CBD and hemp products, grouped by the moment they're made for." />
-          <div className={cn("grid grid-cols-2 gap-3 sm:gap-4", moods.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4")}>
+          <div className={cn("grid grid-cols-2 gap-3 sm:gap-4 max-lg:[&>*:last-child:nth-child(odd)]:col-span-2", moods.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4")}>
             {moods.slice(0, 4).map((m) => {
               const meta = MOODS[m.key];
               return (
@@ -352,7 +352,7 @@ export default async function Home() {
       {publicCats.length > 0 && <Suspense>
       <Container className="pt-20">
         <SectionHead eyebrow="The range" title="Shop by category" action={<ButtonLink href="/shop" variant="ghost-dark" size="sm">Everything <ArrowRight className="h-4 w-4" /></ButtonLink>} />
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 max-lg:[&>*:last-child:nth-child(odd)]:col-span-2 lg:grid-cols-5">
           {publicCats.map((c) => {
             const Icon = categoryIcon(c.icon, Leaf);
             const img = categoryImage(c.slug);
