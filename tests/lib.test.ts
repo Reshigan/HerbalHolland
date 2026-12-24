@@ -315,6 +315,9 @@ describe("loyalty", () => {
   it("lists a tier's benefits headline first", () => {
     expect(tierBenefits("BLOOM", DEFAULT_TIER_SAVINGS, 5).slice(0, 2)).toEqual(["7% off instantly", "5 points per R100"]);
     expect(tierBenefits("SEED", { ...DEFAULT_TIER_SAVINGS, SEED: 0 }, 0)[0]).toBe("Birthday bonus");
+    // Delivery closed: the delivery perk is not promised.
+    expect(tierBenefits("BLOOM", DEFAULT_TIER_SAVINGS, 5).join()).toContain("delivery");
+    expect(tierBenefits("BLOOM", DEFAULT_TIER_SAVINGS, 5, false).join()).not.toContain("delivery");
   });
   it("computes tiers and progress", () => {
     expect(tierFor(0).key).toBe("SEED");

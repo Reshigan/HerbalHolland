@@ -31,7 +31,7 @@ import { DropCardView, EventCardView, fmtWhen } from "@/components/shop/launch-c
 import { ArticlePicture } from "@/components/shop/learn/picture";
 import { articlesForMode, liveArticles } from "@/components/shop/learn/articles";
 import { LANDRACES, MOODS as MOOD_COPY } from "@/components/shop/home-copy";
-import { TIERS, fmtPoints, tierInfo, type TierKey } from "@/lib/loyalty-rules";
+import { TIERS, fmtPoints, tierInfo, tierPerks, type TierKey } from "@/lib/loyalty-rules";
 import { fmtDay, num, weekdaySA } from "@/lib/format";
 import { plural } from "@/lib/plural";
 import { zarWhole } from "@/lib/money";
@@ -202,7 +202,7 @@ export default async function Home() {
       {deals.length > 0 && (
         <Container className="pt-10">
           <SectionHead eyebrow="Specials" title="On special now" action={<ButtonLink href="/specials" variant="ghost-dark" size="sm">All specials <ArrowRight className="h-4 w-4" /></ButtonLink>} />
-          <ProductGrid items={deals} />
+          <ProductGrid items={deals} className="max-md:[&>*:nth-child(n+5)]:hidden" />
         </Container>
       )}
       {/* Each block below the hero is its own Suspense boundary: the HTML is unchanged, the browser hydrates them in slices (see ProductGrid). */}
@@ -235,7 +235,7 @@ export default async function Home() {
 
       {/* ── Windmill Days: events and the featured drop ─────────────── */}
       {(events.length > 0 || drop) && (
-        <Container className="pt-20">
+        <Container className="pt-12 sm:pt-20">
           <SectionHead
             eyebrow="Windmill Days"
             title="Opening weekends, members' evenings & drops"
@@ -275,7 +275,7 @@ export default async function Home() {
 
       {/* ── New in ───────────────────────────────────────────────── */}
       {newIn.length > 0 && (
-        <Container className="pt-20">
+        <Container className="pt-12 sm:pt-20">
           <SectionHead eyebrow="New in" title="Just landed" description="The newest additions to the range." action={<ButtonLink href="/shop?sort=new" variant="ghost-dark" size="sm">Newest first <ArrowRight className="h-4 w-4" /></ButtonLink>} />
           <ProductGrid items={newIn} />
         </Container>
@@ -283,7 +283,7 @@ export default async function Home() {
 
       {/* ── Founding Members (pre-launch), and gift vouchers ───────── */}
       <Suspense>
-        <Container className="pt-20">
+        <Container className="pt-12 sm:pt-20">
           <div className={cn("grid grid-cols-1 gap-4", pre && "lg:grid-cols-2")}>
             {pre && (
               <Link href={customer ? "/club" : "/club/join"} className="hh-beads-foot group relative flex flex-col justify-between overflow-hidden rounded-[2rem] border border-brand-500/40 bg-ink-900 p-6 pb-8 transition hover:border-brand-500 sm:p-8 sm:pb-10">
@@ -322,9 +322,9 @@ export default async function Home() {
       {/* ── Shop by mood ──────────────────────────────────────────── */}
       {moods.length > 0 && (
         <Suspense>
-        <Container className="pt-20">
+        <Container className="pt-12 sm:pt-20">
           <SectionHead eyebrow="Shop by mood" title="How do you want to feel?" description="Everyday CBD and hemp products, grouped by the moment they're made for." />
-          <div className={cn("grid grid-cols-2 gap-3 sm:gap-4", moods.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4")}>
+          <div className={cn("grid grid-cols-2 gap-3 sm:gap-4 max-lg:[&>*:last-child:nth-child(odd)]:col-span-2", moods.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4")}>
             {moods.slice(0, 4).map((m) => {
               const meta = MOODS[m.key];
               return (
@@ -350,9 +350,9 @@ export default async function Home() {
 
       {/* ── Categories ────────────────────────────────────────────── */}
       {publicCats.length > 0 && <Suspense>
-      <Container className="pt-20">
+      <Container className="pt-12 sm:pt-20">
         <SectionHead eyebrow="The range" title="Shop by category" action={<ButtonLink href="/shop" variant="ghost-dark" size="sm">Everything <ArrowRight className="h-4 w-4" /></ButtonLink>} />
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 max-lg:[&>*:last-child:nth-child(odd)]:col-span-2 lg:grid-cols-5">
           {publicCats.map((c) => {
             const Icon = categoryIcon(c.icon, Leaf);
             const img = categoryImage(c.slug);
@@ -382,16 +382,16 @@ export default async function Home() {
 
       {/* ── Featured ──────────────────────────────────────────────── */}
       {picks.length > 0 && (
-        <Container className="pt-20">
+        <Container className="pt-12 sm:pt-20">
           <SectionHead eyebrow="Staff picks" title="Featured from the range" action={<ButtonLink href="/shop" variant="ghost-dark" size="sm">Shop all <ArrowRight className="h-4 w-4" /></ButtonLink>} />
-          <ProductGrid items={picks} />
+          <ProductGrid items={picks} className="max-md:[&>*:nth-child(n+5)]:hidden" />
         </Container>
       )}
 
       {/* ── Heritage story ────────────────────────────────────────── */}
       <Suspense>
-      <section className="mt-24 border-y border-ink-850">
-        <Container className="grid grid-cols-1 gap-12 py-20 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-20">
+      <section className="mt-14 border-y border-ink-850 sm:mt-24">
+        <Container className="grid grid-cols-1 gap-12 py-12 sm:py-20 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-20">
           <div>
             <div className="eyebrow text-brand-500">Our heritage</div>
             <h2 className="mt-3 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-white sm:text-5xl">Four landraces, and the growers who kept them.</h2>
@@ -445,7 +445,8 @@ export default async function Home() {
 
       {/* ── Rewards ─────────────────────────────────────────── */}
       <Suspense>
-      <Container className="pt-24">
+      {/* A signed-in member already has the card: on a phone the pitch to join only adds scrolling. */}
+      <Container className={cn("pt-14 sm:pt-24", customer && "max-md:hidden")}>
         <div className="relative isolate overflow-hidden hh-surface rounded-[2rem] border border-ink-800 bg-ink-900 p-6 sm:p-10 lg:p-14">
           <Scene src="/scenes/rewards" widths={[800, 1600]} sizes="(min-width: 1280px) 80rem, 100vw" scrim="bg-gradient-to-r from-ink-900 via-ink-900/85 to-ink-900/55" />
           <Mark aria-hidden className="pointer-events-none absolute -bottom-24 -right-16 h-80 w-80 text-brand-500/[0.07]" />
@@ -473,7 +474,7 @@ export default async function Home() {
                     <span className="tnum text-xs font-semibold text-brand-400">{loyalty.tierSavingsPct[t.key]}% off</span>
                   </div>
                   <p className="mt-1 text-xs text-ink-400">{t.minCents ? `From ${zarWhole(t.minCents)} a year` : "When you join"}</p>
-                  <p className="mt-3 text-xs leading-snug text-ink-200">{t.perks[0]}</p>
+                  <p className="mt-3 text-xs leading-snug text-ink-200">{tierPerks(t.key, delivers)[0]}</p>
                 </li>
               ))}
             </ol>
@@ -484,7 +485,7 @@ export default async function Home() {
 
       {/* ── Stores ────────────────────────────────────────────────── */}
       <Suspense>
-      <Container className="pt-24">
+      <Container className="pt-14 sm:pt-24">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center">
           <div>
             <div className="eyebrow text-brand-500">Find us</div>
@@ -524,7 +525,7 @@ export default async function Home() {
 
       {/* ── Learn ─────────────────────────────────────────────────── */}
       <Suspense>
-      <Container className="pt-24">
+      <Container className="pt-14 sm:pt-24">
         <SectionHead eyebrow="Learn" title="Know what you're buying" action={<ButtonLink href="/learn" variant="ghost-dark" size="sm">All guides <ArrowRight className="h-4 w-4" /></ButtonLink>} />
         <Reveal stagger className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {articlesForMode(liveArticles(), classes.thcMode).slice(0, 3).map((a) => (

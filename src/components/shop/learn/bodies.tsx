@@ -2,7 +2,8 @@
 // or legal advice. Copy follows the brand rules: adults 18+, no medical claims.
 import Link from "next/link";
 import { AlertTriangle, Baby, Car, CheckCircle2, Clock, FileCheck2, FlaskConical, IdCard, Lock, Pill, ScanLine, Stethoscope, Wine } from "lucide-react";
-import { TIERS, fmtPoints } from "@/lib/loyalty-rules";
+import { TIERS, fmtPoints, tierPerks } from "@/lib/loyalty-rules";
+import { deliveryLive } from "@/server/payments";
 import { WeeklyBody } from "./weekly";
 import { zarWhole } from "@/lib/money";
 import { fmtDay, num } from "@/lib/format";
@@ -285,7 +286,7 @@ function Points({ settings }: { settings: Settings }) {
           <span key="n" className="font-semibold text-white">{t.name}</span>,
           t.minCents ? `${zarWhole(t.minCents)} in 12 months` : "Joining",
           <span key="s" className="font-semibold text-brand-300">{l.tierSavingsPct[t.key]}% off</span>,
-          t.perks.join(" · "),
+          tierPerks(t.key, deliveryLive()).join(" · "),
         ])}
       />
       <P>Each tier keeps the perks of the tiers below it. Tiers follow your rolling 12-month spend and are reviewed with every purchase, so they go up the moment you qualify.</P>

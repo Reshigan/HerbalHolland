@@ -65,7 +65,7 @@ export function MemberCard({ name, memberNo, tierName, tierIndex, points, foundi
           </span>
           <span className="flex flex-col items-end gap-1">
             <span className={cn("rounded-full px-2.5 py-0.5 text-[0.7rem] font-semibold uppercase tracking-wider", s.chip)}>{tierName}</span>
-            {floorUntil && <span className="text-[0.66rem] font-medium text-ink-300">{tierName} until {fmtDate(floorUntil)}</span>}
+            {floorUntil && <span className="text-[0.66rem] font-medium text-white/90 [text-shadow:0_1px_2px_rgb(0_0_0/0.8)]">{tierName} until {fmtDate(floorUntil)}</span>}
           </span>
         </div>
         <div className="mt-6 min-w-0 sm:mt-8">

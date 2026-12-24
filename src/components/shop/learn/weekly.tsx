@@ -2,7 +2,8 @@
 // repo, and anything HQ can change in settings (point values, savings, Founding terms) is left for the app to show.
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { TIERS } from "@/lib/loyalty-rules";
+import { TIERS, tierPerks } from "@/lib/loyalty-rules";
+import { deliveryLive } from "@/server/payments";
 import { zarWhole } from "@/lib/money";
 import { fmtDay, num } from "@/lib/format";
 import { H2, P, type Launch } from "./bodies";
@@ -167,7 +168,7 @@ function Tiers() {
       <H2>The four tiers</H2>
       {TIERS.map((t) => (
         <P key={t.key}>
-          <strong className="text-white">{t.name}</strong>, {t.minCents ? `from ${zarWhole(t.minCents)} in 12 months` : "from the day you join"}: {t.perks.join("; ")}.
+          <strong className="text-white">{t.name}</strong>, {t.minCents ? `from ${zarWhole(t.minCents)} in 12 months` : "from the day you join"}: {tierPerks(t.key, deliveryLive()).join("; ")}.
         </P>
       ))}
       <P>

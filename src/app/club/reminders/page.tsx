@@ -55,7 +55,7 @@ export default async function ClubReminders() {
           <h2 className="mt-4 font-display text-xl font-semibold text-white">No reminders yet</h2>
           <p className="mx-auto mt-2 max-w-sm text-sm text-ink-400">Choose &ldquo;Remind me to reorder&rdquo; on a product page, or on an order you&apos;d like to repeat.</p>
           <ButtonLink href="/shop?category=coffee-drinks" size="lg" className="mt-6">
-            Coffee &amp; drinks
+            Browse coffee &amp; drinks
           </ButtonLink>
         </div>
       )}

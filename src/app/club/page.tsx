@@ -29,6 +29,7 @@ import { InstallPrompt } from "@/components/ui/install-prompt";
 import { fmtDate, timeAgo } from "@/lib/format";
 import { plural } from "@/lib/plural";
 import { fmtPoints, tierBenefits, tierInfo, TIERS, type TierKey, POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
+import { deliveryLive } from "@/server/payments";
 import { zar, zarWhole } from "@/lib/money";
 import { cn } from "@/lib/cn";
 import { turnstileSiteKey } from "@/server/turnstile";
@@ -240,7 +241,7 @@ async function Standing({ rest, savings, earnPer100, canBuy, welcome }: { rest: 
           <div>
             <h3 className="text-xs font-semibold text-ink-400">Your perks</h3>
             <ul className="mt-2 space-y-1.5 text-sm text-ink-100">
-              {tierBenefits(m.tier.key, savings, earnPer100).map((p) => (
+              {tierBenefits(m.tier.key, savings, earnPer100, deliveryLive()).map((p) => (
                 <li key={p} className="flex gap-2">
                   <Gift className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" /> {p}
                 </li>
@@ -256,7 +257,7 @@ async function Standing({ rest, savings, earnPer100, canBuy, welcome }: { rest: 
             <div>
               <h3 className="text-xs font-semibold text-ink-400">Unlock at {m.goal.tier.name}</h3>
               <ul className="mt-2 space-y-1.5 text-sm text-ink-400">
-                {tierBenefits(m.goal.tier.key, savings, earnPer100).map((p) => (
+                {tierBenefits(m.goal.tier.key, savings, earnPer100, deliveryLive()).map((p) => (
                   <li key={p} className="flex gap-2">
                     <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-ink-600" /> {p}
                   </li>
@@ -322,7 +323,7 @@ async function Activity({ rest, play }: { rest: Rest; play: boolean }) {
               {m.orders.map((o) => {
                 const [label, tone] = ORDER_TONE[o.status];
                 return (
-                  <li key={o.id} className="flex items-center gap-3 py-3 text-sm">
+                  <li key={o.id} className="py-3 text-sm sm:flex sm:items-center sm:gap-3">
                     <Link href={`/orders/${o.code}`} className="flex min-w-0 flex-1 items-center justify-between gap-3 hover:text-white">
                       <div className="min-w-0">
                         <div className="font-medium text-ink-100">
@@ -337,7 +338,7 @@ async function Activity({ rest, play }: { rest: Rest; play: boolean }) {
                         <div className="tnum mt-1 text-xs text-ink-400">{zar(o.totalCents - o.pointsRedeemed * POINT_VALUE_CENTS)}</div>
                       </div>
                     </Link>
-                    {o.status === "COMPLETED" && <ReorderButton orderId={o.id} size="sm" variant="ghost-dark" label="Buy again" className="shrink-0" />}
+                    {o.status === "COMPLETED" && <ReorderButton orderId={o.id} size="sm" variant="ghost-dark" label="Buy again" className="mt-2 shrink-0 sm:mt-0" />}
                   </li>
                 );
               })}
