@@ -1,11 +1,17 @@
 @import "tailwindcss";
 
-/* The installed app: `app:` styles apply only in the home-screen PWA (display-mode standalone), never in a browser tab. */
-@custom-variant app (@media (display-mode: standalone));
+/* The installed app: `app:` styles apply in the home-screen PWA (display-mode standalone) and in the phone apps' web
+   view (html[data-native], set by the app before the page loads: a web view never reports standalone), never in a
+   browser tab. */
+@custom-variant app {
+  @media (display-mode: standalone) { @slot; }
+  html[data-native] & { @slot; }
+}
 /* Rewards on a phone looks like the app in a browser tab too: `appframe:` applies in the installed app, and under
    [data-appframe] (the Rewards chrome) below the sm breakpoint. */
 @custom-variant appframe {
   @media (display-mode: standalone) { @slot; }
+  html[data-native] & { @slot; }
   [data-appframe] & { @media (width < 40rem) { @slot; } }
 }
 /* A step's main button pinned to the bottom of a phone screen (PhoneAuth's ActionBar): `pinned:` applies below sm, and
@@ -22,6 +28,14 @@
   /* App chrome reads as controls, not text: a long press on a tab or button never starts a text selection. */
   nav, header, button, [role="tab"] { -webkit-user-select: none; user-select: none; }
   .divide-y > li > a:active { background: rgb(255 255 255 / 0.05); }
+}
+/* The same, in the phone apps. */
+html[data-native] {
+  & { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; scrollbar-color: var(--color-ink-700) transparent; }
+  & a, & button { -webkit-touch-callout: none; }
+  /* App chrome reads as controls, not text: a long press on a tab or button never starts a text selection. */
+  & nav, & header, & button, & [role="tab"] { -webkit-user-select: none; user-select: none; }
+  & .divide-y > li > a:active { background: rgb(255 255 255 / 0.05); }
 }
 
 html { caret-color: var(--color-brand-500); }
@@ -271,6 +285,7 @@ a, button, input, select, textarea, label, summary { touch-action: manipulation;
     .hh-splash-name, .hh-splash-line, .hh-splash-frame, .hh-splash .animate-spin-slow { animation: none; }
   }
 }
+/* The phone apps have their own opening screen, so this one stays hidden there. */
 @keyframes hh-splash-out { to { opacity: 0; visibility: hidden; } }
 @keyframes hh-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes hh-fade { from { opacity: 0; } to { opacity: 1; } }
@@ -289,6 +304,11 @@ a, button, input, select, textarea, label, summary { touch-action: manipulation;
   @media (display-mode: standalone) {
     html.motion[data-nav="push"] .hh-route { animation: hh-push 240ms var(--ease-out-expo) backwards; }
     html.motion[data-nav="back"] .hh-route { animation: hh-pop 240ms var(--ease-out-expo) backwards; }
+  }
+  /* The same, in the phone apps. */
+  html[data-native] {
+    &.motion[data-nav="push"] .hh-route { animation: hh-push 240ms var(--ease-out-expo) backwards; }
+    &.motion[data-nav="back"] .hh-route { animation: hh-pop 240ms var(--ease-out-expo) backwards; }
   }
   .hh-press { transition: transform var(--dur-fast) var(--ease-out-expo); }
   .hh-press:active { transform: scale(0.97); }
