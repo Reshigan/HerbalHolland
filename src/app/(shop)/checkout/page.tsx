@@ -141,7 +141,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
       const missing = q.lines.filter((l) => (c.available[l.variantId] ?? 0) < l.qty).length;
       const hours = parseHours(s.hours);
       const o = openState(hours, now);
-      return { id: c.id, slots: pickupSlots(hours, now), name: s.name, suburb: s.suburb, city: s.city, hasAll: missing === 0, missing, km: origin && c.lat != null && c.lng != null ? distanceKm(origin, { lat: c.lat, lng: c.lng }) : null, openLabel: o.label, open: o.open, ready: collectReady(hours, now).label };
+      return { id: c.id, slots: pickupSlots(hours, now, 3, settings.ecommerce.closedDates), name: s.name, suburb: s.suburb, city: s.city, hasAll: missing === 0, missing, km: origin && c.lat != null && c.lng != null ? distanceKm(origin, { lat: c.lat, lng: c.lng }) : null, openLabel: o.label, open: o.open, ready: collectReady(hours, now).label };
     })
     // The shopper's own store first (even if it's short, so they see why), then stores that have everything, nearest first.
     .sort((a, b) => Number(b.id === store?.id) - Number(a.id === store?.id) || Number(b.hasAll) - Number(a.hasAll) || (a.km ?? 1e9) - (b.km ?? 1e9) || a.city.localeCompare(b.city));
@@ -190,6 +190,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
       <CheckoutForm
         options={options}
         deliveryOnly={offered.deliveryOnly}
+        collectOnly={!deliveryLive()}
         payInStoreOnly={required.length > 0 || !onlinePaymentLive()}
         onlineOff={!onlinePaymentLive()}
         medical={medical}
@@ -243,7 +244,7 @@ function Summary({ lines, total, joinSavings }: { lines: { variantId: string; pr
           <span className="font-semibold text-white">Total</span>
           <span className="tnum font-display text-2xl font-semibold text-white">{zar(total)}</span>
         </div>
-        <p className="mt-1 text-xs text-ink-450">Before delivery and points · prices include VAT</p>
+        <p className="mt-1 text-xs text-ink-450">Before {deliveryLive() ? "delivery and " : ""}points · prices include VAT</p>
         {joinSavings > 0 && (
           <p className="mt-4 rounded-xl border border-brand-500/35 bg-brand-500/10 px-3 py-2.5 text-sm text-brand-100">
             Join free in the next step and save <strong className="text-white">{zar(joinSavings)}</strong> on this order with your instant Rewards price.

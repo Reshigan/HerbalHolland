@@ -7,7 +7,8 @@ import { randomUUID } from "node:crypto";
 import { madeToOrder } from "./merch";
 import { db, tx, Prisma, type Tx } from "./db";
 import { promotionProblem, quote } from "./pricing";
-import { availability, availKey } from "./inventory";
+import { availability, availKey, OPEN_ORDER_STATUSES } from "./inventory";
+import { reportFailure } from "./alerts";
 import { lockCustomer, lockStock } from "./locks";
 import { evaluateBasket } from "./compliance";
 import { getSettings } from "./settings";
@@ -26,7 +27,7 @@ import {
   createPeachPayment, createYocoCheckout, deliveryLive, onlinePaymentLive, paidOnlineWith, PaymentError, peachMode, peachPayment, refundPeachPayment, refundYocoCheckout, yocoTestMode, type HostedGateway,
 } from "./payments";
 import { routeOrder, type Fulfil, type RouteCandidate } from "@/lib/routing";
-import { incentiveExcluded } from "@/lib/compliance";
+import { checkCompliance, incentiveExcluded } from "@/lib/compliance";
 import { decidePayment, type PaymentDecision, type PaymentEventKind, type PaymentFacts } from "@/lib/online-payments";
 import { yocoCheckoutRequest, yocoEventKind, yocoFacts, YOCO_MIN_CENTS, type YocoEvent } from "@/lib/yoco";
 import { peachEventKind, peachFacts, peachNextStep, peachPaymentFacts, peachPaymentId, peachPaymentRequest, PEACH_MIN_SESSION_SECONDS, type PeachEvent } from "@/lib/peach";
@@ -95,6 +96,11 @@ export async function placeOrder(input: CheckoutInput) {
   if (!fulfilmentForPhase(settings.launch.phase).includes(input.fulfilment)) throw new OrderError(canBuyOnline(settings.launch.phase) ? "That way of getting your order isn't open yet: choose courier delivery" : PHASE_CLOSED);
   const q = await quote({ channel: "ONLINE", items: input.items, code: input.code, customerId: input.customerId });
   if (!q.lines.length) throw new OrderError("Your bag is empty");
+  const gone = await db.variant.findFirst({
+    where: { id: { in: q.lines.map((l) => l.variantId) }, OR: [{ active: false }, { product: { status: { not: "ACTIVE" } } }] },
+    select: { product: { select: { name: true } } },
+  });
+  if (gone) throw new OrderError(`${gone.product.name} is no longer sold: remove it from your bag`);
   if (q.codeError) throw new OrderError(q.codeError);
   const dropped = await dropBlocks(input.customerId, q.lines);
   if (dropped.length) throw new OrderError(dropped[0]);
@@ -137,7 +143,7 @@ export async function placeOrder(input: CheckoutInput) {
 
   if (input.pickupAt) {
     const store = await db.store.findUnique({ where: { id: route.storeId }, select: { hours: true } });
-    if (input.fulfilment !== "COLLECT" || !pickupSlots(parseHours(store?.hours)).some((s) => s.value === input.pickupAt)) {
+    if (input.fulfilment !== "COLLECT" || !pickupSlots(parseHours(store?.hours), new Date(), 3, settings.ecommerce.closedDates).some((s) => s.value === input.pickupAt)) {
       throw new OrderError("That pick-up time has passed: choose another");
     }
   }
@@ -213,10 +219,51 @@ export async function placeOrder(input: CheckoutInput) {
       },
       include: { store: true },
     });
-    if (points) await redeemPoints(t, { customerId: customer.id, points, orderId: o.id, storeId: route.storeId });
-    if (voucher?.ok && voucherCents > 0) await redeemVoucherTx(t, { voucher: voucher.voucher, orderId: o.id, cents: voucherCents, actor: { type: "CUSTOMER", id: customer.id, name: customer.firstName }, storeId: route.storeId });
-    await redeemOffers(t, q.offerIds, { orderId: o.id });
-    await audit(t, { type: "CUSTOMER", id: customer.id, name: customer.firstName }, "order.place", {
+    const by = { type: "CUSTOMER" as const, id: customer.id, name: customer.firstName };
+    let pointsOut = false;
+    let voucherOut = false;
+    try {
+      // D1 has no row locks: two checkouts in the same instant both pass the checks above. With this order written,
+      // look once more. For the last unit, the later order gives way; for a member's daily limit, any order that
+      // slipped in beside this one is counted and the limit is checked again.
+      const after = await availability([route.storeId], [...new Set(stocked.map((l) => l.variantId))], t);
+      const over = stocked.find((l) => (after.get(availKey(route.storeId, l.variantId))?.available ?? 0) < 0);
+      if (over) {
+        const newest = await t.order.findFirst({
+          where: { storeId: route.storeId, status: { in: [...OPEN_ORDER_STATUSES] }, lines: { some: { variantId: over.variantId } } },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          select: { id: true },
+        });
+        if (newest?.id === o.id) throw new OrderError(`Someone just bought the last ${over.name}. Choose fewer, or another store.`);
+      }
+      const mineG = basket.items.filter((i) => settings.compliance.licensedOnly.includes(i.regClass)).reduce((g, i) => g + (i.grams ?? 0) * i.qty, 0);
+      if (mineG > 0) {
+        const now2 = await evaluateBasket({ ...basket, items: [] });
+        const others = (now2.ctx.gramsToday ?? 0) - mineG;
+        if (others > (again.ctx.gramsToday ?? 0) + 0.001) {
+          const re = checkCompliance({ items: basket.items, channel: basket.channel, customer: now2.ctx.customer, storeLicences: basket.storeLicences, gramsToday: others, settings: settings.compliance });
+          if (!re.ok) throw new OrderError(re.blocks[0]);
+        }
+      }
+      if (points) await redeemPoints(t, { customerId: customer.id, points, orderId: o.id, storeId: route.storeId });
+      pointsOut = points > 0;
+      if (voucher?.ok && voucherCents > 0) await redeemVoucherTx(t, { voucher: voucher.voucher, orderId: o.id, cents: voucherCents, actor: by, storeId: route.storeId });
+      voucherOut = voucherCents > 0;
+      await redeemOffers(t, q.offerIds, { orderId: o.id });
+    } catch (e) {
+      // D1 has no rollback: the order row is already there. A redemption that failed (the voucher or the points were
+      // spent a moment ago elsewhere) must not leave a live order, least of all one marked paid: it is cancelled, and
+      // what did go through is put back. Each step on its own, so one failing doesn't stop the rest.
+      const undo: (() => unknown)[] = [
+        () => t.order.update({ where: { id: o.id }, data: { status: "CANCELLED", paymentStatus: "UNPAID", paymentRef: null, pointsRedeemed: 0 } }),
+        () => (pointsOut ? addPoints(t, { customerId: customer.id, points, kind: "REVERSAL", orderId: o.id, note: `Order ${o.code} not placed` }) : null),
+        () => (voucherOut ? onOrderCancelledTx(t, o.id, by) : null),
+        () => releaseOffers(t, o.id),
+      ];
+      for (const step of undo) await Promise.resolve().then(step).catch((x) => console.error("[orders] undo of a failed order", o.id, x));
+      throw e;
+    }
+    await audit(t, by, "order.place", {
       storeId: route.storeId, entity: "Order", entityId: o.id, data: { total, fulfilment: input.fulfilment, ...(voucherCents ? { voucherCents } : {}) },
     });
     return o;
@@ -392,9 +439,13 @@ async function applyOnlineEvent(
         // Cancelled (the payment window closed, say) between our look and the payment: the money is the member's.
         const late = { action: "review" as const, reason: `Paid after the order was cancelled: refund the member in ${refundIn}` };
         await log("payment.review", { reason: late.reason });
+        await reportFailure(new Error(`Order ${order!.code}: ${late.reason}`), "online payment needs a person");
         return late;
       }
-    } else if (d.action === "review") await log("payment.review", { reason: d.reason });
+    } else if (d.action === "review") {
+      await log("payment.review", { reason: d.reason });
+      await reportFailure(new Error(`${order ? `Order ${order.code}` : `Checkout ${f.checkoutId}`}: ${d.reason}`), "online payment needs a person");
+    }
     return d;
   }
   if (!order || (f.checkoutId && f.checkoutId !== order.paymentRef)) return { action: "ignore", reason: "Not one of our checkouts" };

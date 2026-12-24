@@ -91,7 +91,9 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
   const giftHints = gifts.filter((g) => g.product && !inBagProducts.has(g.product.slug));
   const suggestions = q.suggestions.filter((s) => !giftIds.has(s.promoId));
   const byId = new Map(variants.map((v) => [v.id, v]));
-  const stockOf = (variantId: string) => (made.has(variantId) ? 99 : net.all.reduce((s, id) => s + Math.max(0, avail.get(availKey(id, variantId))?.available ?? 0), 0));
+  // Collect only, with a store chosen: what counts is what that store holds, as the shop's listings already show.
+  const from = !delivers && store && net.all.includes(store.id) ? [store.id] : net.all;
+  const stockOf = (variantId: string) => (made.has(variantId) ? 99 : from.reduce((s, id) => s + Math.max(0, avail.get(availKey(id, variantId))?.available ?? 0), 0));
   const licensedLines = q.lines.filter((l) => classes.licensed.includes(l.regClass));
   // Medicines Act s18A: medicines (medical mode) and CBD supplements (noIncentives classes) carry no member prices or
   // points. `classes.noIncentives` already holds the licensed classes in medical mode, and leaves them out in adult use.

@@ -74,7 +74,7 @@ describe("catalogue import", () => {
       ["EVE-30", "EVE-2609", 40, 9_950, "RELEASED", "Opening stock"],
       ["EVE-10", "EVE-10-OPEN", 20, 3_725, "RELEASED", "Opening stock"],
     ]);
-    expect(lots[0].batch.expiresAt?.toISOString()).toBe("2027-09-29T22:00:00.000Z"); // 30 Sep 2027, 00:00 SAST
+    expect(lots[0].batch.expiresAt?.toISOString()).toBe("2027-09-30T21:59:59.000Z"); // the end of 30 Sep 2027 SAST: it sells through that day
     const moves = await db.stockMovement.findMany({ where: { variant: { productId: eve.id } } });
     expect(moves.map((m) => [m.type, m.reason, m.qty, m.userId, m.note])).toEqual(expect.arrayContaining([["RECEIVE", "CORRECTION", 40, hq.id, "Opening stock · catalogue.csv"], ["RECEIVE", "CORRECTION", 20, hq.id, "Opening stock · catalogue.csv"]]));
     expect(await db.stockLevel.count({ where: { storeId: w.store.id, variant: { productId: eve.id } } })).toBe(0);

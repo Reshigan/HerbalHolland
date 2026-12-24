@@ -1,9 +1,13 @@
 // One-time sign-in codes: members by SMS, trade buyers by email. D1 serialises writes, so each step for an address
 // counts in order however many requests arrive at once: five codes per address per 10 minutes, five
-// tries per code, and ten wrong tries per address per hour across all its codes (then it waits out the hour).
+// tries per code, and ten wrong tries per address and connection per hour across all its codes (then that connection
+// waits out the hour, so a stranger guessing at a member's number can't lock the member out), with thirty tries an
+// hour per address from everywhere as a backstop.
 // Two wider limits stop anyone running up the SMS bill (src/server/throttle.ts): thirty codes an hour from one connection (CODES_PER_IP_HOUR),
 // and a network-wide ceiling on texts an hour (OTP_SMS_HOURLY_MAX, default 500) that pauses SMS codes when reached.
 import { randomInt } from "node:crypto";
+import { headers } from "next/headers";
+import { clientIpFrom } from "@/lib/client-ip";
 import { db, tx } from "./db";
 import { sha256 } from "./crypto";
 import { hit, ipKey } from "./throttle";
@@ -14,7 +18,8 @@ export type OtpAddress = { phone: string } | { email: string };
 export const OTP_MINUTES = 10;
 const CODES_PER_WINDOW = 5;
 const TRIES_PER_CODE = 5;
-const WRONG_PER_HOUR = 10;
+const WRONG_PER_HOUR = 10; // per address and connection
+const TRIES_PER_ADDRESS_HOUR = 30; // per address, whatever the connection
 const HOUR_MS = 3_600_000;
 const CODES_PER_IP_HOUR = 30; // mobile networks put many shoppers behind one address (carrier-grade NAT)
 
@@ -68,18 +73,25 @@ export type CodeCheck = "ok" | "wrong" | "expired" | "locked";
 export const checkCode = async (a: OtpAddress, code: string): Promise<CodeCheck> => (await checkCodeSentTo(a, code)).result;
 
 /** checkCode, and for a right code where it was sent (`sentTo`: the email a member's code went to, else null). */
-export function checkCodeSentTo(a: OtpAddress, code: string): Promise<{ result: CodeCheck; sentTo: string | null }> {
+export async function checkCodeSentTo(a: OtpAddress, code: string): Promise<{ result: CodeCheck; sentTo: string | null }> {
+  // The requester's connection (a keyed hash); "unknown" outside a request (scripts and tests).
+  const ip = await (async () => clientIpFrom(await headers()))().catch(() => null);
+  const key = `otp-wrong:${sha256(value(a)).slice(0, 32)}:${ipKey(ip)}`;
   return tx(async (t) => {
     const now = Date.now();
-    const wrong = await t.otp.aggregate({ where: { ...a, createdAt: { gte: new Date(now - 3_600_000) } }, _sum: { attempts: true } });
-    if ((wrong._sum.attempts ?? 0) >= WRONG_PER_HOUR) return { result: "locked", sentTo: null };
+    const hourAgo = new Date(now - HOUR_MS);
+    const tries = await t.otp.aggregate({ where: { ...a, createdAt: { gte: hourAgo } }, _sum: { attempts: true } });
+    if ((tries._sum.attempts ?? 0) >= TRIES_PER_ADDRESS_HOUR || (await t.throttle.count({ where: { key, createdAt: { gte: hourAgo } } })) >= WRONG_PER_HOUR) return { result: "locked", sentTo: null };
     const otp = await t.otp.findFirst({ where: { ...a, expiresAt: { gt: new Date(now) } }, orderBy: { createdAt: "desc" } });
     if (!otp || otp.attempts >= TRIES_PER_CODE) return { result: "expired", sentTo: null };
     // Claim the try before comparing, in one statement: D1 has no transaction here, so guesses sent at the same moment
     // would otherwise all read the same count and each get a free try.
     const claimed = await t.otp.updateMany({ where: { id: otp.id, attempts: { lt: TRIES_PER_CODE } }, data: { attempts: { increment: 1 } } });
     if (!claimed.count) return { result: "expired", sentTo: null };
-    if (otp.codeHash !== hashOf(a, code.trim())) return { result: "wrong", sentTo: null };
+    if (otp.codeHash !== hashOf(a, code.trim())) {
+      await t.throttle.create({ data: { key } });
+      return { result: "wrong", sentTo: null };
+    }
     await t.otp.deleteMany({ where: a });
     return { result: "ok", sentTo: otp.sentTo };
   });

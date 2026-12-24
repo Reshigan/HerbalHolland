@@ -6,7 +6,7 @@ import { NO_HASH } from "@/server/crypto";
 import { audit } from "@/server/audit";
 import { safePath } from "@/lib/safe-path";
 import { DEMO_PASSWORD } from "@/lib/password";
-import { clearFailures, IP_LOCKED, ipLocked, isLocked, recordFailure, recordIpFailure, signInKey } from "@/server/lockout";
+import { clearSignInFailures, IP_LOCKED, ipLocked, recordIpFailure, recordSignInFailure, signInKey, signInLocked } from "@/server/lockout";
 
 // `email` comes back with an error: React resets the form after the action, and only the password should need retyping.
 export type LoginState = { error?: string; email?: string };
@@ -21,7 +21,7 @@ export async function login(_: LoginState, form: FormData): Promise<LoginState> 
   const from = await signInKey();
   if (await ipLocked(from)) return { error: IP_LOCKED, ...again };
   const user = await db.user.findUnique({ where: { email } });
-  if (user && isLocked(user, "password")) return { error: "That email and password don't match.", ...again }; // a locked account answers like any wrong password
+  if (user && (await signInLocked(user.id, from))) return { error: "That email and password don't match.", ...again }; // a locked account answers like any wrong password
   // An unknown email is checked against a stand-in hash, so it takes as long as a wrong password.
   const right = await verifySecret(password, user?.passwordHash ?? NO_HASH);
   if (!user?.active || !right) {
@@ -29,11 +29,11 @@ export async function login(_: LoginState, form: FormData): Promise<LoginState> 
     if (user) {
       const who = { type: "USER" as const, id: user.id, name: user.name };
       await audit(db, who, "auth.failed", { storeId: user.storeId, entity: "User", entityId: user.id, data: { reason: right ? "account switched off" : "wrong password" } });
-      if (!right && (await recordFailure(user.id, "password"))) await audit(db, who, "auth.lockout", { storeId: user.storeId, entity: "User", entityId: user.id });
+      if (!right && (await recordSignInFailure(user.id, from))) await audit(db, who, "auth.lockout", { storeId: user.storeId, entity: "User", entityId: user.id });
     }
     return { error: "That email and password don't match.", ...again };
   }
-  if (user.passwordFails) await clearFailures(user.id, "password");
+  await clearSignInFailures(user.id, from);
   if (user.mustChangePassword && user.tempPasswordUntil && user.tempPasswordUntil < new Date()) {
     await audit(db, { type: "USER", id: user.id, name: user.name }, "auth.failed", { storeId: user.storeId, entity: "User", entityId: user.id, data: { reason: "temporary password expired" } });
     return { error: "Your temporary password has expired. Ask HQ or your store owner for a new one.", ...again };

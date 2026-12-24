@@ -95,6 +95,8 @@ function render(tpl: string, c: { firstName: string; points: number }, code?: st
     .replaceAll("{{code}}", code ?? "");
 }
 
+const SEND_HOLD_MS = 15 * 60_000; // longer than one batch of 500 ever takes
+
 export async function sendCampaign(id: string, actor: Actor, now = new Date()) {
   const c = await db.campaign.findUniqueOrThrow({ where: { id } });
   if (c.status === "SENT" || c.status === "CANCELLED") throw new CampaignError("This campaign has already been sent");
@@ -108,42 +110,63 @@ export async function sendCampaign(id: string, actor: Actor, now = new Date()) {
     return { sent: 0, suppressed: 0, audience: 0, scheduledAt: at, reason: window.reason };
   }
 
-  // Claim it before sending, so a double click or two scheduler runs send it once.
-  const claimed = await db.campaign.updateMany({ where: { id, status: c.status }, data: { status: "SENT", sentAt: now } });
+  // Claim it before sending, so a double click or two scheduler runs send it once. While it sends it stays SCHEDULED
+  // with `sentAt` set and `scheduledAt` a few minutes ahead, moved on after every batch: a send that is cut off is due
+  // again when that time passes, and the scheduler (or "Send") carries on after the last member who got the message.
+  const resumed = !!c.sentAt;
+  if (resumed && c.status === "SCHEDULED" && c.scheduledAt && c.scheduledAt > now) throw new CampaignError("This campaign is being sent right now");
+  const hold = () => new Date(Date.now() + SEND_HOLD_MS);
+  const claimed = await db.campaign.updateMany({ where: { id, status: c.status, scheduledAt: c.scheduledAt }, data: { status: "SCHEDULED", scheduledAt: hold(), sentAt: c.sentAt ?? now } });
   if (!claimed.count) throw new CampaignError("This campaign has already been sent");
   const promo = c.promotionId ? await db.promotion.findUnique({ where: { id: c.promotionId } }) : null;
   const footer = await senderFooter(c.channel);
   const field = CONSENT_FIELD[c.channel];
   const where = audienceWhere(c.segment, c.storeId);
-  let cursor: string | undefined;
+  // The message log is the record of how far it got: members are taken in id order, a batch is logged as it is sent.
+  // ponytail: a stop between a batch's delivery and its log rows sends that batch (up to 500) again; log before sending if it ever matters
+  let cursor = resumed ? (await db.messageLog.findFirst({ where: { campaignId: id, customerId: { not: null } }, orderBy: { customerId: "desc" }, select: { customerId: true } }))?.customerId ?? undefined : undefined;
   let sent = 0, suppressed = 0, audience = 0;
-  for (;;) {
-    const batch = await db.customer.findMany({
-      where,
-      take: 500,
-      ...(cursor && { skip: 1, cursor: { id: cursor } }),
-      orderBy: { id: "asc" },
-      select: { id: true, firstName: true, phone: true, email: true, points: true, consentWhatsapp: true, consentSms: true, consentEmail: true, consentPush: true },
-    });
-    if (!batch.length) break;
-    audience += batch.length;
-    const contact = (b: (typeof batch)[number]) => (c.channel === "EMAIL" ? b.email : b.phone);
-    const values = batch.map(contact).filter((v): v is string => !!v);
-    const blocked = new Set(
-      (await inBatches(values, (part) => db.suppression.findMany({ where: { value: { in: part }, OR: [{ channel: null }, { channel: c.channel }] }, select: { value: true } }))).map((s) => s.value),
-    );
-    const rows = batch.flatMap((b) => {
-      const to = contact(b);
-      if (!b[field] || !to || blocked.has(to)) {
-        suppressed++;
-        return [];
-      }
-      return [{ campaignId: c.id, customerId: b.id, to, channel: c.channel, subject: c.name, body: render(c.message, b, promo?.code) + footer }];
-    });
-    sent += await sendBulk(rows);
-    cursor = batch[batch.length - 1].id;
+  try {
+    for (;;) {
+      const batch = await db.customer.findMany({
+        where: cursor ? { AND: [where, { id: { gt: cursor } }] } : where,
+        take: 500,
+        orderBy: { id: "asc" },
+        select: { id: true, firstName: true, phone: true, email: true, points: true, consentWhatsapp: true, consentSms: true, consentEmail: true, consentPush: true },
+      });
+      if (!batch.length) break;
+      audience += batch.length;
+      const contact = (b: (typeof batch)[number]) => (c.channel === "EMAIL" ? b.email : b.phone);
+      const values = batch.map(contact).filter((v): v is string => !!v);
+      const blocked = new Set(
+        (await inBatches(values, (part) => db.suppression.findMany({ where: { value: { in: part }, OR: [{ channel: null }, { channel: c.channel }] }, select: { value: true } }))).map((s) => s.value),
+      );
+      const rows = batch.flatMap((b) => {
+        const to = contact(b);
+        if (!b[field] || !to || blocked.has(to)) {
+          suppressed++;
+          return [];
+        }
+        return [{ campaignId: c.id, customerId: b.id, to, channel: c.channel, subject: c.name, body: render(c.message, b, promo?.code) + footer }];
+      });
+      sent += await sendBulk(rows);
+      cursor = batch[batch.length - 1].id;
+      // Still ours, and for a while longer. Cancelled or edited meanwhile: stop here.
+      if (!(await db.campaign.updateMany({ where: { id, status: "SCHEDULED", sentAt: { not: null } }, data: { scheduledAt: hold() } })).count) throw new CampaignError("This campaign was changed while it was being sent");
+    }
+  } catch (e) {
+    // One that fails before reaching anyone (a segment that no longer exists) is closed, so the scheduler does not try
+    // it for ever; one that got part of the way stays due and carries on.
+    if (!audience && !(e instanceof CampaignError)) await db.campaign.updateMany({ where: { id, status: "SCHEDULED" }, data: { status: "SENT" } });
+    throw e;
   }
-  await db.campaign.update({ where: { id }, data: { status: "SENT", sentAt: now, audienceCount: audience, sentCount: sent, suppressedCount: suppressed } });
+  if (resumed) {
+    // Counted from the record, since the run before did not get to save its numbers.
+    const [all, logged, ok] = await Promise.all([db.customer.count({ where }), db.messageLog.count({ where: { campaignId: id } }), db.messageLog.count({ where: { campaignId: id, status: "SENT" } })]);
+    [audience, sent, suppressed] = [all, ok, Math.max(0, all - logged)];
+  }
+  const closed = await db.campaign.updateMany({ where: { id, status: "SCHEDULED" }, data: { status: "SENT", audienceCount: audience, sentCount: sent, suppressedCount: suppressed } });
+  if (!closed.count) throw new CampaignError("This campaign was changed while it was being sent");
   await audit(db, actor, "campaign.send", { storeId: c.storeId, entity: "Campaign", entityId: c.id, data: { sent, suppressed } });
   return { sent, suppressed, audience };
 }

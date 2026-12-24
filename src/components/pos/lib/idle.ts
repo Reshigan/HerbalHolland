@@ -18,7 +18,7 @@ export function idleDelay(search: string, stored: number | null): number {
 export type QuietTask = { key: string; text: string; tone: "ok" | "warn"; tab?: "sell" | "orders" | "sales" | "stock" | "shift" };
 
 export type QuietDashboard = {
-  takings: { cents: number; sales: number; refunds: number } | null; // null = no shift open / not loaded
+  takings: { cents: number | null; sales: number; refunds: number } | null; // null = no shift open / not loaded; cents null = a blind X-report (no money totals)
   handover: OrderCard[]; // ready click & collect orders waiting for their member
   toPick: number; // placed + picking
   lowStock: { name: string; variantName: string; available: number }[];
@@ -53,7 +53,7 @@ export function quietDashboard(i: { boot: BootData; orders: OrderCard[] | null; 
   if (ageH > 6) tasks.push({ key: "stale", text: `Catalogue last refreshed ${Math.round(ageH)} hours ago${i.online ? " (refresh it from Shift → This till)" : " (offline)"}`, tone: "ok", tab: "shift" });
   if (!tasks.length) tasks.push({ key: "clear", text: "All clear: nothing waiting on this till", tone: "ok" });
 
-  const takings = i.x && i.boot.shift ? { cents: i.x.takingsCents, sales: i.x.sales.count, refunds: i.x.refunds.count } : null;
+  const takings = i.x && i.boot.shift ? { cents: i.x.blind ? null : i.x.takingsCents, sales: i.x.sales.count, refunds: i.x.refunds.count } : null;
   const nextEvent = i.boot.nextEvent && new Date(i.boot.nextEvent.endsAt) > now ? i.boot.nextEvent : null;
   return { takings, handover, toPick, lowStock, tasks, nextEvent };
 }

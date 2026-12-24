@@ -17,7 +17,7 @@ import { StatusBadge } from "@/components/ui/status";
 import { ButtonLink } from "@/components/ui/button";
 import { Table, Td, Th, Tr } from "@/components/ui/table";
 import { BackLink, Chips, PrintStyles, Qty, ReadOnlyNote } from "@/components/store/ui";
-import { ConfirmAction, PrintButton } from "@/components/ui/action-form";
+import { ActionButton, ConfirmAction, PrintButton } from "@/components/ui/action-form";
 
 export const metadata = { title: "Stock take" };
 
@@ -130,6 +130,12 @@ export default async function StockTakePage({ params, searchParams }: { params: 
       {header}
       {review && <PrintStyles />}
       {take.status === "APPROVED" && <PrintStyles />}
+      {take.status === "APPROVED" && canManage && lines.some((l) => l.countedQty != null && l.varianceQty == null) && (
+        <Notice tone="warn" title="Posting stopped part-way" className="no-print mb-4">
+          <p className="mb-3">Some counted lines were not posted to stock. Finish it: lines already posted are not posted twice.</p>
+          <ActionButton action={approveTake.bind(null, store.code, id)} variant="primary" size="md">Finish posting</ActionButton>
+        </Notice>
+      )}
 
       {review && (
         <Notice tone="info" className="mb-4" title="Review before approving">

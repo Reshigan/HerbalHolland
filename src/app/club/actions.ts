@@ -3,7 +3,9 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { PushSub } from "@/lib/push-sub";
 import { db } from "@/server/db";
-import { getCustomer, getStaff } from "@/server/auth";
+import { cookies } from "next/headers";
+import { COOKIE, getCustomer, getStaff, sha256, verifySecret } from "@/server/auth";
+import { hit } from "@/server/throttle";
 import { audit } from "@/server/audit";
 import { actorOf } from "@/server/hq/guard";
 import { INSIGHT_ROLES } from "@/server/insights";
@@ -72,15 +74,37 @@ export async function updateProfile(_: ProfileState, form: FormData): Promise<Pr
 
 export type PasswordState = { ok?: "set" | "removed"; error?: string };
 
+const CODE_PROOF_MS = 10 * 60_000;
+
+/** Whether this session began in the last 10 minutes with a one-time code (not a password or passkey): proof enough to replace a forgotten password. */
+async function justSignedInByCode(customerId: string, sessionId: string) {
+  const since = new Date(Date.now() - CODE_PROOF_MS);
+  const s = await db.session.findFirst({ where: { id: sessionId, customerId, createdAt: { gte: since } }, select: { createdAt: true } });
+  if (!s) return false;
+  const last = await db.auditLog.findFirst({ where: { action: "customer.sign_in", entityId: customerId }, orderBy: { at: "desc" }, select: { at: true, data: true } });
+  const how = (last?.data ?? {}) as { by?: string; passkey?: boolean };
+  return !!last && last.at >= since && how.by !== "password" && !how.passkey;
+}
+
 /**
- * Sets, changes or removes the member's password (sign-in with mobile or email + password). No current password is
- * asked: the session already proves who this is, and a forgotten password is reset by signing in with a code first.
+ * Sets, changes or removes the member's password (sign-in with mobile or email + password). Changing or removing one
+ * needs the current password (eight wrong tries in 15 minutes pause it), or a sign-in by one-time code in the last 10
+ * minutes, which is how a forgotten password is replaced. A change signs the member out everywhere else.
  */
 export async function setPassword(_: PasswordState, form: FormData): Promise<PasswordState> {
   const c = await getCustomer();
   if (!c) return { error: "Please sign in again" };
+  const sessionId = sha256((await cookies()).get(COOKIE.customer)?.value ?? "");
+  if (c.passwordHash && !(await justSignedInByCode(c.id, sessionId))) {
+    const current = String(form.get("current") ?? "");
+    if (!current) return { error: "Enter your current password. Forgot it? Sign out, sign in with a code, then change it here within 10 minutes" };
+    if (!(await hit(`member-pw-current:${c.id}`, 8, 15 * 60_000))) return { error: "Too many tries. Wait 15 minutes, or sign out and sign in with a code" };
+    if (!(await verifySecret(current, c.passwordHash))) return { error: "That isn't your current password" };
+  }
+  const signOutElsewhere = () => db.session.deleteMany({ where: { customerId: c.id, id: { not: sessionId } } });
   if (form.get("remove") === "1") {
     await db.customer.update({ where: { id: c.id }, data: { passwordHash: null } });
+    await signOutElsewhere();
     await audit(db, { type: "CUSTOMER", id: c.id, name: c.firstName }, "customer.password_removed", { entity: "Customer", entityId: c.id });
     refresh();
     return { ok: "removed" };
@@ -89,6 +113,7 @@ export async function setPassword(_: PasswordState, form: FormData): Promise<Pas
   const problem = passwordProblem(password, { email: c.email ?? undefined, name: [c.firstName, c.lastName].filter(Boolean).join(" ") });
   if (problem) return { error: problem };
   await db.customer.update({ where: { id: c.id }, data: { passwordHash: await hashSecret(password) } });
+  if (c.passwordHash) await signOutElsewhere();
   await audit(db, { type: "CUSTOMER", id: c.id, name: c.firstName }, "customer.password_set", { entity: "Customer", entityId: c.id, data: { changed: !!c.passwordHash } });
   refresh();
   return { ok: "set" };

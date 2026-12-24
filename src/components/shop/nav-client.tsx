@@ -40,7 +40,7 @@ export function AppTabBar({ bag, play = false, dispensary = false }: { bag: numb
   const tabs = [
     // Members who may see the dispensary land on it first; the rest of the range is one tap away from there.
     { href: dispensary ? "/dispensary" : "/shop", label: "Shop", icon: Store, also: ["/shop", "/dispensary", "/p", "/cart", "/checkout"] },
-    { href: "/specials", label: "Deals", icon: Tag },
+    { href: "/specials", label: "Specials", icon: Tag },
     { href: "/club", label: "My card", icon: CreditCard },
     { href: "/club/orders", label: "Orders", icon: ShoppingBag },
     { href: "/stores", label: "Stores", icon: MapPin },

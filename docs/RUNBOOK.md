@@ -532,7 +532,8 @@ JSON summary of what each step did. Jobs live in `src/server/jobs.ts`. Each job 
 fails is reported (`ALERT_EMAIL`), the rest still run, and the job then answers 500 naming the failed steps, so
 `curl --fail` notices. A doubled run does nothing twice. Every run is recorded (`JobRun`), and `GET /api/health/jobs`
 answers 503 when a job hasn't finished cleanly within its window (`frequent` 30 minutes, `staff-push` 15 minutes,
-`daily` and `operations` 26 hours): point an uptime monitor at it.
+`daily` and `operations` 26 hours): point an uptime monitor at it. The public answer is the status and `{ "ok": … }`
+only; to see which jobs are late and their times, send `Authorization: Bearer $CRON_SECRET`.
 
 A missed night is made up by the next one: the books post any store-day of the last 7 days that never posted (and
 the points of all 7 days again, which is harmless), last month's franchise statements still unposted during the first

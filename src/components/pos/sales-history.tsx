@@ -4,7 +4,7 @@
 // voucher paid goes back onto the voucher first, and on a trade sale what was on account comes
 // back as a credit note on the account's ledger; only the rest is paid out, back to how they paid
 // (split over the sale's card, cash, PayShap and EFT) unless the approving manager picks one tender.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Building2, ChevronRight, CloudOff, History, Mail, Printer, RotateCcw, Search, Undo2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { zar } from "@/lib/money";
@@ -412,15 +412,17 @@ function RefundSheet({ sale, onClose, onDone }: { sale: ReceiptDTO; onClose: () 
         : null;
   const moneyLine = method === "ORIGINAL" ? `the rest back how they paid: ${moneyText}` : `${zar(toTender)} refunded by ${TENDER_LABEL[method]}`;
   const cashPaid = parts.some((p) => p.method === "CASH");
+  const refundId = useRef(uuid());
+  const attempt = useRef<{ seq: number; number: string } | null>(null);
 
   async function submit() {
     setBusy(true);
     setError(null);
-    const { seq, number } = pos.nextNumber();
+    const { seq, number } = (attempt.current ??= pos.nextNumber()); // one id and number per refund: a retry after a timeout is the same refund
     try {
       const r = await api<{ receipt: ReceiptDTO }>("/api/pos/refunds", {
         body: {
-          id: uuid(),
+          id: refundId.current,
           number,
           seq,
           saleId: sale.id,

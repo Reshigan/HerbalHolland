@@ -60,6 +60,7 @@ import { MADE_TO_ORDER_LEAD } from "@/lib/merch";
 import type { TierKey } from "@/lib/loyalty-rules";
 import type { ProvinceCode } from "@/lib/sa";
 import { cn } from "@/lib/cn";
+import { momentChip } from "@/components/shop/home-copy";
 import { asList } from "@/lib/json-list";
 
 type Params = { slug: string };
@@ -600,8 +601,8 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
               {effects.length > 0 && (
                 <div className="mt-4 flex flex-wrap gap-2">
                   {effects.map((e) => (
-                    <Link key={e} href={`/shop?mood=${e}`} className="rounded-full border border-ink-700 px-3 py-1 text-sm capitalize text-ink-100 hover:border-brand-500">
-                      {licensed ? e : `For ${e}`}
+                    <Link key={e} href={`/shop?mood=${e}`} className={cn("rounded-full border border-ink-700 px-3 py-1 text-sm text-ink-100 hover:border-brand-500", licensed && "capitalize")}>
+                      {licensed ? e : momentChip(e)}
                     </Link>
                   ))}
                 </div>

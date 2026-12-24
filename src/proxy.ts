@@ -5,12 +5,10 @@ import { createHash, randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { HEAD_SNIPPET, nonceCsp } from "@/lib/csp";
 import { appOnly, appOnlyOpen } from "@/lib/install";
+import { PLAY_CLOSED } from "@/lib/play";
 import { ensureStartupChecks } from "@/server/startup";
 
 const SNIPPET_HASH = `sha256-${createHash("sha256").update(HEAD_SNIPPET).digest("base64")}`;
-
-/** What the Google Play (Rewards only) app never shows: the shop, the basket, online orders and the dispensary. */
-const PLAY_CLOSED = /^\/(shop|p|cart|checkout|drops|specials|gift|orders|dispensary|club\/orders|club\/wishlist|club\/reminders)(\/|$)|^\/$/;
 
 export function proxy(request: NextRequest) {
   const notServing = ensureStartupChecks(); // the reason is in the log (console.error), never in the response

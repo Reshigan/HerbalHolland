@@ -84,7 +84,7 @@ export function RemindMe({ variantId, signedIn, next, existing, days, channels, 
           <h3 className="font-display text-base font-semibold text-white">Remind me to reorder</h3>
           <p className="mt-0.5 text-xs text-ink-400">One message with a one-tap link that adds this to your bag. Nothing is charged; stop it any time.</p>
         </div>
-        <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-400 hover:bg-ink-800 hover:text-white">
+        <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="relative grid h-8 w-8 shrink-0 place-items-center after:absolute after:-inset-1.5 rounded-full text-ink-400 hover:bg-ink-800 hover:text-white">
           <X className="h-4 w-4" />
         </button>
       </div>

@@ -325,15 +325,19 @@ describe("Scheduled exports", () => {
 });
 
 describe("Forecast-driven replenishment and cohort reports", () => {
-  it("suggests from the 14-day forecast and reports cohorts and retention", async () => {
+  it("suggests from the sales forecast and reports cohorts and retention", async () => {
     const today = dayKey(new Date());
     for (let i = 1; i <= 14; i++) {
       const date = dateOnly(addDays(new Date(), -i));
       await db.dailyVariantStat.create({ data: { storeId: w.store.id, date, variantId: w.coffeeV.id, units: 2, netCents: 2 * 19_913, costCents: 2 * 6_500 } });
     }
+    // The store has held it for those two weeks: days before the first stock are not days without sales, and with
+    // less than two weeks of history the forecast would be damped.
+    await db.stockMovement.updateMany({ where: { storeId: w.store.id, variantId: w.coffeeV.id }, data: { createdAt: new Date(Date.now() - 13.5 * 86_400_000) } });
     const plan = await replenishmentPlan(w.store.id);
     const coffee = plan.find((r) => r.variantId === w.coffeeV.id)!;
-    expect(coffee.forecastPerWeek).toBe(14);
+    expect(coffee.forecastPerWeek).toBeCloseTo(14);
+    expect(coffee.forecastDays).toBe(14);
     expect(coffee.safetyStock).toBe(0);
     // 11 available (one reserved by the open order), nothing on order, reorder point 20 → top up to 17 days × 2
     expect(coffee).toMatchObject({ available: 11, onOrder: 0, suggested: 34 - 11 });

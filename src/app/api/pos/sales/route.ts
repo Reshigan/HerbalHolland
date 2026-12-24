@@ -5,7 +5,8 @@
 import { db } from "@/server/db";
 import { postPosSale, undoHalfSale, type PosSaleInput } from "@/server/sales";
 import { quote } from "@/server/pricing";
-import { json, readBody, withStaff, PosError } from "@/server/pos/http";
+import { actorOf, json, readBody, withStaff, PosError } from "@/server/pos/http";
+import { audit } from "@/server/audit";
 import { SaleBody } from "@/server/pos/schemas";
 import { receipt, salesHistory } from "@/server/pos/receipts";
 import { normalisePhone } from "@/lib/sa";
@@ -83,13 +84,16 @@ export const POST = withStaff(async (req, pos) => {
     pointsRedeemed: b.pointsRedeemed ?? 0,
     payments: b.payments,
     ageCheck: b.ageCheck,
-    memberScanned: b.memberScanned ?? undefined, // absent from tills on older code and sales queued before the rule
+    memberScanned: b.memberScanned ?? false, // the till's word: a request that leaves it out hasn't scanned (it can't be omitted to skip the rule)
     buyer: b.buyer ?? null,
     invoiceEmail: b.invoiceEmail || null,
     trade: b.trade ? { tradeAccountId: b.trade.tradeAccountId } : null,
     compCode: b.compCode || null,
   };
   const r = await postPosSale(input, { storeId, deviceId: pos.device.id, staffId: staff.id, staffName: staff.name });
+  // The seller on an offline sale is whatever the till said: when it isn't who's signed in, record who synced it.
+  if (!r.duplicate && staff.id !== pos.user.id)
+    await audit(db, actorOf(pos), "sale.offline_attributed", { storeId, entity: "Sale", entityId: r.sale.id, data: { number: r.sale.number, claimedSeller: staff } });
   const [dto, customer] = await Promise.all([
     receipt(r.sale.id, storeId),
     customerId ? db.customer.findUnique({ where: { id: customerId }, select: { email: true } }) : null,

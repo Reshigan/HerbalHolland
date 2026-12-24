@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Inbox as InboxIcon } from "lucide-react";
 import { getCustomer } from "@/server/auth";
@@ -8,7 +9,9 @@ import { asList } from "@/lib/json-list";
 import { KIND_LABEL, MUTABLE_KINDS, type InboxKind } from "@/lib/inbox";
 import { fmtDate } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { PLAY_CLOSED } from "@/lib/play";
 import { Container, Panel } from "@/components/shop/ui";
+import { InboxSeen } from "./seen";
 import { InboxToggle } from "./toggle";
 
 export const metadata = { title: "Inbox" };
@@ -23,10 +26,14 @@ export default async function ClubInbox() {
   const now = new Date();
   const items = await memberInbox(c, now);
   // Opening the inbox reads everything in it.
-  if (items.some((m) => m.unread)) await db.customer.update({ where: { id: c.id }, data: { inboxSeenAt: now } });
+  const hadUnread = items.some((m) => m.unread);
+  if (hadUnread) await db.customer.update({ where: { id: c.id }, data: { inboxSeenAt: now } });
+  // The Play Store build is Rewards only: a story about the shop keeps its words and loses its button.
+  const play = (await cookies()).has("hh_play");
   const muted = asList(c.inboxMuted);
   return (
     <Container className="pt-8">
+      {hadUnread && <InboxSeen />}
       <h1 className="font-display text-3xl font-semibold tracking-tight text-white">Inbox</h1>
       <p className="mt-1 max-w-2xl text-sm text-ink-400">What&apos;s new and what&apos;s on at your store. At most one notification a week.</p>
       <div className="mt-6 grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,1fr)_18rem]">
@@ -41,7 +48,7 @@ export default async function ClubInbox() {
                   </div>
                   <h2 className="mt-1 font-display text-lg font-semibold text-white">{m.title}</h2>
                   <p className="mt-1 whitespace-pre-line text-sm text-ink-300">{m.body}</p>
-                  {m.url && (
+                  {m.url && !(play && PLAY_CLOSED.test(m.url.split(/[?#]/)[0])) && (
                     <Link href={m.url} className="mt-3 inline-flex h-11 items-center rounded-full border border-ink-700 px-5 text-sm font-semibold text-ink-100 hover:border-brand-500 hover:text-white">
                       {linkLabel(m.url)}
                     </Link>

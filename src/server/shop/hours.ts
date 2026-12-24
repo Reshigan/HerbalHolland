@@ -118,7 +118,7 @@ const PICKUP_LEAD = 120;
  * Hourly click & collect times: from two hours ahead, only while the store is open, today and the next `days` days.
  * South Africa has no daylight saving, so a slot is a whole number of minutes from now. No published hours, no slots.
  */
-export function pickupSlots(hours: Hours, at = new Date(), days = 3): PickupSlot[] {
+export function pickupSlots(hours: Hours, at = new Date(), days = 3, closed: string[] = []): PickupSlot[] {
   const { day, minute } = sastNow(at);
   const midnight = Math.floor(at.getTime() / 60_000) - minute;
   const out: PickupSlot[] = [];
@@ -126,6 +126,8 @@ export function pickupSlots(hours: Hours, at = new Date(), days = 3): PickupSlot
     const k = DAY_KEYS[(day + i) % 7];
     const h = hours[k];
     if (!h) continue;
+    // A date the stores are shut (a public holiday), whatever the weekday's hours say: `closed` holds YYYY-MM-DD.
+    if (closed.includes(new Date((midnight + i * 1440 + 120) * 60_000).toISOString().slice(0, 10))) continue;
     const from = Math.max(toMin(h[0]), i === 0 ? minute + PICKUP_LEAD : 0);
     for (let m = Math.ceil(from / 60) * 60; m + 60 <= closeMin(h); m += 60) {
       const name = i === 0 ? "Today" : i === 1 ? "Tomorrow" : DAY_NAME[k];

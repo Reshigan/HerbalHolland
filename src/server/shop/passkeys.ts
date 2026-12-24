@@ -7,6 +7,7 @@ import { db } from "@/server/db";
 import { getCustomer, startSession } from "@/server/auth";
 import { audit } from "@/server/audit";
 import { appSecret } from "@/server/secret";
+import { hit } from "@/server/throttle";
 import { APP_URL } from "@/server/email-templates";
 import { ALGS, checkClientData, fromB64u, PasskeyError, relyingParty, verifyAssertion } from "@/lib/passkey";
 import { safePath } from "@/lib/safe-path";
@@ -22,7 +23,7 @@ async function issue(kind: "create" | "get") {
   return challenge;
 }
 
-/** The challenge we issued for this ceremony, once: the cookie goes as soon as it's read. */
+/** The challenge we issued for this ceremony, once: the cookie goes as soon as it's read, and the challenge is marked used. */
 async function take(kind: "create" | "get") {
   const jar = await cookies();
   const v = jar.get(COOKIE)?.value ?? "";
@@ -33,6 +34,8 @@ async function take(kind: "create" | "get") {
   const want = Buffer.from(mac(body));
   const [k, challenge, exp] = body.split(".");
   if (i < 0 || given.length !== want.length || !timingSafeEqual(given, want) || k !== kind || !(Number(exp) > Date.now())) throw new PasskeyError("This request expired. Try again");
+  // Single use on the server too: a copied cookie can't be sent twice (the used challenge is remembered past its expiry).
+  if (!(await hit(`passkey-used:${challenge}`, 1, 2 * TTL_MS))) throw new PasskeyError("This request expired. Try again");
   return challenge;
 }
 

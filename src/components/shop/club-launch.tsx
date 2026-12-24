@@ -36,7 +36,8 @@ export function WelcomeGiftBanner({ gift, where = "card", canBuy = true, classNa
 
 type Deal = { id: string; title: string; label: string; endsAt: Date; product: { slug: string; name: string; strain: string | null; regClass: string } | null };
 
-export function DealsPanel({ deals, personalised }: { deals: Deal[]; personalised: boolean }) {
+/** `shop` is false in the Play Store build, which has no product pages to link to. */
+export function DealsPanel({ deals, personalised, shop = true }: { deals: Deal[]; personalised: boolean; shop?: boolean }) {
   return (
     <Panel id="deals" className="scroll-mt-28 p-5">
       <div className="flex items-center justify-between gap-3">
@@ -71,7 +72,7 @@ export function DealsPanel({ deals, personalised }: { deals: Deal[]; personalise
             );
             return (
               <li key={d.id}>
-                {d.product ? (
+                {d.product && shop ? (
                   <Link href={`/p/${d.product.slug}`} className="flex items-center gap-3 py-3 text-sm hover:text-white">
                     {body}
                   </Link>

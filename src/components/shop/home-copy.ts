@@ -10,10 +10,18 @@ export const LANDRACES = [
   { name: "Mpondo Gold", origin: "Pondoland, Wild Coast", note: "From one of the country's oldest growing traditions. Some growers believe Durban Poison partly descends from Mpondo lines." },
 ] as const;
 
-/** "Shop by mood": each mood's name and line, by its key in the catalogue (the page adds the icon and colour). */
-export const MOODS: Record<string, { label: string; line: string }> = {
-  calm: { label: "Calm", line: "Unhurried evenings and steady days" },
-  focus: { label: "Focus", line: "Clear-headed routines for busy days" },
-  rest: { label: "Rest", line: "A restful wind-down at day's end" },
-  recover: { label: "Recover", line: "After the run, the ride or the gym" },
+/**
+ * "Shop by moment": each moment's name, product chip and line, by its key in the catalogue (the page adds the icon and
+ * colour). The keys are the catalogue's and stay in the address (/shop?mood=calm); the words name an occasion, never
+ * an effect, because these are CBD products and carry no health claims.
+ */
+export const MOODS: Record<string, { label: string; chip: string; line: string }> = {
+  calm: { label: "Evening", chip: "For evenings", line: "Unhurried evenings at home" },
+  focus: { label: "Workday", chip: "For workdays", line: "Part of a busy day's routine" },
+  rest: { label: "Night", chip: "For nights", line: "The last hour before lights out" },
+  recover: { label: "After training", chip: "For after training", line: "After the run, the ride or the gym" },
 };
+const capFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** A moment's name ("Evening") and its chip ("For evenings"); a key with no entry here keeps its own word. */
+export const momentLabel = (key: string) => MOODS[key]?.label ?? capFirst(key);
+export const momentChip = (key: string) => MOODS[key]?.chip ?? `For ${key}`;

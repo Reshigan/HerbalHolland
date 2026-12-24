@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { BellOff, BellRing, Smartphone } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useNative } from "./use-native";
 
 type Sub = { endpoint: string; keys: { p256dh: string; auth: string } };
 type Mode = "checking" | "soon" | "ios" | "unsupported" | "denied" | "off" | "on";
@@ -21,6 +22,7 @@ export function PushToggle({ vapidKey, devices, enable, disable }: { vapidKey: s
   const [mode, setMode] = useState<Mode>(vapidKey ? "checking" : "soon");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const native = useNative();
 
   useEffect(() => {
     if (!vapidKey) return;
@@ -69,6 +71,8 @@ export function PushToggle({ vapidKey, devices, enable, disable }: { vapidKey: s
       }
     });
 
+  // The phone app's web view has no web push, so there is no switch to show there.
+  if (native) return <p className="py-2 text-sm text-ink-400">Notifications are coming to the app soon.</p>;
   const on = mode === "on";
   const usable = mode === "on" || mode === "off";
   const others = Math.max(0, devices - (on ? 1 : 0));

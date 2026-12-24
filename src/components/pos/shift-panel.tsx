@@ -3,7 +3,7 @@
 // expected vs counted (finance.shiftCash), variance and a Z-report that prints at the till
 // and is emailed to the store. Also this till's device details and the signed-in person's commission.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CloudOff, LogOut, Printer, RefreshCw, Tablet, Wallet } from "lucide-react";
+import { LogOut, Printer, RefreshCw, Tablet, Wallet } from "lucide-react";
 import { InstallPrompt } from "@/components/ui/install-prompt";
 import { cn } from "@/lib/cn";
 import { EXPENSE_CATEGORIES, EXPENSE_LABEL } from "@/lib/expenses";
@@ -12,14 +12,14 @@ import { fmtDateTime, fmtTime } from "@/lib/format";
 import { fmtPoints } from "@/lib/loyalty-rules";
 import { DEFAULT_LOSS } from "@/lib/loss";
 import { canApproveAtTill, isTillManager } from "@/lib/pos-refund";
-import { api, ApiError, errorText } from "./lib/api";
+import { api, ApiError, errorText, OfflineError } from "./lib/api";
 import { countCash, DENOMINATIONS, denomLabel, isNote } from "./lib/rules";
 import { usePos } from "./context";
 import { CommissionTile } from "./commission-tile";
 import { InviteTile } from "./invite-tile";
 import { DisplayCard, PrinterCard, TrainingCard } from "./hardware-panel";
 import { TrainingShiftCard } from "./training";
-import { Alert, Confirm, EmptyPanel, Field, PosButton, Segmented, SelectInput, Spinner, TextArea, TextInput } from "./ui";
+import { Alert, Confirm, Field, PosButton, Segmented, SelectInput, Spinner, TextArea, TextInput } from "./ui";
 import type { BootShift, CustomerDetail, CustomerHit, ZReport } from "@/server/pos/types";
 
 const FLOATS = [50000, 100000, 150000, 200000];
@@ -101,20 +101,17 @@ function OpenShift({ onOpened }: { onOpened: (s: BootShift) => void }) {
       pos.toast(`Shift open with a ${zar(r.shift.openingFloatCents)} float`);
       pos.goTo("sell");
     } catch (e) {
-      setError(errorText(e));
+      if (e instanceof OfflineError) {
+        // No connection: the shift opens on the till and goes to the server, with its sales, when the till reconnects.
+        const cents = counting ? counted : floatCents;
+        onOpened({ id: crypto.randomUUID(), openedAt: new Date().toISOString(), openingFloatCents: cents, openedBy: pos.me.name, unsynced: { staffId: pos.me.id, ...(counting && { counts }) } });
+        pos.toast(`Shift open offline with a ${zar(cents)} float. It saves when the till reconnects`);
+        pos.goTo("sell");
+      } else setError(errorText(e));
     } finally {
       setBusy(false);
     }
   }
-
-  if (!pos.online)
-    return (
-      <section className="rounded-3xl bg-ink-900 p-5 ring-1 ring-ink-800">
-        <EmptyPanel icon={<CloudOff className="h-6 w-6" />} title="Opening a shift needs a connection">
-          Connect the till to open a shift. Shifts already open keep working offline.
-        </EmptyPanel>
-      </section>
-    );
 
   return (
     <section className="rounded-3xl bg-ink-900 p-5 ring-1 ring-ink-800" aria-labelledby="open-shift">
@@ -126,7 +123,7 @@ function OpenShift({ onOpened }: { onOpened: (s: BootShift) => void }) {
           <h1 id="open-shift" className="font-display text-xl font-semibold text-white">
             Open a shift
           </h1>
-          <p className="text-sm text-ink-400">Count the float into the drawer before the first sale.</p>
+          <p className="text-sm text-ink-400">Count the float into the drawer before the first sale.{!pos.online && " The till is offline: the shift saves when it reconnects."}</p>
         </div>
       </div>
       {error && <Alert className="mt-4">{error}</Alert>}
@@ -192,7 +189,7 @@ function CloseShift({ shift, x, onClosed }: { shift: BootShift; x: ZReport | nul
   // Out by more than the cash-short tolerance: a note is needed (the server checks it against the HQ setting too).
   const needNote = (noteNeeded || (variance != null && Math.abs(variance) > DEFAULT_LOSS.cashShortCents)) && !notes.trim();
   const queued = pos.outbox.filter((o) => !o.deviceId || o.deviceId === pos.boot.device.id).length;
-  const blocked = queued > 0 ? `Sync ${queued} offline sale${queued === 1 ? "" : "s"} before closing` : !pos.online ? "Closing a shift needs a connection" : null;
+  const blocked = queued > 0 ? `Sync ${queued} offline sale${queued === 1 ? "" : "s"} before closing` : !pos.online ? "Closing a shift needs a connection" : shift.unsynced ? "This shift is still saving: wait a moment" : null;
 
   async function close() {
     setBusy(true);
@@ -543,11 +540,12 @@ function XReportCard({ x, onRefresh, onPrint }: { x: ZReport; onRefresh: () => v
 
 function ReportFigures({ r }: { r: ZReport }) {
   const rows: [string, string][] = [
-    ["Sales", `${r.sales.count} · ${zar(r.sales.grossCents)}`],
-    ["VAT included", zar(r.sales.vatCents)],
+    // A blind X-report carries counts only: money figures would give away what the drawer should hold.
+    ["Sales", r.blind ? String(r.sales.count) : `${r.sales.count} · ${zar(r.sales.grossCents)}`],
+    ...(r.blind ? [] : ([["VAT included", zar(r.sales.vatCents)]] as [string, string][])),
     ["Discounts given", zar(r.sales.discountCents)],
     ["Rewards savings given", zar(r.sales.memberSavingsCents)],
-    ["Refunds", `${r.refunds.count} · ${zar(r.refunds.totalCents)}`],
+    ["Refunds", r.blind ? String(r.refunds.count) : `${r.refunds.count} · ${zar(r.refunds.totalCents)}`],
     // Where the refunds went, a line per tender (a refund back to how they paid can be part cash, part card).
     ...(r.refundTenders ?? []).map((t) => [`Refunds · ${t.label} (${t.count})`, `−${zar(t.amountCents)}`] as [string, string]),
     ...(r.online.count ? ([["Online orders collected here", `${r.online.count} · ${zar(r.online.grossCents)}`]] as [string, string][]) : []),

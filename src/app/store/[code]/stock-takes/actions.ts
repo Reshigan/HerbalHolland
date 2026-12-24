@@ -64,7 +64,10 @@ export async function approveTake(code: string, id: string, _: ActionState, fd: 
   let ok = false;
   const res = await attempt(async () => {
     const { store, user, actor } = await manage(code);
-    const take = await openTake(store.id, id);
+    // An approval that stopped part-way (approved, some counted lines never posted) is finished by approving again.
+    const unposted = await db.stockTakeLine.count({ where: { stockTakeId: id, countedQty: { not: null }, varianceQty: null } });
+    const half = unposted > 0 ? await db.stockTake.findFirst({ where: { id, storeId: store.id, status: "APPROVED" } }) : null;
+    const take = half ?? (await openTake(store.id, id));
     const counted = await db.stockTakeLine.count({ where: { stockTakeId: id, countedQty: { not: null } } });
     if (!counted) return fail("Count at least one line before approving.");
     const value = await tx(async (t) => {

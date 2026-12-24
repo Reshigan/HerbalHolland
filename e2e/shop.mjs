@@ -164,10 +164,10 @@ try {
   step("Browse: a mood from the home page, a category, then search");
   const moodTile = page.locator('main a[href^="/shop?mood="]').first();
   const mood = new URL(await moodTile.getAttribute("href"), BASE).searchParams.get("mood");
-  await timed("Home → mood tile → shop", () => moodTile.click(), () => page.getByRole("heading", { level: 1, name: `For ${mood}` }).waitFor());
+  await timed("Home → mood tile → shop", () => moodTile.click(), () => page.getByRole("heading", { level: 1, name: /^For /i }).waitFor());
   const moodResults = await page.locator("main article").count();
   assert(moodResults > 0 && (await page.getByText(/\d+ results? for/).isVisible()), `/shop?mood=${mood}: ${moodResults} products, filter shown`);
-  await page.getByRole("link", { name: new RegExp(`^Remove filter ${esc(mood)}`, "i") }).click();
+  await page.getByRole("link", { name: /^Remove filter/i }).first().click(); // the chip names the moment ("Evening"), not the catalogue key
   await page.getByRole("heading", { level: 1, name: "The range" }).waitFor();
   // The full range is taller than any screen: its cards must still rise in once the grid is in view.
   const firstCard = page.locator("main article").first();

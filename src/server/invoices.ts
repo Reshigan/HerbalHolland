@@ -3,7 +3,7 @@
 // issue a plain invoice. Each invoice also has a hosted, printable copy (/invoice/[id]?t=…).
 // The emails themselves are rendered by email-templates.ts (pure, unit-tested).
 import { background } from "@/server/background";
-import { createHmac } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
 import { finalizeEmail, sendEmail } from "./email";
 import { pdfAttachment } from "./pdf";
@@ -14,7 +14,26 @@ import { tradeInvoiceEmail } from "./trade/emails";
 import { appSecret } from "./secret";
 
 export { APP_URL };
-export const invoiceToken = (id: string) => createHmac("sha256", appSecret()).update(`invoice:${id}`).digest("base64url").slice(0, 22);
+const INVOICE_LINK_DAYS = 180;
+const invoiceMac = (payload: string) => createHmac("sha256", appSecret()).update(payload).digest("base64url").slice(0, 22);
+/** A link token good for 180 days: "<expiry in seconds, base 36>.<mac of the id and expiry>". */
+export const invoiceToken = (id: string, now = Date.now()) => {
+  const exp = (Math.floor(now / 1000) + INVOICE_LINK_DAYS * 86_400).toString(36);
+  return `${exp}.${invoiceMac(`invoice-exp:${id}:${exp}`)}`;
+};
+/**
+ * Checks a link's token: "ok", "expired" (genuine but past its date: the page still opens for the invoice's owner or
+ * the store's staff when signed in), or null. Links sent before tokens carried an expiry (the bare mac) keep working.
+ */
+export function checkInvoiceToken(id: string, t: string | undefined, now = Date.now()): "ok" | "expired" | null {
+  if (!t) return null;
+  const dot = t.indexOf(".");
+  const exp = dot < 0 ? null : t.slice(0, dot);
+  const given = Buffer.from(dot < 0 ? t : t.slice(dot + 1));
+  const want = Buffer.from(invoiceMac(exp === null ? `invoice:${id}` : `invoice-exp:${id}:${exp}`));
+  if (given.length !== want.length || !timingSafeEqual(given, want)) return null;
+  return exp === null || parseInt(exp, 36) * 1000 > now ? "ok" : "expired";
+}
 export const invoiceUrl = (saleId: string) => `${APP_URL()}/invoice/${saleId}?t=${invoiceToken(saleId)}`;
 
 export async function invoiceData(saleId: string) {

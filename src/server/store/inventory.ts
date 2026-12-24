@@ -35,7 +35,7 @@ export type StockRow = {
   shelfCents: number | null;
   wholesaleCents: number;
   onHand: number; // all lots, incl. blocked batches
-  blocked: number; // units in recalled / quarantined lots
+  blocked: number; // units in recalled, quarantined or expired lots
   reserved: number; // open online orders
   available: number; // released − reserved
   valueCents: number; // at cost (FIFO lot cost)
@@ -56,7 +56,7 @@ export async function stockRows(storeId: string): Promise<StockRow[]> {
     db.$queryRaw<LotAgg[]>`
       SELECT sl."variantId",
              SUM(sl."onHand") AS "onHand",
-             COALESCE(SUM(CASE WHEN b.status <> 'RELEASED' AND sl."onHand" > 0 THEN sl."onHand" END), 0) AS blocked,
+             COALESCE(SUM(CASE WHEN (b.status <> 'RELEASED' OR b."expiresAt" <= ${new Date()}) AND sl."onHand" > 0 THEN sl."onHand" END), 0) AS blocked,
              COALESCE(SUM(sl."onHand" * 1.0 * sl."unitCostCents"), 0) AS value,
              COUNT(CASE WHEN sl."onHand" < 0 THEN 1 END) AS "negativeLots",
              MIN(CASE WHEN sl."onHand" > 0 AND b.status = 'RELEASED' THEN b."expiresAt" END) AS "nextExpiry"

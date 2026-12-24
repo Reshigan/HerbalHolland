@@ -385,7 +385,10 @@ export async function releaseSocialPosts(now = new Date()) {
 export async function checkSocialTokens(now = new Date()) {
   const token = env("META_PAGE_TOKEN");
   if (!token) return { checked: 0 };
-  const { data } = await call<{ data: { expires_at?: number; is_valid?: boolean } }>("Meta", `${GRAPH}/debug_token?input_token=${token}&access_token=${token}`);
+  // A token Meta refuses outright cannot ask about itself: that answer is the finding, not a failed job.
+  const { data } = await call<{ data: { expires_at?: number; is_valid?: boolean } }>("Meta", `${GRAPH}/debug_token?input_token=${token}&access_token=${token}`).catch(
+    (e) => (console.error("[social] the Meta Page token could not be checked", e), { data: { is_valid: false } as { expires_at?: number; is_valid?: boolean } }),
+  );
   const days = data.expires_at ? Math.floor((data.expires_at * 1000 - now.getTime()) / 86_400_000) : null;
   if (data.is_valid === false || (days != null && days <= 14)) {
     await audit(db, SYSTEM, "social.token", { entity: "Settings", entityId: "META_PAGE_TOKEN", data: { valid: data.is_valid, days } });

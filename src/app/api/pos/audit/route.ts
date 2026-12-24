@@ -14,7 +14,7 @@ const Entry = z.object({
   id: Uuid,
   action: z.enum(["drawer.open", "training.start", "training.end", "outbox.discard", "sale.member_qr_override"]),
   at: z.string().datetime({ offset: true }),
-  staffId: z.string().optional(), // who did it (offline entries sync under whoever is signed in)
+  staffId: z.string().max(64).optional(), // who the till says did it: recorded as a claim (data.claimedBy), never as the actor
   staffName: z.string().max(80).optional(),
   note: z.string().trim().max(200).optional(),
 });
@@ -27,17 +27,14 @@ export const POST = withStaff(async (req, pos) => {
   for (const e of b.entries) {
     const dup = await db.auditLog.findFirst({ where: { entity: "Device", entityId: pos.device.id, action: ACTIONS[e.action], data: { path: "$.clientId", equals: e.id } }, select: { id: true } });
     if (dup) continue;
-    let actor = actorOf(pos);
-    if (e.staffId && e.staffId !== pos.user.id) {
-      const u = await db.user.findFirst({ where: { id: e.staffId, storeId, active: true }, select: { id: true, name: true } });
-      if (u) actor = { type: "USER", id: u.id, name: u.name };
-    }
+    // The actor is always who is signed in; what the till says about who did it is a claim, kept beside it.
+    const claimedBy = e.staffId && e.staffId !== pos.user.id ? { id: e.staffId, ...(e.staffName && { name: e.staffName }) } : null;
     const late = Date.now() - Date.parse(e.at) > 60_000;
-    await audit(db, actor, ACTIONS[e.action], {
+    await audit(db, actorOf(pos), ACTIONS[e.action], {
       storeId,
       entity: "Device",
       entityId: pos.device.id,
-      data: { clientId: e.id, at: e.at, device: pos.device.name, ...(e.note && { note: e.note }), ...(late && { offline: true }) },
+      data: { clientId: e.id, at: e.at, device: pos.device.name, ...(e.note && { note: e.note }), ...(late && { offline: true }), ...(claimedBy && { claimedBy }) },
     });
     written++;
   }

@@ -54,7 +54,7 @@ async function place(form: FormData): Promise<CheckoutState> {
     if (!storeId) return { error: "Choose a store to collect from.", fields: { storeId: "Choose a store" } };
     pickupAt = String(form.get("pickupAt") ?? "") || null;
     const store = pickupAt ? null : await db.store.findUnique({ where: { id: storeId }, select: { hours: true } });
-    if (store && pickupSlots(parseHours(store.hours)).length) return { error: "Choose a pick-up time.", fields: { pickupAt: "Choose a time" } };
+    if (store && pickupSlots(parseHours(store.hours), new Date(), 3, (await getSettings()).ecommerce.closedDates).length) return { error: "Choose a pick-up time.", fields: { pickupAt: "Choose a time" } };
   } else {
     const a = Address.safeParse({
       addressLine: form.get("addressLine"), suburb: form.get("suburb"), city: form.get("city"), province: form.get("province"),

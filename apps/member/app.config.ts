@@ -17,9 +17,12 @@ const config: ExpoConfig = {
   backgroundColor: ink,
   ios: {
     bundleIdentifier: "com.herbalholland.app",
+    buildNumber: "1",
     supportsTablet: false,
     infoPlist: {
-      NSFaceIDUsageDescription: "Unlock your Rewards card with Face ID.",
+      NSCameraUsageDescription: "Take a photo to add to a return, a review or a message to us.",
+      NSPhotoLibraryUsageDescription: "Choose a photo to add to a return, a review or a message to us.",
+      NSLocationWhenInUseUsageDescription: "Find the Herbal Holland store nearest to you.",
       ITSAppUsesNonExemptEncryption: false,
     },
     associatedDomains: ["applinks:shop.herbalholland.com"],
@@ -27,13 +30,13 @@ const config: ExpoConfig = {
   android: {
     // The Play listing keeps its id; the direct download is its own app so both can never fight over one install.
     package: build === "play" ? "com.herbalholland.app" : "com.herbalholland.member",
+    versionCode: 100,
+    permissions: ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"], // "Near me" on the stores page
     adaptiveIcon: { backgroundColor: ink, foregroundImage: "./assets/images/icon.png" },
   },
   plugins: [
     "expo-router",
     ["expo-splash-screen", { backgroundColor: ink, image: "./assets/images/icon.png", imageWidth: 120 }],
-    "expo-secure-store",
-    ["expo-local-authentication", { faceIDPermission: "Unlock your Rewards card with Face ID." }],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
   extra: { build },

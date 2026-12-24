@@ -1,5 +1,5 @@
 // What the app tells the web app, and what the web app tells the app. The web app (shop.herbalholland.com) is the
-// product; this shell gives it what a browser tab cannot: haptics, a bright screen for the card's QR, Face ID.
+// product; this shell gives it what a browser tab cannot: haptics and a bright screen for the card's QR.
 import Constants from "expo-constants";
 
 export const HOST = "shop.herbalholland.com";
@@ -31,3 +31,5 @@ export type Msg = { t: "path"; path: string } | { t: "tap"; strong: boolean };
 export const parse = (raw: string): Msg | null => { try { return JSON.parse(raw) as Msg; } catch { return null; } };
 /** Our own pages stay in the app (and the card payment page, which returns here); everything else opens in the browser. */
 export const inApp = (url: string) => { try { const h = new URL(url).hostname; return h === new URL(BASE).hostname || h.endsWith(".yoco.com"); } catch { return false; } };
+/** Whether a card payment is under way: from the payment page until our own pages are back. The bank's 3-D Secure pages come in between, on hosts of their own. */
+export const paying = (url: string, was: boolean) => { try { const h = new URL(url).hostname; return h === new URL(BASE).hostname ? false : h.endsWith(".yoco.com") || was; } catch { return was; } };

@@ -2,7 +2,7 @@
 // (NETWORK). Shipping moves batches out FEFO; receiving books the same batches in
 // at the agreed cost, so traceability survives every hop.
 import { background } from "@/server/background";
-import { db, tx } from "./db";
+import { db, prismaCode, tx } from "./db";
 import { takeStock, putStock, availability, availKey } from "./inventory";
 import { nextNumber } from "./counters";
 import { audit, type Actor } from "./audit";
@@ -87,56 +87,91 @@ export async function actOnStockOrder(
   opts: { received?: Record<string, number> } = {},
 ) {
   const o = await db.stockOrder.findUniqueOrThrow({ where: { id }, include: { lines: true } });
-  if (!ALLOWED[action].includes(o.status)) throw new PurchaseError(`Can't ${action} an order that is ${o.status.toLowerCase()}`);
+  // A ship or receive that stopped midway (D1 has no rollback) left the order in its new status without the stamp:
+  // the same action may run again and finishes it. Every step below is once-only, so a second run adds nothing.
+  const resume = (action === "ship" && o.status === "SHIPPED" && !o.shippedAt) || (action === "receive" && o.status === "RECEIVED" && !o.receivedAt);
+  if (!resume && !ALLOWED[action].includes(o.status)) throw new PurchaseError(`Can't ${action} an order that is ${o.status.toLowerCase()}`);
+  if (action === "receive" && !resume && !o.shippedAt) throw new PurchaseError("Shipping this order did not finish. Ask the seller to ship it again, then receive it");
 
   const result = await tx(async (t) => {
     const now = new Date();
     // One step at a time: the order moves only from a status the action allows, so a second ship or receive (or a
     // cancel racing a ship) finds it moved and stops before stock moves twice.
-    const claimed = await t.stockOrder.updateMany({ where: { id, status: { in: ALLOWED[action] } }, data: { status: STATUS_AFTER[action] } });
-    if (claimed.count !== 1) throw new PurchaseError("This order changed while you were working on it. Refresh and try again");
+    if (!resume) {
+      const claimed = await t.stockOrder.updateMany({ where: { id, status: { in: ALLOWED[action] } }, data: { status: STATUS_AFTER[action] } });
+      if (claimed.count !== 1) throw new PurchaseError("This order changed while you were working on it. Refresh and try again");
+    }
     if (action === "ship") {
+      // Stock that left for this order but is on no line yet: a run that stopped between the two writes.
+      const unrecorded = new Map<string, Shipped>();
+      if (resume) {
+        const onLines = new Map<string, number>();
+        for (const l of o.lines) for (const b of (l.shipped as Shipped | null) ?? []) onLines.set(`${l.variantId}:${b.batchId}`, (onLines.get(`${l.variantId}:${b.batchId}`) ?? 0) + b.qty);
+        const out = await t.stockMovement.groupBy({ by: ["variantId", "batchId"], where: { stockOrderId: o.id, type: "TRANSFER_OUT" }, _sum: { qty: true } });
+        for (const m of out) {
+          const qty = -(m._sum.qty ?? 0) - (onLines.get(`${m.variantId}:${m.batchId}`) ?? 0);
+          if (qty > 0) unrecorded.set(m.variantId, [...(unrecorded.get(m.variantId) ?? []), { batchId: m.batchId, qty }]);
+        }
+      }
       // Ship what the seller actually has; shortfalls are visible on the order.
       const avail = await availability([o.sellerId], o.lines.map((l) => l.variantId));
       for (const line of o.lines) {
-        const qty = Math.min(line.qty, Math.max(0, avail.get(availKey(o.sellerId, line.variantId))?.available ?? 0));
-        const shipped: Shipped = qty
-          ? (await takeStock(t, { storeId: o.sellerId, variantId: line.variantId, qty, type: "TRANSFER_OUT", stockOrderId: o.id, userId: actor.id, note: o.number })).map(
-              (a) => ({ batchId: a.batchId, qty: a.qty }),
-            )
-          : [];
+        if (((line.shipped as Shipped | null) ?? []).length) continue; // shipped by the run before
+        let shipped = unrecorded.get(line.variantId);
+        unrecorded.delete(line.variantId);
+        if (!shipped) {
+          // Each line is claimed before its stock leaves, so two runs at once cannot both take it. A line claimed by a
+          // run that then stopped ships short: the stock stays with the seller.
+          if ((await t.$executeRaw`UPDATE "StockOrderLine" SET "shipped" = '[]' WHERE "id" = ${line.id} AND "shipped" IS NULL`) !== 1) continue;
+          const qty = Math.min(line.qty, Math.max(0, avail.get(availKey(o.sellerId, line.variantId))?.available ?? 0));
+          if (!qty) continue;
+          shipped = (await takeStock(t, { storeId: o.sellerId, variantId: line.variantId, qty, type: "TRANSFER_OUT", stockOrderId: o.id, userId: actor.id, note: o.number })).map((a) => ({ batchId: a.batchId, qty: a.qty }));
+        }
         await t.stockOrderLine.update({ where: { id: line.id }, data: { shipped } });
       }
     }
     if (action === "receive") {
       for (const line of o.lines) {
+        if (line.receivedQty != null) continue; // booked in by the run before
         const shipped = (line.shipped as Shipped | null) ?? [];
         const shippedQty = shipped.reduce((s, b) => s + b.qty, 0);
         let left = Math.min(opts.received?.[line.id] ?? shippedQty, shippedQty);
-        const receivedQty = left;
+        let receivedQty = 0;
         for (const b of shipped) {
           if (left <= 0) break;
-          const q = Math.min(left, b.qty);
-          await putStock(t, {
-            storeId: o.buyerId, variantId: line.variantId, batchId: b.batchId, qty: q, unitCostCents: line.unitCostCents,
-            type: "TRANSFER_IN", stockOrderId: o.id, userId: actor.id, note: o.number,
-          });
+          let q = Math.min(left, b.qty);
+          // The movement's id is fixed per line and batch: a batch the run before booked in is not booked in again,
+          // and counts at the quantity that run received.
+          const moveId = `recv-${o.id}-${line.id}-${b.batchId}`;
+          try {
+            await putStock(t, {
+              id: moveId, storeId: o.buyerId, variantId: line.variantId, batchId: b.batchId, qty: q, unitCostCents: line.unitCostCents,
+              type: "TRANSFER_IN", stockOrderId: o.id, userId: actor.id, note: o.number,
+            });
+          } catch (e) {
+            const done = prismaCode(e) === "P2002" ? await t.stockMovement.findUnique({ where: { id: moveId }, select: { qty: true } }) : null;
+            if (!done) throw e;
+            q = done.qty;
+          }
           left -= q;
+          receivedQty += q;
         }
         await t.stockOrderLine.update({ where: { id: line.id }, data: { receivedQty } });
       }
       // On the buyer's supplier invoices for what was received, settled on the month's statement.
-      await recordStatementInvoice(t, id, actor, now);
+      const invoice = await recordStatementInvoice(t, id, actor, now);
+      // Two runs at the same moment can each record one: the first stands.
+      const first = invoice && (await t.supplierInvoice.findFirst({ where: { stockOrderId: id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true } }));
+      if (invoice && first && first.id !== invoice.id) await t.supplierInvoice.delete({ where: { id: invoice.id } });
     }
-    const stamp = { submit: "submittedAt", approve: "approvedAt", ship: "shippedAt", receive: "receivedAt" } as const;
-    const updated = await t.stockOrder.update({
-      where: { id },
-      data: { status: STATUS_AFTER[action], ...(action in stamp && { [stamp[action as keyof typeof stamp]]: now }) },
-    });
-    if (action === "ship" || action === "receive") await queuePosting(t, `stock-${action}`, id);
+    if (action === "ship" || action === "receive") await queuePosting(t, `stock-${action}`, id); // before the stamp: a run that stops here runs again
+    // The stamp closes the action, once: a run that finds it set was overtaken and leaves the audit and the invoice email to the other.
+    const stamp = ({ submit: "submittedAt", approve: "approvedAt", ship: "shippedAt", receive: "receivedAt" } as const)[action as "submit"];
+    if (stamp && (await t.stockOrder.updateMany({ where: { id, [stamp]: null }, data: { [stamp]: now } })).count !== 1) return null;
     await audit(t, actor, `stockorder.${action}`, { storeId: action === "receive" || action === "submit" ? o.buyerId : o.sellerId, entity: "StockOrder", entityId: id, data: { number: o.number } });
-    return updated;
+    return t.stockOrder.findUniqueOrThrow({ where: { id } });
   });
+  if (!result) return db.stockOrder.findUniqueOrThrow({ where: { id } });
   // After commit, so the invoice bills the quantities actually received (not the ordered total).
   if (action === "receive") background(`stock order invoice ${id}`, import("./invoices").then((m) => m.emailStockOrderInvoice(id)));
   return result;

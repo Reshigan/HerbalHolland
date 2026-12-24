@@ -65,7 +65,8 @@ export function QuietScreen({ onWake }: { onWake: (tab?: PosTab) => void }) {
           <Tile icon={<TrendingUp className="h-5 w-5" />} title="Takings so far" testId="quiet-takings" onOpen={() => onWake("shift")}>
             {d.takings ? (
               <>
-                <div className="font-display text-4xl font-semibold text-white tnum">{zar(d.takings.cents)}</div>
+                {/* A blind X-report (non-managers, shift open) carries no money totals: the counts alone. */}
+                {d.takings.cents != null && <div className="font-display text-4xl font-semibold text-white tnum">{zar(d.takings.cents)}</div>}
                 <div className="mt-1 text-sm text-ink-400">
                   {d.takings.sales} sale{d.takings.sales === 1 ? "" : "s"}
                   {d.takings.refunds ? ` · ${d.takings.refunds} refund${d.takings.refunds === 1 ? "" : "s"}` : ""} this shift

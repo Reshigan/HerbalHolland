@@ -319,11 +319,11 @@ export default async function Home() {
         </Container>
       </Suspense>
 
-      {/* ── Shop by mood ──────────────────────────────────────────── */}
+      {/* ── Shop by moment ──────────────────────────────────────────── */}
       {moods.length > 0 && (
         <Suspense>
         <Container className="pt-12 sm:pt-20">
-          <SectionHead eyebrow="Shop by mood" title="How do you want to feel?" description="Everyday CBD and hemp products, grouped by the moment they're made for." />
+          <SectionHead eyebrow="Shop by moment" title="When is it for?" description="Everyday CBD and hemp products, grouped by the moment they're made for." />
           <div className={cn("grid grid-cols-2 gap-3 sm:gap-4 max-lg:[&>*:last-child:nth-child(odd)]:col-span-2", moods.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4")}>
             {moods.slice(0, 4).map((m) => {
               const meta = MOODS[m.key];

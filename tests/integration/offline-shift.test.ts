@@ -1,0 +1,29 @@
+// A shift opened on the till while it was offline: sent once it reconnects, under the till's own id.
+import { randomUUID } from "node:crypto";
+import { beforeAll, expect, it } from "vitest";
+import { db } from "@/server/db";
+import { openShift } from "@/server/pos/shift";
+import { buildWorld, resetDb } from "./world";
+
+let w: Awaited<ReturnType<typeof buildWorld>>;
+beforeAll(async () => {
+  await resetDb();
+  w = await buildWorld();
+  await db.shift.deleteMany({ where: { deviceId: w.device.id } });
+});
+
+it("opens once under the till's id and time, for whoever opened it, and refuses a second shift", async () => {
+  const pos = { user: { ...w.manager, storeId: w.store.id }, device: { ...w.device, storeId: w.store.id } } as never;
+  const id = randomUUID();
+  const sent = { id, openedAt: "2026-12-24T06:00:00.000Z", staffId: w.budtender.id };
+  const a = await openShift(pos, 50_000, undefined, sent);
+  const b = await openShift(pos, 50_000, undefined, sent); // the till sends it again
+  expect(b.id).toBe(a.id);
+  expect(a).toMatchObject({ id, openingFloatCents: 50_000, openedById: w.budtender.id });
+  expect(a.openedAt.toISOString()).toBe(sent.openedAt);
+  await expect(openShift(pos, 50_000, undefined, { id: randomUUID() })).rejects.toThrow("already open");
+  await db.shift.update({ where: { id }, data: { closedAt: new Date() } });
+  await expect(openShift(pos, 50_000, undefined, sent)).rejects.toThrow("already closed");
+  const late = await openShift(pos, 1_000, undefined, { id: randomUUID(), openedAt: "2099-01-01T00:00:00.000Z" });
+  expect(late.openedAt.getTime()).toBeLessThanOrEqual(Date.now());
+});

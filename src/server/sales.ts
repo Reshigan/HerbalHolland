@@ -319,7 +319,16 @@ export async function postPosSale(input: PosSaleInput, ctx: { storeId: string; d
     input = { ...input, customerId: (await db.customer.findUnique({ where: { memberNo: input.memberNo.toUpperCase() }, select: { id: true } }))?.id ?? null };
   // An offline sale is priced as of when it was rung up, so a deal that ended (or began) before it synced doesn't move the total.
   const quoteArgs = { storeId: ctx.storeId, channel: "POS" as const, items: input.lines, code: input.promoCode, customerId: input.customerId, at: createdAtOf(input) };
-  const priced = await quote({ ...quoteArgs, trustClientPrices: offline });
+  const listed = await quote({ ...quoteArgs, trustClientPrices: offline });
+  // A card or PayShap payment that already went through for another total (a price or deal changed between ringing up
+  // and posting): the sale is recorded at the prices the till charged, as an offline one is, and loss prevention sees
+  // the difference. Refusing it would leave the customer charged without a sale.
+  const charged = input.payments.some((p) => p.method !== "CASH" && p.method !== "VOUCHER" && !!p.reference);
+  // Only when all the money is card or PayShap that went through: with cash or EFT in it, the till can simply be told the new total.
+  const allCharged = input.payments.filter((p) => p.method !== "VOUCHER").every((p) => (p.method === "CARD" || p.method === "PAYSHAP") && !!p.reference);
+  const tendered = input.payments.reduce((s, p) => s + p.amountCents, 0) + Math.max(0, Math.floor(input.pointsRedeemed ?? 0)) * POINT_VALUE_CENTS;
+  const asCharged = !offline && charged && allCharged && !input.compCode && tendered !== listed.totalCents;
+  const priced = asCharged ? await quote({ ...quoteArgs, trustClientPrices: true }) : listed;
   if (!priced.lines.length) throw new SaleError("The sale has no items");
   if (input.compCode) {
     const p = compProblem({ offline, points: Math.floor(input.pointsRedeemed ?? 0), payments: input.payments.length, lines: priced.lines });
@@ -328,12 +337,11 @@ export async function postPosSale(input: PosSaleInput, ctx: { storeId: string; d
   const q = input.compCode ? compQuote(priced) : priced;
   // An offline sale is recorded at the prices the till charged; what the server would have charged is kept beside it,
   // so a sale rung up below price (or a till that only claims to be offline) shows up in loss prevention.
-  const listTotal = offline ? (await quote(quoteArgs)).totalCents : q.totalCents;
-  if (q.codeError && !offline) throw new SaleError(q.codeError);
+  const listTotal = offline ? (await quote(quoteArgs)).totalCents : asCharged ? listed.totalCents : q.totalCents;
+  if (q.codeError && !offline && !asCharged) throw new SaleError(q.codeError);
   // Drop limits are checked at the till before payment. If a card/PayShap payment already went through (a race with
   // an online order), post the sale and flag it for HQ rather than leave the customer charged without a sale.
   const dropped = offline ? [] : await dropBlocks(input.customerId, q.lines);
-  const charged = input.payments.some((p) => p.method !== "CASH" && p.method !== "VOUCHER" && !!p.reference);
   if (dropped.length && !charged) throw new SaleError(dropped[0]);
   // A gift voucher is redeemed on the server when the sale posts, so it needs the connection: a sale queued offline can
   // never carry one (the till refuses it too). The operator re-tenders that sale with another payment.

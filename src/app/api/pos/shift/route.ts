@@ -2,6 +2,7 @@
 // close with a denomination count → Z-report, printed at the till and emailed to the store.
 import { z } from "zod";
 import { json, PosError, readBody, withStaff } from "@/server/pos/http";
+import { Uuid } from "@/server/pos/schemas";
 import { currentShift } from "@/server/pos/bootstrap";
 import { blindReport, cashMovement, closeShift, openShift, referralPayout, zReport } from "@/server/pos/shift";
 import { EXPENSE_CATEGORIES } from "@/lib/expenses";
@@ -21,7 +22,11 @@ const Counts = z
   .transform((c) => Object.fromEntries(DENOMINATIONS.map((d) => [String(d), c[String(d)] ?? 0])));
 
 const Body = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("open"), floatCents: z.number().int().min(0).max(5_000_000).optional(), counts: Counts.optional() }),
+  z.object({
+    action: z.literal("open"), floatCents: z.number().int().min(0).max(5_000_000).optional(), counts: Counts.optional(),
+    // A shift opened on the till while it was offline: the till's own id for it, when, and who.
+    id: Uuid.optional(), openedAt: z.string().datetime().optional(), staffId: z.string().min(1).max(64).optional(),
+  }),
   z.object({ action: z.literal("close"), shiftId: z.string().min(1), counts: Counts, notes: z.string().trim().max(500).optional() }),
   z.object({
     action: z.literal("movement"),
@@ -38,7 +43,7 @@ export const POST = withStaff(async (req, pos) => {
   const b = await readBody(req, Body);
   if (b.action === "open") {
     const floatCents = b.counts ? countCash(b.counts) : (b.floatCents ?? 100_000);
-    await openShift(pos, floatCents, b.counts);
+    await openShift(pos, floatCents, b.counts, b.id ? { id: b.id, openedAt: b.openedAt, staffId: b.staffId } : undefined);
     return json({ shift: await currentShift(pos.device) }, 201);
   }
   if (b.action === "movement") {

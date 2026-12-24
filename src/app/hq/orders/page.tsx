@@ -16,7 +16,7 @@ import { Badge, type Tone } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/ui/status";
 import { Stat } from "@/components/ui/stat";
 import { TabLinks } from "@/components/ui/tabs";
-import { Field, Input } from "@/components/ui/form";
+import { Field, Input, Textarea } from "@/components/ui/form";
 import { Table, Td, Tr, SortableTh, TableEmpty, sortParams } from "@/components/ui/table";
 import { Pagination, pageParam } from "@/components/ui/pagination";
 import { FilterForm, FilterSelect, SearchField } from "@/components/hq/filter-form";
@@ -142,6 +142,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 <Field label="Collection hold (days)" htmlFor="collectHoldDays" hint="Pay-in-store orders not collected are cancelled (min 1)">
                   <Input id="collectHoldDays" name="collectHoldDays" defaultValue={e.collectHoldDays} inputMode="numeric" />
                   <FieldError name="collectHoldDays" />
+                </Field>
+                <Field label="Days the stores are shut" htmlFor="closedDates" hint="Public holidays and other closed days, as 2026-12-25, one per line. No pick-up times are offered on them">
+                  <Textarea id="closedDates" name="closedDates" rows={3} defaultValue={e.closedDates.join("\n")} />
+                  <FieldError name="closedDates" />
                 </Field>
               </fieldset>
               {can(user, "admin") && (

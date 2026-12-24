@@ -171,7 +171,7 @@ async function applyPlan(t: Tx, plan: ImportPlan, snap: ImportSnapshot, userId: 
   const packedAt = new Date();
   for (const part of chunks(plan.stock.filter((s) => !s.batchId)))
     for (const b of await t.batch.createManyAndReturn({
-      data: part.map((s) => ({ code: s.batchCode, variantId: ids.get(s.sku)!, supplier: "Opening stock", packedAt, expiresAt: s.expires ? new Date(`${s.expires}T00:00:00+02:00`) : null })),
+      data: part.map((s) => ({ code: s.batchCode, variantId: ids.get(s.sku)!, supplier: "Opening stock", packedAt, expiresAt: s.expires ? new Date(`${s.expires}T23:59:59+02:00`) : null })), // sells through the printed day
       select: { id: true, code: true },
     }))
       batchId.set(b.code, b.id);

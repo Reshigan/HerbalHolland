@@ -34,6 +34,15 @@ describe("loyalty guards", () => {
     expect(g.reason[0]).toBe("special");
   });
 
+  it("a deal smaller than the member's own saving is left out: the member price stands, with points", () => {
+    const fivePct: PromoInput = { ...base, id: "p5", name: "5% off flower", kind: "PERCENT", value: 5, productIds: ["hemp-flower"] };
+    const g = applyGuarded([line(1)], [fivePct], null, opts); // walk-in R30 less 5% = R28.50; the member's own price is R27
+    expect(g.r.totalCents).toBe(2700);
+    expect(g.reason[0]).toBeUndefined();
+    // …and a deal that beats the member price still wins
+    expect(applyGuarded([line(5)], [fiveFor100], null, opts).r.totalCents).toBe(10000);
+  });
+
   it("stacking allowed when HQ switches it off", () => {
     const g = applyGuarded([line(5)], [fiveFor100], null, { ...opts, noStack: false });
     expect(g.reason[0]).toBeUndefined();

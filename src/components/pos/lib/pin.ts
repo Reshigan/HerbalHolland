@@ -1,7 +1,10 @@
 // Offline unlock. When a staff member signs in online, the till keeps a salted PBKDF2
 // verifier of their PIN (never the PIN) for 12 hours (matching the server session), so
 // the till can be unlocked while the connection is down.
-import { loadPins, savePins } from "./storage";
+import { loadPins, savePins, type PinVerifier } from "./storage";
+
+const MAX_FAILS = 5; // wrong PINs in a row while offline before the verifier is dropped (then: sign in online)
+type Counted = PinVerifier & { fails?: number };
 
 const ITERATIONS = 120_000;
 const HOURS = 12;
@@ -38,7 +41,18 @@ export function canUnlockOffline(staffId: string) {
 }
 
 export async function verifyOffline(staffId: string, pin: string) {
-  const v = loadPins()[staffId];
+  const v: Counted | undefined = loadPins()[staffId];
   if (!v || v.exp < Date.now() || !offlineUnlockSupported()) return false;
-  return (await derive(pin, unb64(v.salt))) === v.hash;
+  const ok = (await derive(pin, unb64(v.salt))) === v.hash;
+  // Count wrong tries beside the verifier (read again: derive takes a moment and another try may have been counted).
+  const pins: Record<string, Counted> = loadPins();
+  const now = pins[staffId];
+  if (!now) return false;
+  const fails = ok ? 0 : (now.fails ?? 0) + 1;
+  if (fails >= MAX_FAILS) forgetPin(staffId);
+  else if (fails !== (now.fails ?? 0)) {
+    pins[staffId] = { ...now, fails };
+    savePins(pins);
+  }
+  return ok;
 }

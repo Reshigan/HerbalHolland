@@ -8,13 +8,14 @@ import { passwordProblem } from "@/lib/password";
 import { audit, type Actor } from "@/server/audit";
 import { scopeOf, storeWhere } from "@/server/scope";
 import { PosError, type PosDevice } from "./http";
-import { clearFailures, IP_LOCKED, ipLocked, isLocked, PIN_DISABLED, pinDisabled, recordFailure, recordIpFailure, recordPinFailure, signInKey } from "../lockout";
+import { clearFailures, clearSignInFailures, IP_LOCKED, ipLocked, isLocked, PIN_DISABLED, pinDisabled, pinTimedOut, recordFailure, recordIpFailure, recordPinFailure, recordSignInFailure, signInKey, signInLocked } from "../lockout";
 import type { Role } from "@/generated/prisma/client";
 import type { SessionInfo, StaffTile } from "./types";
 
 /** Roles that may pair a till to a store. */
 export const PAIR_ROLES: Role[] = ["HQ_ADMIN", "HQ_STAFF", "AREA_MANAGER", "OWNER", "MANAGER"];
 const POS_SESSION_HOURS = 12;
+const LAST_MANAGER_LOCKED = "Too many wrong PINs. Wait 15 minutes and try again";
 
 export async function staffTiles(storeId: string): Promise<StaffTile[]> {
   const users = await db.user.findMany({
@@ -47,13 +48,20 @@ async function pinAttempt(device: PosDevice, userId: string, pin: string) {
   if (!user?.pinHash) throw new PosError("That staff member can't use this till", 403);
   if (pinDisabled(user)) throw new PosError(PIN_DISABLED, 403, "PIN_DISABLED");
   if (isLocked(user, "pin")) throw new PosError("Too many wrong PINs. Wait 5 minutes or ask your manager", 429);
+  if (await pinTimedOut(user.id)) throw new PosError(LAST_MANAGER_LOCKED, 429);
   if (!/^\d{4,6}$/.test(pin) || !(await verifySecret(pin, user.pinHash))) {
     const till = { type: "DEVICE" as const, id: device.id, name: device.name };
     if (await recordFailure(user.id, "pin")) await audit(db, till, "pos.pin_lockout", { storeId: device.storeId, entity: "User", entityId: user.id });
-    // Ten wrong in a day (across the 5-minute locks): the PIN stays off until a manager sets a new one.
-    if (await recordPinFailure(user.id)) {
+    // Ten wrong in a day (across the 5-minute locks): the PIN stays off until a manager sets a new one. The store's
+    // last manager or owner is never switched off (nobody could reset it): 15 minutes instead.
+    const off = await recordPinFailure(user.id);
+    if (off === "disabled") {
       await audit(db, till, "pos.pin_disabled", { storeId: device.storeId, entity: "User", entityId: user.id });
       throw new PosError(PIN_DISABLED, 403, "PIN_DISABLED");
+    }
+    if (off === "timed") {
+      await audit(db, till, "pos.pin_lockout", { storeId: device.storeId, entity: "User", entityId: user.id, data: { lastManager: true, minutes: 15 } });
+      throw new PosError(LAST_MANAGER_LOCKED, 429);
     }
     throw new PosError("That PIN isn't right", 401, "BAD_PIN");
   }
@@ -93,18 +101,18 @@ export async function verifyPairingUser(email: string, password: string, newPass
   const from = await signInKey();
   if (await ipLocked(from)) throw new PosError(IP_LOCKED, 429);
   const user = await db.user.findUnique({ where: { email: email.trim().toLowerCase().slice(0, 254) } });
-  if (user && isLocked(user, "password")) throw new PosError("Too many attempts. Try again in 15 minutes", 429);
+  if (user && (await signInLocked(user.id, from))) throw new PosError("Too many attempts. Try again in 15 minutes", 429);
   const right = await verifySecret(password, user?.passwordHash ?? NO_HASH);
   if (!user?.active || !right) {
     await recordIpFailure(from);
     if (user) {
       const who = { type: "USER" as const, id: user.id, name: user.name };
       await audit(db, who, "auth.failed", { storeId: user.storeId, entity: "User", entityId: user.id, data: { via: "till pairing", reason: right ? "account switched off" : "wrong password" } });
-      if (!right && (await recordFailure(user.id, "password"))) await audit(db, who, "auth.lockout", { storeId: user.storeId, entity: "User", entityId: user.id, data: { via: "till pairing" } });
+      if (!right && (await recordSignInFailure(user.id, from))) await audit(db, who, "auth.lockout", { storeId: user.storeId, entity: "User", entityId: user.id, data: { via: "till pairing" } });
     }
     throw new PosError("That email and password don't match", 401);
   }
-  if (user.passwordFails) await clearFailures(user.id, "password");
+  await clearSignInFailures(user.id, from);
   if (user.mustChangePassword) {
     // A temporary password is swapped for the manager's own right here, so pairing needs no trip to /login.
     if (user.tempPasswordUntil && user.tempPasswordUntil < new Date())

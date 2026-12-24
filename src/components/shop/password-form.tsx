@@ -9,6 +9,11 @@ export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
   const [state, action, pending] = useActionState<PasswordState, FormData>(setPassword, {});
   return (
     <form action={action} className="space-y-4">
+      {hasPassword && (
+        <FieldRow label="Current password" htmlFor="pw-current" hint="Forgot it? Sign out, sign in with a code, then change it here within 10 minutes.">
+          <TextInput id="pw-current" name="current" type="password" autoComplete="current-password" maxLength={200} />
+        </FieldRow>
+      )}
       <FieldRow label={hasPassword ? "New password" : "Password"} htmlFor="pw-new" error={state.error} hint="10 characters or more. Not your name or email.">
         <TextInput id="pw-new" name="password" type="password" autoComplete="new-password" minLength={10} maxLength={200} required aria-invalid={!!state.error} />
       </FieldRow>
