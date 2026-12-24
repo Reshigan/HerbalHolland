@@ -95,6 +95,11 @@ export async function placeOrder(input: CheckoutInput) {
   if (!fulfilmentForPhase(settings.launch.phase).includes(input.fulfilment)) throw new OrderError(canBuyOnline(settings.launch.phase) ? "That way of getting your order isn't open yet: choose courier delivery" : PHASE_CLOSED);
   const q = await quote({ channel: "ONLINE", items: input.items, code: input.code, customerId: input.customerId });
   if (!q.lines.length) throw new OrderError("Your bag is empty");
+  const gone = await db.variant.findFirst({
+    where: { id: { in: q.lines.map((l) => l.variantId) }, OR: [{ active: false }, { product: { status: { not: "ACTIVE" } } }] },
+    select: { product: { select: { name: true } } },
+  });
+  if (gone) throw new OrderError(`${gone.product.name} is no longer sold: remove it from your bag`);
   if (q.codeError) throw new OrderError(q.codeError);
   const dropped = await dropBlocks(input.customerId, q.lines);
   if (dropped.length) throw new OrderError(dropped[0]);

@@ -51,6 +51,17 @@ describe("first sale of an item with no batch", () => {
   });
 });
 
+describe("a price that changes after the card was charged", () => {
+  it("posts the sale at what the card paid and logs the difference; a cash sale is still refused", async () => {
+    const stale = price - 1_000;
+    const lines = [{ variantId: bare.id, qty: 1, unitPriceCents: stale }];
+    await expect(postPosSale({ ...sale(), lines, payments: [{ method: "CASH", amountCents: stale }] }, pos())).rejects.toThrow("don't match");
+    const r = await postPosSale({ ...sale(), lines, payments: [{ method: "CARD", amountCents: stale, reference: "APPROVED-1" }] }, pos());
+    expect(r.sale.totalCents).toBe(stale);
+    expect(await db.auditLog.count({ where: { action: "sale.offline_price", entityId: r.sale.id } })).toBe(1);
+  });
+});
+
 describe("taking stock", () => {
   it("leaves the count alone when the movement cannot be written, on a client without rollback as on D1", async () => {
     const batch = await db.batch.findUniqueOrThrow({ where: { code: `OPEN-${w.store.code}-NEW-ITEM` } });

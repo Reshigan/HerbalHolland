@@ -27,7 +27,7 @@ export async function availability(storeIds: string[], variantIds?: string[], cl
       FROM "StockLevel" sl JOIN "Batch" b ON b.id = sl."batchId"
       WHERE sl."storeId" IN (SELECT value FROM json_each(${JSON.stringify(storeIds)}))
         ${variantIds ? Prisma.sql`AND sl."variantId" IN (SELECT value FROM json_each(${JSON.stringify(variantIds)}))` : Prisma.empty}
-        AND b.status = 'RELEASED'
+        AND b.status = 'RELEASED' AND (b."expiresAt" IS NULL OR b."expiresAt" > ${new Date()})
       GROUP BY 1, 2`;
   const onlineQ = () =>
     client.$queryRaw<{ storeId: string; variantId: string; qty: number }[]>`
@@ -133,13 +133,17 @@ export async function takeStock(
   a: { storeId: string; variantId: string; qty: number; type: MovementType; allowNegative?: boolean } & Refs,
 ): Promise<Allocation[]> {
   const lots = await lockLots(t, a.storeId, a.variantId);
+  // An expired lot is never picked: FEFO would otherwise reach for it first. As of the sale's own time, for one queued offline.
+  const asOf = (a.at ?? new Date()).getTime();
+  const fresh = (l: LockedLot) => l.status === "RELEASED" && !(l.expiresAt && new Date(l.expiresAt).getTime() <= asOf);
   const { allocations, short } = allocate(
-    lots.map((l) => ({ ...l, sellable: l.status === "RELEASED" })),
+    lots.map((l) => ({ ...l, sellable: fresh(l) })),
     a.qty,
   );
   if (short > 0) {
     if (!a.allowNegative) throw new StockError(`Only ${a.qty - short} available`);
-    const newest = [...lots].filter((l) => l.status === "RELEASED").sort((x, y) => y.packedAt.getTime() - x.packedAt.getTime())[0];
+    const byNewest = (ls: LockedLot[]) => [...ls].sort((x, y) => y.packedAt.getTime() - x.packedAt.getTime())[0];
+    const newest = byNewest(lots.filter(fresh)) ?? byNewest(lots.filter((l) => l.status === "RELEASED"));
     if (newest) {
       const existing = allocations.find((x) => x.batchId === newest.batchId);
       if (existing) existing.qty += short;

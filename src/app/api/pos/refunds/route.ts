@@ -27,6 +27,8 @@ export const POST = withStaff(async (req, pos) => {
   const storeId = pos.device.storeId;
   const orig = await db.sale.findUnique({ where: { id: b.saleId }, select: { storeId: true, payments: true, refunds: { select: { payments: true } } } });
   if (!orig || orig.storeId !== storeId) throw new PosError("Sale not found at this store", 404);
+  // Money paid through the shop's payment gateway goes back through it (a return in the back office), never as a till tender.
+  if (orig.payments.some((p) => p.method === "ONLINE" && p.amountCents > 0)) throw new PosError("This order was paid online. Refund it from Returns in the back office, so the money goes back to the card it was paid with", 422, "PAID_ONLINE");
   // Cash goes out of this till's drawer: a cash refund, or back how they paid when the sale still has cash to give back.
   const shift = await db.shift.findFirst({ where: { storeId, deviceId: pos.device.id, closedAt: null }, select: { id: true } });
   if (!shift && (b.method === "CASH" || (b.method === "ORIGINAL" && cashLeft(moneyPartsOf(orig)) > 0))) throw new PosError("Open a shift before paying out cash", 409, "NO_SHIFT");
