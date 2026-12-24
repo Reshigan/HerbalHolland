@@ -10,7 +10,7 @@ import { getSettings } from "@/server/settings";
 import { activePromotions } from "@/server/pricing";
 import { foundingTaken, launchState } from "@/server/launch";
 import { foundingLabel, foundingPlaces } from "@/server/shop/launch-rules";
-import { onlinePaymentLive } from "@/server/payments";
+import { deliveryLive } from "@/server/payments";
 import { canBuyOnline } from "@/lib/launch-phase";
 import { confirmAge, declineAge } from "@/server/shop/actions";
 import { getAgeState, getCartCount, getFranchisor, getPreferredStore, getStoreFootprint } from "@/server/shop/context";
@@ -98,8 +98,8 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
         ]
       : [
           ...(headline ? [{ text: headline.name, href: "/specials" }] : []),
-          // Delivery is only worth saying once it can be paid for.
-          ...(onlinePaymentLive() ? [{ text: `Free delivery on orders over ${zarWhole(settings.ecommerce.freeDeliveryOverCents)}`, href: "/shop" }] : []),
+          // Delivery is only worth saying once it is open.
+          ...(deliveryLive() ? [{ text: `Free delivery on orders over ${zarWhole(settings.ecommerce.freeDeliveryOverCents)}`, href: "/shop" }] : []),
           ...(phase === "STORES" ? [{ text: "Click & collect at your nearest store", href: "/stores" }] : [{ text: "Stores opening soon", href: "/stores" }]),
         ];
   const tier = customer ? tierMeta(customer.tier) : null;
