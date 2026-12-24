@@ -179,19 +179,48 @@ const PHOTO_MODEL = "@cf/leonardo/lucid-origin";
 const budPrompt = (strain: string) =>
   `Studio product photograph of a single dried cannabis flower bud, ${strain} strain, true to how that strain looks. Resting on a plain seamless warm cream backdrop, flat even soft daylight, gentle natural shadow under the bud, sharp macro detail, photorealistic, centred, no light streaks, no text, no props, no hands, no leaves.`;
 
+const HIGGSFIELD = "https://api.higgsfield.ai";
+
+/** Higgsfield (Muse Image 2.0), when HIGGSFIELD_KEY_ID and HIGGSFIELD_KEY_SECRET are set: null without them. */
+async function drawWithHiggsfield(prompt: string): Promise<Uint8Array<ArrayBuffer> | null> {
+  const id = process.env.HIGGSFIELD_KEY_ID;
+  const secret = process.env.HIGGSFIELD_KEY_SECRET;
+  if (!id || !secret) return null;
+  const headers = { Authorization: `Key ${id}:${secret}`, "Content-Type": "application/json" };
+  const sent = await fetch(`${HIGGSFIELD}/meta/muse-image-2.0/text-to-image`, { method: "POST", headers, body: JSON.stringify({ prompt, resolution: "1k", aspect_ratio: "1:1" }) });
+  if (!sent.ok) throw new Error(`submit ${sent.status}`);
+  const { status_url } = (await sent.json()) as { status_url?: string };
+  if (!status_url?.startsWith(`${HIGGSFIELD}/`)) throw new Error("no status address"); // the key goes nowhere else
+  // ponytail: waits in the request's background time, so 25 seconds at most; a slower picture leaves the borrowed
+  // photo in place. Move to their webhook if that happens often.
+  for (let wait = 2000, spent = 0; spent < 25_000; spent += wait, wait = Math.min(wait * 1.5, 6000)) {
+    await new Promise((r) => setTimeout(r, wait));
+    const now = (await (await fetch(status_url, { headers })).json()) as { status?: string; images?: { url: string }[] };
+    if (now.status === "completed" && now.images?.[0]) return new Uint8Array(await (await fetch(now.images[0].url)).arrayBuffer());
+    if (["failed", "nsfw", "canceled"].includes(now.status ?? "")) throw new Error(now.status);
+  }
+  throw new Error("timed out");
+}
+
+/** Cloudflare Workers AI, the fallback: null where the AI binding is missing (local development). */
+async function drawWithWorkersAi(prompt: string): Promise<Uint8Array<ArrayBuffer> | null> {
+  const ai = (getCloudflareContext().env as { AI?: { run: (model: string, input: object) => Promise<unknown> } }).AI;
+  const out = ai && ((await ai.run(PHOTO_MODEL, { prompt, width: 1024, height: 1024 })) as { image?: string });
+  return out?.image ? new Uint8Array(Buffer.from(out.image, "base64")) : null;
+}
+
 /**
  * Draws a flower strain's own photo in the catalogue's studio style and makes it the product's photo, in place of the
  * borrowed one. Flower only: pre-rolls look alike, and a drawing of a branded product would be a guess. Never throws;
- * false leaves the product as it was. Needs the AI binding (wrangler.jsonc), so it does nothing in local development.
+ * false leaves the product as it was. Higgsfield first, then Workers AI; with neither (local development) it does nothing.
  */
 export async function generateProductPhoto(productId: string, name: string, categorySlug: string) {
   if (categorySlug !== "flower") return false;
   try {
-    const ai = (getCloudflareContext().env as { AI?: { run: (model: string, input: object) => Promise<unknown> } }).AI;
-    if (!ai) return false;
-    const out = (await ai.run(PHOTO_MODEL, { prompt: budPrompt(name), width: 1024, height: 1024 })) as { image?: string };
-    if (!out.image) return false;
-    const bytes = new Uint8Array(Buffer.from(out.image, "base64"));
+    const prompt = budPrompt(name);
+    const bytes =
+      (await drawWithHiggsfield(prompt).catch((e) => (console.error("[images] Higgsfield", productId, e), null))) ?? (await drawWithWorkersAi(prompt));
+    if (!bytes) return false;
     await db.productImage.deleteMany({ where: { productId } }); // the borrowed photo: its file stays with its own product
     return await keepImage(productId, bytes, `${name}.jpg`, await galleryOf(productId), { alt: name });
   } catch (e) {
