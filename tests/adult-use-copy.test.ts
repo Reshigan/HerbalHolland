@@ -54,7 +54,7 @@ describe("adult-use and collect-only legal copy", () => {
   it("is a collection policy while online payment is off: paid and collected in store, no delivery promised", () => {
     const c = lines(collectionPolicy(f, { medical: false, dailyLimitGrams: 30, collectHoldDays: 7 }));
     const all = [COLLECTION_DOC.title, COLLECTION_DOC.dek, ...c].join("\n");
-    expect(all).toContain("Orders are placed in the app, then paid for and collected in store.");
+    expect(all).toContain("Orders are placed in the app and collected in store.");
     expect(all).toContain("doesn't deliver at the moment");
     expect(all).not.toMatch(/courier|same-day|nationwide|door/i);
     for (const control of ["adults 18+", "bring your ID", "daily limit of 30g", "member named on it"]) expect(all, control).toContain(control);

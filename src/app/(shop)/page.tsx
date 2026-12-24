@@ -9,7 +9,7 @@ import { getSettings } from "@/server/settings";
 import { canBuyOnline } from "@/lib/launch-phase";
 import { launchState, waitlistPlace } from "@/server/launch";
 import { getClasses } from "@/server/shop/access";
-import { onlinePaymentLive } from "@/server/payments";
+import { deliveryLive } from "@/server/payments";
 import { cardsWhere, moodCounts } from "@/server/shop/catalogue";
 import { getFranchisor, getPreferredStore, getStoreFootprint } from "@/server/shop/context";
 import { featuredDrop, upcomingEvents } from "@/server/shop/launch";
@@ -42,7 +42,7 @@ import { Scene } from "@/components/brand/scene";
 // Delivery opens with online payment: until then orders are placed in the app, then paid for and collected in store.
 export const generateMetadata = (): Metadata => ({
   title: { absolute: "Herbal Holland · Dutch heritage. African soil." },
-  description: `CBD wellness, accessories, grow and apparel for adults 18+. ${onlinePaymentLive() ? "Click & collect in store, or delivery across South Africa." : "Order in the app, then pay and collect in store."} Free to join Herbal Holland Rewards.`,
+  description: `CBD wellness, accessories, grow and apparel for adults 18+. ${deliveryLive() ? "Click & collect in store, or delivery across South Africa." : "Order in the app, then pay and collect in store."} Free to join Herbal Holland Rewards.`,
   alternates: { canonical: "/" },
   openGraph: { title: "Herbal Holland · Dutch heritage. African soil.", description: "CBD wellness, accessories, grow and apparel. Adults 18+.", url: "/", type: "website", siteName: SITE_NAME, locale: LOCALE },
 });
@@ -91,7 +91,7 @@ export default async function Home() {
   const { trading, provinces } = footprint;
   const open = canBuyOnline(settings.launch.phase);
   const medical = classes.thcMode === "MEDICAL";
-  const delivers = onlinePaymentLive();
+  const delivers = deliveryLive();
   const opening = !trading; // no store trades yet: the network is opening
   // Where the stores are, from the data: the province while there's one ("KwaZulu-Natal"), then "3 provinces".
   const where = provinces.length === 1 ? PROVINCES[provinces[0].code as ProvinceCode] : plural(provinces.length, "province");
@@ -219,7 +219,7 @@ export default async function Home() {
               ? [<Truck key="d" className="h-5 w-5" />, "Online shopping", "Opens soon. Join Rewards to hear first"]
               : delivers
                 ? [<Truck key="d" className="h-5 w-5" />, "Nationwide delivery", `Free over ${zarWhole(settings.ecommerce.freeDeliveryOverCents)} · ID checked`]
-                : [<Wallet key="d" className="h-5 w-5" />, "Pay when you collect", "Order in the app, pay at the counter"],
+                : [<Wallet key="d" className="h-5 w-5" />, "Order and collect", "Order in the app, collect in store"],
           ].map(([icon, title, sub]) => (
             <div key={String(title)} className="flex items-start gap-3">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-500/10 text-brand-400">{icon}</span>

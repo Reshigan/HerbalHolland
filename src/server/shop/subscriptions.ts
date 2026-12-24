@@ -23,6 +23,7 @@ import { evaluateBasket } from "@/server/compliance";
 import { getSettings } from "@/server/settings";
 import { lockCustomer, lockStock } from "@/server/locks";
 import { advanceOrder, notifyPlaced, shortLine } from "@/server/orders";
+import { deliveryLive } from "@/server/payments";
 import { SUB_REF, SUB_SKU } from "./subscription-orders";
 import type { Fulfilment, OrderStatus, SubscriptionClaim, SubscriptionPeriod, SubscriptionPlan } from "@/generated/prisma/client";
 
@@ -134,6 +135,7 @@ export async function subscribe(a: SubscribeInput) {
   const settings = await getSettings();
   if (!canBuyOnline(settings.launch.phase)) throw new SubscriptionError(PHASE_CLOSED);
   if (!a.acceptTerms) throw new SubscriptionError("Please read and accept the club terms");
+  if (a.fulfilment !== "COLLECT" && !deliveryLive()) throw new SubscriptionError("Delivery isn't open yet: choose collect in store");
   if (a.fulfilment === "SAME_DAY" || !fulfilmentForPhase(settings.launch.phase).includes(a.fulfilment)) throw new SubscriptionError("Choose collect in store or courier delivery");
   const plan = await db.subscriptionPlan.findUnique({ where: { id: a.planId } });
   if (!plan || plan.status !== "ACTIVE") throw new SubscriptionError("That plan isn't available");
@@ -308,6 +310,7 @@ export async function claimAllowance(a: { customerId: string; subscriptionId: st
   if (items.some((i) => !options.has(i.variantId))) throw new SubscriptionError("That product isn't on your plan right now");
   const why = claimProblem(s.plan.unit, week.allowance, items.map((i) => ({ grams: options.get(i.variantId)!.grams, qty: i.qty })));
   if (why) throw new SubscriptionError(why);
+  if (s.fulfilment !== "COLLECT" && !deliveryLive()) throw new SubscriptionError("Delivery isn't open yet");
   if (!fulfilmentForPhase(settings.launch.phase).includes(s.fulfilment)) throw new SubscriptionError("That way of getting your order isn't open yet");
   const address = s.fulfilment === "COURIER" ? await db.address.findFirst({ where: { id: s.addressId ?? "", customerId: s.customerId } }) : null;
   if (s.fulfilment === "COURIER" && !address) throw new SubscriptionError("Add a delivery address to your plan");

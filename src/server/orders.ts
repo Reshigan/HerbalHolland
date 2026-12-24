@@ -23,7 +23,7 @@ import { dropBlocks } from "./drops";
 import { isSubscriptionClaim, onSubscriptionClaimCancelledTx, onSubscriptionPaidTx, SUB_SKU } from "./shop/subscription-orders";
 import { completeVoucherOrder, isVoucherOrder, onOrderCancelledTx, orderDue, redeemVoucherTx, voucherApply, voucherCentsOf, voucherForCheckout, voucherTenderOf } from "./shop/vouchers";
 import {
-  createPeachPayment, createYocoCheckout, onlinePaymentLive, paidOnlineWith, PaymentError, peachMode, peachPayment, refundPeachPayment, refundYocoCheckout, yocoTestMode, type HostedGateway,
+  createPeachPayment, createYocoCheckout, deliveryLive, onlinePaymentLive, paidOnlineWith, PaymentError, peachMode, peachPayment, refundPeachPayment, refundYocoCheckout, yocoTestMode, type HostedGateway,
 } from "./payments";
 import { routeOrder, type Fulfil, type RouteCandidate } from "@/lib/routing";
 import { incentiveExcluded } from "@/lib/compliance";
@@ -98,6 +98,7 @@ export async function placeOrder(input: CheckoutInput) {
   if (q.codeError) throw new OrderError(q.codeError);
   const dropped = await dropBlocks(input.customerId, q.lines);
   if (dropped.length) throw new OrderError(dropped[0]);
+  if (input.fulfilment !== "COLLECT" && !deliveryLive()) throw new OrderError("Delivery isn't open yet: choose click & collect");
   if (input.payMethod === "ONLINE" && !onlinePaymentLive()) throw new OrderError("Online payment isn't open yet: choose click & collect and pay in store");
   if (input.payMethod === "IN_STORE" && input.fulfilment !== "COLLECT") throw new OrderError("Pay in store is only available for click & collect");
   if (input.fulfilment !== "COLLECT" && !input.address) throw new OrderError("Add a delivery address");

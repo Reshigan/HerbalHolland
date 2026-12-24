@@ -7,7 +7,7 @@ import { getSettings } from "@/server/settings";
 import { MembershipTerms } from "@/components/shop/legal/membership-terms";
 import { PolicyBody } from "@/components/shop/legal/policy";
 import { COLLECTION_DOC, collectionPolicy, policyForMode } from "@/components/shop/legal/adult-use";
-import { onlinePaymentLive } from "@/server/payments";
+import { deliveryLive, onlinePaymentLive } from "@/server/payments";
 import { Callout, Container } from "@/components/shop/ui";
 import { H2, P } from "@/components/shop/learn/bodies";
 import { LEGAL_DOCS as DOCS, deletionPolicy, deliveryPolicy, referralRules, returnsPolicy, subscriptionTerms, type LegalSlug as Slug } from "@/lib/policies";
@@ -15,7 +15,7 @@ import { metaDescription, pageTitle } from "@/lib/seo";
 import { contactEmailOf, legalNameOf } from "@/lib/contact";
 
 /** The document's title and dek. While online payment is off there is no delivery, so /legal/delivery is the collection policy. */
-const docOf = (slug: string, delivers = onlinePaymentLive()) => (!Object.hasOwn(DOCS, slug) ? null : slug === "delivery" && !delivers ? COLLECTION_DOC : DOCS[slug as Slug]);
+const docOf = (slug: string, delivers = deliveryLive()) => (!Object.hasOwn(DOCS, slug) ? null : slug === "delivery" && !delivers ? COLLECTION_DOC : DOCS[slug as Slug]);
 
 export function generateStaticParams() {
   return Object.keys(DOCS).map((slug) => ({ slug }));
@@ -43,7 +43,7 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
   const underReview = !settings.legal.reviewed;
   // The THC mode: patient, dispenser and medicine wording is for medical mode only. Delivery opens with online payment.
   const medical = settings.compliance.thcMode === "MEDICAL";
-  const delivers = onlinePaymentLive();
+  const delivers = deliveryLive();
   const policy = (blocks: Parameters<typeof policyForMode>[0]) => <PolicyBody blocks={policyForMode(blocks, medical)} counsel={underReview} />;
 
   return (
@@ -67,7 +67,7 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
       <div className="pb-8">
         {slug === "terms" && <MembershipTerms c={c} s={settings} delivers={delivers} />}
         {slug === "returns" && policy(returnsPolicy(facts))}
-        {slug === "delivery" && policy(delivers ? deliveryPolicy(facts) : collectionPolicy(facts, { medical, dailyLimitGrams: settings.compliance.dailyLimitGrams, collectHoldDays: settings.ecommerce.collectHoldDays }))}
+        {slug === "delivery" && policy(delivers ? deliveryPolicy(facts) : collectionPolicy(facts, { payOnline: onlinePaymentLive(), medical, dailyLimitGrams: settings.compliance.dailyLimitGrams, collectHoldDays: settings.ecommerce.collectHoldDays }))}
         {slug === "subscriptions" && policy(subscriptionTerms(facts, settings.subscriptions.graceDays))}
         {slug === "delete-account" && policy(deletionPolicy(facts))}
         {slug === "referrals" && policy(referralRules(facts, settings.loyalty.referralBonus, settings.loyalty.affiliatePct, settings.loyalty.affiliateCashMinCents))}

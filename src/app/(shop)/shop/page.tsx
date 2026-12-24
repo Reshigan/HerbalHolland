@@ -11,7 +11,7 @@ import { getCustomer } from "@/server/auth";
 import { listCatalogue, PAGE_SIZE, SORTS, type SortKey } from "@/server/shop/catalogue";
 import { getPreferredStore, getStoreFootprint } from "@/server/shop/context";
 import { getClasses } from "@/server/shop/access";
-import { onlinePaymentLive } from "@/server/payments";
+import { deliveryLive } from "@/server/payments";
 import { dispensaryHasMatch, storeMatching } from "@/server/shop/search";
 import { db } from "@/server/db";
 import { ProductGrid } from "@/components/shop/product-card";
@@ -33,7 +33,7 @@ type SP = { category?: string; mood?: string; sort?: string; min?: string; max?:
 const num = (v?: string) => (v && /^\d{1,6}$/.test(v) ? Number(v) : undefined);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 // Delivery opens with online payment: until then orders are placed in the app, then paid for and collected in store.
-const range = () => `CBD wellness, accessories, grow and apparel, ${onlinePaymentLive() ? "delivered nationwide or ready to collect in store" : "ordered in the app, then paid for and collected in store"}. Free to join Herbal Holland Rewards. Adults 18+.`;
+const range = () => `CBD wellness, accessories, grow and apparel, ${deliveryLive() ? "delivered nationwide or ready to collect in store" : "ordered in the app, then paid for and collected in store"}. Free to join Herbal Holland Rewards. Adults 18+.`;
 
 // Why this category: one plain sentence per class in it (approved facts, never a health claim), and the guide to read.
 const CLASS_STORY: Partial<Record<RegClass, string>> = {
@@ -111,7 +111,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   // The editorial block for a category: its line, what its classes are (in plain words), the range, and the guide to read.
   const catClasses = cat && !licensedCategory && !q && !query.mood && query.page === 1 ? [...new Set(res.items.map((i) => i.regClass as RegClass))] : [];
   // Delivery opens with online payment; until then apparel is collected in store like everything else.
-  const story = catClasses.map((c) => (c === "APPAREL" && !onlinePaymentLive() ? "In stock: order it here, then pay and collect in store." : CLASS_STORY[c])).filter((s): s is string => !!s);
+  const story = catClasses.map((c) => (c === "APPAREL" && !deliveryLive() ? "In stock: order it here, then pay and collect in store." : CLASS_STORY[c])).filter((s): s is string => !!s);
   const guide = catClasses.map((c) => CLASS_GUIDE[c]).find(Boolean);
   const article = guide ? articleBySlug(guide) : null;
   const prices = res.items.map((i) => i.priceCents);
