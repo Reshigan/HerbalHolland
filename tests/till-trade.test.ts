@@ -283,7 +283,7 @@ describe("customer display in trade mode", () => {
     expect(s.totalCents).toBe(20_900);
     expect(s.member).toBeNull();
     expect(JSON.stringify(s)).not.toContain("TA-000123");
-    expect(JSON.stringify(s)).not.toContain("380");
+    expect(JSON.stringify({ ...s, at: "" })).not.toContain("380"); // the clock's milliseconds can read 380
     expect(tenderName("account")).toBe("On account");
     expect(tenderName("eft")).toBe("EFT");
   });
