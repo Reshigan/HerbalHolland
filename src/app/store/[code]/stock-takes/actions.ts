@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache";
 import { db, tx } from "@/server/db";
 import { audit } from "@/server/audit";
 import { nextNumber } from "@/server/counters";
-import { approveStockTake, cancelStockTake, recordCounts, startStockTake } from "@/server/inventory";
+import { approveStockTake, cancelStockTake, openingBatch, recordCounts, startStockTake } from "@/server/inventory";
+import { addStoreItem, ItemError } from "@/server/store-items";
 import { attempt, done, fail, manage, UserError, type ActionState } from "@/server/store/context";
-import { bool, scopesOverlap, str } from "@/server/store/rules";
+import { bool, parseRand, parseWhole, scopesOverlap, str } from "@/server/store/rules";
 
 async function openTake(storeId: string, id: string) {
   const take = await db.stockTake.findFirst({ where: { id, storeId } });
@@ -102,4 +103,46 @@ export async function cancelTake(code: string, id: string, _: ActionState, fd: F
   });
   if (ok) redirect(`/store/${code}/stock-takes/${id}`);
   return res;
+}
+
+/**
+ * Stock on the shelf that the catalogue doesn't have: the item is created with its price (and deal, if it has one), put
+ * on the store's list, and added to this count. A name close to an item we have is refused until the manager says it
+ * is a different item, so a spelling slip doesn't become a second product.
+ */
+export async function addTakeItem(code: string, id: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  return attempt(async () => {
+    const { store, user, actor } = await manage(code);
+    await openTake(store.id, id);
+    const priceCents = parseRand(str(fd, "price"));
+    if (priceCents == null || priceCents <= 0) return fail("Type the shelf price in rand, for example 120 or 120.50", "price");
+    const dealQty = str(fd, "dealQty") ? parseWhole(str(fd, "dealQty"), 2, 1000) : null;
+    const dealCents = str(fd, "dealPrice") ? parseRand(str(fd, "dealPrice")) : null;
+    if (str(fd, "dealQty") && dealQty == null) return fail("For a deal, type how many are bought together, 2 or more", "dealQty");
+    if (str(fd, "dealPrice") && (dealCents == null || dealCents <= 0)) return fail("Type the deal price in rand, for example 90", "dealPrice");
+    const counted = str(fd, "counted") ? parseWhole(str(fd, "counted")) : null;
+    if (str(fd, "counted") && counted == null) return fail("Type the quantity counted as a whole number", "counted");
+    const by = { storeId: store.id, actor, byName: user.name, source: "stock take" };
+    const item = { name: str(fd, "name"), variant: str(fd, "variant"), category: str(fd, "category"), priceCents, dealQty, dealCents };
+    try {
+      const check = await addStoreItem({ ...by, item });
+      if ("errors" in check && check.errors && check.similar) {
+        if (check.errors.length) return fail(check.errors[0]);
+        if (!check.exact && check.similar.length && !bool(fd, "different")) return fail(`This looks like ${check.similar[0].label}, which is already on the list. Count that one, or tick "It is a different item".`, "different");
+      }
+      const made = await addStoreItem({ ...by, item, confirm: true });
+      if (!("variantId" in made)) return fail("The item could not be added. Try again.");
+      const v = await db.variant.findUniqueOrThrow({ where: { id: made.variantId }, select: { id: true, sku: true, costCents: true, name: true, product: { select: { name: true } } } });
+      if (!(await db.stockTakeLine.count({ where: { stockTakeId: id, variantId: v.id } }))) {
+        const batch = await openingBatch(db, store.code, v);
+        const level = await db.stockLevel.findFirst({ where: { storeId: store.id, variantId: v.id, batchId: batch.id }, select: { onHand: true, unitCostCents: true } });
+        await db.stockTakeLine.create({ data: { stockTakeId: id, variantId: v.id, batchId: batch.id, expectedQty: level?.onHand ?? 0, countedQty: counted, unitCostCents: level?.unitCostCents ?? v.costCents } });
+      }
+      revalidatePath(`/store/${code}/stock-takes/${id}`);
+      return done(`${v.product.name}, ${v.name} ${made.created ? "added to the catalogue and" : "is already in the catalogue: it is now"} on this count. HQ will check it.`);
+    } catch (e) {
+      if (e instanceof ItemError) return fail(e.message);
+      throw e;
+    }
+  });
 }
