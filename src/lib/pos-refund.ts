@@ -6,9 +6,9 @@ import { zar } from "./money";
 /** Roles that may approve a refund (and other manager-PIN actions) at the till. */
 export const TILL_MANAGER_ROLES = ["MANAGER", "OWNER"] as const;
 export const isTillManager = (role: string | null | undefined) => (TILL_MANAGER_ROLES as readonly string[]).includes(role ?? "");
-/** Off for now: any signed-in staff member may refund, move cash and override at the till, with no manager PIN.
- *  Set true to bring the manager PIN back. The blind cash-up (isTillManager) stays manager-only either way. */
-export const MANAGER_PIN_REQUIRED = false;
+/** On: a manager or owner signs in with their PIN to refund, move cash, pay referral credit and approve a sale without
+ *  the member's QR. Set false to let any signed-in staff member do these (every one is logged either way). */
+export const MANAGER_PIN_REQUIRED = true;
 export const canApproveAtTill = (role: string | null | undefined) => !MANAGER_PIN_REQUIRED || isTillManager(role);
 
 export const REFUND_METHODS = ["CARD", "CASH", "PAYSHAP", "EFT"] as const;
