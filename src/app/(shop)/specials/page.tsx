@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { BadgePercent } from "lucide-react";
-import { getClasses } from "@/server/shop/access";
+import { getClasses, getDispensaryAccess } from "@/server/shop/access";
+import { withoutLicensed } from "@/server/shop/stores";
 import { cardsWhere } from "@/server/shop/catalogue";
 import { getPreferredStore } from "@/server/shop/context";
 import { getCustomer } from "@/server/auth";
@@ -29,9 +30,13 @@ export default async function SpecialsPage() {
   const byId = new Map<string, { p: (typeof online)[number]; where: keyof typeof WHERE }>();
   for (const p of online) byId.set(p.id, { p, where: "ONLINE" });
   for (const p of inStore) byId.set(p.id, { p, where: byId.has(p.id) ? "both" : "POS" });
-  const all = [...byId.values()].filter(({ p }) => !p.code && !p.firstPurchaseOnly).sort((a, b) => +a.p.endsAt - +b.p.endsAt);
+  // THC specials are for members who may see the dispensary; everyone else gets the public range only.
+  const dispensary = (await getDispensaryAccess()).allowed;
+  const open = [...byId.values()].filter(({ p }) => !p.code && !p.firstPurchaseOnly).sort((a, b) => +a.p.endsAt - +b.p.endsAt);
+  const shown = dispensary ? null : new Set((await withoutLicensed(open.map((x) => x.p))).map((p) => p.id));
+  const all = shown ? open.filter((x) => shown.has(x.p.id)) : open;
   const ids = [...new Set(all.flatMap(({ p }) => p.productIds))];
-  const products = ids.length ? await cardsWhere({ id: { in: ids } }, [...classes.public, ...classes.licensed], { tier: customer?.tier ?? null, storeId: store?.id, storeName: store?.name }) : [];
+  const products = ids.length ? await cardsWhere({ id: { in: ids } }, dispensary ? [...classes.public, ...classes.licensed] : classes.public, { tier: customer?.tier ?? null, storeId: store?.id, storeName: store?.name }) : [];
   // A special on named products shows only while at least one of them is in stock.
   const specials = all.filter(({ p }) => !p.productIds.length || products.some((x) => p.productIds.includes(x.id)));
   const base = APP_URL();
@@ -43,7 +48,7 @@ export default async function SpecialsPage() {
         <div className="eyebrow text-brand-500">Specials</div>
         <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-white sm:text-5xl">This month&apos;s specials.</h1>
         <p className="mt-3 text-[1.02rem] leading-relaxed text-ink-300">
-          They come off automatically at checkout and at the till, on top of your member price. No codes to remember.
+          They come off automatically at checkout and at the till. No codes to remember. Member prices don&apos;t apply on top of a special.
         </p>
       </div>
 

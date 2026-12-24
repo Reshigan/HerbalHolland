@@ -9,6 +9,7 @@ import { APP_URL } from "@/server/invoices";
 import { simulationAllowed, onlinePaymentLive, hostedGateway, HOSTED_GATEWAYS, onlineGateway, PaymentError } from "@/server/payments";
 import { possessive } from "@/lib/online-payments";
 import { orderDue } from "@/server/shop/vouchers";
+import { getSettings } from "@/server/settings";
 
 export type PayState = { error?: string };
 const METHODS = { EFT: "Instant EFT", PAYSHAP: "PayShap", CARD: "Card" } as const;
@@ -61,6 +62,11 @@ export async function payOnline(orderId: string, _: PayState): Promise<PayState>
   if ("error" in r) return r;
   const { customer, order } = r;
   if (order.status !== "PENDING_PAYMENT") redirect(`/orders/${order.code}`);
+  // Past the hold the order is about to be cancelled (expireUnpaidOrders): a payment started now would land on a
+  // cancelled order. A club plan's month waits for its grace days instead, so it stays payable.
+  const lapsed = Date.now() > order.createdAt.getTime() + (await getSettings()).ecommerce.unpaidHoldMinutes * 60_000;
+  if (lapsed && !(await db.orderLine.count({ where: { orderId: order.id, variant: { sku: { startsWith: "SUB-" } } } })))
+    return { error: "The time to pay for this order has passed, so it's being released. Nothing was charged. Please place the order again." };
   const name = HOSTED_GATEWAYS[gateway];
   let c: OnlineCheckout;
   try {

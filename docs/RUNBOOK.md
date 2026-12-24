@@ -492,7 +492,9 @@ body as sent (`?msg=<id>` in the URL, so a link to a message can be shared with 
 campaign's delivery log link straight to it. The list is always bounded by date (the last 30 days unless you widen it), and `MessageLog` is indexed on `createdAt`
 and `channel, status, createdAt` for it.
 
-**Menu board (in-store TV).** Open `https://<app>/menu/<store slug>` (e.g. `/menu/hatfield`) in a kiosk browser on the
+**Menu board (in-store TV).** The THC menu shows only at the store's keyed address (`/menu/<store slug>?k=…`): sign in to
+the back office, open Menu board from the menu, and copy the address the browser lands on. A bare `/menu/<store slug>`
+shows the public range only. Open the keyed address in a kiosk browser on the
 TV or its stick: Chrome/Chromium `--kiosk --noerrdialogs --disable-session-crashed-bubble`, Android TV with Fully
 Kiosk, or a Raspberry Pi in kiosk mode. Landscape (16:9) and portrait (9:16) both work; the page hides the cursor,
 rotates categories every 12 s, refreshes stock and prices every 60 s (sold-out lines grey out with "Sold out"), reloads

@@ -68,7 +68,23 @@ export async function storeMenu(storeId: string, opts: { tier?: string | null; i
 }
 
 /** Deals running in this store today (network-wide or store-specific), never on medicines. */
-export async function storeDeals(storeId: string) {
-  const promos = await activePromotions({ storeId, channel: "POS" });
-  return promos.filter((p) => !p.code);
+type Deal = { productIds: string[]; rewardProductIds: string[]; categoryIds: string[]; rewardCategoryIds: string[] };
+/**
+ * Leaves out every promotion that names a licensed (THC) product, or a category holding one. Whoever may not see the
+ * dispensary (signed out, not yet age-checked) must not see its deals either: the names and prices are the menu.
+ */
+export async function withoutLicensed<T extends Deal>(promos: T[]): Promise<T[]> {
+  const { licensed } = await getClasses();
+  const pids = [...new Set(promos.flatMap((p) => [...p.productIds, ...p.rewardProductIds]))];
+  const cids = [...new Set(promos.flatMap((p) => [...p.categoryIds, ...p.rewardCategoryIds]))];
+  if (!licensed.length || (!pids.length && !cids.length)) return promos;
+  const hot = await db.product.findMany({ where: { regClass: { in: licensed }, OR: [{ id: { in: pids } }, { categoryId: { in: cids } }] }, select: { id: true, categoryId: true } });
+  const bad = new Set(hot.flatMap((x) => [x.id, x.categoryId]));
+  return promos.filter((p) => ![...p.productIds, ...p.rewardProductIds, ...p.categoryIds, ...p.rewardCategoryIds].some((id) => bad.has(id)));
+}
+
+/** A store's running deals. `licensed`: the viewer may see the dispensary (or it's the store's own keyed menu board). */
+export async function storeDeals(storeId: string, opts: { licensed: boolean }) {
+  const promos = (await activePromotions({ storeId, channel: "POS" })).filter((p) => !p.code);
+  return opts.licensed ? promos : withoutLicensed(promos);
 }

@@ -75,10 +75,11 @@ export function checkCodeSentTo(a: OtpAddress, code: string): Promise<{ result: 
     if ((wrong._sum.attempts ?? 0) >= WRONG_PER_HOUR) return { result: "locked", sentTo: null };
     const otp = await t.otp.findFirst({ where: { ...a, expiresAt: { gt: new Date(now) } }, orderBy: { createdAt: "desc" } });
     if (!otp || otp.attempts >= TRIES_PER_CODE) return { result: "expired", sentTo: null };
-    if (otp.codeHash !== hashOf(a, code.trim())) {
-      await t.otp.update({ where: { id: otp.id }, data: { attempts: { increment: 1 } } });
-      return { result: "wrong", sentTo: null };
-    }
+    // Claim the try before comparing, in one statement: D1 has no transaction here, so guesses sent at the same moment
+    // would otherwise all read the same count and each get a free try.
+    const claimed = await t.otp.updateMany({ where: { id: otp.id, attempts: { lt: TRIES_PER_CODE } }, data: { attempts: { increment: 1 } } });
+    if (!claimed.count) return { result: "expired", sentTo: null };
+    if (otp.codeHash !== hashOf(a, code.trim())) return { result: "wrong", sentTo: null };
     await t.otp.deleteMany({ where: a });
     return { result: "ok", sentTo: otp.sentTo };
   });

@@ -1,3 +1,4 @@
+import { deliveryLive } from "@/server/payments";
 import Link from "next/link";
 import {
   Clock,
@@ -43,7 +44,7 @@ export async function StoreServices({
           </Tag>
         </li>
       )}
-      {online && s.sameDay && (
+      {online && s.sameDay && deliveryLive() && (
         <li>
           <Tag icon={<Truck className="h-3 w-3" />}>Same-day delivery</Tag>
         </li>

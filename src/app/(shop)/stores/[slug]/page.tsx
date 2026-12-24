@@ -18,7 +18,7 @@ import { getCustomer } from "@/server/auth";
 import { getPreferredStore, STORE_SELECT } from "@/server/shop/context";
 import { openState, parseHours, weekRows } from "@/server/shop/hours";
 import { storeDeals, storeMenu } from "@/server/shop/stores";
-import { getClasses } from "@/server/shop/access";
+import { getClasses, getDispensaryAccess } from "@/server/shop/access";
 import { deliveryLive } from "@/server/payments";
 import { upcomingEvents } from "@/server/shop/launch";
 import { EventCardView } from "@/components/shop/launch-cards";
@@ -112,7 +112,7 @@ export default async function StorePage({
   const [preferred, memberMenu, deals, events] = await Promise.all([
     getPreferredStore(),
     soon ? [] : storeMenu(s.id, { tier: customer?.tier ?? null }),
-    soon ? [] : storeDeals(s.id),
+    soon ? [] : storeDeals(s.id, { licensed: (await getDispensaryAccess()).allowed }),
     upcomingEvents({ storeId: s.id, take: 6 }),
   ]);
   const hours = parseHours(s.hours);

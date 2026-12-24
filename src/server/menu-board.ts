@@ -1,8 +1,10 @@
 // The in-store menu board's data: this store's ranged public catalogue with live availability, walk-in prices and
 // the member price where the law lets us offer one (never on licensed medicines or CBD supplements; see incentiveExcluded).
 // Sold-out items stay on the board, greyed, so the screen doesn't jump; /menu/[slug]/live serves the 60 s refresh.
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { SHOWN_RANGE } from "@/lib/range";
 import { db } from "./db";
+import { appSecret } from "./secret";
 import { availability, availKey } from "./inventory";
 import { activePriceLists } from "./pricing";
 import { getSettings } from "./settings";
@@ -96,4 +98,17 @@ export async function boardMenu(storeId: string, opts: { includeLicensed: boolea
 export async function boardLive(storeId: string, opts: { includeLicensed: boolean }): Promise<BoardLive> {
   const rows = await priced(storeId, opts.includeLicensed);
   return { at: new Date().toISOString(), items: rows.map(({ item }) => ({ v: item.variantId, q: item.qty, p: item.priceCents, m: item.memberCents })) };
+}
+
+/**
+ * The key a store's own screen carries in its address (`?k=`). The board is opened in a kiosk browser with no sign-in,
+ * so without the key it shows the public range only: the THC menu and its prices are never served to a bare URL.
+ * Staff get the keyed address by opening the board from the back office.
+ */
+export const boardKey = (slug: string) => createHmac("sha256", appSecret()).update(`menu:${slug}`).digest("base64url").slice(0, 22);
+export function boardKeyOk(slug: string, k: string | null | undefined) {
+  if (!k) return false;
+  const a = Buffer.from(k);
+  const b = Buffer.from(boardKey(slug));
+  return a.length === b.length && timingSafeEqual(a, b);
 }
