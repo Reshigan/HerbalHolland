@@ -2,6 +2,7 @@
 // Used by the (shop) route group and Rewards (/club) so the consumer surfaces share one frame.
 import Link from "next/link";
 import { cookies } from "next/headers";
+import { getDispensaryAccess } from "@/server/shop/access";
 import { Suspense } from "react";
 import Form from "next/form";
 import { Search, ShoppingBag, UserRound } from "lucide-react";
@@ -290,7 +291,7 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
         </Suspense>
       </div>
       <div inert={age === "unknown" || undefined}>
-        <AppTabBar bag={buy ? count : null} play={play} />
+        <AppTabBar bag={buy ? count : null} play={play} dispensary={!play && (await getDispensaryAccess()).allowed} />
         <AppGestures />
       </div>
       {age === "unknown" && <AgeGate />}

@@ -35,17 +35,18 @@ export function useTappedPath() {
  * The installed app's tab bar (display-mode standalone only; a browser tab keeps the website footer). `bag` is the
  * item count while online shopping is open (a badge on Shop), or null. Five tabs: Shop, Deals, My card, Orders, Stores.
  */
-export function AppTabBar({ bag, play = false }: { bag: number | null; play?: boolean }) {
+export function AppTabBar({ bag, play = false, dispensary = false }: { bag: number | null; play?: boolean; dispensary?: boolean }) {
   const [path, setTap] = useTappedPath();
   const tabs = [
-    { href: "/shop", label: "Shop", icon: Store },
+    // Members who may see the dispensary land on it first; the rest of the range is one tap away from there.
+    { href: dispensary ? "/dispensary" : "/shop", label: "Shop", icon: Store, also: ["/shop", "/dispensary", "/p", "/cart", "/checkout"] },
     { href: "/specials", label: "Deals", icon: Tag },
     { href: "/club", label: "My card", icon: CreditCard },
     { href: "/club/orders", label: "Orders", icon: ShoppingBag },
     { href: "/stores", label: "Stores", icon: MapPin },
-  ].filter((t) => !play || !["/shop", "/specials", "/club/orders"].includes(t.href));
+  ].filter((t) => !play || t.label === "My card" || t.label === "Stores") as { href: string; label: string; icon: typeof Store; also?: string[] }[];
   // The longest matching tab wins, so /club/orders lights Orders and not My card.
-  const current = tabs.filter((t) => isActive(path, t.href)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  const current = tabs.filter((t) => [t.href, ...(t.also ?? [])].some((h) => isActive(path, h))).sort((a, b) => b.href.length - a.href.length)[0]?.href;
   return (
     <nav aria-label="App" className="fixed inset-x-0 bottom-0 z-40 hidden hh-edge-t bg-ink-950/80 pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_32px_rgb(0_0_0/0.45)] backdrop-blur-xl backdrop-saturate-150 app:block">
       <ul className="mx-auto grid max-w-xl auto-cols-fr grid-flow-col">
@@ -58,7 +59,7 @@ export function AppTabBar({ bag, play = false }: { bag: number | null; play?: bo
                   <t.icon className="h-5 w-5 transition-transform motion-safe:group-active:scale-90" strokeWidth={on ? 2.3 : 1.9} />
                 </span>
                 {t.label}
-                {t.href === "/shop" && !!bag && <span className="tnum absolute left-1/2 top-2 ml-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-brand-500 px-1 text-[0.6rem] font-semibold text-ink-950">{bag}</span>}
+                {t.label === "Shop" && !!bag && <span className="tnum absolute left-1/2 top-2 ml-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-brand-500 px-1 text-[0.6rem] font-semibold text-ink-950">{bag}</span>}
               </Link>
             </li>
           );

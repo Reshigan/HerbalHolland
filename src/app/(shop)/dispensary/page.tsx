@@ -84,6 +84,8 @@ export default async function DispensaryPage({ searchParams }: { searchParams: P
             {c.name}
           </Chip>
         ))}
+        {/* The Shop tab lands here for members, so the rest of the range is always one tap away. */}
+        <Chip href="/shop">CBD, accessories &amp; more</Chip>
       </div>
       {res.grades.length > 1 && (
         <div className="scrollbar-none -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="Grades">
