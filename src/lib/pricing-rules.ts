@@ -35,7 +35,7 @@ export type PriceContext = {
 };
 
 /** `validUntil`: the end of the price list that set the unit price, when it has one (tier %, RRP and markdowns have none). */
-export type ResolvedPrice = { rrpCents: number; shelfCents: number; unitCents: number; rule: string | null; validUntil: Date | null };
+export type ResolvedPrice = { rrpCents: number; shelfCents: number; unitCents: number; rule: string | null; validUntil: Date | null; onSale?: boolean };
 
 /** Active and inside its date window at `at`. */
 export const listLive = (l: Pick<PriceListRule, "active" | "startsAt" | "endsAt">, at: Date) => l.active && !(l.startsAt && l.startsAt > at) && !(l.endsAt && l.endsAt < at);
@@ -76,10 +76,17 @@ export function resolvePrice(
 
   let unit = shelf;
   if (v.incentives === false) return { rrpCents: v.rrpCents, shelfCents: shelf, unitCents: unit, rule, validUntil };
+  // A dated price list that takes the shelf price below the usual price is a sale. The member saving never comes off a
+  // sale price: the member pays the sale price, or their own price off the usual one when that is lower.
+  let onSale = !!zone && shelf === zone.p!.price && !!zone.l.endsAt && shelf < v.rrpCents;
   if (ctx.member && ctx.tier && ctx.tierPct) {
-    unit = Math.round((shelf * (100 - ctx.tierPct)) / 100);
-    rule = `${tierInfo(ctx.tier).name} Rewards −${ctx.tierPct}%`;
-    validUntil = null;
+    const own = Math.round(((onSale ? v.rrpCents : shelf) * (100 - ctx.tierPct)) / 100);
+    if (!onSale || own < shelf) {
+      unit = own;
+      rule = `${tierInfo(ctx.tier).name} Rewards −${ctx.tierPct}%`;
+      validUntil = null;
+      onSale = false;
+    }
   }
   for (const l of live) {
     const p = priceIn(l, v.variantId, v.rrpCents, v.qty);
@@ -91,7 +98,7 @@ export function resolvePrice(
   // keeps their own price when it is the lower of the two.
   const marked = v.markdownPct ? Math.round((shelf * (100 - v.markdownPct)) / 100) : null;
   if (marked != null && marked <= unit) (unit = marked), (rule = `Near-expiry −${v.markdownPct}%`), (validUntil = null);
-  return { rrpCents: v.rrpCents, shelfCents: shelf, unitCents: unit, rule, validUntil };
+  return { rrpCents: v.rrpCents, shelfCents: shelf, unitCents: unit, rule, validUntil, onSale };
 }
 
 export type TradePrice = { unitCents: number; rule: string | null; validUntil: Date | null; minQty: number; listId: string | null };

@@ -221,7 +221,7 @@ export async function quote(opts: QuoteInput): Promise<Quote> {
       key: i.variantId, productId: v.productId, categoryId: v.product.categoryId, qty: i.qty, unitPriceCents: unit, noPromo,
       altUnitCents: customer ? alt : unit,
       floorCents: floorUnitCents(v.costCents, marginFloorPct),
-      qtyBreak: /\(\d+\+\)$/.test(price.rule ?? ""),
+      qtyBreak: /\(\d+\+\)$/.test(price.rule ?? ""), onSale: price.onSale,
     })),
     // Welcome gifts are for a member's first purchase (none yet, and no online order still open, since that one has it);
     // My Deals ride along as line deals.

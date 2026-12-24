@@ -75,7 +75,8 @@ describe("till pricing (offline price book)", () => {
     expect(line("oil").unitPriceCents).toBe(59500);
     expect(q.discountCents).toBe(38500 + 39500 - 65000);
     expect(q.applied.map((a) => a.id)).toEqual(["skin2"]);
-    expect(redeemableCents(q)).toBe(65000);
+    // Points never pay for a special: the multi-buy lines are out, and so are the medicines.
+    expect(redeemableCents(q)).toBe(0);
   });
 
   it("never applies a welcome gift (first purchase only) or My Deals offline", () => {

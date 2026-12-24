@@ -77,7 +77,7 @@ describe("the member's card at the counter", () => {
 });
 
 describe("after ordering", () => {
-  it("an order placed yesterday for pick-up today counts toward today's limit", async () => {
+  it("an open order counts toward today's limit, whenever it was placed", async () => {
     const { gramsSince } = await import("@/server/compliance");
     const c = await member();
     const v = await db.variant.update({ where: { id: w.coffeeV.id }, data: { grams: 2 }, include: { product: true } });
@@ -86,7 +86,7 @@ describe("after ordering", () => {
     await db.order.update({ where: { id: o.id }, data: { createdAt: new Date(today.getTime() - 3_600_000), pickupAt: new Date(today.getTime() + 3_600_000) } });
     expect(await gramsSince(c.id, [v.product.regClass], today)).toBe(2);
     await db.order.update({ where: { id: o.id }, data: { pickupAt: null } });
-    expect(await gramsSince(c.id, [v.product.regClass], today)).toBe(0);
+    expect(await gramsSince(c.id, [v.product.regClass], today)).toBe(2);
   });
 
   it("the member can cancel an unpaid order that is still waiting", async () => {

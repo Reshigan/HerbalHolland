@@ -29,6 +29,8 @@ export const POST = withStaff<Ctx>(async (req, pos, { params }) => {
   const order = await db.order.findUnique({ where: { id }, select: { storeId: true, code: true, collectionCode: true, fulfilment: true, status: true, paymentStatus: true, customer: { select: { memberNo: true } } } });
   if (!order || order.storeId !== pos.device.storeId) throw new PosError("Order not found at this store", 404);
 
+  // A retry after a timeout whose first try went through: the order is handed over, so say so and change nothing.
+  if (b.to === "COMPLETED" && order.status === "COMPLETED") return json({ order: { id, code: order.code, status: order.status, trackingNo: null, courier: null }, ok: true });
   const handover = b.to === "COMPLETED" && order.fulfilment === "COLLECT";
   // Not paid yet: the member's own card is enough, since the money is taken here. A paid order still needs its code.
   const byMember = order.paymentStatus !== "PAID" && !!order.customer && memberNoFrom(b.code ?? "") === order.customer.memberNo;
