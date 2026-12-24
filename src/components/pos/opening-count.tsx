@@ -213,13 +213,15 @@ type Checked = {
 function NewItem({ name, onClose, onReady }: { name: string; onClose: () => void; onReady: (variantId: string) => void }) {
   const pos = usePos();
   const categories = pos.boot.categories.filter((c) => c.slug in CATEGORY_RULES);
-  const [f, setF] = useState({ name, variant: "", category: "", price: "" });
+  const [f, setF] = useState({ name, variant: "", category: "", price: "", dealQty: "", dealPrice: "" });
   const [checked, setChecked] = useState<Checked | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const priceCents = parseRand(f.price);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((s) => ({ ...s, [k]: e.target.value }));
-  const item = { name: f.name, variant: f.variant, category: f.category, priceCents };
+  const dealQty = f.dealQty.trim() ? Number(f.dealQty) : null;
+  const dealCents = f.dealPrice.trim() ? parseRand(f.dealPrice) : null;
+  const item = { name: f.name, variant: f.variant, category: f.category, priceCents, dealQty, dealCents };
 
   async function run(work: () => Promise<void>) {
     if (busy) return;
@@ -236,6 +238,8 @@ function NewItem({ name, onClose, onReady }: { name: string; onClose: () => void
   const check = () =>
     run(async () => {
       if (priceCents === null) throw new Error("Type the price in rand, for example 120 or 120.50");
+      if (f.dealQty.trim() && !(Number.isInteger(dealQty) && dealQty! >= 2)) throw new Error("For a deal, type how many are bought together, 2 or more");
+      if (f.dealPrice.trim() && dealCents === null) throw new Error("Type the deal price in rand, for example 90");
       setChecked(await api<Checked>("/api/pos/stock/opening/item", { method: "POST", body: item }));
     });
   const save = (body: object) =>
@@ -290,6 +294,12 @@ function NewItem({ name, onClose, onReady }: { name: string; onClose: () => void
           <Field label="Shelf price, VAT included" htmlFor="ni-price" hint="In rand">
             <TextInput id="ni-price" required inputMode="decimal" value={f.price} onChange={set("price")} autoComplete="off" />
           </Field>
+          <Field label="Deal: how many together" htmlFor="ni-deal-qty" hint="Leave empty if there is no deal. For example 2">
+            <TextInput id="ni-deal-qty" inputMode="numeric" value={f.dealQty} onChange={set("dealQty")} autoComplete="off" />
+          </Field>
+          <Field label="Deal: price for them together" htmlFor="ni-deal-price" hint="In rand. For example 90">
+            <TextInput id="ni-deal-price" inputMode="decimal" value={f.dealPrice} onChange={set("dealPrice")} autoComplete="off" />
+          </Field>
         </form>
       ) : (
         <div className="space-y-4">
@@ -303,6 +313,7 @@ function NewItem({ name, onClose, onReady }: { name: string; onClose: () => void
                 <div className="text-lg font-semibold text-white">{checked.name} · {checked.variant}</div>
                 <div className="mt-1 text-sm text-ink-300">
                   {categories.find((c) => c.slug === f.category)?.name} · {zar(priceCents ?? 0)}
+                  {dealQty && dealCents ? ` · ${dealQty} for ${zar(dealCents)}` : ""}
                 </div>
                 {!checked.errors.length && <div className="mt-1 font-mono text-xs text-ink-400">{checked.sku}</div>}
                 {checked.newSize && <div className="mt-2 text-sm text-ink-300">New size of a product we already have.</div>}

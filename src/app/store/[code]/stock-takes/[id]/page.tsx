@@ -2,15 +2,18 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EyeOff, TriangleAlert } from "lucide-react";
 import { requireStaff } from "@/server/auth";
+import { db } from "@/server/db";
 import { canManageStore, storeForUser } from "@/server/scope";
 import { currentOnHand, scopeLabels, stockTakeSheet } from "@/server/store/stock-takes";
 import { varianceSummary, hrefWith, plural } from "@/server/store/rules";
 import { pct, zar } from "@/lib/money";
 import { fmtDate, fmtDateTime, timeAgo } from "@/lib/format";
-import { approveTake, cancelTake, saveCounts } from "../actions";
+import { addTakeItem, approveTake, cancelTake, saveCounts } from "../actions";
+import { AddItemForm } from "./add-item-form";
+import { CATEGORY_RULES } from "@/lib/new-item";
 import { CountSheet } from "./count-sheet";
 import { PageHeader, Notice, EmptyState } from "@/components/ui/page";
-import { Card, CardHeader } from "@/components/ui/card";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Stat } from "@/components/ui/stat";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/ui/status";
@@ -79,6 +82,7 @@ export default async function StockTakePage({ params, searchParams }: { params: 
 
   // ── Counting ──
   if (take.status === "COUNTING" && !review) {
+    const categories = canManage ? (await db.category.findMany({ select: { slug: true, name: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] })).filter((c) => c.slug in CATEGORY_RULES) : [];
     return (
       <>
         {header}
@@ -103,6 +107,14 @@ export default async function StockTakePage({ params, searchParams }: { params: 
             counted: l.countedQty,
           }))}
         />
+        {canManage && (
+          <Card className="no-print mt-6">
+            <CardHeader title="Something on the shelf that is not on this sheet?" description="Add it here with its price, and its deal if it has one. It joins this count and HQ is told to check it." />
+            <CardBody>
+              <AddItemForm action={addTakeItem.bind(null, store.code, id)} categories={categories} />
+            </CardBody>
+          </Card>
+        )}
       </>
     );
   }

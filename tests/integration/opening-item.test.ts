@@ -158,4 +158,18 @@ describe("the opening count itself", () => {
     const r = await send(count, { lines: [{ variantId: w.oilV.id, qty: 5 }, { variantId: w.coffeeV.id, qty: 0 }] });
     expect(r.body).toEqual({ counted: 1, skipped: 1 });
   });
+
+  it("saves a deal with a new item, and refuses one that saves nothing", async () => {
+    const pipe = { name: "glass pipe", variant: "small", category: "accessories", priceCents: 5000 };
+    const bad = await send(addItem, { ...pipe, dealQty: 2, dealCents: 10000 });
+    expect(bad.body.errors.join(" ")).toMatch(/must cost less/);
+    const half = await send(addItem, { ...pipe, dealQty: 2 });
+    expect(half.body.errors.join(" ")).toMatch(/both/);
+    const ok = await send(addItem, { ...pipe, dealQty: 2, dealCents: 9000, confirm: true });
+    expect(ok.body.created).toBe(true);
+    const v = await db.variant.findUniqueOrThrow({ where: { id: ok.body.variantId } });
+    const promo = await db.promotion.findFirstOrThrow({ where: { kind: "MULTIBUY", value: 9000, buyQty: 2 } });
+    expect(promo.productIds).toEqual([v.productId]);
+    expect(promo.active).toBe(true);
+  });
 });
