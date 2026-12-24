@@ -145,7 +145,9 @@ export async function uploadProductImages(productId: string, files: File[], opts
 export async function removeProductImage(productId: string, uploadId: string) {
   const row = await db.productImage.findUnique({ where: { productId_uploadId: { productId, uploadId } }, select: { id: true } });
   if (!row) return false;
-  const upload = await db.upload.findUnique({ where: { id: uploadId }, select: { key: true } });
+  // A stand-in photo is shared by several products (see standInPhoto): the file goes only with its last product.
+  const shared = (await db.productImage.count({ where: { uploadId } })) > 1;
+  const upload = shared ? null : await db.upload.findUnique({ where: { id: uploadId }, select: { key: true } });
   await db.$transaction([db.productImage.delete({ where: { id: row.id } }), ...(upload ? [db.upload.delete({ where: { id: uploadId } })] : [])]);
   if (upload) await deleteObject(upload.key).catch((e) => console.error("[images] delete failed", upload.key, e));
   return true;
@@ -157,4 +159,62 @@ export async function orderProductImages(productId: string, uploadIds: string[])
   const rank = (u: string) => (uploadIds.includes(u) ? uploadIds.indexOf(u) : uploadIds.length);
   const ordered = [...rows].sort((a, b) => rank(a.uploadId) - rank(b.uploadId));
   await db.$transaction(ordered.map((r, i) => db.productImage.update({ where: { id: r.id }, data: { sortOrder: i } })));
+}
+
+/** Categories whose products look alike enough to borrow a photo: a bud for a bud, a pre-roll for a pre-roll. */
+const STAND_IN = ["flower", "pre-rolls"];
+
+/** A photo for a flower or pre-roll added at the till, borrowed from the newest product with one in the same category,
+ *  so the member app never shows an empty frame. Null for other categories (a borrowed photo there would show the wrong
+ *  thing) and when the category has no photo yet. */
+export async function standInPhoto(categoryId: string, categorySlug: string) {
+  if (!STAND_IN.includes(categorySlug)) return null;
+  const ids = (await db.product.findMany({ where: { categoryId, status: "ACTIVE" }, select: { id: true } })).map((p) => p.id);
+  const from = await db.productImage.findFirst({ where: { productId: { in: ids } }, orderBy: [{ createdAt: "desc" }, { id: "asc" }], select: { uploadId: true } });
+  return from?.uploadId ?? null;
+}
+
+const budPrompt = (strain: string) =>
+  `Studio product photograph of a single dried cannabis flower bud, ${strain} strain, true to how that strain looks. Resting on a plain seamless warm cream backdrop, flat even soft daylight, gentle natural shadow under the bud, sharp macro detail, photorealistic, centred, no light streaks, no text, no props, no hands, no leaves.`;
+
+const HIGGSFIELD = "https://api.higgsfield.ai";
+
+/** Higgsfield (Muse Image 2.0), when HIGGSFIELD_KEY_ID and HIGGSFIELD_KEY_SECRET are set: null without them. */
+async function drawWithHiggsfield(prompt: string): Promise<Uint8Array<ArrayBuffer> | null> {
+  const id = process.env.HIGGSFIELD_KEY_ID;
+  const secret = process.env.HIGGSFIELD_KEY_SECRET;
+  if (!id || !secret) return null;
+  const headers = { Authorization: `Key ${id}:${secret}`, "Content-Type": "application/json" };
+  const sent = await fetch(`${HIGGSFIELD}/meta/muse-image-2.0/text-to-image`, { method: "POST", headers, body: JSON.stringify({ prompt, resolution: "1k", aspect_ratio: "1:1" }) });
+  if (!sent.ok) throw new Error(`submit ${sent.status}`);
+  const { status_url } = (await sent.json()) as { status_url?: string };
+  if (!status_url?.startsWith(`${HIGGSFIELD}/`)) throw new Error("no status address"); // the key goes nowhere else
+  // ponytail: waits in the request's background time, so 25 seconds at most; a slower picture leaves the borrowed
+  // photo in place. Move to their webhook if that happens often.
+  for (let wait = 2000, spent = 0; spent < 25_000; spent += wait, wait = Math.min(wait * 1.5, 6000)) {
+    await new Promise((r) => setTimeout(r, wait));
+    const now = (await (await fetch(status_url, { headers })).json()) as { status?: string; images?: { url: string }[] };
+    if (now.status === "completed" && now.images?.[0]) return new Uint8Array(await (await fetch(now.images[0].url)).arrayBuffer());
+    if (["failed", "nsfw", "canceled"].includes(now.status ?? "")) throw new Error(now.status);
+  }
+  throw new Error("timed out");
+}
+
+/**
+ * Draws a flower strain's own photo in the catalogue's studio style and makes it the product's photo, in place of the
+ * borrowed one. Flower only: pre-rolls look alike, and a drawing of a branded product would be a guess. Never throws;
+ * false leaves the product as it was, with its borrowed photo. Does nothing until the Higgsfield key is set.
+ */
+export async function generateProductPhoto(productId: string, name: string, categorySlug: string) {
+  if (categorySlug !== "flower") return false;
+  try {
+    const prompt = budPrompt(name);
+    const bytes = await drawWithHiggsfield(prompt);
+    if (!bytes) return false;
+    await db.productImage.deleteMany({ where: { productId } }); // the borrowed photo: its file stays with its own product
+    return await keepImage(productId, bytes, `${name}.jpg`, await galleryOf(productId), { alt: name });
+  } catch (e) {
+    console.error("[images] photo not drawn", productId, e);
+    return false;
+  }
 }

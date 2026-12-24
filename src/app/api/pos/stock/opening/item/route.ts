@@ -10,6 +10,7 @@ import { actorOf, json, PosError, readBody, withStaff, type PosStaff } from "@/s
 import { assignProductCodes } from "@/server/product-codes";
 import { getSettings } from "@/server/settings";
 import { pushToStaff } from "@/server/staff-push";
+import { generateProductPhoto, standInPhoto } from "@/server/shop/images";
 import { asList } from "@/lib/json-list";
 import { DEFAULT_LEGAL_BASIS, type RegClass } from "@/lib/compliance";
 import { slugify } from "@/lib/format";
@@ -117,6 +118,7 @@ export const POST = withStaff(async (req, pos) => {
     const wholesaleCents = Math.round((costCents + exVat(input.priceCents)) / 2);
     const by = actorOf(pos);
     const source = "opening count";
+    const photo = sameProduct ? null : await standInPhoto(categoryId.get(input.category)!, input.category);
     try {
       // One batch, so the item, its size, this store's list and the audit rows are saved together or not at all.
       await db.$transaction([
@@ -130,6 +132,7 @@ export const POST = withStaff(async (req, pos) => {
                 },
               }),
               audit(db, by, "product.create", { storeId, entity: "Product", entityId: productId, data: { name, regClass, status: "ACTIVE", source } }),
+              ...(photo ? [db.productImage.create({ data: { productId, uploadId: photo, alt: name } })] : []),
             ]),
         db.variant.create({ data: { id: variantId, productId, sku, name: variant, grams: gramsOf(variant, input.category), priceCents: input.priceCents, wholesaleCents, costCents } }),
         audit(db, by, "variant.create", { storeId, entity: "Variant", entityId: variantId, data: { sku, priceCents: input.priceCents, ranged: 1, source } }),
@@ -140,6 +143,7 @@ export const POST = withStaff(async (req, pos) => {
       throw e;
     }
     await assignCodes();
+    if (!sameProduct) background("New item photo", generateProductPhoto(productId, name, input.category));
     background("New item notice to HQ", tellHq(storeId, `${name}, ${variant}`, productId, pos.user.name));
     return json({ variantId, created: true });
   }
@@ -150,5 +154,5 @@ async function tellHq(storeId: string, label: string, productId: string, by: str
     db.store.findUniqueOrThrow({ where: { id: storeId }, select: { name: true } }),
     db.user.findMany({ where: { role: { in: ["HQ_ADMIN", "HQ_STAFF"] }, active: true }, select: { id: true } }),
   ]);
-  await pushToStaff(hq.map((u) => u.id), { title: `New item to check · ${store.name}`, body: `${by} added ${label} at the till`, url: `/hq/catalogue/${productId}` });
+  await pushToStaff(hq.map((u) => u.id), { title: `New item to check · ${store.name}`, body: `${by} added ${label} at the till. Check the spelling, price and photo`, url: `/hq/catalogue/${productId}` });
 }

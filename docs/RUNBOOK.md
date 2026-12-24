@@ -66,6 +66,8 @@ buckets the first time, migrates, deploys and checks `/api/health`. Once, in thi
    - payments, when they come: `PEACH_API_KEY`, `PEACH_PAYMENT_RESPONSE_HASH_KEY` ([Peach go-live](#peach-payments-go-live-online-payments)),
      `YOCO_SECRET_KEY`, `YOCO_WEBHOOK_SECRET` ([Yoco go-live](#yoco-go-live-in-store-card-machines-online-only-with-online_gatewayyoco)),
      `HALO_API_KEY`;
+   - photos of flower strains added at the till: `HIGGSFIELD_KEY_ID`, `HIGGSFIELD_KEY_SECRET` (an API key from
+     console.higgsfield.ai, pay as you go, about one US cent a photo). Without them a new strain keeps a borrowed photo until HQ adds one;
    - optional: the social networks' (`META_PAGE_TOKEN`, `THREADS_TOKEN`, `BLUESKY_APP_PASSWORD`, `TELEGRAM_TOKEN` and
      their ids, [INTEGRATIONS.md](INTEGRATIONS.md) → Connecting the networks), `WORKERS_AI_TOKEN`, `SITE_ENQUIRY_SECRET`, `WALLET_APPLE_KEY_PEM`,
      `WALLET_GOOGLE_SERVICE_ACCOUNT_JSON`.
