@@ -160,9 +160,9 @@ export const HOME = {
     chapters: [
       { key: "hills", label: "The hills, before the 1970s", title: "Grown in the hills behind Durban", body: "For generations, farmers in the hills of KwaZulu-Natal kept their own seed, season after season. One of those landraces would later travel the world as Durban Poison." },
       { key: "away", label: "The 1970s", title: "Carried to America, then to Holland", body: "In the 1970s, travellers took seeds from those hills to America. By the 1980s they had reached Amsterdam, where breeders kept them, studied them and made Durban Poison a reference line in seed banks worldwide." },
-      { key: "holland", label: "Amsterdam", title: "Where selection became a craft", body: "Dutch breeders made patience a method: grow out, select, stabilise, repeat. Amsterdam's coffee shops added the other half: a warm welcome, and someone who can tell you exactly what's on offer." },
+      { key: "holland", label: "Amsterdam", title: "Kept true in Amsterdam", body: "The craft began with the farmers who selected that seed for generations. In Amsterdam, breeders grew the line out and kept it true: grow out, select, stabilise, repeat. The city's coffee shops added a warm welcome, and someone who can tell you exactly what's on offer." },
       // The hero's line, as it stands.
-      { key: "welcome", label: "Back home", title: "Home again. Welkom. Sawubona.", body: "" },
+      { key: "welcome", label: "Back home", title: "Home again. Welcome.", body: "" },
     ],
   },
   // Scene 3: the hills. The new stores (the next opening day's: for now Hillcrest and Hilton), then every store.
@@ -217,13 +217,13 @@ export const HOME = {
     typesTitle: "Types, without the myths",
     types: [
       { key: "shape", title: "Indica, sativa, hybrid", body: "Old names for plant shape: short, broad-leaf mountain plants, or tall, narrow-leaf tropical ones. Almost everything grown today is a hybrid, and the label says little about how it feels." },
-      { key: "chemo", title: "Chemotypes", body: "A clearer way to sort cannabis is by what it contains: THC-dominant, balanced THC and CBD, or CBD-dominant. The lab result for each batch shows which." },
-      { key: "cannabinoids", title: "THC and CBD", body: "THC is the compound that intoxicates. CBD doesn't intoxicate. Hemp is cannabis with very little THC." },
+      { key: "chemo", title: "Chemotypes", body: "A clearer way to sort the plant is by what a lab finds in it, rather than by its name. That mix of compounds is its chemotype." },
+      { key: "cannabinoids", title: "Cannabinoids", body: "The plant makes more than a hundred cannabinoids. CBD, the best known in wellness products, doesn't intoxicate. Hemp is cannabis grown for fibre, seed and CBD." },
       { key: "terpenes", title: "Terpenes", body: "The aromatic oils behind a cultivar's smell: myrcene is earthy, limonene citrus, pinene pine and caryophyllene peppery." },
     ],
     effectsTitle: "Effects, honestly",
     effects: [
-      "Effects differ from person to person, and with the amount, the cultivar and the setting. THC can affect coordination, memory and judgement, so never drive after using it.",
+      "Effects differ from person to person, and with the amount, the cultivar and the setting. Cannabis can affect coordination, memory and judgement, so never drive after using it.",
       "On benefits, the law is strict and we agree with it. Nothing on this site is medical advice: if you're thinking about cannabis for a health condition, talk to a doctor or a pharmacist.",
     ],
   },
@@ -231,7 +231,7 @@ export const HOME = {
   genetics: {
     eyebrow: "Our genetics",
     title: "Good genetics, kept true",
-    intro: "Good cannabis starts long before a store: with seed that has been chosen, grown out and selected with care. We work with heritage African landraces and established Dutch lines, and we only keep what is stable and clean.",
+    intro: "Good genetics start long before a store: with seed that has been chosen, grown out and selected with care. We work with heritage African landraces and established Dutch lines, and we only keep what is stable and clean.",
     pillars: [
       { key: "heritage", title: "Heritage landraces", body: "Lines from the hills of Southern Africa, kept as close to the plants their growers knew as we can." },
       { key: "dutch", title: "Established Dutch lines", body: "Selection from breeders who have spent decades on stability, not novelty." },
