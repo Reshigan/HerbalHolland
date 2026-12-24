@@ -76,7 +76,7 @@ export async function expireUnpaidOrders(now = new Date()) {
 export async function releaseUncollected(now = new Date()) {
   const { ecommerce } = await getSettings();
   const due = await db.order.findMany({
-    where: { status: "READY", fulfilment: "COLLECT", paymentStatus: { not: "PAID" }, updatedAt: { lt: addDays(now, -ecommerce.collectHoldDays) }, OR: [{ pickupAt: null }, { pickupAt: { lt: addDays(now, -ecommerce.collectHoldDays) } }] },
+    where: { status: { in: ["PLACED", "PICKING", "READY"] }, fulfilment: "COLLECT", paymentStatus: { not: "PAID" }, updatedAt: { lt: addDays(now, -ecommerce.collectHoldDays) }, OR: [{ pickupAt: null }, { pickupAt: { lt: addDays(now, -ecommerce.collectHoldDays) } }] },
     select: { id: true },
     take: 500,
   });

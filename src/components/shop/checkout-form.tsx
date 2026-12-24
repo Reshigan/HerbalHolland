@@ -442,7 +442,7 @@ export function CheckoutForm(props: {
             {!pending && <ArrowRight className="h-5 w-5" />}
           </button>
           <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-ink-450">
-            <Lock className="h-3.5 w-3.5" /> {fulfilment === "COLLECT" && chosen ? `Collect at ${chosen.name} · ID (18+) required` : "Secure checkout · ID (18+) checked on delivery"}
+            <Lock className="h-3.5 w-3.5" /> {fulfilment === "COLLECT" && chosen ? `Collect at ${chosen.name} · ID (18+) required` : fulfilment === "COLLECT" ? "ID (18+) required on collection" : "Secure checkout · ID (18+) checked on delivery"}
           </p>
           <p className="mt-1 text-center text-xs text-ink-400">
             <Link href="/legal/returns" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center px-1 underline underline-offset-2 hover:text-white">

@@ -592,6 +592,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
     // Online now: post it straight away (as an offline sale when it was priced offline, so the server keeps the prices charged).
     if (onlineRef.current) {
       try {
+        if (boot.shift?.unsynced) await pos.syncNow(); // a shift opened offline goes to the server before its first online sale
         const res = await api<{ receipt: ReceiptDTO; invoiceTo: string | null }>("/api/pos/sales", { body: payload, timeoutMs: 30_000 });
         pos.commitSeq(seq);
         finish(res.receipt, res.invoiceTo, c);

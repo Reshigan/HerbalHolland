@@ -20,6 +20,8 @@ const config: ExpoConfig = {
     supportsTablet: false,
     infoPlist: {
       NSFaceIDUsageDescription: "Unlock your Rewards card with Face ID.",
+      NSCameraUsageDescription: "Take a photo to add to a return, a review or a message to us.",
+      NSPhotoLibraryUsageDescription: "Choose a photo to add to a return, a review or a message to us.",
       ITSAppUsesNonExemptEncryption: false,
     },
     associatedDomains: ["applinks:shop.herbalholland.com"],

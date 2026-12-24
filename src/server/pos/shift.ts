@@ -32,7 +32,7 @@ export async function openShift(pos: PosStaff, floatCents: number, counts?: Reco
     data: {
       storeId: pos.device.storeId, deviceId: pos.device.id, openedById: opener?.id ?? pos.user.id, openingFloatCents: floatCents,
       ...(offline && { id: offline.id }),
-      ...(at && at.getTime() <= Date.now() && { openedAt: at }), // never in the future, whatever the till's clock says
+      ...(at && at.getTime() <= Date.now() && at.getTime() > Date.now() - 7 * 86_400_000 && { openedAt: at }), // not in the future nor long past, whatever the till says
     },
   });
   await audit(db, actor(pos), "shift.open", { storeId: shift.storeId, entity: "Shift", entityId: shift.id, data: { floatCents, ...(counts && { counts }), ...(offline && { offline: true }) } });

@@ -133,10 +133,10 @@ export function PosApp({ deviceId }: { deviceId: string }) {
     setAuthState(a);
     saveAuth(a);
   }, []);
-  const setBoot = useCallback((b: BootData) => {
+  const setBoot = useCallback((b: BootData, dropUnsynced = false) => {
     // A shift opened offline is not on the server yet: what the server sends must not wipe it before it is sent.
     const mine = bootRef.current?.shift;
-    if (!b.shift && mine?.unsynced) b = { ...b, shift: mine };
+    if (!b.shift && mine?.unsynced && !dropUnsynced) b = { ...b, shift: mine };
     bootRef.current = b;
     setBootState(b);
     saveBoot(b);
@@ -171,8 +171,12 @@ export function PosApp({ deviceId }: { deviceId: string }) {
   // ── Data ────────────────────────────────────────────────────────────────
   const refreshBoot = useCallback(async () => {
     bootAsks.current++;
+    const before = bootRef.current?.shift?.id;
     try {
-      const b = await api<BootData>("/api/pos/bootstrap");
+      let b = await api<BootData>("/api/pos/bootstrap");
+      // Asked before a shift opened offline reached the server, answered after: the answer is older than the till.
+      const now = bootRef.current?.shift;
+      if (!b.shift && now && now.id !== before) b = { ...b, shift: now };
       setBoot(b);
       setBootError(null);
       return b;
@@ -227,9 +231,10 @@ export function PosApp({ deviceId }: { deviceId: string }) {
       });
       setBoot({ ...bootRef.current!, shift: r.shift });
     } catch (e) {
-      if (e instanceof OfflineError || (e instanceof ApiError && e.status === 401)) return; // still offline or locked: it waits
-      // The server has another shift open on this till (or refused this one): take the server's, sales fall to it.
-      bootRef.current = { ...bootRef.current!, shift: null };
+      // Anything but the server's plain refusal (offline, locked, a server error): it waits and is sent again.
+      if (!(e instanceof ApiError) || e.status !== 409) return;
+      // The server has another shift open on this till, or this one is closed: take the server's, sales fall to it.
+      setBoot({ ...bootRef.current!, shift: null }, true);
       toast(`The shift opened offline wasn't saved: ${errorText(e)}`, "warn");
       await refreshBoot();
     }
@@ -238,7 +243,13 @@ export function PosApp({ deviceId }: { deviceId: string }) {
   const syncNow = useCallback(async () => {
     if (syncingRef.current) return;
     void flushAudit();
-    await flushShift();
+    syncingRef.current = true; // before the shift goes: a second call must not send it again
+    try {
+      await flushShift();
+    } finally {
+      syncingRef.current = false;
+    }
+    if (bootRef.current?.shift?.unsynced) return; // the shift first: a sale sent ahead of it would land on no shift
     const items = loadOutbox();
     setOutbox((cur) => (cur.length || items.length ? items : cur)); // an empty outbox stays the same one: no redraw every 15 s
     if (!items.length) return;

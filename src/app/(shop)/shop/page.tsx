@@ -129,7 +129,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
         <Container className="py-5 sm:py-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
-              <div className={cn("eyebrow", front && customer ? "text-gold-400" : "text-brand-500")}>{cat && !licensedCategory ? "Shop · category" : query.mood ? "Shop · by mood" : front && customer ? "The range, at your member price" : "Shop"}</div>
+              <div className="eyebrow text-brand-500">{cat && !licensedCategory ? "Shop · category" : query.mood ? "Shop · by mood" : front && customer ? "The range, at your member price" : "Shop"}</div>
               <h1 className="mt-1 break-words font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">{heroTitle}</h1>
               <p className={cn("mt-3 max-w-xl text-[1.02rem] leading-relaxed text-ink-200", q ? "hidden" : "max-sm:hidden")}>
                 {heroLine}

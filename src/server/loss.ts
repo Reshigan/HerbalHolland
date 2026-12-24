@@ -49,6 +49,7 @@ export const visibleAlerts = (u: Pick<Staff, "id">, storeIds: string[]): Prisma.
 /** Raises new alerts (existing keys are skipped) and emails the high-severity ones at once. */
 export async function raiseAlerts(list: NewAlert[]) {
   if (!list.length) return 0;
+  list = [...new Map(list.map((a) => [a.key, a])).values()]; // one rule can name a person at two stores under one key: the key is unique
   const raised = new Set((await inBatches(list.map((a) => a.key), (part) => db.alert.findMany({ where: { key: { in: part } }, select: { key: true } }))).map((a) => a.key));
   const { count } = await db.alert.createMany({ data: list.filter((a) => !raised.has(a.key)).map((a) => ({ ...a, userId: a.userId ?? null, amountCents: a.amountCents ?? null })) });
   if (list.some((a) => a.severity === "HIGH")) await notifyHigh(list.filter((a) => a.severity === "HIGH").map((a) => a.key)).catch((e) => console.error("[loss] notify failed", e));

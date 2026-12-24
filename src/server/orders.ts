@@ -218,10 +218,29 @@ export async function placeOrder(input: CheckoutInput) {
       },
       include: { store: true },
     });
-    if (points) await redeemPoints(t, { customerId: customer.id, points, orderId: o.id, storeId: route.storeId });
-    if (voucher?.ok && voucherCents > 0) await redeemVoucherTx(t, { voucher: voucher.voucher, orderId: o.id, cents: voucherCents, actor: { type: "CUSTOMER", id: customer.id, name: customer.firstName }, storeId: route.storeId });
-    await redeemOffers(t, q.offerIds, { orderId: o.id });
-    await audit(t, { type: "CUSTOMER", id: customer.id, name: customer.firstName }, "order.place", {
+    const by = { type: "CUSTOMER" as const, id: customer.id, name: customer.firstName };
+    let pointsOut = false;
+    let voucherOut = false;
+    try {
+      if (points) await redeemPoints(t, { customerId: customer.id, points, orderId: o.id, storeId: route.storeId });
+      pointsOut = points > 0;
+      if (voucher?.ok && voucherCents > 0) await redeemVoucherTx(t, { voucher: voucher.voucher, orderId: o.id, cents: voucherCents, actor: by, storeId: route.storeId });
+      voucherOut = voucherCents > 0;
+      await redeemOffers(t, q.offerIds, { orderId: o.id });
+    } catch (e) {
+      // D1 has no rollback: the order row is already there. A redemption that failed (the voucher or the points were
+      // spent a moment ago elsewhere) must not leave a live order, least of all one marked paid: it is cancelled, and
+      // what did go through is put back. Each step on its own, so one failing doesn't stop the rest.
+      const undo: (() => unknown)[] = [
+        () => t.order.update({ where: { id: o.id }, data: { status: "CANCELLED", paymentStatus: "UNPAID", paymentRef: null, pointsRedeemed: 0 } }),
+        () => (pointsOut ? addPoints(t, { customerId: customer.id, points, kind: "REVERSAL", orderId: o.id, note: `Order ${o.code} not placed` }) : null),
+        () => (voucherOut ? onOrderCancelledTx(t, o.id, by) : null),
+        () => releaseOffers(t, o.id),
+      ];
+      for (const step of undo) await Promise.resolve().then(step).catch((x) => console.error("[orders] undo of a failed order", o.id, x));
+      throw e;
+    }
+    await audit(t, by, "order.place", {
       storeId: route.storeId, entity: "Order", entityId: o.id, data: { total, fulfilment: input.fulfilment, ...(voucherCents ? { voucherCents } : {}) },
     });
     return o;

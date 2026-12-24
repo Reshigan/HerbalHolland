@@ -89,7 +89,7 @@ async function markdowns(storeId: string, variantIds: string[], at: Date) {
   const { markdownDays, markdownPct } = (await getSettings()).pricing;
   if (!markdownPct) return new Map<string, number>();
   const lots = await db.stockLevel.findMany({
-    where: { storeId, variantId: { in: variantIds }, onHand: { gt: 0 }, batch: { status: "RELEASED", expiresAt: { not: null } } },
+    where: { storeId, variantId: { in: variantIds }, onHand: { gt: 0 }, batch: { status: "RELEASED", expiresAt: { gt: at } } }, // an expired lot is never sold, so it sets no markdown
     select: { variantId: true, batch: { select: { expiresAt: true } } },
     orderBy: { batch: { expiresAt: "asc" } },
   });

@@ -193,8 +193,14 @@ async function drawWithHiggsfield(prompt: string): Promise<Uint8Array<ArrayBuffe
   // photo in place. Move to their webhook if that happens often.
   for (let wait = 2000, spent = 0; spent < 25_000; spent += wait, wait = Math.min(wait * 1.5, 6000)) {
     await new Promise((r) => setTimeout(r, wait));
-    const now = (await (await fetch(status_url, { headers })).json()) as { status?: string; images?: { url: string }[] };
-    if (now.status === "completed" && now.images?.[0]) return new Uint8Array(await (await fetch(now.images[0].url)).arrayBuffer());
+    const asked = await fetch(status_url, { headers });
+    if (!asked.ok) throw new Error(`status ${asked.status}`);
+    const now = (await asked.json()) as { status?: string; images?: { url: string }[] };
+    if (now.status === "completed" && now.images?.[0]) {
+      const file = await fetch(now.images[0].url);
+      if (!file.ok) throw new Error(`picture ${file.status}`);
+      return new Uint8Array(await file.arrayBuffer());
+    }
     if (["failed", "nsfw", "canceled"].includes(now.status ?? "")) throw new Error(now.status);
   }
   throw new Error("timed out");
@@ -211,8 +217,11 @@ export async function generateProductPhoto(productId: string, name: string, cate
     const prompt = budPrompt(name);
     const bytes = await drawWithHiggsfield(prompt);
     if (!bytes) return false;
-    await db.productImage.deleteMany({ where: { productId } }); // the borrowed photo: its file stays with its own product
-    return await keepImage(productId, bytes, `${name}.jpg`, await galleryOf(productId), { alt: name });
+    // The new photo is kept first: bytes that are no picture throw here and the borrowed photo stays.
+    const before = (await db.productImage.findMany({ where: { productId }, select: { id: true } })).map((i) => i.id);
+    const kept = await keepImage(productId, bytes, `${name}.jpg`, await galleryOf(productId), { alt: name });
+    if (kept) await db.productImage.deleteMany({ where: { id: { in: before } } }); // the borrowed photo: its file stays with its own product
+    return kept;
   } catch (e) {
     console.error("[images] photo not drawn", productId, e);
     return false;

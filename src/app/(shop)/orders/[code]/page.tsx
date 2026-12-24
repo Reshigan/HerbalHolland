@@ -85,7 +85,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const steps: { key: OrderStatus; label: string; sub: string }[] = gift
     ? [
         ...(order.paymentStatus !== "PAID" && order.status !== "CANCELLED" ? [{ key: "PENDING_PAYMENT" as const, label: "Awaiting payment", sub: "The voucher is issued the moment it's paid" }] : []),
-        { key: "COMPLETED", label: "Voucher issued", sub: voucher?.recipientEmail ? `Sent to you and emailed to ${voucher.recipientEmail}` : "Sent to you, with the code below" },
+        { key: "COMPLETED", label: "Voucher issued", sub: voucher?.recipientEmail ? (mine ? `Sent to you and emailed to ${voucher.recipientEmail}` : "Sent to the buyer and emailed to the recipient") : "Sent to you, with the code below" },
       ]
     : [
         ...(order.paymentStatus !== "PAID" && order.payMethod === "ONLINE" && order.status !== "CANCELLED" ? [{ key: "PENDING_PAYMENT" as const, label: "Awaiting payment", sub: "Complete payment to confirm your order" }] : []),

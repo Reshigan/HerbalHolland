@@ -28,7 +28,7 @@ async function markdowns(storeId: string, at: Date, days: number, pct: number) {
   const out = new Map<string, number>();
   if (!pct) return out;
   const lots = await db.stockLevel.findMany({
-    where: { storeId, onHand: { gt: 0 }, batch: { status: "RELEASED", expiresAt: { not: null } } },
+    where: { storeId, onHand: { gt: 0 }, batch: { status: "RELEASED", expiresAt: { gt: at } } },
     select: { variantId: true, batch: { select: { expiresAt: true } } },
     orderBy: { batch: { expiresAt: "asc" } },
   });
