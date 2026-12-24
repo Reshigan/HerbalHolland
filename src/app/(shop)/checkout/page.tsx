@@ -28,7 +28,7 @@ import { PhoneAuth } from "@/components/shop/phone-auth";
 import { VerifyAge } from "@/components/shop/verify-age";
 import { fmtWhen } from "@/components/shop/launch-cards";
 import { Callout, Container, Panel } from "@/components/shop/ui";
-import { onlineGateway, onlinePaymentLive } from "@/server/payments";
+import { deliveryLive, onlineGateway, onlinePaymentLive } from "@/server/payments";
 import { distanceKm, offeredFulfilment } from "@/lib/routing";
 import { PROVINCES, type ProvinceCode } from "@/lib/sa";
 import { zar } from "@/lib/money";
@@ -115,7 +115,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
     const blocks = comps[i].blocks.filter((b) => !AGE_BLOCK.test(b));
     // Made-to-order merch is couriered by the merch partner, so a bag with merch goes by courier.
     if (made.size && k !== "COURIER") blocks.unshift("Made-to-order merch ships by courier");
-    if (!onlinePaymentLive() && k !== "COLLECT") blocks.unshift("Opens when online payment is on");
+    if (!deliveryLive() && k !== "COLLECT") blocks.unshift("Delivery isn't open yet");
     return {
       key: k as FulfilOption["key"],
       ok: blocks.length === 0,

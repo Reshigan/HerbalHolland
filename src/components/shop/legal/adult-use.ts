@@ -1,7 +1,7 @@
 // How the legal pages read outside the defaults in @/lib/policies, which are written for medical mode with delivery on.
 // Adult use (settings.compliance.thcMode) has no patients, dispensers or medicines: the lines in ADULT_USE are swapped
 // for how the store works (members 18+, ID checked, a daily limit, collected in store). While online payment is off,
-// /legal/delivery is the collection policy below: orders are placed in the app, then paid for and collected in store.
+// /legal/delivery is the collection policy below: orders are placed in the app and collected in store.
 // tests/adult-use-copy.test.ts fails if a swap no longer matches the policy text, or a medicine line slips through.
 import type { PolicyBlock, PolicyFacts, PolicyLine } from "@/lib/policies";
 
@@ -30,18 +30,18 @@ export const policyForMode = (blocks: PolicyBlock[], medical: boolean): PolicyBl
   medical ? blocks : blocks.map((b) => ("h" in b ? { h: swap(b.h) } : "p" in b ? { p: swap(b.p) } : "important" in b ? { important: b.important.map(swap) } : { list: b.list.map(swapLine) }));
 
 /** What /legal/delivery is called while orders are collect only. */
-export const COLLECTION_DOC = { title: "Collection", dek: "Orders are placed in the app, then paid for and collected in store." };
+export const COLLECTION_DOC = { title: "Collection", dek: "Orders are placed in the app and collected in store." };
 
 /** /legal/delivery while online payment is off: there is no delivery, so the page says how collection works and promises nothing more. */
-export function collectionPolicy(f: PolicyFacts, o: { medical: boolean; dailyLimitGrams: number; collectHoldDays: number }): PolicyBlock[] {
+export function collectionPolicy(f: PolicyFacts, o: { payOnline?: boolean; medical: boolean; dailyLimitGrams: number; collectHoldDays: number }): PolicyBlock[] {
   return [
     { h: "How you get your order" },
-    { p: `Orders are placed in the app, then paid for and collected in store. ${f.entity} (“Herbal Holland”, “we”) doesn't deliver at the moment. This policy is part of our [membership terms](/legal/terms).` },
+    { p: `Orders are placed in the app and collected in store. ${f.entity} (“Herbal Holland”, “we”) doesn't deliver at the moment. This policy is part of our [membership terms](/legal/terms).` },
     { h: "Collecting your order" },
     {
       list: [
         "Choose your store when you order. We let you know when your order is ready.",
-        "You pay at the counter when you collect. Collection is free.",
+        o.payOnline ? `You can pay in the app when you order, or at the counter when you collect. ${o.medical ? "Licensed medicines" : "Orders with THC products"} are paid for at the counter. Collection is free.` : "You pay at the counter when you collect. Collection is free.",
         `Collect within ${o.collectHoldDays} days. After that we cancel the order and release its stock.`,
       ],
     },

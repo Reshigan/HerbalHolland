@@ -11,7 +11,7 @@ import { MADE_TO_ORDER_LEAD } from "@/lib/merch";
 import { dropBlocks, dropsFor } from "@/server/drops";
 import { isOffer } from "@/server/offers";
 import { getClasses, getDispensaryAccess } from "@/server/shop/access";
-import { onlinePaymentLive } from "@/server/payments";
+import { deliveryLive, onlinePaymentLive } from "@/server/payments";
 import { capFirst, noIncentiveNames } from "@/components/shop/no-incentive-copy";
 import { cardsWhere, getNetwork } from "@/server/shop/catalogue";
 import { getCart, getPreferredStore, getPromoCode, getVoucherCode } from "@/server/shop/context";
@@ -43,7 +43,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
   if (!canBuyOnline(settings.launch.phase)) redirect("/shop");
   const q = await quote({ channel: "ONLINE", items, code, customerId: customer?.id });
   // Delivery needs online payment: until it is on, every order is collected and paid for in store.
-  const delivers = onlinePaymentLive();
+  const delivers = deliveryLive();
   const medical = classes.thcMode === "MEDICAL";
 
   if (!q.lines.length)
@@ -53,7 +53,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
           <Scene src="/scenes/empty" eager widths={[560, 960]} sizes="32rem" scrim="bg-gradient-to-b from-ink-950/70 via-ink-950/85 to-ink-950/95" />
           <ShoppingBag className="mx-auto h-10 w-10 text-brand-500" strokeWidth={1.5} />
           <h1 className="mt-5 font-display text-3xl font-semibold text-white">Your bag is empty</h1>
-          <p className="mx-auto mt-3 max-w-sm text-ink-400">{delivers ? "Find something you love, then collect it in store or have it delivered anywhere in South Africa." : "Find something you love, then collect it in store and pay when you collect."}</p>
+          <p className="mx-auto mt-3 max-w-sm text-ink-400">{delivers ? "Find something you love, then collect it in store or have it delivered anywhere in South Africa." : "Find something you love, then order it here and collect it in store."}</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <ButtonLink href="/shop" size="lg">
               Shop the range
@@ -328,7 +328,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
             )}
             {!delivers ? (
               <p className="mt-4 flex items-center gap-2 rounded-xl bg-ink-850 px-3 py-2.5 text-xs text-ink-300">
-                <Store className="h-4 w-4 shrink-0 text-brand-500" /> Collect in store and pay when you collect.
+                <Store className="h-4 w-4 shrink-0 text-brand-500" /> Collect in store. Collection is free.
               </p>
             ) : licensedLines.length === q.lines.length || made.size === q.lines.length ? null : toFree > 0 ? (
               <p className="mt-4 flex items-center gap-2 rounded-xl bg-ink-850 px-3 py-2.5 text-xs text-ink-300">
@@ -341,7 +341,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
             )}
             <div className="mt-4 space-y-2">
               <PromoCode code={code} error={code ? q.codeError : null} />
-              <VoucherCode code={voucherCode} applied={voucher?.ok ? { balanceCents: voucher.voucher.balanceCents, appliedCents: Math.min(voucher.voucher.balanceCents, q.totalCents) } : null} error={voucher && !voucher.ok ? voucher.error : null} payAtCounter={!delivers} />
+              <VoucherCode code={voucherCode} applied={voucher?.ok ? { balanceCents: voucher.voucher.balanceCents, appliedCents: Math.min(voucher.voucher.balanceCents, q.totalCents) } : null} error={voucher && !voucher.ok ? voucher.error : null} payAtCounter={!onlinePaymentLive()} />
             </div>
             {blockedLicensed ? (
               // Not a link while the bag is blocked: nothing to focus or follow, and it says so to screen readers.

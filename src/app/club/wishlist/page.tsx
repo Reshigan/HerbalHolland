@@ -4,7 +4,7 @@ import { Heart, Trash2 } from "lucide-react";
 import { getCustomer } from "@/server/auth";
 import { getPreferredStore, shopPhase } from "@/server/shop/context";
 import { canBuyOnline } from "@/lib/launch-phase";
-import { onlinePaymentLive } from "@/server/payments";
+import { deliveryLive } from "@/server/payments";
 import { listWishlist } from "@/server/shop/wishlist";
 import { mainImages, productImageUrl } from "@/server/shop/images";
 import { removeFromWishlist } from "@/server/shop/feature-actions";
@@ -68,7 +68,7 @@ export default async function ClubWishlist() {
                     </div>
                     {i.restocked && <Tag tone="green">Back in stock</Tag>}
                   </div>
-                  {c && <StockLine stock={c.stock} online={open} delivers={onlinePaymentLive()} className="mt-2" />}
+                  {c && <StockLine stock={c.stock} online={open} delivers={deliveryLive()} className="mt-2" />}
                   <div className="mt-auto flex items-center justify-between gap-3 pt-3">
                     {c ? <Price cents={c.priceCents} was={c.wasCents} from={i.variantCount > 1} /> : <span />}
                     <div className="flex items-center gap-2">
