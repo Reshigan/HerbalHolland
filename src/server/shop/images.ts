@@ -5,7 +5,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { cache } from "react";
-import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { db } from "@/server/db";
 import { deleteObject, putObject } from "@/server/storage";
 import { extFor, sniffType, type UploadType } from "@/lib/files";
@@ -175,7 +174,6 @@ export async function standInPhoto(categoryId: string, categorySlug: string) {
   return from?.uploadId ?? null;
 }
 
-const PHOTO_MODEL = "@cf/leonardo/lucid-origin";
 const budPrompt = (strain: string) =>
   `Studio product photograph of a single dried cannabis flower bud, ${strain} strain, true to how that strain looks. Resting on a plain seamless warm cream backdrop, flat even soft daylight, gentle natural shadow under the bud, sharp macro detail, photorealistic, centred, no light streaks, no text, no props, no hands, no leaves.`;
 
@@ -202,24 +200,16 @@ async function drawWithHiggsfield(prompt: string): Promise<Uint8Array<ArrayBuffe
   throw new Error("timed out");
 }
 
-/** Cloudflare Workers AI, the fallback: null where the AI binding is missing (local development). */
-async function drawWithWorkersAi(prompt: string): Promise<Uint8Array<ArrayBuffer> | null> {
-  const ai = (getCloudflareContext().env as { AI?: { run: (model: string, input: object) => Promise<unknown> } }).AI;
-  const out = ai && ((await ai.run(PHOTO_MODEL, { prompt, width: 1024, height: 1024 })) as { image?: string });
-  return out?.image ? new Uint8Array(Buffer.from(out.image, "base64")) : null;
-}
-
 /**
  * Draws a flower strain's own photo in the catalogue's studio style and makes it the product's photo, in place of the
  * borrowed one. Flower only: pre-rolls look alike, and a drawing of a branded product would be a guess. Never throws;
- * false leaves the product as it was. Higgsfield first, then Workers AI; with neither (local development) it does nothing.
+ * false leaves the product as it was, with its borrowed photo. Does nothing until the Higgsfield key is set.
  */
 export async function generateProductPhoto(productId: string, name: string, categorySlug: string) {
   if (categorySlug !== "flower") return false;
   try {
     const prompt = budPrompt(name);
-    const bytes =
-      (await drawWithHiggsfield(prompt).catch((e) => (console.error("[images] Higgsfield", productId, e), null))) ?? (await drawWithWorkersAi(prompt));
+    const bytes = await drawWithHiggsfield(prompt);
     if (!bytes) return false;
     await db.productImage.deleteMany({ where: { productId } }); // the borrowed photo: its file stays with its own product
     return await keepImage(productId, bytes, `${name}.jpg`, await galleryOf(productId), { alt: name });
