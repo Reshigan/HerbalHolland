@@ -2,11 +2,12 @@
 // licensed medicines are never displayed; a panel points patients to an authorised dispenser instead. Member prices appear
 // only on classes where incentives are allowed (incentiveExcluded); sold-out lines stay on the board, greyed.
 // Server-rendered; board-client.tsx rotates panels, polls live stock and keeps the screen awake.
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { Crown, ShoppingBag } from "lucide-react";
 import { APP_URL } from "@/server/invoices";
-import { boardMenu, boardStore, type BoardItem } from "@/server/menu-board";
+import { boardKey, boardKeyOk, boardMenu, boardStore, type BoardItem } from "@/server/menu-board";
+import { getStaff } from "@/server/auth";
 import { getClasses } from "@/server/shop/access";
 import { dealHeadline } from "@/server/shop/catalogue";
 import { storeDeals } from "@/server/shop/stores";
@@ -50,15 +51,19 @@ const BOARD_CSS = `
 @media (prefers-reduced-motion:reduce){.board .animate-spin-slow{animation:none!important}}
 `;
 
-export default async function MenuBoard({ params }: { params: Promise<{ slug: string }> }) {
+export default async function MenuBoard({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ k?: string }> }) {
   const { slug } = await params;
   const store = await boardStore(slug);
   if (!store) notFound();
   const classes = await getClasses();
-  const showLicensed = classes.thcMode === "ADULT_USE";
+  // The THC menu shows only on the store's own screen, which carries the board key. Staff who open the board from the
+  // back office are sent to the keyed address, so that is the one they leave on the TV; a bare URL gets the public range.
+  const keyed = boardKeyOk(slug, (await searchParams).k);
+  if (!keyed && (await getStaff())) redirect(`/menu/${slug}?k=${boardKey(slug)}`);
+  const showLicensed = classes.thcMode === "ADULT_USE" && keyed;
   const [menu, deals, drop, events] = await Promise.all([
     boardMenu(store.id, { includeLicensed: showLicensed }),
-    storeDeals(store.id),
+    storeDeals(store.id, { licensed: showLicensed }),
     featuredDrop(null), // the public view: when it opens for everyone
     upcomingEvents({ storeId: store.id, take: 2 }),
   ]);

@@ -516,6 +516,7 @@ export async function advanceOrder(
   }
 
   let postedSaleId: string | null = null;
+  let refunded = false;
   const updated = await tx(async (t) => {
     // Claim the order as it was read, so two people (or a double tap) can't both move it, or both refund it.
     const claimed = await t.order.updateMany({ where: { id: o.id, status: o.status, paymentStatus: o.paymentStatus }, data: { status: to } });
@@ -524,7 +525,9 @@ export async function advanceOrder(
       return await body();
     } catch (e) {
       // D1 can't roll back: with no sale posted, put the order back where it was so the step can be tried again.
-      if ((handover || dispatch) && !(await t.sale.count({ where: { orderId: o.id } })))
+      // The same when the gateway refused the refund: left CANCELLED, a paid order could never be cancelled again.
+      if (to === "CANCELLED" && gateway && !refunded) await t.order.updateMany({ where: { id: o.id, status: to }, data: { status: o.status } });
+      else if ((handover || dispatch) && !(await t.sale.count({ where: { orderId: o.id } })))
         await t.order.updateMany({ where: { id: o.id, status: to }, data: { status: o.status } });
       throw e;
     }
@@ -533,6 +536,7 @@ export async function advanceOrder(
     if (handover || dispatch) await lockCustomer(t, o.customerId);
     // A paid Peach or Yoco order is refunded in full before it's cancelled. If the gateway refuses, nothing changes and staff see why.
     const refund = to === "CANCELLED" && gateway ? await refundOnline(gateway, o, due) : null;
+    refunded = !!refund;
     const events = [...(o.events as Event[]), { status: to, at: new Date().toISOString(), note: [opts.note, refund?.note].filter(Boolean).join(" · ") || undefined }];
     if (handover || dispatch) {
       const excluded = incentiveExcluded(settings.compliance);

@@ -172,7 +172,8 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   const hereQty = here?.qty[variant.id] ?? 0;
   const withStock = stores.filter((x) => (x.qty[variant.id] ?? 0) > 0);
   const open = canBuyOnline(settings.launch.phase);
-  const buyable = open && !inStoreOnly && (licensed ? withStock.length > 0 : networkQty > 0);
+  // Made-to-order merch ships by courier only: while delivery is closed it can't be ordered, so it isn't offered.
+  const buyable = open && !inStoreOnly && !(made && !deliveryLive()) && (licensed ? withStock.length > 0 : networkQty > 0);
   const sameDayHere = !!store?.sameDay && hereQty > 0 && channels.SAME_DAY.includes(product.regClass);
   const eco = settings.ecommerce;
   const estimate = deliveryEstimate({ fulfilment: "COURIER", province: (store?.province as ProvinceCode | undefined) ?? null, days: eco.deliveryDays, cutoffHour: eco.sameDayCutoffHour });

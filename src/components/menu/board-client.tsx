@@ -99,7 +99,7 @@ export function BoardRuntime({ slug }: { slug: string }) {
     let stop = false;
     const tick = async () => {
       try {
-        const res = await fetch(`/menu/${slug}/live`, { cache: "no-store" });
+        const res = await fetch(`/menu/${slug}/live${window.location.search}`, { cache: "no-store" });
         if (!res.ok) return;
         const live = (await res.json()) as BoardLive;
         if (stop) return;

@@ -95,7 +95,10 @@ export async function verifyOtp(raw: string, code: string) {
   if (result !== "ok") throw new CustomerError(CODE_PROBLEM[result]);
   let customer = await db.customer.findUnique({ where: { phone } });
   if (customer && !sentTo && !customer.phoneVerifiedAt) {
-    customer = await db.customer.update({ where: { id: customer.id }, data: { phoneVerifiedAt: new Date(), email: null, emailVerifiedAt: null } });
+    customer = await db.customer.update({ where: { id: customer.id }, data: { phoneVerifiedAt: new Date(), email: null, emailVerifiedAt: null, passwordHash: null } });
+    // Whoever joined this number through their own inbox keeps nothing: no password, no fingerprint, no open session.
+    await db.passkey.deleteMany({ where: { customerId: customer.id } });
+    await db.session.deleteMany({ where: { customerId: customer.id } });
     await audit(db, { type: "CUSTOMER", id: customer.id, name: customer.firstName }, "customer.phone_claimed", { entity: "Customer", entityId: customer.id, data: { droppedEmail: true } });
   }
   return { phone, customer, sentTo };

@@ -1,3 +1,4 @@
+import { getStaff } from "@/server/auth";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
@@ -40,7 +41,8 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
   const email = contactEmailOf(c);
   const address = c?.address?.trim();
   const facts = { entity, email, phone: c?.phone?.trim() || null, minAge: settings.compliance.minAge, ecommerce: settings.ecommerce };
-  const underReview = !settings.legal.reviewed;
+  // The review banner and the notes for counsel are working notes: staff see them, the public never does.
+  const underReview = !settings.legal.reviewed && !!(await getStaff());
   // The THC mode: patient, dispenser and medicine wording is for medical mode only. Delivery opens with online payment.
   const medical = settings.compliance.thcMode === "MEDICAL";
   const delivers = deliveryLive();
