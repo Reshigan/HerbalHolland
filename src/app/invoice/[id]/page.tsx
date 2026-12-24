@@ -5,11 +5,12 @@
 // buyer block, the trade order and reference, and the terms ("On account, due …" from the
 // trade ledger, or how it was paid). Never points or member savings. Prints on A4 (or
 // saves as a PDF) and on 80 mm receipt paper (print-bar.tsx switches the paper).
-import { timingSafeEqual } from "node:crypto";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { db } from "@/server/db";
-import { invoiceData, invoiceTitle, invoiceToken, invoiceUrl, saleBatchCodes } from "@/server/invoices";
+import { checkInvoiceToken, invoiceData, invoiceTitle, invoiceUrl, saleBatchCodes } from "@/server/invoices";
+import { getCustomer, getStaff, getTradeBuyer } from "@/server/auth";
+import { scopeOf, storeWhere } from "@/server/scope";
 import { FULL_TAX_INVOICE_OVER_CENTS } from "@/server/sales";
 import { Mark, Wordmark } from "@/components/brand/logo";
 import { QrCode } from "@/components/shop/qr";
@@ -20,12 +21,13 @@ import { PrintBar } from "./print-bar";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string }> };
 
-const valid = (id: string, t?: string) => {
-  if (!t) return false;
-  const a = Buffer.from(t);
-  const b = Buffer.from(invoiceToken(id));
-  return a.length === b.length && timingSafeEqual(a, b);
-};
+/** An expired link still opens for the member (or trade buyer) the invoice belongs to, and for staff who can see its store. */
+async function mayOpenExpired(s: { customerId: string | null; tradeAccountId: string | null; storeId: string }) {
+  const [customer, buyer, staff] = await Promise.all([getCustomer(), getTradeBuyer(), getStaff()]);
+  if (customer && customer.id === s.customerId) return true;
+  if (buyer && buyer.tradeAccountId === s.tradeAccountId) return true;
+  return !!staff && !!(await db.store.findFirst({ where: { AND: [{ id: s.storeId }, storeWhere(scopeOf(staff))] }, select: { id: true } }));
+}
 
 const PAY: Record<string, string> = { CARD: "Card", CASH: "Cash", PAYSHAP: "PayShap", EFT: "EFT", LOYALTY: "Rewards points", ONLINE: "Paid online", VOUCHER: "Gift voucher", ACCOUNT: "On account" };
 
@@ -57,16 +59,17 @@ const PRINT_CSS = `
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const [{ id }, { t }] = await Promise.all([params, searchParams]);
-  if (!valid(id, t)) return { title: "Invoice", robots: { index: false, follow: false } };
+  if (checkInvoiceToken(id, t) !== "ok") return { title: "Invoice", robots: { index: false, follow: false } };
   const s = await invoiceData(id);
   return { title: s ? `${invoiceTitle(s)} ${s.number}` : "Invoice", robots: { index: false, follow: false } };
 }
 
 export default async function InvoicePage({ params, searchParams }: Props) {
   const [{ id }, { t }] = await Promise.all([params, searchParams]);
-  if (!valid(id, t)) notFound();
+  const link = checkInvoiceToken(id, t);
+  if (!link) notFound();
   const s = await invoiceData(id);
-  if (!s) notFound();
+  if (!s || (link === "expired" && !(await mayOpenExpired(s)))) notFound();
   const trade = s.channel === "WHOLESALE";
   const refund = s.kind === "REFUND";
   const [order, batchCodes, account, ledger, tradeOrder] = await Promise.all([

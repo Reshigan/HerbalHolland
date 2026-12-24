@@ -1,6 +1,7 @@
 import { currentKeyTerms } from "@/server/shop/context";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { CheckCircle2, ChevronDown, Download, Gift, MapPin, ShieldCheck, Smartphone, Sparkles } from "lucide-react";
 import { db } from "@/server/db";
 import { getCustomer } from "@/server/auth";
@@ -33,6 +34,8 @@ type SP = { ref?: string; store?: string; next?: string; src?: string; partner?:
 export default async function JoinPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const next = safePath(sp.next) ?? "/club";
+  // The install step is for a browser: inside the app (hh_app) there is nothing left to install.
+  const installStep = appOnly() && !(await cookies()).has("hh_app");
   const [customer, settings, stores, preferred, launch, taken] = await Promise.all([getCustomer(), getSettings(), getRetailStores(), getPreferredStore(), launchState(), foundingTaken()]);
   const trading = stores.filter((s) => s.status === "ACTIVE");
   const pre = launch.preLaunch && launch.at ? launch.at : null;
@@ -80,7 +83,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
           [<Smartphone key="s" className="h-5 w-5" />, "Confirm your mobile number with a one-time code"],
           [<ShieldCheck key="i" className="h-5 w-5" />, "Add your date of birth: we're adults-only by law"],
           [<Gift key="g" className="h-5 w-5" />, `Start earning: ${fmtPoints(settings.loyalty.signupBonus)} are yours the moment you join`],
-          ...(appOnly() ? [[<Download key="a" className="h-5 w-5" />, "Add the app to your home screen: we show you how, it takes seconds"]] : []),
+          ...(installStep ? [[<Download key="a" className="h-5 w-5" />, "Add the app to your home screen: we show you how, it takes seconds"]] : []),
         ].map(([icon, t], i) => (
           <li key={i} className="flex items-center gap-4 text-ink-200">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-500/10 text-brand-400">{icon}</span>
@@ -157,7 +160,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
             partner={arrival ? { slug: arrival.partner.slug, name: arrival.partner.name, token: arrival.member ? sp.t : undefined } : null}
             defaultPhone={arrival?.member ? displayPhone(arrival.member.phone) : undefined}
             shareOffers={shareOffers}
-            installStep={appOnly()}
+            installStep={installStep}
             appScreen
             title="Your mobile number"
             intro="New or already a member? Enter your number: new members join, members sign straight in."

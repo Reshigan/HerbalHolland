@@ -279,7 +279,7 @@ async function Activity({ rest, play }: { rest: Rest; play: boolean }) {
   return (
     <>
       <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <DealsPanel deals={deals} personalised={m.customer.personalisedOffers} />
+        <DealsPanel deals={deals} personalised={m.customer.personalisedOffers} shop={!play} />
         {(tickets.length > 0 || coming.length > 0) && <TicketsPanel tickets={tickets} suggestions={coming} />}
 
         <Panel className="p-5">

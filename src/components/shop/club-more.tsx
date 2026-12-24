@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { BellRing, Gift, Heart, MapPin, Repeat } from "lucide-react";
 import { db } from "@/server/db";
 import { wishlistCount } from "@/server/shop/wishlist";
+import { deliveryLive } from "@/server/payments";
 import { cn } from "@/lib/cn";
 
 export async function ClubMore({ customerId, className }: { customerId: string; className?: string }) {
@@ -20,7 +21,8 @@ export async function ClubMore({ customerId, className }: { customerId: string; 
     { href: "/club/reminders", icon: BellRing, label: "Reorder reminders", count: reminders, flag: null },
     { href: "/club/vouchers", icon: Gift, label: "Gift vouchers", count: vouchers, flag: null },
     { href: "/club/subscriptions", icon: Repeat, label: "Club plans", count: plans, flag: null },
-    { href: "/club/addresses", icon: MapPin, label: "Addresses", count: addresses, flag: null },
+    // Addresses are for delivery: while it is collect only, the chip shows only to a member who already saved one.
+    ...(deliveryLive() || addresses > 0 ? [{ href: "/club/addresses", icon: MapPin, label: "Addresses", count: addresses, flag: null }] : []),
   ];
   // The Play Store build is Rewards only, so the shopping features stay out of it.
   const shown = (await cookies()).has("hh_play") ? items.filter((i) => i.href === "/club/vouchers") : items;

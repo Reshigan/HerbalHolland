@@ -540,11 +540,12 @@ function XReportCard({ x, onRefresh, onPrint }: { x: ZReport; onRefresh: () => v
 
 function ReportFigures({ r }: { r: ZReport }) {
   const rows: [string, string][] = [
-    ["Sales", `${r.sales.count} · ${zar(r.sales.grossCents)}`],
-    ["VAT included", zar(r.sales.vatCents)],
+    // A blind X-report carries counts only: money figures would give away what the drawer should hold.
+    ["Sales", r.blind ? String(r.sales.count) : `${r.sales.count} · ${zar(r.sales.grossCents)}`],
+    ...(r.blind ? [] : ([["VAT included", zar(r.sales.vatCents)]] as [string, string][])),
     ["Discounts given", zar(r.sales.discountCents)],
     ["Rewards savings given", zar(r.sales.memberSavingsCents)],
-    ["Refunds", `${r.refunds.count} · ${zar(r.refunds.totalCents)}`],
+    ["Refunds", r.blind ? String(r.refunds.count) : `${r.refunds.count} · ${zar(r.refunds.totalCents)}`],
     // Where the refunds went, a line per tender (a refund back to how they paid can be part cash, part card).
     ...(r.refundTenders ?? []).map((t) => [`Refunds · ${t.label} (${t.count})`, `−${zar(t.amountCents)}`] as [string, string]),
     ...(r.online.count ? ([["Online orders collected here", `${r.online.count} · ${zar(r.online.grossCents)}`]] as [string, string][]) : []),

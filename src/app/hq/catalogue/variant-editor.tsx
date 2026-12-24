@@ -35,7 +35,7 @@ function Margins({ price, wholesale, cost, minMarginPct }: { price: string; whol
   );
 }
 
-function VariantFields({ v, minMarginPct, isNew }: { v?: VariantRow; minMarginPct: number; isNew?: boolean }) {
+function VariantFields({ v, minMarginPct, isNew, confirmPrice }: { v?: VariantRow; minMarginPct: number; isNew?: boolean; confirmPrice?: boolean }) {
   const [price, setPrice] = useState(centsToInput(v?.priceCents));
   const [wholesale, setWholesale] = useState(centsToInput(v?.wholesaleCents));
   const [cost, setCost] = useState(centsToInput(v?.costCents));
@@ -93,6 +93,12 @@ function VariantFields({ v, minMarginPct, isNew }: { v?: VariantRow; minMarginPc
       <div className="mt-2">
         <Margins price={price} wholesale={wholesale} cost={cost} minMarginPct={minMarginPct} />
       </div>
+      {confirmPrice && (
+        <div className="mt-3">
+          <Checkbox name="priceOk" label="Yes, this price is right" description="It goes live at every store as soon as it is saved" />
+          <FieldError name="priceOk" />
+        </div>
+      )}
     </>
   );
 }
@@ -100,10 +106,11 @@ function VariantFields({ v, minMarginPct, isNew }: { v?: VariantRow; minMarginPc
 export function VariantEditor({ productId, variants, minMarginPct, readOnly }: { productId: string; variants: VariantRow[]; minMarginPct: number; readOnly?: boolean }) {
   const [adding, setAdding] = useState(variants.length === 0);
   const [addKey, setAddKey] = useState(0);
+  const [doubt, setDoubt] = useState<string | null>(null); // the form ("new" or a variant id) whose price the server asked to confirm
   return (
     <div className="divide-y divide-ink-100">
       {variants.map((v) => (
-        <ActionForm key={v.id} action={saveVariant.bind(null, productId, v.id)} className="px-5 py-4">
+        <ActionForm key={v.id} action={saveVariant.bind(null, productId, v.id)} className="px-5 py-4" onDone={(s) => setDoubt(s.fields?.priceOk ? v.id : null)}>
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <span className="font-display text-sm font-semibold text-ink-900">{v.name}</span>
             {v.code && <span className="font-mono text-xs text-ink-500" title="Product code (set automatically from the category's number range)">#{v.code}</span>}
@@ -113,7 +120,7 @@ export function VariantEditor({ productId, variants, minMarginPct, readOnly }: {
             </span>
           </div>
           <fieldset disabled={readOnly} className="min-w-0">
-            <VariantFields v={v} minMarginPct={minMarginPct} />
+            <VariantFields v={v} minMarginPct={minMarginPct} confirmPrice={doubt === v.id} />
           </fieldset>
           {!readOnly && (
             <div className="mt-3 flex justify-end">
@@ -126,9 +133,9 @@ export function VariantEditor({ productId, variants, minMarginPct, readOnly }: {
       ))}
       {!readOnly &&
         (adding ? (
-          <ActionForm action={saveVariant.bind(null, productId, null)} className="bg-brand-50/40 px-5 py-4" onDone={(s) => s.ok && setAddKey((k) => k + 1)}>
+          <ActionForm action={saveVariant.bind(null, productId, null)} className="bg-brand-50/40 px-5 py-4" onDone={(s) => (setDoubt(s.fields?.priceOk ? "new" : null), s.ok && setAddKey((k) => k + 1))}>
             <div className="mb-3 font-display text-sm font-semibold text-ink-900">{variants.length ? "Add another variant" : "New variant"}</div>
-            <VariantFields key={addKey} minMarginPct={minMarginPct} isNew />
+            <VariantFields key={addKey} minMarginPct={minMarginPct} isNew confirmPrice={doubt === "new"} />
             <div className="mt-3 flex justify-end gap-2">
               {variants.length > 0 && (
                 <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(false)}>

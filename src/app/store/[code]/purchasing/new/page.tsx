@@ -28,7 +28,7 @@ export default async function NewOrderPage({ params }: { params: Promise<{ code:
       <PageHeader
         overline={`Buying · ${store.name}`}
         title="New order"
-        description={`Suggested quantities come from a 14-day sales forecast: enough for the ${LEAD_DAYS}-day lead time plus ${COVER_DAYS} days of cover and safety stock (never below par), allowing for stock already on order. Wholesale prices are ex VAT; ${dcName} confirms and ships.`}
+        description={`Suggested quantities come from each item's own sales, recent days and busy weekdays counting more: enough for the ${LEAD_DAYS}-day lead time plus ${COVER_DAYS} days of cover and safety stock (never below par), allowing for stock already on order. Wholesale prices are ex VAT; ${dcName} confirms and ships.`}
       />
       {!store.dcId && <Notice tone="warn" className="mb-4">Your store isn&apos;t linked to a distribution centre yet. Ask HQ to set one up before ordering.</Notice>}
       {open.length > 0 && (

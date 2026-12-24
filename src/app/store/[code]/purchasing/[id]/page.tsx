@@ -70,9 +70,12 @@ export default async function StockOrderPage({ params }: { params: Promise<{ cod
 
       {!canManage && (isBuyer ? o.status === "SHIPPED" : ["SUBMITTED", "APPROVED"].includes(o.status)) && <ReadOnlyNote className="mb-4">Read-only. A manager or owner handles this order.</ReadOnlyNote>}
 
-      {isBuyer && o.status === "SHIPPED" && canManage && (
+      {isBuyer && (o.status === "SHIPPED" || (o.status === "RECEIVED" && !o.receivedAt)) && canManage && (
         <Card className="mb-6 border-brand-300 ring-4 ring-brand-500/10">
-          <CardHeader title="Receive this delivery" description="Count each line against the delivery note. Received quantities are prefilled with what was shipped. Change any that are short." />
+          <CardHeader
+            title={o.status === "RECEIVED" ? "Finish receiving this delivery" : "Receive this delivery"}
+            description={o.status === "RECEIVED" ? "Receiving stopped part-way. Receive it again: lines already in stock are not counted twice." : "Count each line against the delivery note. Received quantities are prefilled with what was shipped. Change any that are short."}
+          />
           <div className="mt-3">
             <ReceiveForm
               action={receiveOrder.bind(null, store.code, id)}
@@ -101,6 +104,13 @@ export default async function StockOrderPage({ params }: { params: Promise<{ cod
             </ConfirmAction>
           </CardBody>
         </Card>
+      )}
+
+      {isSeller && canManage && o.status === "SHIPPED" && !o.shippedAt && (
+        <Notice tone="warn" title="Shipping stopped part-way" className="mb-6">
+          <p className="mb-3">Some lines left your stock and some did not. Finish it: lines already shipped are not taken twice.</p>
+          <ActionButton action={sellerAct.bind(null, store.code, id, "ship")} variant="primary" size="md">Finish shipping</ActionButton>
+        </Notice>
       )}
 
       {isSeller && canManage && o.status === "APPROVED" && (

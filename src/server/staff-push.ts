@@ -242,19 +242,28 @@ export async function lowStockDigest(now = new Date()) {
   const today = dayKey(now);
   const fresh = await claimEvents(stores.map((s) => `lowstock:${s.id}:${today}`));
   let pushed = 0;
+  const failed: string[] = [];
   for (const s of stores.filter((s) => fresh.has(`lowstock:${s.id}:${today}`))) {
-    const plan = await replenishmentPlan(s.id);
-    const low = plan.filter((r) => r.available <= r.reorderPoint);
-    if (!low.length) continue;
-    const out = low.filter((r) => r.available <= 0).length;
-    const top = low.slice(0, 3).map((r) => r.name).join(", ");
-    const r = await pushToStaff(peopleFor(s, people), {
-      title: `${low.length} SKU${low.length === 1 ? "" : "s"} low on stock · ${s.name}`,
-      body: `${out ? `${out} out of stock. ` : ""}${top}${low.length > 3 ? ` and ${low.length - 3} more` : ""}: suggested order ready.`,
-      url: `/store/${s.code}/purchasing/new`,
-    });
-    pushed += r.users;
+    try {
+      const plan = await replenishmentPlan(s.id);
+      const low = plan.filter((r) => r.available <= r.reorderPoint);
+      if (!low.length) continue;
+      const out = low.filter((r) => r.available <= 0).length;
+      const top = low.slice(0, 3).map((r) => r.name).join(", ");
+      const r = await pushToStaff(peopleFor(s, people), {
+        title: `${low.length} SKU${low.length === 1 ? "" : "s"} low on stock · ${s.name}`,
+        body: `${out ? `${out} out of stock. ` : ""}${top}${low.length > 3 ? ` and ${low.length - 3} more` : ""}: suggested order ready.`,
+        url: `/store/${s.code}/purchasing/new`,
+      });
+      pushed += r.users;
+    } catch (e) {
+      // The other stores still get theirs, and this one is free to be tried again today.
+      failed.push(`${s.name}: ${e instanceof Error ? e.message : String(e)}`);
+      await db.staffPushEvent.deleteMany({ where: { key: `lowstock:${s.id}:${today}` } }).catch(() => undefined);
+    }
   }
+  // A digest that failed for some stores has failed: the job must say so (as the bots do).
+  if (failed.length) throw new Error(`Low-stock digest failed for ${failed.length} store${failed.length === 1 ? "" : "s"}. ${failed.join("; ")}`);
   return { pushed };
 }
 

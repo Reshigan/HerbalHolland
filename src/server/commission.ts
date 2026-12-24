@@ -84,7 +84,9 @@ export async function releaseHeld(storeId: string, month: string, userId: string
   if (!run || !line) throw new CommissionError("Nothing held for this person in that month");
   if (await db.alert.count({ where: { storeId, userId, status: { in: ["OPEN", "INVESTIGATING"] } } })) throw new CommissionError(`Close ${line.name}'s open alerts first`);
   line.held = false;
-  await db.commissionRun.update({ where: { id: run.id }, data: { lines, totalCents: run.totalCents + line.commissionCents } });
+  // Only from the total it was read at: a double click (or two people) releases it once.
+  const paid = await db.commissionRun.updateMany({ where: { id: run.id, totalCents: run.totalCents }, data: { lines, totalCents: run.totalCents + line.commissionCents } });
+  if (!paid.count) throw new CommissionError("This month's commission changed a moment ago. Refresh and try again");
   await audit(db, actor, "commission.release", { storeId, entity: "CommissionRun", entityId: run.id, data: { month, userId, commissionCents: line.commissionCents } });
 }
 

@@ -86,7 +86,8 @@ export async function sendWelcome(c: { id: string; firstName: string; email: str
 /**
  * Checks the code; `sentTo` is the email it went to (null: SMS). A code to the phone itself proves the number: a member
  * whose number was never proved (joined by email code) is claimed by whoever holds the phone, and the email that joined
- * it is dropped, so a number registered through someone else's inbox comes back to its owner.
+ * it is dropped, so a number registered through someone else's inbox comes back to its owner (without the joiner's
+ * name, date of birth, ID or age check when the account has never bought anything).
  */
 export async function verifyOtp(raw: string, code: string) {
   const phone = normalisePhone(raw);
@@ -95,11 +96,16 @@ export async function verifyOtp(raw: string, code: string) {
   if (result !== "ok") throw new CustomerError(CODE_PROBLEM[result]);
   let customer = await db.customer.findUnique({ where: { phone } });
   if (customer && !sentTo && !customer.phoneVerifiedAt) {
-    customer = await db.customer.update({ where: { id: customer.id }, data: { phoneVerifiedAt: new Date(), email: null, emailVerifiedAt: null, passwordHash: null } });
+    // With no purchases the profile is only what the joiner typed: their name, date of birth, ID and age check go too,
+    // so the number's owner starts clean (and proves their own age). An account that has bought keeps its records;
+    // consent records are never touched.
+    const bought = (await db.sale.count({ where: { customerId: customer.id } })) + (await db.order.count({ where: { customerId: customer.id } })) > 0;
+    const profile = bought ? {} : { firstName: "Member", lastName: null, dob: null, idHash: null, idLast4: null, ageCheck: "NONE" as const, ageVerifiedAt: null };
+    customer = await db.customer.update({ where: { id: customer.id }, data: { phoneVerifiedAt: new Date(), email: null, emailVerifiedAt: null, passwordHash: null, ...profile } });
     // Whoever joined this number through their own inbox keeps nothing: no password, no fingerprint, no open session.
     await db.passkey.deleteMany({ where: { customerId: customer.id } });
     await db.session.deleteMany({ where: { customerId: customer.id } });
-    await audit(db, { type: "CUSTOMER", id: customer.id, name: customer.firstName }, "customer.phone_claimed", { entity: "Customer", entityId: customer.id, data: { droppedEmail: true } });
+    await audit(db, { type: "CUSTOMER", id: customer.id, name: customer.firstName }, "customer.phone_claimed", { entity: "Customer", entityId: customer.id, data: { droppedEmail: true, clearedProfile: !bought } });
   }
   return { phone, customer, sentTo };
 }

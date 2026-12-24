@@ -8,7 +8,10 @@ import { isHiddenCategory } from "@/lib/range";
 import type { Metadata } from "next";
 import { CheckCircle2, Circle, Clock, CreditCard, FileText, Gift, IdCard, Loader2, MapPin, Navigation, Package, Phone, Truck, Undo2, XCircle } from "lucide-react";
 import { db } from "@/server/db";
-import { getCustomer } from "@/server/auth";
+import { headers } from "next/headers";
+import { getCustomer, getStaff } from "@/server/auth";
+import { count, ipKey, record } from "@/server/throttle";
+import { clientIpFrom } from "@/lib/client-ip";
 import { cancelMyOrder } from "./actions";
 import { getSettings } from "@/server/settings";
 import { invoiceUrl } from "@/server/invoices";
@@ -48,9 +51,16 @@ const STATUS: Record<OrderStatus, [string, TagTone]> = {
   CANCELLED: ["Cancelled", "red"],
 };
 
+// Order codes are short: a connection that asks for 20 that don't exist in 15 minutes is told "not found" for the
+// rest of the window, whatever it asks for, so codes can't be found by trying them.
+const MISS_MAX = 20;
+const MISS_WINDOW_MS = 15 * 60_000;
+
 export default async function OrderPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ placed?: string; paid?: string; pay?: string; status?: string; cancel?: string }> }) {
   const [{ code }, sp] = await Promise.all([params, searchParams]);
-  const [order, customer, settings] = await Promise.all([
+  const misses = `order-miss:${ipKey(clientIpFrom(await headers()))}`;
+  if ((await count(misses, MISS_WINDOW_MS)) >= MISS_MAX) return <OrderNotFound code={code.toUpperCase().slice(0, 12)} />;
+  const [order, customer, staff, settings] = await Promise.all([
     db.order.findUnique({
       where: { code: code.toUpperCase() },
       include: {
@@ -60,11 +70,18 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       },
     }),
     getCustomer(),
+    getStaff(),
     getSettings(),
   ]);
   // An order-specific "not found" (the shop's 404 talks about products).
-  if (!order) return <OrderNotFound code={code.toUpperCase().slice(0, 12)} />;
+  if (!order) {
+    await record(misses, MISS_WINDOW_MS);
+    return <OrderNotFound code={code.toUpperCase().slice(0, 12)} />;
+  }
   const mine = customer?.id === order.customerId;
+  // Anyone holding the code sees the status. The store, the courier and tracking, the pick-up time and the voucher's
+  // value are for the member whose order it is, and for signed-in staff.
+  const full = mine || !!staff;
   const gift = isVoucherOrder(order.lines);
   // The member's own delivered order can be returned (or a problem reported) from here.
   const [returns, vouchers, voucher, photos] = await Promise.all([
@@ -89,10 +106,10 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       ]
     : [
         ...(order.paymentStatus !== "PAID" && order.payMethod === "ONLINE" && order.status !== "CANCELLED" ? [{ key: "PENDING_PAYMENT" as const, label: "Awaiting payment", sub: "Complete payment to confirm your order" }] : []),
-        { key: "PLACED", label: "Order placed", sub: collect ? `Sent to ${order.store.name}` : "We've received your order" },
+        { key: "PLACED", label: "Order placed", sub: collect && full ? `Sent to ${order.store.name}` : "We've received your order" },
         merchOnly ? { key: "PICKING", label: "Being made", sub: "Embroidered and printed for you" } : { key: "PICKING", label: "Being packed", sub: "Checked against the batch on the shelf" },
         { key: "READY", label: collect ? "Ready for collection" : merchOnly ? "Made and packed" : "Packed and ready", sub: collect ? "We'll SMS you. Bring your ID" : merchOnly ? "Handed to the courier" : "Waiting for the driver" },
-        ...(collect ? [] : [{ key: "OUT_FOR_DELIVERY" as const, label: "Out for delivery", sub: order.courier ? `${order.courier}${order.trackingNo ? ` · ${order.trackingNo}` : ""}` : idAtDoor ? "ID (18+) checked at the door" : "On its way to you" }]),
+        ...(collect ? [] : [{ key: "OUT_FOR_DELIVERY" as const, label: "Out for delivery", sub: order.courier && full ? `${order.courier}${order.trackingNo ? ` · ${order.trackingNo}` : ""}` : idAtDoor ? "ID (18+) checked at the door" : "On its way to you" }]),
         { key: "COMPLETED", label: collect ? "Collected" : "Delivered", sub: medicine ? "Use only as directed by your prescriber" : "Thanks for shopping with us" },
       ];
   const order_ = steps.map((s) => s.key);
@@ -158,7 +175,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-white sm:text-5xl">
             {gift
               ? order.status === "COMPLETED" ? "Your gift voucher is ready" : order.status === "CANCELLED" ? "Order cancelled" : "Gift voucher"
-              : order.status === "CANCELLED" ? "Order cancelled" : order.status === "COMPLETED" ? (collect ? "Collected. Thank you" : "Delivered. Thank you") : collect ? `Collect at ${order.store.name}` : "On its way to you"}
+              : order.status === "CANCELLED" ? "Order cancelled" : order.status === "COMPLETED" ? (collect ? "Collected. Thank you" : "Delivered. Thank you") : collect ? (full ? `Collect at ${order.store.name}` : "Click & collect") : "On its way to you"}
           </h1>
           <p className="mt-2 text-ink-400">
             Placed {fmtDateTime(order.createdAt)} · {gift ? "Gift voucher" : collect ? "Click & collect" : order.fulfilment === "SAME_DAY" ? "Same-day delivery" : "Courier delivery"}
@@ -189,7 +206,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-12">
         <div className="space-y-8">
           {/* Gift voucher */}
-          {gift && voucher && (
+          {gift && voucher && full && (
             <Panel className="hh-beads-foot relative overflow-hidden p-6 pb-8">
               <div className="eyebrow flex items-center gap-2 text-brand-500">
                 <Gift className="h-4 w-4" /> Gift voucher · {zar(voucher.amountCents)}
@@ -230,7 +247,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 <div>
                   <div className="eyebrow text-ink-400">Collection code</div>
                   <div className="tnum mt-1 font-display text-5xl font-semibold tracking-[0.15em] text-white sm:text-6xl">{mine ? order.collectionCode : "••••••"}</div>
-                  {order.pickupAt && <p className="mt-3 font-medium text-white">Pick-up time: {pickupLabel(order.pickupAt)}</p>}
+                  {order.pickupAt && full && <p className="mt-3 font-medium text-white">Pick-up time: {pickupLabel(order.pickupAt)}</p>}
                   <p className="mt-3 flex items-start gap-2 text-sm text-ink-300">
                     <IdCard className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" /> Show this code and your ID (18+) at the counter, where your ID is checked. Only you can collect this order.
                   </p>
@@ -288,7 +305,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 })}
               </ol>
             )}
-            {events.length > 1 && (
+            {events.length > 1 && full && (
               <details className="mt-5 border-t border-ink-800 pt-4">
                 <summary className="cursor-pointer text-sm font-semibold text-ink-300 hover:text-white">Every update ({events.length})</summary>
                 <ol className="mt-3 space-y-1.5 text-sm">
@@ -378,7 +395,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         </div>
 
         <aside className="space-y-4">
-          {gift ? null : collect ? (
+          {gift || !full ? null : collect ? (
             <Panel className="p-5">
               <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
                 <MapPin className="h-5 w-5 text-brand-500" /> Herbal Holland {order.store.name}
@@ -521,7 +538,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
             <p>
               <Package className="mr-1.5 inline h-4 w-4 align-[-3px] text-ink-450" />
               Questions about this order? Quote <strong className="text-ink-100">{order.code}</strong>{" "}
-              {order.store.phone && !gift ? (
+              {order.store.phone && !gift && full ? (
                 <>
                   and call {order.store.name} on{" "}
                   <a href={`tel:${order.store.phone.replace(/\s/g, "")}`} className="text-brand-400 underline">

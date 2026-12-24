@@ -11,6 +11,7 @@ import { pageParam } from "@/components/ui/pagination";
 import { fmtDate } from "@/lib/format";
 import { zar } from "@/lib/money";
 import { POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
+import { deliveryLive } from "@/server/payments";
 
 export const metadata = { title: "Orders" };
 
@@ -25,11 +26,12 @@ export default async function ClubOrders({ searchParams }: { searchParams: Promi
   if (!customer) redirect("/club/join?next=/club/orders");
   const page = pageParam((await searchParams).page);
   const { rows, total } = await memberOrders(customer.id, page, PAGE);
+  const delivers = deliveryLive();
 
   return (
     <Container className="pt-8">
       <h1 className="font-display text-3xl font-semibold tracking-tight text-white">Your orders</h1>
-      <p className="mt-1 text-sm text-ink-400">App orders for collection and delivery. In-store purchases appear under Purchases.</p>
+      <p className="mt-1 text-sm text-ink-400">App orders for collection{delivers ? " and delivery" : ""}. In-store purchases appear under Purchases.</p>
       {rows.length ? (
         <>
           <ul className="mt-6 space-y-3">
@@ -73,7 +75,7 @@ export default async function ClubOrders({ searchParams }: { searchParams: Promi
         <div className="mt-6 rounded-3xl border border-dashed border-ink-800 px-6 py-16 text-center">
           <Package className="mx-auto h-9 w-9 text-ink-600" />
           <h2 className="mt-4 font-display text-xl font-semibold text-white">No app orders yet</h2>
-          <p className="mx-auto mt-2 max-w-sm text-sm text-ink-400">Order in the app and collect in store, or have it delivered. Your orders will show up here.</p>
+          <p className="mx-auto mt-2 max-w-sm text-sm text-ink-400">Order in the app and collect in store{delivers ? ", or have it delivered" : ""}. Your orders will show up here.</p>
           <ButtonLink href="/shop" size="lg" className="mt-6">
             Shop the range
           </ButtonLink>

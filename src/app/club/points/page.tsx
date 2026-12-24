@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { History } from "lucide-react";
 import { getCustomer } from "@/server/auth";
@@ -21,6 +22,7 @@ export default async function ClubPoints({ searchParams }: { searchParams: Promi
   const page = pageParam((await searchParams).page);
   const [{ rows, total }, settings, classes] = await Promise.all([memberLedger(customer.id, page, PAGE), getSettings(), getClasses()]);
   const noEarn = noIncentiveNames(classes.noIncentives);
+  const play = (await cookies()).has("hh_play"); // Play Store app: rewards only, no shop
 
   return (
     <Container className="pt-8">
@@ -56,9 +58,11 @@ export default async function ClubPoints({ searchParams }: { searchParams: Promi
             <div className="mt-6 rounded-3xl border border-dashed border-ink-800 px-6 py-16 text-center">
               <History className="mx-auto h-9 w-9 text-ink-600" />
               <p className="mt-3 text-sm text-ink-400">No points activity yet. Every purchase earns points.</p>
-              <ButtonLink href="/shop" size="lg" className="mt-6">
-                Shop the range
-              </ButtonLink>
+              {!play && (
+                <ButtonLink href="/shop" size="lg" className="mt-6">
+                  Shop the range
+                </ButtonLink>
+              )}
             </div>
           )}
         </div>

@@ -29,6 +29,12 @@ describe("pickupSlots", () => {
     expect(labels("2026-10-05T17:30:00")[0]).toBe("Tomorrow 09:00");
     expect(labels("2026-10-06T17:30:00").every((l) => !/Wednesday|Thursday|Tomorrow/.test(l))).toBe(true);
   });
+  it("offers no time on a date the stores are shut", () => {
+    const open = pickupSlots(hours, at("2026-10-05T17:30:00")).map((s) => s.label);
+    expect(open[0]).toBe("Tomorrow 09:00");
+    const shut = pickupSlots(hours, at("2026-10-05T17:30:00"), 3, ["2026-10-06"]).map((s) => s.label);
+    expect(shut.some((l) => l.startsWith("Tomorrow"))).toBe(false);
+  });
   it("has none for a store without hours", () => {
     expect(pickupSlots({}, at("2026-10-05T10:00:00"))).toEqual([]);
   });

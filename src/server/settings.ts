@@ -50,6 +50,7 @@ export const DEFAULT_SETTINGS = {
     sameDayCutoffHour: 15,
     unpaidHoldMinutes: 60, // unpaid online orders are cancelled (stock released) after this
     collectHoldDays: 7, // pay-in-store collections not picked up are cancelled after this
+    closedDates: [] as string[], // YYYY-MM-DD the stores are shut (public holidays): no pick-up times are offered on them
     deliveryDays: DEFAULT_DELIVERY_DAYS as DeliveryDays, // courier working days door to door, by province (min, max)
   },
   banking: {

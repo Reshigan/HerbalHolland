@@ -338,7 +338,7 @@ export async function getProductBySlug(slug: string) {
 export async function currentBatch(variantId: string, storeId?: string | null) {
   const net = await getNetwork();
   const lot = await db.stockLevel.findFirst({
-    where: { variantId, storeId: { in: storeId ? [storeId] : net.dcs }, onHand: { gt: 0 }, batch: { status: "RELEASED" } },
+    where: { variantId, storeId: { in: storeId ? [storeId] : net.dcs }, onHand: { gt: 0 }, batch: { status: "RELEASED", OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] } }, // an expired lot is not sold
     orderBy: [{ batch: { expiresAt: "asc" } }, { batch: { packedAt: "asc" } }],
     select: { batch: true },
   });

@@ -118,6 +118,20 @@ describe("One-time codes", () => {
     expect(await checkCode({ phone }, third!)).toBe("locked");
   });
 
+  it("locks out only the connection that guessed wrong ten times; the number's owner still signs in from theirs", async () => {
+    const mine = "+27825550112";
+    fromIp("198.51.100.7");
+    await issueCode({ phone: mine });
+    for (let i = 0; i < 5; i++) expect(await checkCode({ phone: mine }, "999999")).toBe("wrong");
+    await issueCode({ phone: mine });
+    for (let i = 0; i < 5; i++) expect(await checkCode({ phone: mine }, "999999")).toBe("wrong");
+    const code = await issueCode({ phone: mine });
+    expect(await checkCode({ phone: mine }, code!)).toBe("locked");
+    fromIp("198.51.100.8");
+    expect(await checkCode({ phone: mine }, code!)).toBe("ok");
+    fromIp(null);
+  });
+
   it("gives the Play reviewer's number its fixed code without a text, and still limits tries", async () => {
     vi.stubEnv("PLAY_REVIEW_LOGIN", "060 555 0199:246810");
     try {
@@ -299,14 +313,14 @@ describe("Password sign-in", () => {
     expect(await db.throttle.count({ where: { key } })).toBe(2);
     expect(await audits("auth.failed", sam.id)).toBe(1);
     expect(await audits("auth.failed")).toBe(1);
-    expect((await db.user.findUniqueOrThrow({ where: { id: sam.id } })).passwordFails).toBe(1);
+    expect(await db.throttle.count({ where: { key: `pw:${sam.id}:${key}` } })).toBe(1);
   });
 
   it("signs in with the right password and upgrades an older hash", async () => {
     fromIp("203.0.113.10");
     expect((await run(login({}, form({ email, password })))).to).toBe("/store/TST01");
     const u = await db.user.findUniqueOrThrow({ where: { id: sam.id } });
-    expect(u.passwordFails).toBe(0);
+    expect(await db.throttle.count({ where: { key: `pw:${sam.id}:signin-ip:${ipKey("203.0.113.10")}` } })).toBe(0);
     expect(needsRehash(u.passwordHash)).toBe(false);
     expect(await verifySecret(password, u.passwordHash)).toBe(true);
     expect(await db.session.count({ where: { id: sha256(jar.get(COOKIE.staff)!), userId: sam.id } })).toBe(1);
@@ -320,6 +334,20 @@ describe("Password sign-in", () => {
     expect((await run(login({}, form({ email, password })))).state).toEqual({ error: IP_LOCKED, email });
     await expect(verifyPairingUser(email, password)).rejects.toMatchObject({ status: 429, message: IP_LOCKED });
     fromIp("203.0.113.12");
+    expect((await run(login({}, form({ email, password })))).to).toBe("/store/TST01");
+  });
+
+  it("locks out the connection that guessed eight times, not the account's owner elsewhere; fifty from anywhere lock the account", async () => {
+    fromIp("203.0.113.20");
+    for (let i = 0; i < 8; i++) expect((await run(login({}, form({ email, password: "guess again" })))).state?.error).toBeTruthy();
+    expect(await audits("auth.lockout", sam.id)).toBe(1);
+    expect((await run(login({}, form({ email, password })))).state?.error).toBe("That email and password don't match."); // the right one, from there: still out
+    await expect(verifyPairingUser(email, password)).rejects.toMatchObject({ status: 429 });
+    fromIp("203.0.113.21"); // the owner, at home
+    expect((await run(login({}, form({ email, password })))).to).toBe("/store/TST01");
+    await db.throttle.createMany({ data: Array.from({ length: 50 }, () => ({ key: `pw:${sam.id}` })) });
+    expect((await run(login({}, form({ email, password })))).state?.error).toBe("That email and password don't match.");
+    await db.throttle.deleteMany({ where: { key: { startsWith: `pw:${sam.id}` } } });
     expect((await run(login({}, form({ email, password })))).to).toBe("/store/TST01");
   });
 
@@ -387,6 +415,21 @@ describe("Till pairing and PINs", () => {
     await signInAs(w.manager.id);
     expect((await resetPin(w.store.code, w.budtender.id, {}, form({ pin: "3691" }))).ok).toMatch(/New PIN set/);
     expect((await pinSignIn(device, w.budtender.id, "3691")).id).toBe(w.budtender.id);
+  });
+
+  it("never switches off the PIN of the store's last manager: fifteen minutes instead", async () => {
+    const device = await db.device.findUniqueOrThrow({ where: { id: w.device.id }, include: { store: true } });
+    // The only manager or owner at the store with a working PIN.
+    await db.user.updateMany({ where: { storeId: w.store.id, role: { in: ["MANAGER", "OWNER"] }, id: { not: w.manager.id } }, data: { pinHash: null } });
+    await db.user.update({ where: { id: w.manager.id }, data: { pinHash: await hashSecret("7412"), pinFails: 0, pinLockedAt: null, pinDisabledAt: null } });
+    await db.throttle.createMany({ data: Array.from({ length: 9 }, () => ({ key: `pin:${w.manager.id}` })) });
+    await expect(pinSignIn(device, w.manager.id, "1357")).rejects.toMatchObject({ status: 429 });
+    expect((await db.user.findUniqueOrThrow({ where: { id: w.manager.id } })).pinDisabledAt).toBeNull();
+    expect(await audits("pos.pin_disabled", w.manager.id)).toBe(0);
+    await expect(pinSignIn(device, w.manager.id, "7412")).rejects.toMatchObject({ status: 429 }); // locked for 15 minutes, right PIN or not
+    await db.throttle.updateMany({ where: { key: `pin:${w.manager.id}` }, data: { createdAt: new Date(Date.now() - 16 * 60_000) } });
+    expect((await pinSignIn(device, w.manager.id, "7412")).id).toBe(w.manager.id);
+    await clear(`pin:${w.manager.id}`);
   });
 });
 
@@ -595,9 +638,18 @@ describe("Member passwords", () => {
     expect(await setPassword({}, form({ password: "harbour lights at night" }))).toEqual({ ok: "set" });
     const hash = (await db.customer.findUniqueOrThrow({ where: { id: w.walkIn.id } })).passwordHash;
     expect(await verifySecret("harbour lights at night", hash!)).toBe(true);
-    expect(await setPassword({}, form({ remove: "1" }))).toEqual({ ok: "removed" });
+    // Changing or removing it needs the current password (this session didn't just start with a code), and signs out the rest.
+    await db.session.create({ data: { id: "pw-member-other", customerId: w.walkIn.id, expiresAt: new Date(Date.now() + 3_600_000) } });
+    await db.session.updateMany({ where: { id: sha256("pw-member-token") }, data: { createdAt: new Date(Date.now() - 3_600_000) } });
+    expect((await setPassword({}, form({ password: "a thief's new password" }))).error).toMatch(/current password/);
+    expect((await setPassword({}, form({ password: "a thief's new password", current: "not the password" }))).error).toBe("That isn't your current password");
+    expect((await setPassword({}, form({ remove: "1" }))).error).toMatch(/current password/);
+    expect(await db.session.count({ where: { id: "pw-member-other" } })).toBe(1);
+    expect(await setPassword({}, form({ password: "dunes after the rain", current: "harbour lights at night" }))).toEqual({ ok: "set" });
+    expect((await db.session.findMany({ where: { customerId: w.walkIn.id }, select: { id: true } })).map((s) => s.id)).toEqual([sha256("pw-member-token")]);
+    expect(await setPassword({}, form({ remove: "1", current: "dunes after the rain" }))).toEqual({ ok: "removed" });
     expect((await db.customer.findUniqueOrThrow({ where: { id: w.walkIn.id } })).passwordHash).toBeNull();
-    expect(await audits("customer.password_set", w.walkIn.id)).toBe(1);
+    expect(await audits("customer.password_set", w.walkIn.id)).toBe(2);
     expect(await audits("customer.password_removed", w.walkIn.id)).toBe(1);
     jar.clear();
     expect(await setPassword({}, form({ password: "harbour lights at night" }))).toEqual({ error: "Please sign in again" });

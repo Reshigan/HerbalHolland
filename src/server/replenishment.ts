@@ -1,10 +1,11 @@
-// Replenishment plan per store: a 14-day velocity forecast (@/lib/forecast) + par/reorder levels + stock on order →
-// suggested quantities, ready to become a wholesale order. The forecast drives the suggestion; the 28-day average
-// and days of cover are still shown for context.
+// Replenishment plan per store: a sales forecast per item (@/lib/forecast: recent days weigh more, each weekday has
+// its share, days without the item on the shelf are left out) + par/reorder levels + stock on order → suggested
+// quantities, ready to become a wholesale order. The forecast drives the suggestion; the 28-day average and days of
+// cover are still shown for context.
 import { db } from "./db";
 import { availability, availKey } from "./inventory";
 import { daysOfCover } from "@/lib/replenish";
-import { FORECAST_WINDOW, dailySeries, forecast, forecastQty } from "@/lib/forecast";
+import { FORECAST_WINDOW, dailySeries, emptyShelfDays, forecast, forecastQty } from "@/lib/forecast";
 import { addDays, dateOnly, dayKey } from "@/lib/format";
 
 export const LEAD_DAYS = 3;
@@ -18,7 +19,7 @@ export async function replenishmentPlan(storeId: string, opts: { leadDays?: numb
   const windowFrom = dateOnly(addDays(now, -FORECAST_WINDOW));
   const leadDays = opts.leadDays ?? LEAD_DAYS;
   const coverDays = opts.coverDays ?? COVER_DAYS;
-  const [ranged, sold, daily, onOrderRows] = await Promise.all([
+  const [ranged, sold, daily, onOrderRows, first] = await Promise.all([
     db.storeVariant.findMany({
       where: { storeId, variant: { active: true, product: { status: "ACTIVE" } } },
       include: { variant: { include: { product: { select: { name: true, regClass: true, category: { select: { name: true, slug: true } } } } } } },
@@ -28,7 +29,14 @@ export async function replenishmentPlan(storeId: string, opts: { leadDays?: numb
     db.$queryRaw<{ variantId: string; qty: number }[]>`
       SELECT l."variantId", SUM(l.qty) AS qty FROM "StockOrderLine" l JOIN "StockOrder" o ON o.id = l."stockOrderId"
       WHERE o."buyerId" = ${storeId} AND o.status IN ('SUBMITTED', 'APPROVED', 'SHIPPED') GROUP BY 1`,
+    // When the store first held each item: the days before are not days without sales.
+    db.stockMovement.groupBy({ by: ["variantId"], where: { storeId }, _min: { createdAt: true } }),
   ]);
+  const since0 = new Map(first.map((m) => [m.variantId, m._min.createdAt]));
+  const stockedDays = (variantId: string) => {
+    const at = since0.get(variantId);
+    return at ? Math.max(1, Math.min(FORECAST_WINDOW, Math.ceil((now.getTime() - at.getTime()) / 86_400_000))) : 0;
+  };
   const avail = await availability([storeId], ranged.map((r) => r.variantId));
   const soldBy = new Map(sold.map((s) => [s.variantId, s._sum.units ?? 0]));
   const onOrder = new Map(onOrderRows.map((r) => [r.variantId, r.qty]));
@@ -41,7 +49,8 @@ export async function replenishmentPlan(storeId: string, opts: { leadDays?: numb
       const avgDaily = (soldBy.get(r.variantId) ?? 0) / 28;
       const oo = onOrder.get(r.variantId) ?? 0;
       const series = dailySeries(days.get(r.variantId) ?? [], FORECAST_WINDOW, yesterday);
-      const f = forecast(series, { leadDays });
+      const model = { leadDays, endDay: yesterday, history: stockedDays(r.variantId), outDays: emptyShelfDays(series, a) };
+      const f = forecast(series, model);
       return {
         variantId: r.variantId,
         sku: r.variant.sku,
@@ -57,8 +66,9 @@ export async function replenishmentPlan(storeId: string, opts: { leadDays?: numb
         forecastPerDay: f.perDay,
         forecastPerWeek: f.perWeek,
         safetyStock: f.safetyStock,
+        forecastDays: f.days,
         wholesaleCents: r.variant.wholesaleCents,
-        suggested: forecastQty({ available: a, onOrder: oo, reorderPoint: r.reorderPoint, parLevel: r.parLevel, daily: series, leadDays, coverDays }),
+        suggested: forecastQty({ ...model, available: a, onOrder: oo, reorderPoint: r.reorderPoint, parLevel: r.parLevel, daily: series, coverDays }),
       };
     })
     .sort((x, y) => y.suggested - x.suggested || x.cover - y.cover);

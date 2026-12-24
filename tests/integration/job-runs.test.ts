@@ -12,7 +12,7 @@ import { statementLogId } from "@/server/trade/ledger";
 import { autoMatchAll, createBankAccount } from "@/server/ledger/bank";
 import { queuePosting, syncPosting } from "@/server/ledger/core";
 import { postQueueBeforeClose } from "@/server/ledger/admin";
-import { GET as jobsHealth } from "@/app/api/health/jobs/route";
+import { GET as jobsHealthRoute } from "@/app/api/health/jobs/route";
 import { POST as cron } from "@/app/api/cron/[job]/route";
 import { JOB_WINDOWS } from "@/lib/jobs";
 import { addDays, dayKey } from "@/lib/format";
@@ -105,8 +105,16 @@ describe("A scheduled job", () => {
     vi.unstubAllEnvs();
   });
 
-  it("tells an uptime monitor which jobs haven't run cleanly in time: names and times only", async () => {
+  it("tells an uptime monitor which jobs haven't run cleanly in time: names and times only, and only with the cron secret", async () => {
+    vi.stubEnv("CRON_SECRET", "health-test-secret");
+    const jobsHealth = () => jobsHealthRoute(new Request("http://x/api/health/jobs", { headers: { authorization: "Bearer health-test-secret" } }));
     await db.jobRun.deleteMany();
+    // Anyone else gets the status and { ok } alone.
+    for (const headers of [undefined, { authorization: "Bearer wrong" }]) {
+      const open = await jobsHealthRoute(new Request("http://x/api/health/jobs", { headers }));
+      expect(open.status).toBe(503);
+      expect(await open.json()).toEqual({ ok: false });
+    }
     let r = await jobsHealth();
     expect(r.status).toBe(503);
     expect(((await r.json()) as { late: { job: string; state: string }[] }).late.map((j) => `${j.job} ${j.state}`)).toEqual(Object.keys(JOB_WINDOWS).map((job) => `${job} stale`));
@@ -122,6 +130,7 @@ describe("A scheduled job", () => {
     r = await jobsHealth();
     expect(r.status).toBe(503);
     expect(await r.json()).toEqual({ ok: false, late: [{ job: "frequent", state: "failing", startedAt: now.toISOString(), okAt: lastOk.toISOString(), failedAt: now.toISOString() }] });
+    vi.unstubAllEnvs();
   });
 });
 

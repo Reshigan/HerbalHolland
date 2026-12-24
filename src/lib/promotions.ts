@@ -259,8 +259,21 @@ export function applyGuarded(lines: GuardedLine[], promos: PromoInput[], code: s
   let r = run();
   const special = lines.map((l, i) => opts.noStack && !l.noPromo && (!!l.qtyBreak || !!l.onSale || r.lines[i].deal || Object.values(r.lines[i].byPromo).some((c) => c > 0)));
   if (!opts.fixed && special.some((s, i) => s && units[i] < lines[i].altUnitCents)) {
+    const member = units;
     units = units.map((u, i) => (special[i] ? Math.max(u, lines[i].altUnitCents) : u));
     r = run();
+    // A deal must never cost a member more than their own price without it (a 5% promotion against a 10% tier):
+    // when it does, the basket is priced without the deals, at the member's prices, and earns points as usual.
+    if (!code) {
+      const own = lines.map((l) => opts.noStack && !l.noPromo && (!!l.qtyBreak || !!l.onSale));
+      const plainUnits = member.map((u, i) => (own[i] ? Math.max(u, lines[i].altUnitCents) : u));
+      const plain = applyPromotions(lines.map((l, i) => ({ ...l, unitPriceCents: plainUnits[i] })), [], null);
+      if (plain.totalCents < r.totalCents) {
+        units = plainUnits;
+        r = plain;
+        own.forEach((s, i) => (special[i] = s));
+      }
+    }
   }
   const reason = lines.map((l, i): "special" | "floor" | undefined => {
     if (l.noPromo) return undefined;

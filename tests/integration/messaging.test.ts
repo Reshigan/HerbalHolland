@@ -104,7 +104,8 @@ describe("Email codes and the phone's owner", () => {
     const code = (await requestOtp(sent.phone)).demoCode!;
     const r = await verifyOtp(sent.phone, code);
     expect(r.sentTo).toBeNull();
-    expect(r.customer).toMatchObject({ phoneVerifiedAt: expect.any(Date), email: null, emailVerifiedAt: null });
+    // Never bought anything: the joiner's name, date of birth and age check go with their email.
+    expect(r.customer).toMatchObject({ phoneVerifiedAt: expect.any(Date), email: null, emailVerifiedAt: null, firstName: "Member", dob: null, idHash: null, ageCheck: "NONE", ageVerifiedAt: null });
     expect(await db.auditLog.count({ where: { action: "customer.phone_claimed", entityId: joined.id } })).toBe(1);
     // A second SMS sign-in is an ordinary one.
     const again = await verifyOtp(sent.phone, (await requestOtp(sent.phone)).demoCode!);

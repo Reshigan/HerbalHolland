@@ -2,7 +2,7 @@
 import { useOptimistic, useState, useTransition } from "react";
 import { setBot } from "./actions";
 
-export function BotSwitch({ bot, name, on }: { bot: string; name: string; on: boolean }) {
+export function BotSwitch({ bot, name, on, label }: { bot: string; name: string; on: boolean; label?: string }) {
   const [state, setState] = useOptimistic(on);
   const [error, setError] = useState<string>();
   const [, start] = useTransition();
@@ -13,7 +13,7 @@ export function BotSwitch({ bot, name, on }: { bot: string; name: string; on: bo
         <input
           type="checkbox"
           role="switch"
-          aria-label={`${name} bot`}
+          aria-label={label ?? `${name} bot`}
           checked={state}
           onChange={(e) => {
             const next = e.target.checked;

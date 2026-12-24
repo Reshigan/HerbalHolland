@@ -28,6 +28,7 @@ const EMPTY: AddressFields = { addressLine: "", suburb: "", city: "", province: 
 export function CheckoutForm(props: {
   options: FulfilOption[]; // only what some store can serve (never an empty list: courier is always there)
   deliveryOnly: boolean; // no store trading yet
+  collectOnly?: boolean; // delivery is not open yet: /legal/delivery is the collection policy
   payInStoreOnly?: boolean; // licensed medicines in the bag: no online payment provider accepts them
   onlineOff?: boolean; // no live payment keys yet: every order is paid at the counter
   medical?: boolean; // THC mode: "medicines" wording is for medical mode only
@@ -60,6 +61,7 @@ export function CheckoutForm(props: {
   const canCollect = props.options.some((o) => o.key === "COLLECT");
   const [fulfilment, setFulfilment] = useState<Fulfil>(first);
   const [storeId, setStoreId] = useState(props.defaultStoreId ?? props.stores.find((s) => s.hasAll)?.id ?? "");
+  const [pickupAt, setPickupAt] = useState(""); // held here, or the form's reset after a server error would lose it
   const [pay, setPay] = useState<"ONLINE" | "IN_STORE">(props.payInStoreOnly ? "IN_STORE" : "ONLINE");
   const [usePts, setUsePts] = useState(false);
   const opt = props.options.find((o) => o.key === fulfilment)!;
@@ -185,7 +187,7 @@ export function CheckoutForm(props: {
             {!!chosen?.slots.length && (
               <div className="mt-4">
                 <FieldRow label="Pick-up time" htmlFor="co-pickup" error={state.fields?.pickupAt}>
-                  <SelectInput id="co-pickup" name="pickupAt" key={chosen.id} required defaultValue="" aria-invalid={!!state.fields?.pickupAt}>
+                  <SelectInput id="co-pickup" name="pickupAt" required value={chosen.slots.some((t) => t.value === pickupAt) ? pickupAt : ""} onChange={(e) => setPickupAt(e.target.value)} aria-invalid={!!state.fields?.pickupAt}>
                     <option value="" disabled>Choose a time</option>
                     {chosen.slots.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
                   </SelectInput>
@@ -450,7 +452,7 @@ export function CheckoutForm(props: {
             </Link>
             {" · "}
             <Link href="/legal/delivery" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center px-1 underline underline-offset-2 hover:text-white">
-              Delivery policy
+              {props.collectOnly ? "Collection policy" : "Delivery policy"}
             </Link>
           </p>
         </div>

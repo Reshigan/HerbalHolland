@@ -4,7 +4,7 @@ import { scrubAlert } from "./alerts";
 import { JOB_WINDOWS } from "./jobs";
 
 export const BOTS = [
-  { key: "reorder", name: "Reorder", does: "Writes a draft stock order when a store runs low. A manager checks it and sends it." },
+  { key: "reorder", name: "Reorder", does: "Works out what each store needs from its own sales and writes the stock order when it runs low. A manager checks it and sends it, unless auto replenishment is on." },
   { key: "cashUp", name: "Cash-up", does: "Flags a shift left open overnight, and a till that closed with too much cash." },
   { key: "openingCount", name: "Opening count", does: "Reminds a new store to finish counting its first stock on the till." },
   { key: "collections", name: "Collections", does: "Reminds a store about paid orders nobody has collected after a day." },
@@ -12,7 +12,9 @@ export const BOTS = [
 ] as const;
 export type BotKey = (typeof BOTS)[number]["key"];
 export const isBot = (k: string): k is BotKey => BOTS.some((b) => b.key === k);
-export const DEFAULT_BOTS = Object.fromEntries(BOTS.map((b) => [b.key, true])) as Record<BotKey, boolean>;
+/** Auto replenishment: the reorder bot sends its order to the warehouse itself, for the warehouse to approve. Off until HQ switches it on. */
+export const REORDER_SEND = "reorderSend";
+export const DEFAULT_BOTS = { ...Object.fromEntries(BOTS.map((b) => [b.key, true])), [REORDER_SEND]: false } as Record<BotKey | typeof REORDER_SEND, boolean>;
 
 /** The job the bots run in, at 05:00, so their work is ready at opening. */
 export const BOT_JOB = "morning";

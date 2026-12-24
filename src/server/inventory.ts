@@ -183,8 +183,8 @@ export async function takeStock(
 
 /**
  * Adds stock to a specific batch lot (receipts, transfers in, refunds, found stock). Weighted-average cost per lot.
- * With `id` (the movement's own id) a receipt can only happen once: the movement and the stock level are written in one
- * batch, so a repeat fails with P2002 and adds nothing. Pass `db` then, not the client of an open `tx()`.
+ * The movement and the stock level are written in one batch (all or nothing). With `id` (the movement's own id) a
+ * receipt can only happen once: a repeat fails with P2002 and adds nothing.
  */
 export async function putStock(
   t: Tx,
@@ -210,18 +210,14 @@ export async function putStock(
       stockTakeId: a.stockTakeId, userId: a.userId, note: a.note,
     },
   });
-  if (a.id) {
-    await db.$transaction([movement, level]);
-  } else {
-    await level;
-    await movement;
-  }
+  await writeAll(t, [movement, level]); // the movement first: where the writes run one by one, a repeated id stops before the level
 }
 
-/** Manual adjustment against a specific lot, with a mandatory reason code. */
+/** Manual adjustment against a specific lot, with a mandatory reason code. With `id` (the movement's own id) it can only
+ * happen once, as in putStock. */
 export async function adjustStock(
   t: Tx,
-  a: { storeId: string; variantId: string; batchId: string; delta: number; reason: AdjustReason; userId?: string | null; note?: string; type?: MovementType; stockTakeId?: string; allowNegative?: boolean },
+  a: { storeId: string; variantId: string; batchId: string; delta: number; reason: AdjustReason; userId?: string | null; note?: string; type?: MovementType; stockTakeId?: string; allowNegative?: boolean; id?: string },
 ) {
   const [lot] = await t.$queryRaw<{ id: string; onHand: number; unitCostCents: number }[]>`
     SELECT id, "onHand", "unitCostCents" FROM "StockLevel"
@@ -229,14 +225,16 @@ export async function adjustStock(
   const variant = await t.variant.findUniqueOrThrow({ where: { id: a.variantId } });
   const cost = lot?.unitCostCents ?? variant.wholesaleCents;
   if (a.delta < 0 && !a.allowNegative && (lot?.onHand ?? 0) + a.delta < 0) throw new StockError(`Only ${lot?.onHand ?? 0} on hand in that batch`);
-  if (lot) await t.stockLevel.update({ where: { id: lot.id }, data: { onHand: { increment: a.delta } } });
-  else await t.stockLevel.create({ data: { storeId: a.storeId, variantId: a.variantId, batchId: a.batchId, onHand: a.delta, unitCostCents: cost } });
-  await t.stockMovement.create({
+  const level = lot
+    ? t.stockLevel.update({ where: { id: lot.id }, data: { onHand: { increment: a.delta } } })
+    : t.stockLevel.create({ data: { storeId: a.storeId, variantId: a.variantId, batchId: a.batchId, onHand: a.delta, unitCostCents: cost } });
+  const movement = t.stockMovement.create({
     data: {
-      storeId: a.storeId, variantId: a.variantId, batchId: a.batchId, qty: a.delta, type: a.type ?? "ADJUST",
+      id: a.id, storeId: a.storeId, variantId: a.variantId, batchId: a.batchId, qty: a.delta, type: a.type ?? "ADJUST",
       reason: a.reason, unitCostCents: cost, userId: a.userId, note: a.note, stockTakeId: a.stockTakeId,
     },
   });
+  await writeAll(t, [movement, level]);
   await queueStoreDay(t, a.storeId, dayKey(new Date())); // write-offs and stock-take counts post with the store's day
   return cost;
 }
@@ -322,9 +320,10 @@ export async function cancelStockTake(t: Tx, storeId: string, stockTakeId: strin
 
 /** Approving posts the difference between counted and on-hand: COUNT movements, or a receipt for an item's first stock. */
 export async function approveStockTake(t: Tx, stockTakeId: string, userId: string | null) {
-  // Closed once: only the approval that moves it out of COUNTING posts the variances.
+  // Closed once: only the approval that moves it out of COUNTING posts the variances. One that stopped midway (D1 has
+  // no rollback) left counted lines without their variance: approving again finishes those, and each line posts once.
   const claimed = await t.stockTake.updateMany({ where: { id: stockTakeId, status: "COUNTING" }, data: { status: "APPROVED", approvedAt: new Date(), approvedById: userId } });
-  if (claimed.count !== 1) throw new StockError("Stock take is already closed");
+  if (claimed.count !== 1 && !(await t.stockTakeLine.count({ where: { stockTakeId, countedQty: { not: null }, varianceQty: null, stockTake: { status: "APPROVED" } } }))) throw new StockError("Stock take is already closed");
   const st = await t.stockTake.findUniqueOrThrow({ where: { id: stockTakeId }, include: { lines: true } });
   // Items whose stock was never set at this store (no receipt, transfer, count or opening count: sales don't set it).
   // Counting one is its first stock, not a find: it comes in as a receipt at HQ cost, the way the opening count does.
@@ -338,28 +337,35 @@ export async function approveStockTake(t: Tx, stockTakeId: string, userId: strin
   let varianceValue = 0;
   let received = false;
   for (const line of st.lines) {
-    if (line.countedQty == null) continue;
+    if (line.countedQty == null || line.varianceQty != null) continue; // not counted, or posted by the run before
     // Against stock when the line was counted (recordCounts); later sales and deliveries stay on top.
     const delta = line.countedQty - line.expectedQty;
-    await t.stockTakeLine.update({ where: { id: line.id }, data: { varianceQty: delta } });
-    if (delta === 0) continue;
-    if (delta > 0 && !stocked.has(line.variantId)) {
-      const cost = hqCost.get(line.variantId) ?? line.unitCostCents;
-      await putStock(t, {
-        storeId: st.storeId, variantId: line.variantId, batchId: line.batchId, qty: delta, unitCostCents: cost,
-        type: "RECEIVE", reason: "CORRECTION", userId, stockTakeId, note: `Stock take ${st.number}: first stock`,
-      });
-      stocked.add(line.variantId);
-      received = true;
+    if (delta !== 0) {
+      const id = `take-${line.id}`; // the movement's id: the line's stock moves once, however often approval runs
+      let cost = hqCost.get(line.variantId) ?? line.unitCostCents;
+      try {
+        if (delta > 0 && !stocked.has(line.variantId)) {
+          await putStock(t, {
+            id, storeId: st.storeId, variantId: line.variantId, batchId: line.batchId, qty: delta, unitCostCents: cost,
+            type: "RECEIVE", reason: "CORRECTION", userId, stockTakeId, note: `Stock take ${st.number}: first stock`,
+          });
+          stocked.add(line.variantId);
+          received = true;
+        } else {
+          cost = await adjustStock(t, {
+            id, storeId: st.storeId, variantId: line.variantId, batchId: line.batchId, delta,
+            reason: delta > 0 ? "FOUND" : "LOST", type: "COUNT", userId, stockTakeId, allowNegative: true,
+            note: `Stock take ${st.number}`,
+          });
+        }
+      } catch (e) {
+        const done = prismaCode(e) === "P2002" ? await t.stockMovement.findUnique({ where: { id }, select: { unitCostCents: true } }) : null;
+        if (!done) throw e;
+        cost = done.unitCostCents; // moved by the run before, which stopped before marking the line
+      }
       varianceValue += delta * cost;
-      continue;
     }
-    const cost = await adjustStock(t, {
-      storeId: st.storeId, variantId: line.variantId, batchId: line.batchId, delta,
-      reason: delta > 0 ? "FOUND" : "LOST", type: "COUNT", userId, stockTakeId, allowNegative: true,
-      note: `Stock take ${st.number}`,
-    });
-    varianceValue += delta * cost;
+    await t.stockTakeLine.update({ where: { id: line.id }, data: { varianceQty: delta } });
   }
   if (received) await queueStoreDay(t, st.storeId, dayKey(new Date()));
   return varianceValue;

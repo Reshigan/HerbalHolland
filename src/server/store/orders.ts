@@ -22,7 +22,7 @@ export async function orderForStore(storeId: string, id: string) {
     getSettings(),
     availability([storeId], variantIds),
     db.stockLevel.findMany({
-      where: { storeId, variantId: { in: variantIds }, onHand: { gt: 0 }, batch: { status: "RELEASED" } },
+      where: { storeId, variantId: { in: variantIds }, onHand: { gt: 0 }, batch: { status: "RELEASED", OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] } }, // as takeStock picks: never an expired lot
       select: { variantId: true, batchId: true, onHand: true, unitCostCents: true, batch: { select: { code: true, expiresAt: true, packedAt: true } } },
     }),
   ]);

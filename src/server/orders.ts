@@ -7,7 +7,8 @@ import { randomUUID } from "node:crypto";
 import { madeToOrder } from "./merch";
 import { db, tx, Prisma, type Tx } from "./db";
 import { promotionProblem, quote } from "./pricing";
-import { availability, availKey } from "./inventory";
+import { availability, availKey, OPEN_ORDER_STATUSES } from "./inventory";
+import { reportFailure } from "./alerts";
 import { lockCustomer, lockStock } from "./locks";
 import { evaluateBasket } from "./compliance";
 import { getSettings } from "./settings";
@@ -26,7 +27,7 @@ import {
   createPeachPayment, createYocoCheckout, deliveryLive, onlinePaymentLive, paidOnlineWith, PaymentError, peachMode, peachPayment, refundPeachPayment, refundYocoCheckout, yocoTestMode, type HostedGateway,
 } from "./payments";
 import { routeOrder, type Fulfil, type RouteCandidate } from "@/lib/routing";
-import { incentiveExcluded } from "@/lib/compliance";
+import { checkCompliance, incentiveExcluded } from "@/lib/compliance";
 import { decidePayment, type PaymentDecision, type PaymentEventKind, type PaymentFacts } from "@/lib/online-payments";
 import { yocoCheckoutRequest, yocoEventKind, yocoFacts, YOCO_MIN_CENTS, type YocoEvent } from "@/lib/yoco";
 import { peachEventKind, peachFacts, peachNextStep, peachPaymentFacts, peachPaymentId, peachPaymentRequest, PEACH_MIN_SESSION_SECONDS, type PeachEvent } from "@/lib/peach";
@@ -142,7 +143,7 @@ export async function placeOrder(input: CheckoutInput) {
 
   if (input.pickupAt) {
     const store = await db.store.findUnique({ where: { id: route.storeId }, select: { hours: true } });
-    if (input.fulfilment !== "COLLECT" || !pickupSlots(parseHours(store?.hours)).some((s) => s.value === input.pickupAt)) {
+    if (input.fulfilment !== "COLLECT" || !pickupSlots(parseHours(store?.hours), new Date(), 3, settings.ecommerce.closedDates).some((s) => s.value === input.pickupAt)) {
       throw new OrderError("That pick-up time has passed: choose another");
     }
   }
@@ -222,6 +223,28 @@ export async function placeOrder(input: CheckoutInput) {
     let pointsOut = false;
     let voucherOut = false;
     try {
+      // D1 has no row locks: two checkouts in the same instant both pass the checks above. With this order written,
+      // look once more. For the last unit, the later order gives way; for a member's daily limit, any order that
+      // slipped in beside this one is counted and the limit is checked again.
+      const after = await availability([route.storeId], [...new Set(stocked.map((l) => l.variantId))], t);
+      const over = stocked.find((l) => (after.get(availKey(route.storeId, l.variantId))?.available ?? 0) < 0);
+      if (over) {
+        const newest = await t.order.findFirst({
+          where: { storeId: route.storeId, status: { in: [...OPEN_ORDER_STATUSES] }, lines: { some: { variantId: over.variantId } } },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          select: { id: true },
+        });
+        if (newest?.id === o.id) throw new OrderError(`Someone just bought the last ${over.name}. Choose fewer, or another store.`);
+      }
+      const mineG = basket.items.filter((i) => settings.compliance.licensedOnly.includes(i.regClass)).reduce((g, i) => g + (i.grams ?? 0) * i.qty, 0);
+      if (mineG > 0) {
+        const now2 = await evaluateBasket({ ...basket, items: [] });
+        const others = (now2.ctx.gramsToday ?? 0) - mineG;
+        if (others > (again.ctx.gramsToday ?? 0) + 0.001) {
+          const re = checkCompliance({ items: basket.items, channel: basket.channel, customer: now2.ctx.customer, storeLicences: basket.storeLicences, gramsToday: others, settings: settings.compliance });
+          if (!re.ok) throw new OrderError(re.blocks[0]);
+        }
+      }
       if (points) await redeemPoints(t, { customerId: customer.id, points, orderId: o.id, storeId: route.storeId });
       pointsOut = points > 0;
       if (voucher?.ok && voucherCents > 0) await redeemVoucherTx(t, { voucher: voucher.voucher, orderId: o.id, cents: voucherCents, actor: by, storeId: route.storeId });
@@ -416,9 +439,13 @@ async function applyOnlineEvent(
         // Cancelled (the payment window closed, say) between our look and the payment: the money is the member's.
         const late = { action: "review" as const, reason: `Paid after the order was cancelled: refund the member in ${refundIn}` };
         await log("payment.review", { reason: late.reason });
+        await reportFailure(new Error(`Order ${order!.code}: ${late.reason}`), "online payment needs a person");
         return late;
       }
-    } else if (d.action === "review") await log("payment.review", { reason: d.reason });
+    } else if (d.action === "review") {
+      await log("payment.review", { reason: d.reason });
+      await reportFailure(new Error(`${order ? `Order ${order.code}` : `Checkout ${f.checkoutId}`}: ${d.reason}`), "online payment needs a person");
+    }
     return d;
   }
   if (!order || (f.checkoutId && f.checkoutId !== order.paymentRef)) return { action: "ignore", reason: "Not one of our checkouts" };

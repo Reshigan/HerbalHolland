@@ -1,6 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { zar } from "@/lib/money";
+import { vatOnExcl, zar } from "@/lib/money";
 import { redirect } from "next/navigation";
 import { db, tx } from "@/server/db";
 import { audit } from "@/server/audit";
@@ -163,8 +163,13 @@ export async function saveVariant(productId: string, variantId: string | null, _
   if (caseQty == null || caseQty < 1 || caseQty > 1000) fields.caseQty = "1–1000 units per case";
   if (Object.keys(fields).length) return fail("Check the highlighted fields.", fields);
   const data = { sku, barcode, podSku, name, grams, priceCents: priceCents!, wholesaleCents: wholesaleCents!, costCents: costCents!, active: bool(fd, "active"), caseQty: caseQty! };
+  // A price is live at every store the moment it is saved: one that looks like a slip needs a second, deliberate yes.
+  const before = variantId ? await db.variant.findUniqueOrThrow({ where: { id: variantId } }) : null;
+  if (before && before.productId !== productId) return DENIED;
+  const doubt = priceDoubt(data, before);
+  if (doubt && !bool(fd, "priceOk")) return fail(`${doubt} Tick "Yes, this price is right" to save it.`, { priceOk: "Confirm the price" });
 
-  if (!variantId) {
+  if (!variantId || !before) {
     const v = await tx(async (t) => {
       const count = await t.variant.count({ where: { productId } });
       const v = await t.variant.create({ data: { ...data, productId, sortOrder: count, active: true } });
@@ -180,8 +185,6 @@ export async function saveVariant(productId: string, variantId: string | null, _
     revalidatePath(`/hq/catalogue/${productId}`);
     return done(`${v.name} added.`);
   }
-  const before = await db.variant.findUniqueOrThrow({ where: { id: variantId } });
-  if (before.productId !== productId) return DENIED;
   await db.variant.update({ where: { id: variantId }, data });
   const priceChange = before.priceCents !== data.priceCents || before.wholesaleCents !== data.wholesaleCents || before.costCents !== data.costCents;
   await audit(db, g.actor, priceChange ? "variant.price" : "variant.update", {
@@ -190,6 +193,15 @@ export async function saveVariant(productId: string, variantId: string | null, _
   });
   revalidatePath(`/hq/catalogue/${productId}`);
   return done(`${sku} saved.${before.priceCents !== data.priceCents ? await dealsToCheck(productId) : ""}`);
+}
+
+/** Why a variant's prices look like a typing slip, or null: an RRP under wholesale plus VAT, or one moved more than 3× either way. */
+function priceDoubt(now: { priceCents: number; wholesaleCents: number }, before: { priceCents: number; wholesaleCents: number } | null) {
+  const floor = now.wholesaleCents + vatOnExcl(now.wholesaleCents);
+  const moved = !before || before.priceCents !== now.priceCents || before.wholesaleCents !== now.wholesaleCents;
+  if (moved && now.priceCents < floor) return `The RRP ${zar(now.priceCents)} is under wholesale plus VAT (${zar(floor)}), so stores would sell at a loss.`;
+  if (before && before.priceCents > 0 && (now.priceCents > before.priceCents * 3 || now.priceCents * 3 < before.priceCents)) return `The RRP goes from ${zar(before.priceCents)} to ${zar(now.priceCents)}, more than three times ${now.priceCents > before.priceCents ? "up" : "down"}.`;
+  return null;
 }
 
 /**

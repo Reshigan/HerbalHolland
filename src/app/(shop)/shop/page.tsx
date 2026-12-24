@@ -12,6 +12,7 @@ import { listCatalogue, PAGE_SIZE, SORTS, type SortKey } from "@/server/shop/cat
 import { getPreferredStore, getStoreFootprint } from "@/server/shop/context";
 import { getClasses } from "@/server/shop/access";
 import { deliveryLive } from "@/server/payments";
+import { momentChip, momentLabel } from "@/components/shop/home-copy";
 import { dispensaryHasMatch, storeMatching } from "@/server/shop/search";
 import { db } from "@/server/db";
 import { ProductGrid } from "@/components/shop/product-card";
@@ -31,7 +32,6 @@ import type { RegClass } from "@/lib/compliance";
 type SP = { category?: string; mood?: string; sort?: string; min?: string; max?: string; q?: string; page?: string };
 
 const num = (v?: string) => (v && /^\d{1,6}$/.test(v) ? Number(v) : undefined);
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 // Delivery opens with online payment: until then orders are placed in the app, then paid for and collected in store.
 const range = () => `CBD wellness, accessories, grow and apparel, ${deliveryLive() ? "delivered nationwide or ready to collect in store" : "ordered in the app, then paid for and collected in store"}. Free to join Herbal Holland Rewards. Adults 18+.`;
 
@@ -58,8 +58,8 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   const cat = sp.category ? await categoryBySlug(sp.category) : null;
   const mood = !cat && sp.mood && /^[a-z]{1,20}$/.test(sp.mood) ? sp.mood : null;
   const RANGE = range();
-  const title = cat ? cat.name : mood ? `For ${mood}` : "Shop the range";
-  const description = cat ? metaDescription(cat.blurb, `${cat.name} from ${SITE_NAME}: ${RANGE}`) : mood ? metaDescription(`Everyday CBD and hemp products for ${mood}, grouped by the moment they're made for.`, RANGE) : RANGE;
+  const title = cat ? cat.name : mood ? momentChip(mood) : "Shop the range";
+  const description = cat ? metaDescription(cat.blurb, `${cat.name} from ${SITE_NAME}: ${RANGE}`) : mood ? metaDescription(`${momentChip(mood)}: everyday CBD and hemp products, grouped by the moment they're made for.`, RANGE) : RANGE;
   const path = cat ? `/shop?category=${sp.category}` : mood ? `/shop?mood=${mood}` : "/shop";
   const filtered = !!(sp.q || sp.min || sp.max || sp.sort || (sp.category && !cat));
   return {
@@ -101,7 +101,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   };
   const active = [
     query.category && { label: cat?.name ?? query.category, clear: href({ category: undefined }) },
-    query.mood && { label: cap(query.mood), clear: href({ mood: undefined }) },
+    query.mood && { label: momentLabel(query.mood), clear: href({ mood: undefined }) },
     (query.min != null || query.max != null) && { label: `R${query.min ?? 0} – ${query.max != null ? `R${query.max}` : "any"}`, clear: href({ min: undefined, max: undefined }) },
     q && { label: `“${q}”`, clear: href({ q: undefined }) },
   ].filter(Boolean) as { label: string; clear: string }[];
@@ -117,7 +117,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   const prices = res.items.map((i) => i.priceCents);
   const front = !q && !(cat && !licensedCategory) && !query.mood;
   const hour = hourSA(new Date());
-  const heroTitle = q ? `Results for “${q}”` : cat && !licensedCategory ? cat.name : query.mood ? `For ${query.mood}` : customer ? `Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${customer.firstName}` : "The range";
+  const heroTitle = q ? `Results for “${q}”` : cat && !licensedCategory ? cat.name : query.mood ? momentChip(query.mood) : customer ? `Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${customer.firstName}` : "The range";
   const heroLine = cat && !licensedCategory ? cat.blurb : query.mood ? "Everyday CBD and hemp products, grouped by the moment they're made for." : "CBD wellness, accessories, grow and apparel for adults 18+.";
 
   return (
@@ -129,7 +129,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
         <Container className="py-5 sm:py-8">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
-              <div className="eyebrow text-brand-500">{cat && !licensedCategory ? "Shop · category" : query.mood ? "Shop · by mood" : front && customer ? "The range, at your member price" : "Shop"}</div>
+              <div className="eyebrow text-brand-500">{cat && !licensedCategory ? "Shop · category" : query.mood ? "Shop · by moment" : front && customer ? "The range, at your member price" : "Shop"}</div>
               <h1 className="mt-1 break-words font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">{heroTitle}</h1>
               <p className={cn("mt-3 max-w-xl text-[1.02rem] leading-relaxed text-ink-200", q ? "hidden" : "max-sm:hidden")}>
                 {heroLine}
@@ -248,7 +248,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
             <div className="rounded-3xl border border-dashed border-ink-800 px-6 py-20 text-center">
               <Search className="mx-auto h-8 w-8 text-ink-600" />
               <h2 className="mt-4 font-display text-xl font-semibold text-white">{q ? `Nothing matches “${q}”` : "Nothing matches those filters"}</h2>
-              <p className="mx-auto mt-2 max-w-sm text-sm text-ink-400">{q ? "Check the spelling, try fewer words, or search by what it is (oil, cream, coffee, grinder) and its size, like 600mg or 30ml." : "Try a different mood or price range, or ask the team at your store; they're happy to help."}</p>
+              <p className="mx-auto mt-2 max-w-sm text-sm text-ink-400">{q ? "Check the spelling, try fewer words, or search by what it is (oil, cream, coffee, grinder) and its size, like 600mg or 30ml." : "Try a different moment or price range, or ask the team at your store; they're happy to help."}</p>
               <Link href="/shop" className={buttonClass("outline-dark", "md", "mt-6")}>
                 Clear filters
               </Link>
@@ -320,11 +320,11 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   function Filters() {
     return (
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap gap-2" aria-label="Mood">
-          <span className="self-center pr-1 text-xs font-semibold text-ink-450">Mood</span>
+        <div className="flex flex-wrap gap-2" aria-label="Moment">
+          <span className="self-center pr-1 text-xs font-semibold text-ink-450">Moment</span>
           {res.moods.map((m) => (
             <Chip key={m.key} href={href({ mood: query.mood === m.key ? undefined : m.key, page: undefined })} active={query.mood === m.key}>
-              {cap(m.key)}
+              {momentLabel(m.key)}
             </Chip>
           ))}
         </div>

@@ -19,7 +19,7 @@ import { Pagination, pageParam } from "@/components/ui/pagination";
 import { ActionForm, ConfirmAction, FieldError, SubmitButton } from "@/components/ui/action-form";
 import { BackLink, EmptyRow, MiniStat, ViewOnly } from "@/components/hq/ui";
 import { Flash } from "@/components/hq/flash";
-import { saveLabResults, setBatchStatus } from "../actions";
+import { resendRecallNotices, saveLabResults, setBatchStatus } from "../actions";
 
 export const metadata = { title: "Batch" };
 
@@ -253,6 +253,12 @@ export default async function BatchPage({ params, searchParams }: { params: Prom
                     <Input id="r-reason" name="reason" placeholder="e.g. Re-test passed, COA updated" />
                   </Field>
                 </ConfirmAction>
+              )}
+              {edit && batch.status === "RECALLED" && (
+                <ActionForm action={resendRecallNotices.bind(null, batch.id)}>
+                  <p className="mb-2 text-xs text-ink-600">If the recall&apos;s SMS run was cut off, this sends the notice to the members who bought from the batch and have not had it. Nobody gets it twice.</p>
+                  <SubmitButton variant="outline" size="sm" pendingLabel="Sending…">Send missing recall notices</SubmitButton>
+                </ActionForm>
               )}
               {edit && batch.status !== "RECALLED" && (
                 <ConfirmAction

@@ -9,8 +9,7 @@ import { useFonts, Outfit_300Light, Outfit_600SemiBold, Outfit_800ExtraBold } fr
 import { Inter_400Regular, Inter_600SemiBold } from "@expo-google-fonts/inter";
 import { Opening } from "@/components/opening";
 import { Mark } from "@/components/mark";
-import { useLock } from "@/lib/lock";
-import { INJECT, START, inApp, parse } from "@/lib/bridge";
+import { INJECT, START, inApp, parse, paying } from "@/lib/bridge";
 import { C, F } from "@/lib/theme";
 
 SplashScreen.preventAutoHideAsync();
@@ -28,7 +27,7 @@ export default function App() {
   const [down, setDown] = useState(false);
   const [canBack, setCanBack] = useState(false);
   const usual = useRef<number | null>(null);
-  const { locked, unlock } = useLock();
+  const pay = useRef(false); // on the card payment page or the bank's 3-D Secure step after it
 
   useEffect(() => { if (fonts) void SplashScreen.hideAsync(); }, [fonts]);
 
@@ -54,8 +53,10 @@ export default function App() {
     else if (m.t === "path") void bright(CARD.test(m.path));
   }, [bright]);
 
-  const allow = useCallback((r: { url: string }) => {
-    if (r.url.startsWith("about:") || inApp(r.url)) return true;
+  const allow = useCallback((r: { url: string; isTopFrame?: boolean }) => {
+    // Frames inside a page (the bank's 3-D Secure, the "are you human" check) load where they are. During a card
+    // payment the bank's own pages stay in the app too, or the payment could never return here.
+    if (r.isTopFrame === false || r.url.startsWith("about:") || inApp(r.url) || (pay.current && r.url.startsWith("https:"))) return true;
     void Linking.openURL(r.url); // maps, phone numbers, WhatsApp, TikTok: the phone's own app
     return false;
   }, []);
@@ -73,7 +74,9 @@ export default function App() {
           applicationNameForUserAgent="HerbalHollandApp/2"
           onMessage={(e: Ev<{ data: string }>) => onMessage(e.nativeEvent.data)}
           onShouldStartLoadWithRequest={allow}
-          onNavigationStateChange={(n: { canGoBack: boolean }) => setCanBack(n.canGoBack)}
+          onNavigationStateChange={(n: { canGoBack: boolean; url: string }) => { setCanBack(n.canGoBack); pay.current = paying(n.url, pay.current); }}
+          onFileDownload={(e: Ev<{ downloadUrl: string }>) => void Linking.openURL(e.nativeEvent.downloadUrl)} // iPhone: calendar files and wallet passes
+          geolocationEnabled
           onLoadEnd={() => setDrawn(true)}
           onError={() => setDown(true)}
           onHttpError={(e: Ev<{ statusCode: number }>) => { if (e.nativeEvent.statusCode >= 500 && !drawn) setDown(true); }}
@@ -102,15 +105,6 @@ export default function App() {
         </View>
       )}
       <Opening done={drawn || down} />
-      {locked && (
-        <View style={[StyleSheet.absoluteFill, s.fill, s.centre]}>
-          <Mark size={72} color={C.brand} />
-          <Text style={s.h}>Locked</Text>
-          <Pressable style={s.btn} accessibilityRole="button" onPress={unlock}>
-            <Text style={s.btnText}>Unlock</Text>
-          </Pressable>
-        </View>
-      )}
     </View>
   );
 }

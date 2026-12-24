@@ -250,14 +250,21 @@ export async function zReport(shiftId: string): Promise<ZReport> {
   };
 }
 
-/** The X-report as a blind count needs it: nothing that gives away what the drawer should hold (managers see it all). */
+/**
+ * The X-report as a blind count needs it: nothing that gives away what the drawer should hold (managers see it all).
+ * Takings less the other tenders is the cash, so every money total goes (takings, sales and refund values, tenders);
+ * the counts stay, so the screen still shows the shift's activity.
+ */
 export function blindReport(r: ZReport): ZReport {
   if (r.closed) return r;
   return {
     ...r,
     blind: true,
-    tenders: r.tenders.filter((t) => t.method !== "CASH"),
-    refundTenders: r.refundTenders?.filter((t) => t.method !== "CASH"),
+    takingsCents: 0,
+    sales: { ...r.sales, grossCents: 0, vatCents: 0, netCents: 0 },
+    refunds: { ...r.refunds, totalCents: 0 },
+    tenders: [],
+    refundTenders: [],
     cash: { ...r.cash, cashNetCents: 0, expectedCents: 0, varianceCents: null },
   };
 }

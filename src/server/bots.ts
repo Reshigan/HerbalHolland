@@ -1,5 +1,6 @@
 // The back-office bots (src/lib/bots.ts says what each does; /hq/bots shows them). They prepare, remind and flag, and
-// never send or approve an order, move money, change a price, close a shift or write stock: a person does that.
+// never approve an order, move money, change a price, close a shift or write stock: a person does that. The reorder
+// bot sends its order to the warehouse only when HQ switched auto replenishment on; the warehouse still approves it.
 // Each run is safe to repeat: an event is claimed (StaffPushEvent) before anyone is told, once a day at most, and a
 // store with a draft order gets no second one. Everything a bot does is an audit row, "bot.<key>", as SYSTEM.
 import { db, prismaCode } from "./db";
@@ -9,7 +10,7 @@ import { OPENING_NOTE, TRADED } from "./inventory";
 import { LEAD_DAYS, replenishmentPlan } from "./replenishment";
 import { createStockOrder } from "./stock-orders";
 import { claimEvents, peopleFor, pushToStaff, subscribedStores } from "./staff-push";
-import { BOTS, type BotKey } from "@/lib/bots";
+import { BOTS, REORDER_SEND, type BotKey } from "@/lib/bots";
 import type { Steps } from "@/lib/jobs";
 import { addDays, dayKey, fmtDate, startOfDaySA, timeAgo } from "@/lib/format";
 import { inBatches } from "@/lib/json-list";
@@ -208,6 +209,7 @@ const bot = (key: BotKey) => BOTS.find((b) => b.key === key)!;
 /** Writes one draft order per store that runs low, from its replenishment plan, for the store to check and send. */
 async function draftReorders(now: Date) {
   const { people } = await subscribedStores();
+  const send = (await getSettings()).bots[REORDER_SEND] === true;
   // No trade yet: nothing to work out an order from.
   const stores = await db.store.findMany({ where: { ...RETAIL, dcId: { not: null }, movements: { some: TRADED } }, select: { ...STORE, dcId: true }, orderBy: { name: "asc" } });
   let drafted = 0;
@@ -236,15 +238,15 @@ async function draftReorders(now: Date) {
         if (prismaCode(e) === "P2002") continue;
         throw e;
       }
-      const order = await createStockOrder({ buyerId: s.id, sellerId: s.dcId!, kind: "WHOLESALE", lines, notes: "Prepared by the reorder bot", actor: SYSTEM })
+      const order = await createStockOrder({ buyerId: s.id, sellerId: s.dcId!, kind: "WHOLESALE", lines, notes: send ? "Sent by the reorder bot (auto replenishment)" : "Prepared by the reorder bot", actor: SYSTEM, submit: send })
         .catch(async (e) => {
           await db.staffPushEvent.deleteMany({ where: { key } }); // nothing drafted: the next run may try again
           throw e;
         });
       drafted++;
       const items = `${lines.length} item${lines.length === 1 ? "" : "s"}`;
-      await audit(db, SYSTEM, "bot.reorder", { storeId: s.id, entity: "StockOrder", entityId: order.id, data: { did: `Drafted ${order.number} for ${s.name}, ${items}` } });
-      pushed += (await pushToStaff(peopleFor(s, people), { title: `Draft order ready · ${s.name}`, body: `${order.number}, ${items}. Check it and send it.`, url: `/store/${s.code}/purchasing/${order.id}` })).users;
+      await audit(db, SYSTEM, "bot.reorder", { storeId: s.id, entity: "StockOrder", entityId: order.id, data: { did: `${send ? "Sent" : "Drafted"} ${order.number} for ${s.name}, ${items}` } });
+      pushed += (await pushToStaff(peopleFor(s, people), { title: send ? `Stock order sent · ${s.name}` : `Draft order ready · ${s.name}`, body: send ? `${order.number}, ${items}. Sent to the warehouse.` : `${order.number}, ${items}. Check it and send it.`, url: `/store/${s.code}/purchasing/${order.id}` })).users;
     } catch (e) {
       failed.push(`${s.name}: ${e instanceof Error ? e.message : String(e)}`); // the other stores still get theirs
     }

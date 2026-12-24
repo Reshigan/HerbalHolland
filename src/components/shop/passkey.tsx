@@ -1,13 +1,15 @@
 "use client";
 // Fingerprint / face sign-in (passkeys). PasskeyToggle adds one on this phone from the profile; PasskeySignIn signs
 // in with it on the join screen. Both only show where the phone has a built-in biometric (platform authenticator).
-// Passkeys need https on the shop's own domain, so they never appear on a local IP.
+// Passkeys need https on the shop's own domain, so they never appear on a local IP. The phone app's web view cannot
+// make or use one, so they stay out of it.
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Fingerprint, ScanFace } from "lucide-react";
 import { passkeyCreateOptions, passkeyGetOptions, passkeySignIn, removePasskeys, savePasskey } from "@/server/shop/passkeys";
 import { buttonClass } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
+import { useNative } from "./use-native";
 
 const b64u = (b: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const bytes = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (s.length % 4)) % 4)), (c) => c.charCodeAt(0));
@@ -26,7 +28,8 @@ const cancelled = (e: unknown) => e instanceof DOMException && (e.name === "NotA
 
 export function PasskeyToggle({ count, prompt = false }: { count: number; prompt?: boolean }) {
   const router = useRouter();
-  const available = usePlatformPasskey();
+  const native = useNative();
+  const available = usePlatformPasskey() && !native;
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [pending, start] = useTransition();
@@ -74,6 +77,7 @@ export function PasskeyToggle({ count, prompt = false }: { count: number; prompt
   const on = count > 0;
   // As a prompt on club home it only shows where it can be turned on, and goes once it is.
   if (prompt && (!available || on || done)) return null;
+  if (native && !on) return null;
   return (
     <div className={prompt ? "hh-surface rounded-2xl border border-ink-800 bg-ink-900/70 p-4" : undefined}>
       <div className="flex items-center justify-between gap-4 py-2">
@@ -109,7 +113,8 @@ export function PasskeyToggle({ count, prompt = false }: { count: number; prompt
 }
 
 export function PasskeySignIn({ next }: { next?: string }) {
-  const available = usePlatformPasskey();
+  const native = useNative();
+  const available = usePlatformPasskey() && !native;
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   if (!available) return null;

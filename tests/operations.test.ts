@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ageLabel, buildToday, daysUntil, emptyFacts, stockTakesDue } from "@/lib/today";
 import { OPENING_TEMPLATE, checklistProgress, groupTasks, isDueSoon, isOverdue, openingTasks } from "@/lib/opening";
 import { aovSeries, averageRetention, cohortGrid, monthLabel, monthRange, monthsBetween, repeatRate, retention90 } from "@/lib/cohorts";
-import { FORECAST_WINDOW, dailySeries, forecast, forecastQty, movingAverage, stdDev } from "@/lib/forecast";
+import { FORECAST_WINDOW, dailySeries, emptyShelfDays, forecast, forecastQty } from "@/lib/forecast";
 
 const NOW = new Date("2026-09-29T08:00:00Z"); // 10:00 SAST, a Tuesday
 const DAY = 86_400_000;
@@ -180,22 +180,51 @@ describe("Cohorts and retention", () => {
 });
 
 describe("Replenishment forecast", () => {
-  it("averages the last 14 days, padding short series with zero days", () => {
-    expect(movingAverage([2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2])).toBe(2);
-    expect(movingAverage([14])).toBe(1); // one day of sales in the window
-    expect(movingAverage(Array(30).fill(0).concat(Array(14).fill(3)))).toBe(3); // only the last 14 count
-    expect(stdDev(Array(14).fill(2))).toBe(0);
-    expect(FORECAST_WINDOW).toBe(14);
+  const END = "2026-09-28"; // a Monday
+  it("reads a steady line as it is, and nothing from no sales", () => {
+    const f = forecast(Array(14).fill(2), { leadDays: 3 });
+    expect(f).toMatchObject({ perDay: 2, perWeek: 14, leadDemand: 6, safetyStock: 0, days: 14 });
+    expect(forecast([], { leadDays: 3 })).toMatchObject({ perDay: 0, leadDemand: 0, safetyStock: 0 });
+    expect(forecast(Array(30).fill(0))).toMatchObject({ perDay: 0, safetyStock: 0 });
+    expect(FORECAST_WINDOW).toBe(56);
   });
 
-  it("forecasts per day and per week with lead-time demand and safety stock", () => {
-    const steady = Array(14).fill(2);
-    expect(forecast(steady, { leadDays: 3 })).toEqual({ perDay: 2, perWeek: 14, leadDemand: 6, safetyStock: 0 });
-    const spiky = [0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4];
-    const f = forecast(spiky, { leadDays: 4 });
-    expect(f.perDay).toBe(2);
-    expect(f.safetyStock).toBe(Math.ceil(1.65 * 2 * 2)); // σ = 2, √4 = 2
-    expect(forecast([], { leadDays: 3 })).toEqual({ perDay: 0, perWeek: 0, leadDemand: 0, safetyStock: 0 });
+  it("follows the sales: recent days weigh more than old ones", () => {
+    const rising = [...Array(28).fill(1), ...Array(14).fill(5)];
+    const up = forecast(rising).perDay;
+    expect(up).toBeGreaterThan(3.5); // a flat average would say 2.3
+    expect(up).toBeLessThan(5);
+    const dying = [...Array(28).fill(5), ...Array(14).fill(1)];
+    expect(forecast(dying).perDay).toBeLessThan(2.5);
+  });
+
+  it("gives each weekday its own share once there are three weeks to read it from", () => {
+    // Eight weeks ending on a Monday: Fridays and Saturdays sell 10, other days 2.
+    const daily = Array.from({ length: 56 }, (_, i) => ([5, 6].includes(new Date(Date.parse(`${END}T00:00:00Z`) - (55 - i) * 86_400_000).getUTCDay()) ? 10 : 2));
+    const f = forecast(daily, { endDay: END, leadDays: 3 });
+    expect(f.perWeek).toBeGreaterThan(27); // 5 × 2 + 2 × 10 = 30, less the pull towards an ordinary day
+    expect(f.perWeek).toBeLessThan(31);
+    expect(f.demand(3)).toBeLessThan(9); // Tue, Wed, Thu: quiet days
+    expect(f.demand(5) - f.demand(3)).toBeGreaterThan(14); // Fri and Sat
+    expect(f.safetyStock).toBeLessThanOrEqual(2); // the weekday swing is forecast, not noise
+    expect(forecast(daily, { leadDays: 3 }).safetyStock).toBeGreaterThan(5); // without weekdays it is all noise
+  });
+
+  it("leaves out the days before the item was stocked and the days its shelf stood empty", () => {
+    const fresh = [...Array(42).fill(0), ...Array(14).fill(4)];
+    expect(forecast(fresh).perDay).toBeLessThan(3); // 42 days of "no sales" drag it down
+    expect(forecast(fresh, { history: 14 }).perDay).toBe(4);
+    const soldOut = [...Array(28).fill(4), ...Array(7).fill(0)];
+    expect(emptyShelfDays(soldOut, 0)).toBe(7);
+    expect(emptyShelfDays(soldOut, 3)).toBe(0); // in stock and not selling is real
+    expect(forecast(soldOut, { outDays: 7 }).perDay).toBe(4);
+    expect(forecast(soldOut).perDay).toBeLessThan(3);
+  });
+
+  it("damps a line with under two weeks of history", () => {
+    expect(forecast([14]).perDay).toBeCloseTo(14 * (8 / 21)); // one launch day is not a daily rate
+    expect(forecast(Array(7).fill(6)).perDay).toBeCloseTo(4);
+    expect(forecast(Array(14).fill(6)).perDay).toBeCloseTo(6);
   });
 
   it("suggests quantities from the forecast: nothing while covered, a top-up to lead + cover days plus safety stock", () => {
@@ -209,10 +238,11 @@ describe("Replenishment forecast", () => {
     // no sales history: the reorder point and par level still drive it
     expect(forecastQty({ available: 4, onOrder: 0, reorderPoint: 4, parLevel: 12, daily: [] })).toBe(8);
     expect(forecastQty({ available: 5, onOrder: 0, reorderPoint: 4, parLevel: 12, daily: [] })).toBe(0);
-    // spiky demand adds safety stock to both the trigger and the target
+    // uneven demand adds safety stock to both the trigger and the target
     const spiky = [0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0, 4];
-    const safety = forecast(spiky, { leadDays: 3 }).safetyStock;
-    expect(forecastQty({ available: 6 + safety, onOrder: 0, reorderPoint: 4, parLevel: 12, daily: spiky })).toBe(34 + safety - (6 + safety));
+    const f = forecast(spiky, { leadDays: 3 });
+    expect(f.safetyStock).toBeGreaterThan(3);
+    expect(forecastQty({ available: Math.ceil(f.leadDemand) + f.safetyStock, onOrder: 0, reorderPoint: 4, parLevel: 12, daily: spiky })).toBe(Math.ceil(f.demand(17)) - Math.ceil(f.leadDemand));
   });
 
   it("turns sparse rollup rows into a dense daily series, oldest first", () => {

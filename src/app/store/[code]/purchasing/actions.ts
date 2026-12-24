@@ -68,7 +68,8 @@ export async function receiveOrder(code: string, id: string, _: ActionState, fd:
   return attempt(async () => {
     const { store, actor } = await manage(code);
     const o = await buyerOrder(store.id, id);
-    if (o.status !== "SHIPPED") return fail(`This order is ${o.status.toLowerCase()}. Only shipped orders can be received.`);
+    // A receipt that stopped part-way (received, never stamped) is finished from the same form: lines already in stock are skipped.
+    if (o.status !== "SHIPPED" && !(o.status === "RECEIVED" && !o.receivedAt)) return fail(`This order is ${o.status.toLowerCase()}. Only shipped orders can be received.`);
     const received: Record<string, number> = {};
     const check: { ordered: number; shipped: number; received: number }[] = [];
     for (const line of o.lines) {
@@ -123,7 +124,7 @@ export async function sellerAct(code: string, id: string, action: "approve" | "r
     if (!["approve", "reject", "ship"].includes(action)) return fail("Unknown action");
     const o = await db.stockOrder.findFirst({ where: { id, sellerId: store.id, kind: "NETWORK" }, include: { lines: true, buyer: { select: { name: true } } } });
     if (!o) return fail("Order not found");
-    if (action === "ship") {
+    if (action === "ship" && !(o.status === "SHIPPED" && !o.shippedAt)) {
       const avail = await availability([store.id], o.lines.map((l) => l.variantId));
       const shippable = o.lines.reduce((s, l) => s + Math.min(l.qty, Math.max(0, avail.get(availKey(store.id, l.variantId))?.available ?? 0)), 0);
       if (!shippable) return fail("You have none of these items available to ship. Reject the order instead.");

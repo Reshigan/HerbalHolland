@@ -6,7 +6,7 @@ import { db } from "@/server/db";
 import { can } from "@/server/hq/guard";
 import { scopeOf, scopedStoreIds } from "@/server/scope";
 import { getSettings } from "@/server/settings";
-import { ALWAYS_ON, BOT_JOB, BOTS, JOB_NAMES, stepState, type BotKey } from "@/lib/bots";
+import { ALWAYS_ON, BOT_JOB, BOTS, JOB_NAMES, REORDER_SEND, stepState, type BotKey } from "@/lib/bots";
 import { timeAgo } from "@/lib/format";
 import { inBatches } from "@/lib/json-list";
 import { lateJobs } from "@/lib/jobs";
@@ -50,7 +50,7 @@ export default async function BotsPage() {
 
   return (
     <div>
-      <PageHeader title="Bots" description="They prepare, remind and flag every morning at 05:00. A person always sends, approves and pays." />
+      <PageHeader title="Bots" description="They prepare, remind and flag every morning at 05:00. A person approves and pays; a person sends too, unless auto replenishment is on." />
 
       {trouble.length > 0 && (
         <Notice tone="warn" title="Some scheduled work needs a look" className="mb-5">
@@ -82,6 +82,15 @@ export default async function BotsPage() {
                   <p className="mt-2 text-sm text-ink-500">
                     {b.last ? `${b.last.did}, ${timeAgo(b.last.at, now)}` : !on ? "Switched off" : s.state === "never" ? "Has not run yet" : "Nothing to do so far"}
                   </p>
+                  {b.key === "reorder" && (
+                    <div className="mt-3 flex items-start justify-between gap-4 rounded-xl bg-ink-50 px-4 py-3">
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-semibold text-ink-900">Auto replenishment</h3>
+                        <p className="mt-0.5 max-w-xl text-sm text-ink-600">The bot sends each order to the warehouse itself. The warehouse still approves and ships it, and the store still receives it.</p>
+                      </div>
+                      {admin ? <BotSwitch bot={REORDER_SEND} name="Auto replenishment" label="Auto replenishment" on={settings.bots[REORDER_SEND] === true} /> : <Badge tone={settings.bots[REORDER_SEND] === true ? "green" : "neutral"}>{settings.bots[REORDER_SEND] === true ? "On" : "Off"}</Badge>}
+                    </div>
+                  )}
                   {b.waiting.length > 0 && (
                     <details className="group mt-1">
                       <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-brand-700 [&::-webkit-details-marker]:hidden">

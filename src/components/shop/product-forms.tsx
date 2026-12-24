@@ -113,7 +113,7 @@ export function ReviewForm({ action }: { action: (s: ReviewState, f: FormData) =
               <li key={p.url} className="relative">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={p.url} alt="" className="h-16 w-16 rounded-xl object-cover ring-1 ring-ink-700" />
-                <button type="button" onClick={() => setPhotos((ps) => ps.filter((_, j) => j !== i))} aria-label={`Remove photo ${i + 1}`} className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-ink-800 text-ink-200 ring-1 ring-ink-600 hover:bg-ink-700">
+                <button type="button" onClick={() => setPhotos((ps) => ps.filter((_, j) => j !== i))} aria-label={`Remove photo ${i + 1}`} className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center after:absolute after:-inset-2.5 rounded-full bg-ink-800 text-ink-200 ring-1 ring-ink-600 hover:bg-ink-700">
                   <X className="h-3.5 w-3.5" aria-hidden />
                 </button>
               </li>

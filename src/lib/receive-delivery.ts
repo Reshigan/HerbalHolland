@@ -1,4 +1,5 @@
 import { parseRand } from "@/lib/money";
+import { dayKey } from "@/lib/format";
 
 /** One line of a supplier delivery as typed on the receive screen. */
 export type DeliveryLineIn = { variantId: string; qty: string; cost: string; batch?: string; expires?: string };
@@ -12,10 +13,12 @@ export const autoBatchCode = (supplier: string, ref: string, i: number) => `${sl
 
 /**
  * Checks a supplier delivery before anything is written: supplier and reference present, every line has an item,
- * a whole quantity of at least 1, a cost ex-VAT, a sane batch code and an optional future-looking expiry date.
+ * a whole quantity of at least 1, a cost ex-VAT, a sane batch code and an optional expiry date, today or later. The lot
+ * sells through the day printed on it: its expiry is the end of that day in South Africa.
  */
 export function checkDelivery(
   a: { supplier: string; ref: string; lines: DeliveryLineIn[] },
+  today = dayKey(new Date()),
 ): { lines: DeliveryLine[] } | { error: string; field?: string } {
   const supplier = a.supplier.trim();
   const ref = a.ref.trim();
@@ -39,8 +42,9 @@ export function checkDelivery(
     let expiresAt: Date | null = null;
     if (l.expires?.trim()) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(l.expires.trim())) return { error: `${n}: expiry must be a date`, field: "lines" };
-      expiresAt = new Date(`${l.expires.trim()}T00:00:00+02:00`);
+      expiresAt = new Date(`${l.expires.trim()}T23:59:59+02:00`);
       if (Number.isNaN(expiresAt.getTime())) return { error: `${n}: expiry must be a date`, field: "lines" };
+      if (l.expires.trim() < today) return { error: `${n}: that expiry date has passed, and expired stock can't be received`, field: "lines" };
     }
     out.push({ variantId: l.variantId, qty: Number(l.qty), unitCostCents: cents, batch, expiresAt });
   }
