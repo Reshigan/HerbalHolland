@@ -13,6 +13,10 @@ import { InboxToggle } from "./toggle";
 
 export const metadata = { title: "Inbox" };
 
+/** The button says where it goes: a bare "Open" on a story that led to Help read as a broken link. */
+const linkLabel = (url: string) =>
+  url.startsWith("/club/support") ? "Send us a message" : url === "/club" ? "See your card" : url.startsWith("/stores") ? "See the store" : url.startsWith("/events") ? "See the event" : /^\/(shop|p|drops|specials|dispensary)/.test(url) ? "See it in the shop" : "Open";
+
 export default async function ClubInbox() {
   const c = await getCustomer();
   if (!c) redirect("/club/join?next=/club/inbox");
@@ -39,7 +43,7 @@ export default async function ClubInbox() {
                   <p className="mt-1 whitespace-pre-line text-sm text-ink-300">{m.body}</p>
                   {m.url && (
                     <Link href={m.url} className="mt-3 inline-flex h-11 items-center rounded-full border border-ink-700 px-5 text-sm font-semibold text-ink-100 hover:border-brand-500 hover:text-white">
-                      Open
+                      {linkLabel(m.url)}
                     </Link>
                   )}
                 </Panel>
