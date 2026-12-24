@@ -134,6 +134,10 @@ export function PosApp({ deviceId }: { deviceId: string }) {
     saveAuth(a);
   }, []);
   const setBoot = useCallback((b: BootData) => {
+    // A shift opened offline is not on the server yet: what the server sends must not wipe it before it is sent.
+    const mine = bootRef.current?.shift;
+    if (!b.shift && mine?.unsynced) b = { ...b, shift: mine };
+    bootRef.current = b;
     setBootState(b);
     saveBoot(b);
   }, []);
@@ -209,9 +213,32 @@ export function PosApp({ deviceId }: { deviceId: string }) {
     }
   }, [deviceId]);
 
+  /** A shift opened offline goes to the server first: the queued sales carry its id. */
+  const flushShift = useCallback(async () => {
+    const b = bootRef.current;
+    const s = b?.shift;
+    if (!b || !s?.unsynced) return;
+    const { counts, staffId } = s.unsynced;
+    try {
+      const r = await api<{ shift: BootShift }>("/api/pos/shift", {
+        body: { action: "open", id: s.id, openedAt: s.openedAt, staffId, ...(counts ? { counts } : { floatCents: s.openingFloatCents }) },
+        quiet401: true,
+        sync: true,
+      });
+      setBoot({ ...bootRef.current!, shift: r.shift });
+    } catch (e) {
+      if (e instanceof OfflineError || (e instanceof ApiError && e.status === 401)) return; // still offline or locked: it waits
+      // The server has another shift open on this till (or refused this one): take the server's, sales fall to it.
+      bootRef.current = { ...bootRef.current!, shift: null };
+      toast(`The shift opened offline wasn't saved: ${errorText(e)}`, "warn");
+      await refreshBoot();
+    }
+  }, [refreshBoot, setBoot, toast]);
+
   const syncNow = useCallback(async () => {
     if (syncingRef.current) return;
     void flushAudit();
+    await flushShift();
     const items = loadOutbox();
     setOutbox((cur) => (cur.length || items.length ? items : cur)); // an empty outbox stays the same one: no redraw every 15 s
     if (!items.length) return;
@@ -237,7 +264,7 @@ export function PosApp({ deviceId }: { deviceId: string }) {
       toast(`${synced} offline sale${synced === 1 ? "" : "s"} synced`);
       void refreshBoot();
     }
-  }, [refreshBoot, toast, deviceId, flushAudit]);
+  }, [refreshBoot, toast, deviceId, flushAudit, flushShift]);
 
   /** Checks the server session still matches who the till thinks is signed in. */
   const revalidate = useCallback(

@@ -92,7 +92,8 @@ export type BootPriceList = Omit<PriceListRule, "startsAt" | "endsAt" | "created
   createdAt: string;
 };
 
-export type BootShift = { id: string; openedAt: string; openingFloatCents: number; openedBy: string };
+/** `unsynced`: opened on the till while it was offline, not on the server yet (the till sends it when it reconnects). */
+export type BootShift = { id: string; openedAt: string; openingFloatCents: number; openedBy: string; unsynced?: { staffId: string; counts?: Record<string, number> } };
 
 export type BootStore = {
   id: string;

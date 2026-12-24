@@ -19,13 +19,23 @@ import { POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 
 const actor = (pos: PosStaff): Actor => ({ type: "USER", id: pos.user.id, name: pos.user.name });
 
-export async function openShift(pos: PosStaff, floatCents: number, counts?: Record<string, number>) {
+/** `offline`: a shift the till opened without a connection, sent when it reconnects: its own id (the queued sales
+ *  carry it), when it was opened and who opened it. Sending it twice opens it once. */
+export async function openShift(pos: PosStaff, floatCents: number, counts?: Record<string, number>, offline?: { id: string; openedAt?: string; staffId?: string }) {
   const existing = await db.shift.findFirst({ where: { storeId: pos.device.storeId, deviceId: pos.device.id, closedAt: null } });
+  if (existing && offline && existing.id === offline.id) return existing;
   if (existing) throw new PosError("A shift is already open on this till", 409);
+  if (offline && (await db.shift.count({ where: { id: offline.id } }))) throw new PosError("This shift is already closed", 409);
+  const at = offline?.openedAt ? new Date(offline.openedAt) : null;
+  const opener = offline?.staffId && offline.staffId !== pos.user.id ? await db.user.findFirst({ where: { id: offline.staffId, storeId: pos.device.storeId, active: true }, select: { id: true } }) : null;
   const shift = await db.shift.create({
-    data: { storeId: pos.device.storeId, deviceId: pos.device.id, openedById: pos.user.id, openingFloatCents: floatCents },
+    data: {
+      storeId: pos.device.storeId, deviceId: pos.device.id, openedById: opener?.id ?? pos.user.id, openingFloatCents: floatCents,
+      ...(offline && { id: offline.id }),
+      ...(at && at.getTime() <= Date.now() && { openedAt: at }), // never in the future, whatever the till's clock says
+    },
   });
-  await audit(db, actor(pos), "shift.open", { storeId: shift.storeId, entity: "Shift", entityId: shift.id, data: { floatCents, ...(counts && { counts }) } });
+  await audit(db, actor(pos), "shift.open", { storeId: shift.storeId, entity: "Shift", entityId: shift.id, data: { floatCents, ...(counts && { counts }), ...(offline && { offline: true }) } });
   return shift;
 }
 

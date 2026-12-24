@@ -670,6 +670,30 @@ try {
   await shot("offline-reload");
   await ctx.setOffline(false);
 
+  step("Open a shift offline: it opens on the till and reaches the server when the till reconnects");
+  await page.goto(`${BASE}/pos`);
+  await page.getByRole("button", { name: "Shift" }).first().click({ timeout: 90_000 });
+  await page.getByTestId("open-shift").waitFor();
+  await ctx.setOffline(true);
+  await page.getByTestId("connectivity").filter({ hasText: "Offline" }).waitFor();
+  await page.getByTestId("open-shift").click();
+  await page.waitForSelector("[aria-label=Catalogue]:visible");
+  const openNow = () => q(`select id, "openingFloatCents" from "Shift" where "deviceId" = $1 and "closedAt" is null`, [device.id]);
+  assert((await openNow()).length === 0, "the shift is open on the till only while it is offline");
+  await ctx.setOffline(false);
+  let sent;
+  for (let i = 0; i < 240 && !sent; i++) {
+    await page.waitForTimeout(250);
+    sent = (await openNow())[0];
+  }
+  assert(sent?.openingFloatCents === 100000, "back online, the shift is on the server with its R1,000 float");
+  await page.getByRole("button", { name: "Shift" }).first().click();
+  await page.getByTestId("denom-20000").fill("5");
+  await page.getByTestId("close-shift").click();
+  await page.getByRole("button", { name: "Close shift", exact: true }).click();
+  await page.getByTestId("z-report").waitFor();
+  assert((await openNow()).length === 0, "and it closes with a count like any other");
+
   step("Clean up: unpair the test till (manager)");
   await page.goto(`${BASE}/pos`);
   await page.getByRole("button", { name: "Shift" }).first().click({ timeout: 90_000 });
