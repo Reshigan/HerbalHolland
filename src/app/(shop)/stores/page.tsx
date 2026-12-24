@@ -5,7 +5,7 @@ import { Search } from "lucide-react";
 import { getRetailStores, getPreferredStore, shopPhase } from "@/server/shop/context";
 import { canBuyOnline } from "@/lib/launch-phase";
 import { getClasses } from "@/server/shop/access";
-import { onlinePaymentLive } from "@/server/payments";
+import { deliveryLive } from "@/server/payments";
 import { openState, parseHours } from "@/server/shop/hours";
 import { StoreCard } from "@/components/shop/store-card";
 import { NearMeButton } from "@/components/shop/nav-client";
@@ -20,7 +20,7 @@ import { Scene } from "@/components/brand/scene";
 // Same-day delivery opens with online payment, and a dispensary is medical mode only.
 export async function generateMetadata(): Promise<Metadata> {
   const medical = (await getClasses()).thcMode === "MEDICAL";
-  const offers = ["click & collect", ...(onlinePaymentLive() ? ["same-day delivery"] : []), ...(medical ? ["a dispensary"] : [])];
+  const offers = ["click & collect", ...(deliveryLive() ? ["same-day delivery"] : []), ...(medical ? ["a dispensary"] : [])];
   return {
     title: "Store finder",
     description: `Find a Herbal Holland store near you: opening hours, directions, and whether it offers ${offers.length > 1 ? `${offers.slice(0, -1).join(", ")} or ${offers.at(-1)}` : offers[0]}.`,
@@ -40,7 +40,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
   const [stores, preferred, sp, phase, classes] = await Promise.all([getRetailStores(), getPreferredStore(), searchParams, shopPhase(), getClasses()]);
   const online = canBuyOnline(phase);
   // Delivery needs online payment: until it is on, nothing here promises it.
-  const delivers = online && onlinePaymentLive();
+  const delivers = online && deliveryLive();
   const trading = stores.filter((s) => s.status === "ACTIVE");
   const soon = stores.filter((s) => s.status === "OPENING_SOON");
   const states = trading.map((s) => openState(parseHours(s.hours)));

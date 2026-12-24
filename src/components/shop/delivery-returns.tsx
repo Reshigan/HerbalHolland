@@ -43,7 +43,7 @@ export function DeliveryReturns({ f, className }: { f: DeliveryFacts; className?
   });
   return (
     <div className={className}>
-      <h2 className="eyebrow text-brand-500">{f.payInStore ? "Collection & returns" : "Delivery & returns"}</h2>
+      <h2 className="eyebrow text-brand-500">{f.canShip ? "Delivery & returns" : "Collection & returns"}</h2>
       <ul className="mt-3 divide-y divide-ink-800 hh-surface rounded-2xl border border-ink-800 bg-ink-900/60">
         {rows.map((r) => (
           <li key={r.title} className="flex items-start gap-3 px-4 py-3 text-sm">

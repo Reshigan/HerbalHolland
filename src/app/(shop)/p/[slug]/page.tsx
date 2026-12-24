@@ -18,7 +18,7 @@ import { canBuyOnline, PHASE_CLOSED } from "@/lib/launch-phase";
 import { quote } from "@/server/pricing";
 import { availability, availKey } from "@/server/inventory";
 import { getClasses, getDispensaryAccess } from "@/server/shop/access";
-import { onlinePaymentLive } from "@/server/payments";
+import { deliveryLive, onlinePaymentLive } from "@/server/payments";
 import { cardsWhere, currentBatch, dealsFor, directDeal, getNetwork, getPricing, getProductBySlug, productReviews, rewardsPrice, storesWithStock, withDeal } from "@/server/shop/catalogue";
 import { getPreferredStore } from "@/server/shop/context";
 import { tierMeta } from "@/server/shop/club";
@@ -71,7 +71,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   if (!p || p.status !== "ACTIVE" || isHiddenCategory(p.category.slug)) return { title: "Not found" };
   // Licensed medicines are never advertised: generic title, kept out of search.
   if (classes.licensed.includes(p.regClass)) return { title: "Dispensary", robots: { index: false, follow: false } };
-  const description = metaDescription(p.tagline, p.description, `${p.category.name} from ${SITE_NAME}: ${onlinePaymentLive() ? "click & collect in store or delivered nationwide" : "click & collect in store"}. Adults 18+.`, "Free to join Herbal Holland Rewards.");
+  const description = metaDescription(p.tagline, p.description, `${p.category.name} from ${SITE_NAME}: ${deliveryLive() ? "click & collect in store or delivered nationwide" : "click & collect in store"}. Adults 18+.`, "Free to join Herbal Holland Rewards.");
   const path = `/p/${p.slug}`;
   const photos = await productImages(p.id);
   return {
@@ -112,7 +112,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   const licensed = classes.licensed.includes(product.regClass);
   const medical = classes.thcMode === "MEDICAL";
   // Delivery needs online payment: until it is on, the page offers collection only (pay in store).
-  const delivers = onlinePaymentLive();
+  const delivers = deliveryLive();
   const access = licensed ? await getDispensaryAccess() : null;
   if (access && !access.allowed) return <DispensaryGate access={access} next={`/p/${slug}`} />;
 
@@ -681,7 +681,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
             {open && <DeliveryReturns
               className="mt-8"
               f={{
-                regClass: product.regClass, licensed, medical, payInStore: !delivers, made, canCollect, canShip: canShip && delivers,
+                regClass: product.regClass, licensed, medical, payInStore: !onlinePaymentLive(), made, canCollect, canShip: canShip && delivers,
                 sameDay: sameDayHere && store ? { store: store.name, feeCents: eco.sameDayFeeCents, cutoffHour: eco.sameDayCutoffHour } : null,
                 courier: { feeCents: eco.courierFeeCents, freeOverCents: eco.freeDeliveryOverCents, merchCents: eco.merchCourierCents, estimate: estimate.label, note: estimate.note },
               }}

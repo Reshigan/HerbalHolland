@@ -37,7 +37,7 @@ export function keyTermsFor(medical: boolean, delivers: boolean): readonly strin
       ? {}
       : {
           "Most online orders can be cancelled within 7 days of delivery, and faulty goods can be repaired, replaced or refunded within 6 months.":
-            "Orders are placed in the app, then paid for and collected in store. Faulty goods can be repaired, replaced or refunded within 6 months.",
+            "Orders are placed in the app and collected in store. Faulty goods can be repaired, replaced or refunded within 6 months.",
         }),
   };
   return KEY_TERMS.map((t) => swap[t] ?? t);

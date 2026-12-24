@@ -483,6 +483,7 @@ the seed and scripts.
 | `NEXT_PUBLIC_TAP_PROVIDER` | The till's card tender: `SIMULATED` (the default in demos and development) \| `YOCO` (stand-alone Yoco machine) \| `HALO_APPLINK` \| `EXTERNAL` (the default in production). Runtime environment only (see Card present) |
 | `HALO_API_URL`, `HALO_API_KEY`, `HALO_MERCHANT_ID` | Halo Dot tap on glass (`HALO_APPLINK`); `HALO_MERCHANT_ID_<STORECODE>` gives one store its own merchant id |
 | `ONLINE_GATEWAY` | Online payments: `SIMULATED` (default: demo pay page) \| `PEACH` (Peach Payments, chosen) \| `YOCO` |
+| `DELIVERY_OPEN` | `true` opens courier and same-day delivery once online payment is live. Unset: click and collect only, paid in the app or in store |
 | `PEACH_ENV` | Peach Payments environment: `test` (default: the sandbox, `https://app.sandbox-next.peachpayments.com/api`) \| `live` (`https://app.next.peachpayments.com/api`) |
 | `PEACH_API_KEY` | Peach Orchestration secret API key (`snd_…` sandbox, `prd_…` live; Dashboard → Peach Orchestration), sent in the `api-key` header. Server only |
 | `PEACH_PROFILE_ID` | Peach business profile (`pro_…`) for payments. Optional: needed only if the account has more than one profile |

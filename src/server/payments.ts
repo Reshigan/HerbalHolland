@@ -85,6 +85,12 @@ export const yocoTestMode = () => (process.env.YOCO_SECRET_KEY ?? "").startsWith
 export const onlinePaymentLive = () =>
   simulationAllowed() || (onlineGateway() === "YOCO" ? !!process.env.YOCO_SECRET_KEY && !yocoTestMode() : onlineGateway() === "PEACH" && peachMode() === "live");
 
+/**
+ * Whether orders can be delivered (courier, same-day). Opens after online payment, on its own switch (DELIVERY_OPEN=true),
+ * so click, pay and collect can run before couriers are set up.
+ */
+export const deliveryLive = () => onlinePaymentLive() && (simulationAllowed() || process.env.DELIVERY_OPEN === "true");
+
 async function yocoPost<T>(path: string, body: unknown, idempotencyKey: string): Promise<T> {
   const key = process.env.YOCO_SECRET_KEY;
   if (!key) throw new PaymentError("Yoco isn't set up (YOCO_SECRET_KEY)");

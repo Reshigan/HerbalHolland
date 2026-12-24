@@ -10,7 +10,7 @@ import { Field, Input } from "@/components/ui/form";
 import { ActionForm, ConfirmAction, FieldError, SubmitButton } from "@/components/ui/action-form";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/cn";
-import { onlinePaymentLive } from "@/server/payments";
+import { deliveryLive } from "@/server/payments";
 import { ViewOnly } from "@/components/hq/ui";
 import { saveLaunchPhase, saveTradeSettings } from "./actions";
 import { LAUNCH_PHASES, PHASE_LABEL } from "@/lib/launch-phase";
@@ -40,9 +40,9 @@ export default async function SettingsPage() {
           <CardHeader title="Launch phase" description="Open the network in steps: the brand site and social first, then online shopping by courier, then the stores. Changes apply to the shop at once and are audited. Which stores trade is set per store (Stores → status)." />
           <CardBody>
             {!admin && <ViewOnly className="mb-4">View only: set by the HQ administrator.</ViewOnly>}
-            {!onlinePaymentLive() && (
+            {!deliveryLive() && (
               <Notice tone="warn" className="mb-4">
-                Card payment is in test mode: only click and collect, paid in store, is open. Choosing Online shopping would close ordering.
+                Delivery isn't open yet: only click and collect is open. Choosing Online shopping would close ordering.
               </Notice>
             )}
             {/* Moving phase changes what every shopper can do at once, so each move is a second, explicit step. */}
