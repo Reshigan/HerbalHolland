@@ -107,6 +107,7 @@ async function shareStatus(src: string, text: string, url: string) {
 export function ShareLink({ url, text, shareLabel = "Share your invite", status }: { url: string; text: string; shareLabel?: string; status?: string }) {
   const [copied, setCopied] = useState(false);
   const [canShare, setCanShare] = useState(false);
+  const [sharing, setSharing] = useState(false); // the card takes a moment to fetch: the button says so
   useEffect(() => setCanShare(typeof navigator !== "undefined" && "share" in navigator), []);
   const copy = async () => {
     if (!(await copyText(url))) return;
@@ -131,8 +132,8 @@ export function ShareLink({ url, text, shareLabel = "Share your invite", status 
           <MessageCircle className="h-4 w-4 text-leaf-500" /> WhatsApp
         </a>
         {status && (
-          <button type="button" onClick={() => shareStatus(status, text, url)} className="flex h-11 items-center gap-2 rounded-full border border-ink-700 px-5 text-sm font-semibold text-ink-100 hover:border-brand-500 hover:text-white">
-            <ImageIcon className="h-4 w-4 text-brand-500" /> Status card
+          <button type="button" disabled={sharing} onClick={() => (setSharing(true), shareStatus(status, text, url).finally(() => setSharing(false)))} className="flex h-11 items-center gap-2 rounded-full border border-ink-700 px-5 text-sm font-semibold text-ink-100 hover:border-brand-500 hover:text-white">
+            <ImageIcon className="h-4 w-4 text-brand-500" /> {sharing ? "Opening…" : "Status card"}
           </button>
         )}
       </div>
