@@ -103,7 +103,7 @@ export type TradeTermsInput = { terms: TradeTerms; creditLimitCents: number; pay
 async function checkTerms(t: Tx | typeof db, a: TradeTermsInput) {
   const classes = [...new Set(a.classes.map((c) => c.trim().toUpperCase()))] as RegClass[];
   if (!classes.length) throw new TradeAccountError("Choose at least one range the account may buy");
-  if (classes.includes("THC") && !(await getSettings()).compliance.tradeThc) throw new TradeAccountError("Licensed medicines are never traded");
+  if (classes.includes("THC") && !(await getSettings()).compliance.tradeThc) throw new TradeAccountError("THC products are never traded");
   if (classes.some((c) => !TRADE_CLASSES.includes(c))) throw new TradeAccountError("Unknown range");
   if (a.terms !== "PREPAID" && a.terms !== "ACCOUNT") throw new TradeAccountError("Terms are prepaid or on account");
   const creditLimitCents = Math.max(0, Math.floor(a.creditLimitCents || 0));

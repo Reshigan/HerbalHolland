@@ -8,7 +8,7 @@ export const HERO = {
   lead: "Trade prices ex VAT and case packs, couriered from our distribution centre or collected at a Herbal Holland store. For pharmacies, independent retailers, cafés and wellness practices. Adults 18+.",
   apply: "Apply for a trade account",
   signIn: "Sign in",
-  note: "Licensed medicines are never part of the trade range.",
+  note: "THC products are never part of the trade range.",
 };
 
 export const WHO = {
