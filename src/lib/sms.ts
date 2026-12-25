@@ -95,3 +95,18 @@ export function orderSms(kind: OrderSmsEvent, o: OrderSmsInput) {
       return sms(`order ${o.code} was cancelled. Any payment or points used have been returned. ${o.link}`);
   }
 }
+
+/**
+ * A message as a WhatsApp Cloud API template send: the text is the template's one body variable. Meta refuses a
+ * variable with a line break, a tab or a run of spaces, so white space is folded; the sender name the texts start
+ * with is dropped (the template and the chat header carry it); 1,024 characters is the variable's limit.
+ */
+export function whatsAppTemplate(to: string, body: string, template: string, lang: string) {
+  const text = body.replace(/^Herbal Holland:\s*/, "").replace(/\s+/g, " ").trim().slice(0, 1024);
+  return {
+    messaging_product: "whatsapp",
+    to: to.replace(/\D/g, ""),
+    type: "template",
+    template: { name: template, language: { code: lang }, components: [{ type: "body", parameters: [{ type: "text", text }] }] },
+  };
+}

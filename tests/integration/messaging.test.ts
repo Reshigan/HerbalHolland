@@ -19,6 +19,39 @@ afterAll(() => db.$disconnect());
 const lastLog = () => db.messageLog.findFirstOrThrow({ orderBy: { createdAt: "desc" } });
 
 describe("Messaging", () => {
+  it("WhatsApp first: order news goes by WhatsApp template, falls back to a text when refused, and codes stay on text", async () => {
+    vi.stubEnv("MESSAGING_PROVIDER", "smsportal");
+    vi.stubEnv("TRANSACTIONAL_CHANNEL", "WHATSAPP");
+    vi.stubEnv("WHATSAPP_PHONE_NUMBER_ID", "111");
+    vi.stubEnv("WHATSAPP_TOKEN", "t");
+    vi.stubEnv("WHATSAPP_TEMPLATE", "hh_update");
+    let waOk = true;
+    const fetch = vi.fn(async (url: string) => new Response("{}", { status: String(url).includes("graph.facebook.com") && !waOk ? 400 : 200 }));
+    vi.stubGlobal("fetch", fetch);
+    const { notifyCustomer } = await import("@/server/messaging");
+    const c = { id: w.patient.id, phone: "+27825550177" };
+
+    await notifyCustomer(c, "Herbal Holland: order ABC123 is ready.\nBring your ID.");
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://graph.facebook.com/v21.0/111/messages");
+    const sent = JSON.parse(String(init.body));
+    expect(sent.to).toBe("27825550177");
+    expect(sent.template.name).toBe("hh_update");
+    expect(sent.template.components[0].parameters[0].text).toBe("order ABC123 is ready. Bring your ID.");
+    expect(await lastLog()).toMatchObject({ channel: "WHATSAPP", status: "SENT" });
+
+    waOk = false;
+    fetch.mockClear();
+    await notifyCustomer(c, "Herbal Holland: order ABC124 is ready.");
+    expect(fetch.mock.calls.map((x) => String(x[0]))).toEqual(["https://graph.facebook.com/v21.0/111/messages", "https://rest.smsportal.com/v3/BulkMessages"]);
+    expect(await lastLog()).toMatchObject({ channel: "SMS", status: "SENT" });
+
+    waOk = true;
+    fetch.mockClear();
+    await requestOtp("082 555 0178");
+    expect(fetch.mock.calls.map((x) => String(x[0]))).toEqual(["https://rest.smsportal.com/v3/BulkMessages"]);
+  });
+
   it("texts the sign-in code through SMSPortal but never logs it", async () => {
     vi.stubEnv("MESSAGING_PROVIDER", "smsportal");
     const fetch = vi.fn(async () => new Response("{}", { status: 200 }));
