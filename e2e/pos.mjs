@@ -37,7 +37,22 @@ page.setDefaultTimeout(45_000);
 const problems = [];
 page.on("pageerror", (e) => problems.push("pageerror: " + e.message));
 let n = 0;
-const shot = (name) => page.screenshot({ path: `${out}/${String(++n).padStart(2, "0")}-${name}.png` });
+// Every screen is also photographed with the 10-inch tablet standing up (800×1280), and noted if it runs off the side.
+const UPRIGHT = { width: 800, height: 1280 };
+const FLAT = { width: 1280, height: 800 };
+const upright = async (name) => {
+  await page.setViewportSize(UPRIGHT);
+  await page.waitForTimeout(250);
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  if (over > 0) problems.push(`upright: ${name} runs ${over}px off the side`);
+  await page.screenshot({ path: `${out}/upright-${String(n).padStart(2, "0")}-${name}.png` });
+  await page.setViewportSize(FLAT);
+  await page.waitForTimeout(250);
+};
+const shot = async (name) => {
+  await page.screenshot({ path: `${out}/${String(++n).padStart(2, "0")}-${name}.png` });
+  await upright(name);
+};
 const ok = (msg) => console.log("  ✓", msg);
 const fail = (msg) => {
   throw new Error(msg);
@@ -77,11 +92,15 @@ try {
   assert(device, `device paired (prefix ${device?.prefix})`);
 
   step("Lock screen → Shireen Singh → PIN 1111");
-  await page.getByRole("button", { name: /Shireen Singh/ }).click({ timeout: 120_000 });
+  await page.getByRole("button", { name: /Shireen Singh/ }).waitFor({ timeout: 120_000 });
+  await shot("lock-screen");
+  await page.getByRole("button", { name: /Shireen Singh/ }).click();
+  await shot("pin-pad");
   for (const d of "1111") await page.getByRole("button", { name: d, exact: true }).click();
   // With no shift open, unlocking lands on the shift screen.
   await page.getByTestId("open-shift").waitFor();
   ok("signed in, straight to Open a shift");
+  await shot("open-shift");
 
   step("Open a shift with a custom R1,250 float, typed and opened with Enter");
   await page.getByTestId("float-other").fill("abc");
@@ -132,12 +151,17 @@ try {
   await page.getByTestId("new-sale").click();
 
   step("Turn the 10-inch tablet upright: the catalogue fills the screen and the basket moves to a bar at the bottom");
-  await page.setViewportSize({ width: 800, height: 1280 });
+  await page.setViewportSize(UPRIGHT);
   await page.getByTestId("charge-bar").waitFor();
+  await page.getByTestId("open-basket").click();
+  await page.getByRole("dialog", { name: "Basket" }).waitFor();
+  await page.screenshot({ path: `${out}/upright-basket-sheet.png` });
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog", { name: "Basket" }).waitFor({ state: "hidden" });
   assert(!(await page.getByRole("complementary", { name: "Basket" }).isVisible()), "upright: the side basket is gone, the charge bar shows");
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "upright: nothing runs off the side of the screen");
-  await shot("till-upright");
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.screenshot({ path: `${out}/upright-sell.png` });
+  await page.setViewportSize(FLAT);
   await page.getByRole("complementary", { name: "Basket" }).waitFor();
   ok("lying down again: the basket is back at the side");
 
@@ -598,6 +622,7 @@ try {
   await page.getByRole("button", { name: "Shift" }).first().click();
   const tile = page.getByTestId("my-commission"); // PTA01 pays commission in the demo
   await tile.waitFor();
+  await shot("shift-panel");
   const mine = (await tile.textContent()).replace("Your commission this month", "");
   assert(/^R[\d,]+\.\d\d$|^Held: see your manager$/.test(mine), `commission tile: ${mine}`);
   const invite = page.getByTestId("my-invite"); // my own join QR and how many joined with me this month
@@ -631,6 +656,7 @@ try {
   await page.getByTestId("denom-20000").fill("7");
   // A count out by more than the R50 tolerance needs a note before the shift can close.
   await page.locator("#shift-notes").fill("E2E run: test count");
+  await shot("cash-up-count");
   await page.getByTestId("close-shift").click();
   await page.getByRole("button", { name: "Close shift", exact: true }).click();
   await page.getByTestId("z-report").waitFor();
