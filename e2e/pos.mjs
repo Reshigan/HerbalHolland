@@ -730,6 +730,31 @@ try {
   await page.getByTestId("z-report").waitFor();
   assert((await openNow()).length === 0, "and it closes with a count like any other");
 
+  step("Opening count: an item on the store's list that was never counted opens it, on the Stock tab");
+  const storeId = (await q(`select "storeId" from "Device" where id = $1`, [device.id]))[0].storeId;
+  const uncounted = (await q(`select v.id from "Variant" v join "Product" p on p.id = v."productId" where v.active and v."podSku" is null and p.status = 'ACTIVE' and not exists (select 1 from "StoreVariant" sv where sv."storeId" = $1 and sv."variantId" = v.id) and not exists (select 1 from "StockMovement" m where m."storeId" = $1 and m."variantId" = v.id) limit 1`, [storeId]))[0];
+  if (!uncounted) problems.push("opening count: every item is ranged at PTA01, so the screen was not photographed");
+  else {
+    await q(`insert into "StoreVariant" ("storeId", "variantId") values ($1, $2)`, [storeId, uncounted.id]);
+    try {
+      await page.goto(`${BASE}/pos`);
+      await page.getByRole("button", { name: "Stock" }).first().click({ timeout: 90_000 });
+      page.setDefaultTimeout(15_000);
+      await page.getByRole("button", { name: "Count stock" }).first().click();
+      await page.getByRole("dialog", { name: "Opening count" }).waitFor();
+      await shot("opening-count");
+      await page.getByRole("button", { name: "Add item" }).click();
+      await page.getByLabel("Deal: how many together").waitFor();
+      await shot("opening-count-new-item");
+      ok("opening count and its new-item form open, lying down and standing up");
+    } catch (e) {
+      problems.push("opening count: not photographed: " + e.message.split("\n")[0]); // the till journey itself still stands
+    } finally {
+      page.setDefaultTimeout(45_000);
+      await q(`delete from "StoreVariant" where "storeId" = $1 and "variantId" = $2`, [storeId, uncounted.id]);
+    }
+  }
+
   step("Clean up: unpair the test till (manager)");
   await page.goto(`${BASE}/pos`);
   await page.getByRole("button", { name: "Shift" }).first().click({ timeout: 90_000 });
