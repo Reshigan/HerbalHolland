@@ -286,6 +286,7 @@ model Product {
   description    String
   usage          String?
   strain         StrainType?
+  indicaPct      Int? // 0-100, typical for the strain; sativa is the rest
   thcMin         Float?
   thcMax         Float?
   cbdMin         Float?
