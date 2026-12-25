@@ -215,7 +215,7 @@ function CloseShift({ shift, x, onClosed }: { shift: BootShift; x: ZReport | nul
         Cash up &amp; close shift
       </h1>
       <p className="text-sm text-ink-400">
-        Open since {fmtTime(shift.openedAt)} · {shift.openedBy} · float {zar(shift.openingFloatCents)}. Count every note and coin in the drawer. Safe drops are added for you.
+        Open since {fmtDateTime(shift.openedAt)} · {shift.openedBy} · float {zar(shift.openingFloatCents)}. Count every note and coin in the drawer. Safe drops are added for you.
       </p>
       {error && <Alert className="mt-4">{error}</Alert>}
       <div className="mt-5">

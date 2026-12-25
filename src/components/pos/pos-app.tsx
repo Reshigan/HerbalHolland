@@ -9,7 +9,7 @@ import { useAutoUpdate } from "@/components/ui/auto-update";
 import { useKeepAwake } from "@/components/ui/keep-awake";
 import { cn } from "@/lib/cn";
 import { zar } from "@/lib/money";
-import { fmtTime } from "@/lib/format";
+import { dayKey, fmtDate, fmtTime } from "@/lib/format";
 import { api, ApiError, errorText, OfflineError, onPosEvent, setTrainingGuard } from "./lib/api";
 import {
   claimDevice, commitSeq as storeCommitSeq, enqueue, EMPTY_CART, loadAuth, loadBoot, loadCart, loadOutbox, loadSession, peekSeq,
@@ -953,6 +953,16 @@ export function PosApp({ deviceId }: { deviceId: string }) {
             <span>No shift is open on this till. Open one with a counted float to start selling.</span>
             <button type="button" onClick={() => setTab("shift")} className="h-12 shrink-0 rounded-full bg-amber-500 px-5 text-sm font-semibold text-ink-950">
               Open shift
+            </button>
+          </div>
+        )}
+
+        {/* A shift left open from an earlier day: yesterday's cash is still uncounted, and its sales sit in one long shift. */}
+        {boot.shift && !training && tab !== "shift" && dayKey(new Date(boot.shift.openedAt)) < dayKey(new Date()) && (
+          <div className="flex shrink-0 items-center justify-between gap-3 bg-amber-500/10 px-4 py-2 text-sm text-[#f3c65a]" data-testid="stale-shift">
+            <span>This shift has been open since {fmtDate(boot.shift.openedAt)}. Count the cash and close it, then open today&apos;s shift.</span>
+            <button type="button" onClick={() => setTab("shift")} className="h-12 shrink-0 rounded-full bg-amber-500 px-5 text-sm font-semibold text-ink-950">
+              Cash up
             </button>
           </div>
         )}
