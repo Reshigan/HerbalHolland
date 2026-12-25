@@ -2,7 +2,7 @@ import { currentKeyTerms } from "@/server/shop/context";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { ChevronLeft, IdCard, ShieldCheck, Sparkles } from "lucide-react";
+import { ChevronLeft, IdCard, ShieldCheck, Info } from "lucide-react";
 import { db } from "@/server/db";
 import { getCustomer } from "@/server/auth";
 import { getSettings } from "@/server/settings";
@@ -155,7 +155,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
         Signed in as <strong className="text-ink-100">{customer.firstName}</strong> · {customer.memberNo}
       </p>
       {welcome && (
-        <Callout tone="success" icon={<Sparkles className="h-5 w-5" />} title={`Welcome to Herbal Holland Rewards, ${customer.firstName}!`} className="mb-8">
+        <Callout tone="success" icon={<Info className="h-5 w-5" />} title={`Welcome to Herbal Holland Rewards, ${customer.firstName}!`} className="mb-8">
           {q.memberSavingsCents > 0 ? `Your ${tierMeta(customer.tier).name} member prices are already applied below, and ` : "You're in, and "}
           {fmtPoints(settings.loyalty.signupBonus)} are waiting in your account.
         </Callout>
@@ -172,7 +172,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
         </Callout>
       )}
       {dropNotes.map((n) => (
-        <Callout key={n.title} tone="warn" icon={<Sparkles className="h-5 w-5" />} title={n.title} className="mb-8">
+        <Callout key={n.title} tone="warn" icon={<Info className="h-5 w-5" />} title={n.title} className="mb-8">
           {n.body}{" "}
           <Link href="/cart" className="font-semibold text-white underline">
             Update your bag

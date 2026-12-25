@@ -148,11 +148,11 @@ export function Pager({ page, pageSize, total, href, noun = "results" }: { page:
     );
   return (
     <nav className="flex items-center justify-between gap-3 py-4 text-sm" aria-label="Pagination">
-      {link(page - 1, "← Previous", page <= 1)}
+      {link(page - 1, "Previous", page <= 1)}
       <span className="tnum text-xs text-ink-400">
         Page {page} of {pages} · {num(total)} {noun}
       </span>
-      {link(page + 1, "Next →", page >= pages)}
+      {link(page + 1, "Next", page >= pages)}
     </nav>
   );
 }

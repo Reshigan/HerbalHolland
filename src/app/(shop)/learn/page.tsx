@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Reveal } from "@/components/shop/motion";
 import type { Metadata } from "next";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight, Info } from "lucide-react";
 import { Container } from "@/components/shop/ui";
 import { articlesForMode, liveArticles } from "@/components/shop/learn/articles";
 import { getClasses } from "@/server/shop/access";
@@ -140,7 +140,7 @@ function TopicChip({ href, on, children }: { href: string; on: boolean; children
 function QuestTag({ slug }: { slug: string }) {
   const q = publicQuest(slug);
   return q ? (
-    <Tag tone="orange" icon={<Sparkles className="h-3 w-3" />}>
+    <Tag tone="orange" icon={<Info className="h-3 w-3" />}>
       Quiz · +{q.points} pts
     </Tag>
   ) : null;

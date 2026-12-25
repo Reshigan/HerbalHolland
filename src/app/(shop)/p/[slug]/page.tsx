@@ -10,7 +10,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { AlertTriangle, ArrowRight, BadgeCheck, ChevronDown, ChevronRight, Info, Leaf, MapPin, Package, ShieldCheck, Sparkles, Store, Truck } from "lucide-react";
+import { AlertTriangle, ArrowRight, BadgeCheck, ChevronDown, ChevronRight, Info, Leaf, MapPin, Package, ShieldCheck, Store, Truck } from "lucide-react";
 import { db } from "@/server/db";
 import { getCustomer } from "@/server/auth";
 import { getSettings } from "@/server/settings";
@@ -219,12 +219,12 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
             </summary>
             <ul className="divide-y divide-ink-800">{rest.map(stockRow)}</ul>
             <Link href="/stores" className="inline-flex min-h-11 items-center text-xs font-semibold text-brand-400 hover:underline">
-              All stores →
+              All stores
             </Link>
           </details>
         ) : (
           <Link href="/stores" className="inline-flex min-h-11 items-center text-xs font-semibold text-brand-400 hover:underline">
-            All stores →
+            All stores
           </Link>
         )}
       </div>
@@ -447,7 +447,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                   <span>
                     <strong className="tnum text-white">{zar(rewardsCents)}</strong> with Herbal Holland Rewards
                   </span>
-                  <span className="font-semibold text-brand-300">Join free →</span>
+                  <span className="font-semibold text-brand-300">Join free</span>
                 </Link>
               )}
             </div>
@@ -500,7 +500,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
 
             <div className="mt-6">
               {!open ? (
-                <Callout tone="info" icon={<Sparkles className="h-5 w-5" />} title="Online shopping opens soon">
+                <Callout tone="info" icon={<Info className="h-5 w-5" />} title="Online shopping opens soon">
                   {PHASE_CLOSED} <Link href={customer ? "/club" : "/club/join"} className="font-semibold text-brand-300 underline-offset-2 hover:underline">{customer ? "Your Rewards" : "Join free"}</Link>
                 </Callout>
               ) : inStoreOnly ? (
@@ -626,7 +626,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
               <div className="mt-6 space-y-2">
                 {deals.map((d) => (
                   <div key={d.id} className="flex items-start gap-3 rounded-2xl border border-brand-500/35 bg-brand-500/[0.06] p-4">
-                    <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-brand-400" />
+                    <Info className="mt-0.5 h-5 w-5 shrink-0 text-brand-400" />
                     <div className="text-sm">
                       <div className="font-semibold text-white">{d.name}</div>
                       <div className="text-ink-300">
@@ -940,7 +940,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                     })}
                   </ul>
                   <Link href="/stores" className="mt-3 inline-flex min-h-11 items-center text-xs font-semibold text-brand-400 hover:underline">
-                    All stores →
+                    All stores
                   </Link>
                 </Panel>
               )}

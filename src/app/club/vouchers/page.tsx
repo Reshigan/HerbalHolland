@@ -89,7 +89,7 @@ export default async function ClubVouchers({ searchParams }: { searchParams: Pro
                 </dl>
                 {v.purchaseOrderId && v.status === "PENDING" && (
                   <Link href={`/checkout/pay/${v.purchaseOrderId}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-brand-400 hover:underline">
-                    Pay for this voucher →
+                    Pay for this voucher
                   </Link>
                 )}
               </li>

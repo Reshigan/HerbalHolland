@@ -2,7 +2,7 @@
 // Learn quest: a short quiz at the end of an article, one question at a time. Answers are checked on the server.
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { ArrowLeft, Check, CheckCircle2, RotateCcw, Sparkles } from "lucide-react";
+import { ArrowLeft, Check, CheckCircle2, RotateCcw, Info } from "lucide-react";
 import type { QuestResult } from "@/app/(shop)/learn/[slug]/actions";
 import { buttonClass } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
@@ -47,7 +47,7 @@ export function QuestQuiz({ quest, signedIn, done, joinHref, action }: { quest: 
   const frame = (children: React.ReactNode) => (
     <section aria-labelledby="quest-title" className="mt-14 overflow-hidden rounded-3xl border border-brand-500/40 bg-ink-900 p-5 sm:p-7">
       <div className="flex items-center gap-2">
-        <Sparkles className="h-4 w-4 text-brand-400" />
+        <Info className="h-4 w-4 text-brand-400" />
         <span className="eyebrow text-brand-400">Learn quest · +{quest.points} points</span>
       </div>
       {children}

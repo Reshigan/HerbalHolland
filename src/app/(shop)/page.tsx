@@ -366,7 +366,7 @@ export default async function Home() {
                 )}
                 <h3 className={`${img ? "mt-4" : "mt-6"} font-display text-lg font-semibold text-white`}>{c.name}</h3>
                 <p className="mt-1 line-clamp-2 text-sm text-ink-400">{c.blurb}</p>
-                <span className="mt-4 text-xs font-semibold text-ink-300 group-hover:text-brand-300">{plural(inStock(c.slug), "product")} →</span>
+                <span className="mt-4 text-xs font-semibold text-ink-300 group-hover:text-brand-300">{plural(inStock(c.slug), "product")}</span>
               </Link>
             );
           })}
@@ -374,7 +374,7 @@ export default async function Home() {
             <ShieldCheck className="h-7 w-7 text-brand-500" strokeWidth={1.6} />
             <h3 className="mt-6 font-display text-lg font-semibold text-white">Dispensary</h3>
             <p className="mt-1 text-sm text-ink-400">{medical ? "For registered patients with a SAHPRA authorisation. Sign in to view." : "For members aged 18 and older. Sign in to view."}</p>
-            <span className="mt-4 text-xs font-semibold text-ink-300 group-hover:text-brand-300">How it works →</span>
+            <span className="mt-4 text-xs font-semibold text-ink-300 group-hover:text-brand-300">How it works</span>
           </Link>
         </div>
       </Container>

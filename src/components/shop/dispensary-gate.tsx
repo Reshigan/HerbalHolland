@@ -83,7 +83,7 @@ export function DispensaryGate({ access, next = "/dispensary" }: { access: Extra
               <li>• Nothing here is medical advice. Please speak to your doctor.</li>
             </ul>
             <Link href="/learn/section-21" className="mt-4 inline-block text-sm font-semibold text-brand-400 hover:underline">
-              Read: Registered patients &amp; Section 21 →
+              Read: Registered patients &amp; Section 21
             </Link>
           </Panel>}
         </aside>
