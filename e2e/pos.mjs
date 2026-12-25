@@ -155,6 +155,7 @@ try {
   await page.getByTestId("charge-bar").waitFor();
   await page.getByTestId("open-basket").click();
   await page.getByRole("dialog", { name: "Basket" }).waitFor();
+  await page.waitForTimeout(500); // the sheet slides in
   await page.screenshot({ path: `${out}/upright-basket-sheet.png` });
   await page.keyboard.press("Escape");
   await page.getByRole("dialog", { name: "Basket" }).waitFor({ state: "hidden" });
@@ -732,9 +733,12 @@ try {
 
   step("Opening count: an item on the store's list that was never counted opens it, on the Stock tab");
   const storeId = (await q(`select "storeId" from "Device" where id = $1`, [device.id]))[0].storeId;
-  const uncounted = (await q(`select v.id from "Variant" v join "Product" p on p.id = v."productId" where v.active and v."podSku" is null and p.status = 'ACTIVE' and not exists (select 1 from "StoreVariant" sv where sv."storeId" = $1 and sv."variantId" = v.id) and not exists (select 1 from "StockMovement" m where m."storeId" = $1 and m."variantId" = v.id) limit 1`, [storeId]))[0];
-  if (!uncounted) problems.push("opening count: every item is ranged at PTA01, so the screen was not photographed");
+  // A size of a product the store already sells, never received or counted here.
+  const host = (await q(`select v."productId" from "StoreVariant" sv join "Variant" v on v.id = sv."variantId" join "Product" p on p.id = v."productId" where sv."storeId" = $1 and v.active and p.status = 'ACTIVE' and v."podSku" is null limit 1`, [storeId]))[0];
+  const uncounted = host && { id: "e2e-uncounted" };
+  if (!uncounted) problems.push("opening count: PTA01 sells nothing, so the screen was not photographed");
   else {
+    await q(`insert into "Variant" (id, "productId", sku, name, "priceCents", "wholesaleCents", "costCents") values ($1, $2, 'E2E-UNCOUNTED', 'Uncounted size', 12000, 6000, 4000)`, [uncounted.id, host.productId]);
     await q(`insert into "StoreVariant" ("storeId", "variantId") values ($1, $2)`, [storeId, uncounted.id]);
     try {
       await page.goto(`${BASE}/pos`);
@@ -752,6 +756,7 @@ try {
     } finally {
       page.setDefaultTimeout(45_000);
       await q(`delete from "StoreVariant" where "storeId" = $1 and "variantId" = $2`, [storeId, uncounted.id]);
+      await q(`delete from "Variant" where id = $1`, [uncounted.id]);
     }
   }
 
