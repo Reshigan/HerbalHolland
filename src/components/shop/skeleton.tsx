@@ -9,7 +9,7 @@ export function Bone({ className }: { className?: string }) {
 /** A product grid's worth of tiles, in the grid's own columns. */
 export function ProductGridSkeleton({ count = 8, className }: { count?: number; className?: string }) {
   return (
-    <div className={cn("grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4", className)}>
+    <div className={cn("grid grid-cols-2 gap-3 min-[600px]:grid-cols-3 sm:gap-4 min-[900px]:grid-cols-4 2xl:grid-cols-5", className)}>
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="overflow-hidden rounded-2xl border border-ink-800 bg-ink-900/40">
           <Bone className="aspect-square rounded-none" />

@@ -22,7 +22,7 @@ const META: Record<Fulfil, { label: string; icon: React.ReactNode }> = {
   SAME_DAY: { label: "Same-day delivery", icon: <Zap className="h-5 w-5" /> },
   COURIER: { label: "Courier delivery", icon: <Truck className="h-5 w-5" /> },
 };
-const COLS = ["", "sm:grid-cols-2", "sm:grid-cols-2", "sm:grid-cols-3"]; // a lone option keeps a card's width
+const COLS = ["", "@md:grid-cols-2", "@md:grid-cols-2", "@md:grid-cols-3"]; // a lone option keeps a card's width
 const EMPTY: AddressFields = { addressLine: "", suburb: "", city: "", province: "", postalCode: "", notes: "" };
 
 export function CheckoutForm(props: {
@@ -93,8 +93,9 @@ export function CheckoutForm(props: {
   // The voucher and promo forms live in the summary, outside the checkout form (a form can't hold another form);
   // the submit button targets the checkout form by id.
   return (
-    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-12">
-      <form id="checkout-form" action={action} className="space-y-10">
+    <div className="grid grid-cols-1 gap-8 min-[660px]:grid-cols-[minmax(0,1fr)_20rem] min-[660px]:gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-12">
+      {/* The form is a container: its own width, not the screen's, decides when fields sit side by side. */}
+      <form id="checkout-form" action={action} className="@container space-y-10">
         <input type="hidden" name="fulfilment" value={fulfilment} />
         <input type="hidden" name="payMethod" value={payIn} />
         <input type="hidden" name="points" value={pts} />
@@ -241,8 +242,8 @@ export function CheckoutForm(props: {
                 <p className="mt-2 text-xs text-ink-450">{usingId ? "Using this address. Edit anything below." : "Fill in the address below; we'll save it for next time."}</p>
               </div>
             )}
-            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <FieldRow label="Street address" htmlFor="co-line" error={state.fields?.addressLine} className="sm:col-span-2">
+            <div className="mt-4 grid grid-cols-1 gap-4 @md:grid-cols-2">
+              <FieldRow label="Street address" htmlFor="co-line" error={state.fields?.addressLine} className="@md:col-span-2">
                 <TextInput id="co-line" name="addressLine" autoComplete="address-line1" value={addr.addressLine} onChange={set("addressLine")} required aria-invalid={!!state.fields?.addressLine} />
               </FieldRow>
               <FieldRow label="Suburb" htmlFor="co-suburb" error={state.fields?.suburb}>
@@ -266,10 +267,10 @@ export function CheckoutForm(props: {
               <FieldRow label="Postal code" htmlFor="co-post" error={state.fields?.postalCode}>
                 <TextInput id="co-post" name="postalCode" inputMode="numeric" autoComplete="postal-code" maxLength={4} value={addr.postalCode} onChange={set("postalCode")} required aria-invalid={!!state.fields?.postalCode} />
               </FieldRow>
-              <FieldRow label="Delivery notes (optional)" htmlFor="co-notes" className="sm:col-span-2" hint="Gate code, complex name, where to leave the driver's details…">
+              <FieldRow label="Delivery notes (optional)" htmlFor="co-notes" className="@md:col-span-2" hint="Gate code, complex name, where to leave the driver's details…">
                 <textarea id="co-notes" name="notes" rows={2} maxLength={200} value={addr.notes ?? ""} onChange={set("notes")} className={cn(inputClass, "py-3")} />
               </FieldRow>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-span-2">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 @md:col-span-2">
                 <label className="flex items-center gap-2 text-sm text-ink-200">
                   <input type="checkbox" name="saveAddress" value="yes" defaultChecked className="h-5 w-5 accent-brand-500" /> Save this address
                 </label>
@@ -298,7 +299,7 @@ export function CheckoutForm(props: {
           <h2 id="co-pay" className="font-display text-xl font-semibold text-white">
             <span className="tnum mr-2 text-brand-500">3</span>Payment
           </h2>
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2" role="radiogroup" aria-labelledby="co-pay">
+          <div className="mt-4 grid grid-cols-1 gap-3 @md:grid-cols-2" role="radiogroup" aria-labelledby="co-pay">
             {(
               [
                 ["ONLINE", "Pay online now", props.onlineNote, <CreditCard key="c" className="h-5 w-5" />],
@@ -439,7 +440,7 @@ export function CheckoutForm(props: {
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> {whyOff}
             </p>
           )}
-          <button form="checkout-form" disabled={pending || !!props.blocked || !opt.ok || noStore} aria-describedby={whyOff && !props.blocked ? "co-why-off" : undefined} className={buttonClass("primary", "xl", "mt-5 w-full")}>
+          <button form="checkout-form" disabled={pending || !!props.blocked || !opt.ok || noStore} aria-describedby={whyOff && !props.blocked ? "co-why-off" : undefined} className={buttonClass("primary", "xl", "mt-5 w-full px-4")}>
             {pending ? "Placing your order…" : payIn === "ONLINE" && due > 0 ? `Continue to payment · ${zar(due)}` : `Place order · ${zar(due)}`}
             {!pending && <ArrowRight className="h-5 w-5" />}
           </button>

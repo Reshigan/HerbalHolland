@@ -10,7 +10,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { AlertTriangle, ArrowRight, BadgeCheck, ChevronRight, Info, Leaf, MapPin, Package, ShieldCheck, Sparkles, Store, Truck } from "lucide-react";
+import { AlertTriangle, ArrowRight, BadgeCheck, ChevronDown, ChevronRight, Info, Leaf, MapPin, Package, ShieldCheck, Sparkles, Store, Truck } from "lucide-react";
 import { db } from "@/server/db";
 import { getCustomer } from "@/server/auth";
 import { getSettings } from "@/server/settings";
@@ -47,7 +47,7 @@ import { ChooseStoreButton } from "@/components/shop/nav-client";
 import { Countdown } from "@/components/shop/countdown";
 import { DropFacts, DropStatus, fmtWhen } from "@/components/shop/launch-cards";
 import { WatchDrop } from "@/components/shop/launch-forms";
-import { Callout, Container, Panel, Price, Stars, Tag } from "@/components/shop/ui";
+import { Callout, Container, Fold, Panel, Price, Stars, Tag } from "@/components/shop/ui";
 import { JsonLd } from "@/components/shop/json-ld";
 import { ButtonLink } from "@/components/ui/button";
 import { breadcrumbJsonLd, LOCALE, metaDescription, pageTitle, productJsonLd, SITE_NAME, siteUrl, type Availability } from "@/lib/seo";
@@ -185,36 +185,47 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
     const ready = collectReady(parseHours(hours));
     return ready.soon ? `Click & collect, usually ready within 2 hours. ${state.label}.` : `Click & collect. ${ready.label}.`;
   };
-  // On phones, the nearest stores with stock right under the Collect row (the full list is in the side panel, far below).
-  // The stores are already loaded (nearest first when we know the shopper's store), so no extra query.
-  const nearby = withStock.filter((x) => x.store.id !== store?.id).slice(0, 3);
-  function NearbyStock() {
+  // Below lg, the nearest stores with stock sit right under the Collect row: `lead` of them in view, the rest folded
+  // (the side panel has them on a wide screen). The stores are already loaded, nearest first when we know the
+  // shopper's store, so no extra query.
+  const nearby = withStock.filter((x) => x.store.id !== store?.id).slice(0, 6);
+  const stockRow = (x: (typeof nearby)[number]) => {
+    const n = x.qty[variant.id] ?? 0;
+    return (
+      <li key={x.store.id}>
+        <Link href={`/stores/${x.store.slug}`} className="flex min-h-11 items-center justify-between gap-3 py-1.5">
+          <span className="min-w-0">
+            <span className="block truncate font-medium text-ink-100">{x.store.name}</span>
+            <span className="block truncate text-xs text-ink-450">
+              {x.store.city}
+              {x.km != null && ` · ${x.km < 10 ? x.km.toFixed(1) : Math.round(x.km)} km`}
+            </span>
+          </span>
+          <span className={cn("shrink-0 text-xs font-semibold", n > 3 ? "text-leaf-100" : "text-amber-100")}>{n > 3 ? "In stock" : `${n} left`}</span>
+        </Link>
+      </li>
+    );
+  };
+  function NearbyStock({ lead = 2 }: { lead?: number }) {
     if (!nearby.length) return null;
+    const rest = nearby.slice(lead);
     return (
       <div className="mt-2 lg:hidden">
-        <ul className="divide-y divide-ink-800">
-          {nearby.map((x) => {
-            const n = x.qty[variant.id] ?? 0;
-            return (
-              <li key={x.store.id}>
-                <Link href={`/stores/${x.store.slug}`} className="flex min-h-11 items-center justify-between gap-3 py-1.5">
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium text-ink-100">{x.store.name}</span>
-                    <span className="block truncate text-xs text-ink-450">
-                      {x.store.city}
-                      {x.km != null && ` · ${x.km < 10 ? x.km.toFixed(1) : Math.round(x.km)} km`}
-                    </span>
-                  </span>
-                  <span className={cn("shrink-0 text-xs font-semibold", n > 3 ? "text-leaf-100" : "text-amber-100")}>{n > 3 ? "In stock" : `${n} left`}</span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-        {withStock.length > nearby.length && (
-          <a href="#stock-in-stores" className="inline-flex min-h-11 items-center text-xs font-semibold text-brand-400 hover:underline">
-            See all stores with stock →
-          </a>
+        {lead > 0 && <ul className="divide-y divide-ink-800">{nearby.slice(0, lead).map(stockRow)}</ul>}
+        {rest.length > 0 ? (
+          <details className="group">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 text-xs font-semibold text-brand-400 hover:underline [&::-webkit-details-marker]:hidden">
+              {lead > 0 ? "More stores with stock" : "Other stores with stock"} <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" aria-hidden />
+            </summary>
+            <ul className="divide-y divide-ink-800">{rest.map(stockRow)}</ul>
+            <Link href="/stores" className="inline-flex min-h-11 items-center text-xs font-semibold text-brand-400 hover:underline">
+              All stores →
+            </Link>
+          </details>
+        ) : (
+          <Link href="/stores" className="inline-flex min-h-11 items-center text-xs font-semibold text-brand-400 hover:underline">
+            All stores →
+          </Link>
         )}
       </div>
     );
@@ -312,6 +323,40 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   );
   const reminderChannels = REMINDER_CHANNELS.map((c) => ({ ...c, disabled: c.key === "EMAIL" && !customer?.email ? "add an email in Settings" : c.key === "PUSH" && !devices ? "turn on app notifications" : undefined }));
 
+  // Two reviews in view; the rest of the loaded page opens in place, and "all" (the link) shows everything.
+  const reviewLead = sp.reviews === "all" ? reviews.rows : reviews.rows.slice(0, 2);
+  const reviewRest = reviews.rows.slice(reviewLead.length);
+  const reviewCard = (r: (typeof reviews.rows)[number]) => (
+    <li key={r.id} className="flex flex-col hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Stars value={r.rating} />
+        <span className="text-xs text-ink-450">{fmtDate(r.createdAt)}</span>
+      </div>
+      {r.title && <h3 className="mt-2 font-semibold text-white">{r.title}</h3>}
+      {r.body && <p className="mt-1 text-sm leading-relaxed text-ink-300">{r.body}</p>}
+      {asList(r.photoUploadIds).length > 0 && (
+        <ul className="mt-3 flex flex-wrap gap-2" aria-label="Photos with this review">
+          {asList(r.photoUploadIds).map((id) => (
+            <li key={id}>
+              <a href={`/media/${id}`} target="_blank" rel="noreferrer" className="block h-16 w-16 overflow-hidden rounded-lg bg-ink-900 ring-1 ring-ink-700 transition hover:ring-brand-500">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/media/${id}`} alt="" width={64} height={64} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-auto flex items-center gap-1.5 pt-3 text-xs text-ink-400">
+        <BadgeCheck className="h-3.5 w-3.5 text-leaf-500" /> {r.customer.firstName} {r.customer.lastName ? `${r.customer.lastName[0]}.` : ""} · Verified purchase
+      </p>
+    </li>
+  );
+  const showAllReviews = reviews.count > reviews.rows.length && (
+    <Link href={`/p/${product.slug}?${new URLSearchParams({ ...(sp.v ? { v: sp.v } : {}), reviews: "all" })}#reviews`} scroll={false} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-400 hover:underline">
+      Show all {reviews.count} reviews
+    </Link>
+  );
+
   return (
     <>
       {jsonLd && <JsonLd data={jsonLd} />}
@@ -330,9 +375,9 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
           </span>
         </nav>
 
-        <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-14">
+        <div className="mt-4 grid grid-cols-1 gap-6 sm:mt-6 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-14">
           {/* Pictures + potency */}
-          <div className="lg:sticky lg:top-28 lg:self-start">
+          <div className="max-sm:mx-auto max-sm:w-full max-sm:max-w-md sm:top-28 sm:self-start sm:[@media(min-height:44rem)]:sticky lg:sticky">
             <ProductGallery photos={photos} name={product.name} badges={badges} art={<ProductArt slug={product.slug} strain={product.strain} regClass={product.regClass} label={product.name} className="aspect-square w-full" />} />
             {(potency.length > 0 || product.cbdMgPerPack != null) && (
               <dl className="mt-4 hidden grid-cols-2 lg:grid gap-3 sm:grid-cols-4">
@@ -374,15 +419,15 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
               {product.category.name}
               {product.origin && <span className="text-ink-400"> · {product.origin}</span>}
             </div>
-            <h1 className="mt-3 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-white sm:text-5xl">{product.name}</h1>
-            {product.tagline && <p className="mt-3 text-lg text-ink-300">{product.tagline}</p>}
+            <h1 className="mt-2 font-display text-3xl font-semibold leading-[1.05] tracking-tight text-white md:text-4xl lg:mt-3 lg:text-5xl">{product.name}</h1>
+            {product.tagline && <p className="mt-2 text-base text-ink-300 lg:mt-3 lg:text-lg">{product.tagline}</p>}
             {reviews.count > 0 && (
-              <a href="#reviews" className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm text-ink-300 hover:text-white">
+              <a href="#reviews" className="mt-2 inline-flex min-h-11 lg:mt-4 items-center gap-2 text-sm text-ink-300 hover:text-white">
                 <Stars value={reviews.avg} /> <span className="tnum font-semibold text-white">{reviews.avg.toFixed(1)}</span> · {reviews.count} verified review{reviews.count === 1 ? "" : "s"}
               </a>
             )}
 
-            <div className="mt-7">
+            <div className="mt-4 lg:mt-7">
               <Price cents={line.totalCents} was={was} size="lg" />
               {myDeal && (
                 <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-400">
@@ -483,7 +528,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
             </div>
 
             {(potency.length > 0 || product.cbdMgPerPack != null) && (
-              <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:hidden">
+              <dl className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4 lg:hidden">
                 {potency.map((p) => (
                   <div key={p.label} className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-3">
                     <dt className="text-xs font-semibold text-ink-400">{p.label}</dt>
@@ -528,6 +573,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                             {hereQty <= 3 && <span className="ml-2 font-medium text-amber-100">· only {hereQty} left</span>}
                           </div>
                           <div className="text-ink-400">{collectLine(store.hours)}</div>
+                          <NearbyStock lead={0} />
                         </>
                       ) : (
                         <>
@@ -593,11 +639,9 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
               </div>
             )}
 
-            <section aria-labelledby="about" className="mt-8">
-              <h2 id="about" className="eyebrow text-brand-500">
-                About
-              </h2>
-              <p className="mt-3 text-[1.02rem] leading-relaxed text-ink-300">{product.description}</p>
+            <div className="mt-8 border-b border-ink-800">
+            <Fold open title={<h2 className="eyebrow text-brand-500">About</h2>}>
+              <p className="text-[1.02rem] leading-relaxed text-ink-300">{product.description}</p>
               {effects.length > 0 && (
                 <div className="mt-4 flex flex-wrap gap-2">
                   {effects.map((e) => (
@@ -623,30 +667,22 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                   <p className="mt-2 text-xs text-ink-450">How members describe it. Everyone responds differently, so start low and go slow. Not medical advice.</p>
                 </div>
               )}
-            </section>
+            </Fold>
 
-            {(steps.length > 0 || showContents) && (
-              <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2">
                 {steps.length > 0 && (
-                  <section aria-labelledby="how">
-                    <h2 id="how" className="eyebrow text-brand-500">
-                      How to use
-                    </h2>
-                    <ul className="mt-3 space-y-2 text-sm leading-relaxed text-ink-200">
+                  <Fold title={<h2 className="eyebrow text-brand-500">How to use</h2>}>
+                    <ul className="space-y-2 text-sm leading-relaxed text-ink-200">
                       {steps.map((u) => (
                         <li key={u} className="flex gap-2">
                           <Leaf className="mt-1 h-3.5 w-3.5 shrink-0 text-brand-500" aria-hidden /> {u}
                         </li>
                       ))}
                     </ul>
-                  </section>
+                  </Fold>
                 )}
                 {showContents && (
-                  <section aria-labelledby="whats-in-it">
-                    <h2 id="whats-in-it" className="eyebrow text-brand-500">
-                      What&apos;s in it
-                    </h2>
-                    <dl className="mt-3 space-y-2 text-sm">
+                  <Fold title={<h2 className="eyebrow text-brand-500">What&apos;s in it</h2>}>
+                    <dl className="space-y-2 text-sm">
                       {product.ingredients && facts?.includes("ingredients") && (
                         <div>
                           <dt className="text-ink-400">Ingredients</dt>
@@ -675,25 +711,23 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                         </span>
                       </p>
                     )}
-                  </section>
+                  </Fold>
                 )}
-              </div>
-            )}
 
             {open && <DeliveryReturns
-              className="mt-8"
               f={{
                 regClass: product.regClass, licensed, medical, payInStore: !onlinePaymentLive(), made, canCollect, canShip: canShip && delivers,
                 sameDay: sameDayHere && store ? { store: store.name, feeCents: eco.sameDayFeeCents, cutoffHour: eco.sameDayCutoffHour } : null,
                 courier: { feeCents: eco.courierFeeCents, freeOverCents: eco.freeDeliveryOverCents, merchCents: eco.merchCourierCents, estimate: estimate.label, note: estimate.note },
               }}
             />}
+            </div>
           </div>
         </div>
 
         {/* Details: each block is its own Suspense boundary so it hydrates in slices, after the buy box (see ProductGrid). */}
-        <div className="mt-20 grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-14">
-          <div className="space-y-14">
+        <div className="mt-10 grid grid-cols-1 gap-8 lg:mt-20 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-14">
+          <div className="space-y-10 lg:space-y-14">
             {tested && batch && (
               <Suspense>
                 <LabCertificate batch={batch} lab={lab} potency={potency} />
@@ -842,40 +876,20 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                         </div>
                       )}
                     </div>
-                    <ul className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                      {reviews.rows.map((r) => (
-                        <li key={r.id} className="flex flex-col hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-5">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <Stars value={r.rating} />
-                            <span className="text-xs text-ink-450">{fmtDate(r.createdAt)}</span>
-                          </div>
-                          {r.title && <h3 className="mt-2 font-semibold text-white">{r.title}</h3>}
-                          {r.body && <p className="mt-1 text-sm leading-relaxed text-ink-300">{r.body}</p>}
-                          {asList(r.photoUploadIds).length > 0 && (
-                            <ul className="mt-3 flex flex-wrap gap-2" aria-label="Photos with this review">
-                              {asList(r.photoUploadIds).map((id) => (
-                                <li key={id}>
-                                  <a href={`/media/${id}`} target="_blank" rel="noreferrer" className="block h-16 w-16 overflow-hidden rounded-lg bg-ink-900 ring-1 ring-ink-700 transition hover:ring-brand-500">
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img src={`/media/${id}`} alt="" width={64} height={64} loading="lazy" decoding="async" className="h-full w-full object-cover" />
-                                  </a>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                          <p className="mt-auto flex items-center gap-1.5 pt-3 text-xs text-ink-400">
-                            <BadgeCheck className="h-3.5 w-3.5 text-leaf-500" /> {r.customer.firstName} {r.customer.lastName ? `${r.customer.lastName[0]}.` : ""} · Verified purchase
-                          </p>
-                        </li>
-                      ))}
-                      {reviews.count > reviews.rows.length && (
-                        <li className="xl:col-span-2">
-                          <Link href={`/p/${product.slug}?${new URLSearchParams({ ...(sp.v ? { v: sp.v } : {}), reviews: "all" })}#reviews`} scroll={false} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-400 hover:underline">
-                            Show all {reviews.count} reviews
-                          </Link>
-                        </li>
+                    <div>
+                      <ul className="grid grid-cols-1 gap-4 xl:grid-cols-2">{reviewLead.map(reviewCard)}</ul>
+                      {reviewRest.length > 0 ? (
+                        <details className="group">
+                          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 pt-2 text-sm font-semibold text-brand-400 hover:underline group-open:hidden [&::-webkit-details-marker]:hidden">
+                            Show {reviewRest.length} more review{reviewRest.length === 1 ? "" : "s"} <ChevronDown className="h-4 w-4" aria-hidden />
+                          </summary>
+                          <ul className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">{reviewRest.map(reviewCard)}</ul>
+                          {showAllReviews}
+                        </details>
+                      ) : (
+                        showAllReviews
                       )}
-                    </ul>
+                    </div>
                   </div>
                 ) : (
                   <p className="mt-3 text-sm text-ink-400">No reviews yet. Reviews come only from members who bought the product.</p>
@@ -903,7 +917,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
           <Suspense>
             <aside className="space-y-6 lg:sticky lg:top-28 lg:self-start">
               {canCollect && open && (
-                <Panel id="stock-in-stores" className="scroll-mt-28 p-5">
+                <Panel className="p-5 max-lg:hidden">
                   <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
                     <MapPin className="h-5 w-5 text-brand-500" /> {store ? "Stock near you" : "Stock in stores"}
                   </h2>
@@ -950,24 +964,24 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
         </div>
 
         {complete.length > 0 && (
-          <section className="mt-20" aria-labelledby="complete">
+          <section className="mt-10 lg:mt-20" aria-labelledby="complete">
             <div className="eyebrow text-brand-500">Complete the deal</div>
             <h2 id="complete" className="mb-6 mt-2 font-display text-2xl font-semibold text-white">
               Goes well with
             </h2>
-            <ProductGrid items={complete} />
+            <ProductGrid items={complete} row />
           </section>
         )}
         {related.length > 0 && (
-          <section className="mt-20" aria-labelledby="related">
+          <section className="mt-10 lg:mt-20" aria-labelledby="related">
             <div className="eyebrow text-brand-500">{product.category.name}</div>
             <h2 id="related" className="mb-6 mt-2 font-display text-2xl font-semibold text-white">
               You might also like
             </h2>
-            <ProductGrid items={related} />
+            <ProductGrid items={related} row />
           </section>
         )}
-        <p className="mt-16 flex items-center gap-2 text-xs text-ink-450">
+        <p className="mt-8 flex items-center gap-2 text-xs text-ink-450 lg:mt-16">
           <ArrowRight className="h-3.5 w-3.5" />
           <Link href={licensed ? "/dispensary" : `/shop?category=${product.category.slug}`} className="underline hover:text-white">
             More in {product.category.name}

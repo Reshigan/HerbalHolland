@@ -122,12 +122,12 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
 
   return (
     <Container className="pt-10 sm:pt-14">
-      <h1 className="font-display text-4xl font-semibold tracking-tight text-white sm:text-5xl">Your bag</h1>
+      <h1 className="font-display text-3xl font-semibold tracking-tight text-white sm:text-4xl lg:text-5xl">Your bag</h1>
       <p className="mt-2 text-ink-400">
         {q.lines.reduce((s, l) => s + l.qty, 0)} item{q.lines.reduce((s, l) => s + l.qty, 0) === 1 ? "" : "s"} · prices include VAT
       </p>
 
-      <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-12">
+      <div className="mt-6 grid grid-cols-1 gap-6 min-[660px]:grid-cols-[minmax(0,1fr)_18rem] lg:mt-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-12">
         <div className="space-y-4">
           {reorder && (
             <Callout tone={/^Added/.test(reorder) ? "success" : "warn"} icon={<Sparkles className="h-5 w-5" />} title="From your reminder">
@@ -242,7 +242,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
                         </span>
                       )}
                     </div>
-                    <div className="mt-auto flex items-center justify-between pt-3">
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-y-1 pt-3">
                       <div className="flex items-center rounded-full border border-ink-700" role="group" aria-label={`Quantity of ${l.name}`}>
                         <form action={setBagQty}>
                           <input type="hidden" name="variantId" value={l.variantId} />
@@ -397,12 +397,12 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
       </div>
 
       {prompts.length > 0 && (
-        <section className="mt-16" aria-labelledby="deal-prompts">
+        <section className="mt-10 lg:mt-16" aria-labelledby="deal-prompts">
           <div className="eyebrow text-brand-500">Complete the deal</div>
           <h2 id="deal-prompts" className="mb-6 mt-2 font-display text-2xl font-semibold text-white">
             Add one of these to unlock your offer
           </h2>
-          <ProductGrid items={prompts} />
+          <ProductGrid items={prompts} row />
         </section>
       )}
     </Container>

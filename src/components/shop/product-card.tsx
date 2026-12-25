@@ -18,14 +18,20 @@ export { ProductCardView, StockLine } from "./product-card-view";
  * art), so the merch mockups never reach the browser bundle. (One boundary per card was tried and dropped: the swaps
  * cost more blocking time than they saved.) Members see a heart on each card for their wishlist.
  */
-/** `eager`: the grid is the page's main content (the shop listing), so its first row loads at once; elsewhere every picture waits its turn. */
-export async function ProductGrid({ items, buyable, className, eager = false }: { items: Card[]; buyable?: boolean; className?: string; eager?: boolean }) {
+// A short shelf of suggestions: one row to swipe below 900px instead of a second grid to scroll past.
+const ROW = "scrollbar-none max-[899px]:-mx-4 max-[899px]:flex max-[899px]:snap-x max-[899px]:scroll-px-4 max-[899px]:overflow-x-auto max-[899px]:px-4 max-[899px]:*:w-[44%] max-[899px]:*:shrink-0 max-[899px]:*:snap-start min-[600px]:max-[899px]:*:w-[30%] 2xl:grid-cols-4";
+
+/**
+ * `eager`: the grid is the page's main content (the shop listing), so its first row loads at once; elsewhere every picture waits its turn.
+ * `row`: a handful of suggestions under something else (a product, the bag).
+ */
+export async function ProductGrid({ items, buyable, className, eager = false, row = false }: { items: Card[]; buyable?: boolean; className?: string; eager?: boolean; row?: boolean }) {
   const online = canBuyOnline(await shopPhase());
   if (buyable !== false && !online) buyable = false;
   const customer = await getCustomer();
   const wished = customer ? await wishlistVariantIds(customer.id) : null;
   return (
-    <Reveal stagger className={cn("grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4", className)}>
+    <Reveal stagger className={cn("grid grid-cols-2 gap-3 min-[600px]:grid-cols-3 sm:gap-4 min-[900px]:grid-cols-4 2xl:grid-cols-5", row && ROW, className)}>
       {items.map((p, i) => {
         const photo = p.photo;
         return (
