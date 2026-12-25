@@ -579,6 +579,33 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
             <div className="mt-8 border-b border-ink-800">
               <Fold open title={foldTitle("About")}>
                 <p className="text-[1.02rem] leading-relaxed text-ink-300">{product.description}</p>
+                {licensed && product.strain && (
+                  <div className="mt-4 border-y border-ink-700 py-3 text-sm">
+                    <dl className="space-y-2">
+                      <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3">
+                        <dt className="font-semibold text-ink-100">Strain</dt>
+                        <dd className="text-ink-100">
+                          <span className="capitalize">{product.strain.toLowerCase()}</span>
+                          {product.indicaPct != null && `, ${[product.indicaPct > 0 && `${product.indicaPct}% indica`, product.indicaPct < 100 && `${100 - product.indicaPct}% sativa`].filter(Boolean).join(" and ")}`}
+                        </dd>
+                      </div>
+                      {product.lineage && (
+                        <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3">
+                          <dt className="font-semibold text-ink-100">Lineage</dt>
+                          <dd className="text-ink-100">{product.lineage}</dd>
+                        </div>
+                      )}
+                    </dl>
+                    {product.indicaPct != null && (
+                      <>
+                        <div className="mt-3 flex h-1.5 overflow-hidden rounded-[2px] bg-ink-700" aria-hidden>
+                          <div className="bg-brand-400" style={{ width: `${product.indicaPct}%` }} />
+                        </div>
+                        <p className="mt-2 text-xs text-ink-400">Typical for the strain. Every plant and batch differs.</p>
+                      </>
+                    )}
+                  </div>
+                )}
                 {effects.length > 0 && (
                   <div className="mt-3 flex flex-wrap gap-2">
                     {effects.map((e) => (
@@ -691,7 +718,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                         <dd className="text-ink-300">{flavours.join(", ")}</dd>
                       </div>
                     )}
-                    {product.lineage && (
+                    {product.lineage && !(licensed && product.strain) && (
                       <div>
                         <dt className="font-semibold text-ink-100">Lineage</dt>
                         <dd className="text-ink-300">{product.lineage}</dd>
