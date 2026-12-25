@@ -2,7 +2,7 @@ import { currentKeyTerms } from "@/server/shop/context";
 import { Suspense } from "react";
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { ArrowRight, BadgePercent, Cake, CalendarClock, Crown, Gift, Pill, ShieldCheck, Sparkles, Trophy, Users } from "lucide-react";
+import { ArrowRight, BadgePercent, Cake, CalendarClock, Crown, Gift, Pill, ShieldCheck, Info, Trophy, Users } from "lucide-react";
 import { getCustomer } from "@/server/auth";
 import { getSettings } from "@/server/settings";
 import { getClasses } from "@/server/shop/access";
@@ -100,7 +100,7 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
   return (
     <Container className="pt-8">
       {sp.welcome && (
-        <Callout tone="success" icon={<Sparkles className="h-5 w-5" />} title={`Welcome to Herbal Holland Rewards, ${customer.firstName}!`} className="hh-enter mb-8">
+        <Callout tone="success" icon={<Info className="h-5 w-5" />} title={`Welcome to Herbal Holland Rewards, ${customer.firstName}!`} className="hh-enter mb-8">
           {customer.foundingNo
             ? `You're Founding Member ${foundingLabel(customer.foundingNo)}, and that number is yours for good. ${fmtPoints(settings.loyalty.signupBonus)} are already on your card.`
             : `Your card is ready. Show the QR code at any till to earn points. We've added ${fmtPoints(settings.loyalty.signupBonus)} to get you started.`}
@@ -257,7 +257,7 @@ async function Standing({ rest, savings, earnPer100, canBuy, welcome }: { rest: 
               <ul className="mt-2 space-y-1.5 text-sm text-ink-400">
                 {tierBenefits(m.goal.tier.key, savings, earnPer100, deliveryLive()).map((p) => (
                   <li key={p} className="flex gap-2">
-                    <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-ink-600" /> {p}
+                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-ink-600" /> {p}
                   </li>
                 ))}
               </ul>
@@ -425,7 +425,7 @@ async function Landing() {
       <Scene src="/club/hero" eager className="bottom-auto h-[44rem]" scrim="bg-gradient-to-b from-ink-950/80 via-ink-950/85 to-ink-950" />
       <Container className="pt-5 max-sm:flex max-sm:flex-col max-sm:pb-40 sm:pt-16">
       {places && (
-        <Tag tone="orange" icon={<Sparkles className="h-3.5 w-3.5" aria-hidden />} className="mb-5 gap-1.5 self-start px-3 py-1 text-xs sm:hidden">
+        <Tag tone="orange" icon={<Info className="h-3.5 w-3.5" aria-hidden />} className="mb-5 gap-1.5 self-start px-3 py-1 text-xs sm:hidden">
           {places.chip}
         </Tag>
       )}

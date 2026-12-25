@@ -2,17 +2,7 @@ import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import {
-  ChevronRight,
-  Clock,
-  Mail,
-  MapPin,
-  MessageCircle,
-  Navigation,
-  Phone,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+import { ChevronRight, Clock, Mail, MapPin, MessageCircle, Navigation, Phone, ShieldCheck, Info } from "lucide-react";
 import { db } from "@/server/db";
 import { getCustomer } from "@/server/auth";
 import { getPreferredStore, STORE_SELECT } from "@/server/shop/context";
@@ -341,7 +331,7 @@ export default async function StorePage({
                     key={d.id}
                     className="flex items-start gap-3 rounded-2xl border border-brand-500/35 bg-brand-500/[0.06] p-4"
                   >
-                    <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-brand-400" />
+                    <Info className="mt-0.5 h-5 w-5 shrink-0 text-brand-400" />
                     <div className="text-sm">
                       <div className="font-semibold text-white">{d.name}</div>
                       <div className="text-ink-300">

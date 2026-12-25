@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { AlertTriangle, ArrowRight, BadgePercent, Minus, Plus, ShieldCheck, ShoppingBag, Sparkles, Store, Trash2, Truck } from "lucide-react";
+import { AlertTriangle, ArrowRight, BadgePercent, Minus, Plus, ShieldCheck, ShoppingBag, Info, Store, Trash2, Truck } from "lucide-react";
 import { db } from "@/server/db";
 import { getCustomer } from "@/server/auth";
 import { getSettings } from "@/server/settings";
@@ -130,12 +130,12 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
       <div className="mt-6 grid grid-cols-1 gap-6 min-[660px]:grid-cols-[minmax(0,1fr)_18rem] lg:mt-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-12">
         <div className="space-y-4">
           {reorder && (
-            <Callout tone={/^Added/.test(reorder) ? "success" : "warn"} icon={<Sparkles className="h-5 w-5" />} title="From your reminder">
+            <Callout tone={/^Added/.test(reorder) ? "success" : "warn"} icon={<Info className="h-5 w-5" />} title="From your reminder">
               {reorder.slice(0, 400)}
             </Callout>
           )}
           {dropNotes.map((n) => (
-            <Callout key={n.title} tone="warn" icon={<Sparkles className="h-5 w-5" />} title={n.title}>
+            <Callout key={n.title} tone="warn" icon={<Info className="h-5 w-5" />} title={n.title}>
               {n.body}{" "}
               {n.kind === "members" ? (
                 <Link href="/club/join?next=/cart" className="font-semibold text-white underline">
@@ -191,7 +191,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
             <div className="space-y-2">
               {suggestions.map((s) => (
                 <div key={s.promoId + s.message} className="flex items-center gap-3 rounded-2xl border border-brand-500/35 bg-brand-500/[0.06] px-4 py-3 text-sm">
-                  <Sparkles className="h-5 w-5 shrink-0 text-brand-400" />
+                  <Info className="h-5 w-5 shrink-0 text-brand-400" />
                   <span className="text-ink-100">
                     {!s.message.includes(s.name) && <strong className="font-semibold text-white">{s.name} · </strong>}
                     {s.message}
@@ -320,7 +320,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
             )}
             {!customer && q.joinSavingsCents > 0 && (
               <Link href="/club/join?next=/cart" className="mt-4 flex items-center gap-2 rounded-xl border border-brand-500/35 bg-brand-500/10 px-3 py-2.5 text-xs font-semibold text-brand-100 hover:border-brand-500">
-                <BadgePercent className="h-4 w-4 shrink-0 text-brand-400" /> Join free and save {zar(q.joinSavingsCents)} on this order →
+                <BadgePercent className="h-4 w-4 shrink-0 text-brand-400" /> Join free and save {zar(q.joinSavingsCents)} on this order
               </Link>
             )}
             {made.size > 0 && (
