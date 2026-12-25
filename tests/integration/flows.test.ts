@@ -191,6 +191,17 @@ describe("Omnichannel", () => {
     await expect(placeOrder({ customerId: w.patient.id, fulfilment: "COLLECT", storeId: w.store.id, items: [{ variantId: w.flowerV.id, qty: 1 }], payMethod: "ONLINE" })).rejects.toThrow(/paid for in store/);
   });
 
+  it("adult use: a licensed product can be paid for in the app", async () => {
+    await db.setting.create({ data: { key: "compliance", value: { thcMode: "ADULT_USE" } } });
+    try {
+      const order = await placeOrder({ customerId: w.patient.id, fulfilment: "COLLECT", storeId: w.store.id, items: [{ variantId: w.flowerV.id, qty: 1 }], payMethod: "ONLINE" });
+      expect(order.status).toBe("PENDING_PAYMENT");
+      await db.order.delete({ where: { id: order.id } });
+    } finally {
+      await db.setting.delete({ where: { key: "compliance" } });
+    }
+  });
+
   it("never routes licensed products to courier delivery", async () => {
     await expect(
       placeOrder({ customerId: w.patient.id, fulfilment: "COURIER", items: [{ variantId: w.flowerV.id, qty: 1 }], payMethod: "ONLINE", address: { addressLine: "1 Main", suburb: "Hatfield", city: "Pretoria", province: "GP", postalCode: "0083" } }),
