@@ -8,7 +8,7 @@ import { deliveryLive } from "@/server/payments";
 import { listWishlist } from "@/server/shop/wishlist";
 import { mainImages, productImageUrl } from "@/server/shop/images";
 import { removeFromWishlist } from "@/server/shop/feature-actions";
-import { ProductArt } from "@/components/product/art";
+import { ProductThumb } from "@/components/shop/product-thumb";
 import { AddToBag } from "@/components/shop/add-to-bag";
 import { StockLine } from "@/components/shop/product-card";
 import { Container, Price, Tag } from "@/components/shop/ui";
@@ -44,7 +44,7 @@ export default async function ClubWishlist() {
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={productImageUrl(photo.id)} alt="" width={96} height={96} loading="lazy" decoding="async" className="h-24 w-24 rounded-xl object-cover" />
                     ) : (
-                      <ProductArt slug={c.slug} strain={c.strain} regClass={c.regClass} label={c.name} className="h-24 w-24 rounded-xl" />
+                      <ProductThumb slug={c.slug} strain={c.strain} regClass={c.regClass} label={c.name} className="h-24 w-24 rounded-xl" />
                     )}
                   </Link>
                 ) : (

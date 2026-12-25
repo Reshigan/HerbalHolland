@@ -22,7 +22,7 @@ import { setBagQty } from "@/server/shop/actions";
 import { tierMeta } from "@/server/shop/club";
 import { welcomeGifts } from "@/server/shop/launch";
 import { readableDropBlock } from "@/server/shop/launch-rules";
-import { ProductArt } from "@/components/product/art";
+import { ProductThumb } from "@/components/shop/product-thumb";
 import { ProductGrid } from "@/components/shop/product-card";
 import { PromoCode } from "@/components/shop/promo-code";
 import { VoucherCode } from "@/components/shop/voucher-code";
@@ -209,7 +209,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
               return (
                 <li key={l.variantId} className="flex gap-4 p-4 sm:p-5">
                   <Link href={v ? `/p/${v.product.slug}?v=${l.variantId}` : "/shop"} className="shrink-0">
-                    <ProductArt slug={v?.product.slug ?? l.sku} strain={v?.product.strain} regClass={l.regClass} label={l.productName} className="h-20 w-20 rounded-xl sm:h-24 sm:w-24" />
+                    <ProductThumb slug={v?.product.slug ?? l.sku} strain={v?.product.strain} regClass={l.regClass} label={l.productName} className="h-20 w-20 rounded-xl sm:h-24 sm:w-24" />
                   </Link>
                   <div className="flex min-w-0 flex-1 flex-col">
                     <div className="flex items-start justify-between gap-3">

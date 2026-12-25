@@ -21,7 +21,7 @@ import { Countdown } from "@/components/shop/countdown";
 import { DropArt, fmtSpan, fmtWhen } from "@/components/shop/launch-cards";
 import { QrCode } from "@/components/shop/qr";
 import { Mark, Wordmark } from "@/components/brand/logo";
-import { ProductArt } from "@/components/product/art";
+import { ProductThumb } from "@/components/shop/product-thumb";
 import { fmtDay, weekdaySA } from "@/lib/format";
 import { zar } from "@/lib/money";
 import { asList } from "@/lib/json-list";
@@ -126,7 +126,7 @@ export default async function MenuBoard({ params, searchParams }: { params: Prom
                         {...(i.qty <= 0 ? { "data-sold-out": "" } : i.qty <= 3 ? { "data-low": "" } : {})}
                         className="menu-item flex items-center gap-[1.4vmin] rounded-[1.8vmin] border border-ink-800 bg-ink-900/70 p-[1.2vmin] pr-[1.8vmin] transition-opacity duration-700"
                       >
-                        <ProductArt slug={i.slug} strain={i.strain} regClass={i.regClass} label={i.name} className="h-[8.6vmin] w-[8.6vmin] shrink-0 rounded-[1.3vmin]" />
+                        <ProductThumb slug={i.slug} strain={i.strain} regClass={i.regClass} label={i.name} className="h-[8.6vmin] w-[8.6vmin] shrink-0 rounded-[1.3vmin]" />
                         <div className="min-w-0 flex-1">
                           <div className="line-clamp-2 text-[2.4vmin] font-semibold leading-[1.12] text-white">{i.name}</div>
                           <div className="mt-[0.4vmin] truncate text-[1.8vmin] text-ink-400">

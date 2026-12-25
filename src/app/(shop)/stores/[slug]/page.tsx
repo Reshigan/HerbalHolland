@@ -22,7 +22,7 @@ import { getClasses, getDispensaryAccess } from "@/server/shop/access";
 import { deliveryLive } from "@/server/payments";
 import { upcomingEvents } from "@/server/shop/launch";
 import { EventCardView } from "@/components/shop/launch-cards";
-import { ProductArt } from "@/components/product/art";
+import { ProductThumb } from "@/components/shop/product-thumb";
 import { directionsUrl, StoreServices } from "@/components/shop/store-card";
 import { SetStoreButton } from "@/components/shop/set-store-button";
 import { Callout, Container, Panel, Price, Tag } from "@/components/shop/ui";
@@ -405,7 +405,7 @@ export default async function StorePage({
                           href={`/p/${i.slug}?v=${i.variantId}`}
                           className="flex items-center gap-3 rounded-2xl border border-ink-800 bg-ink-900/50 p-2.5 pr-4 transition hover:border-ink-600"
                         >
-                          <ProductArt
+                          <ProductThumb
                             slug={i.slug}
                             strain={i.strain}
                             regClass={i.regClass}

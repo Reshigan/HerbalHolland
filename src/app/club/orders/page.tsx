@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Package } from "lucide-react";
 import { getCustomer } from "@/server/auth";
 import { memberOrders } from "@/server/shop/club";
-import { ProductArt } from "@/components/product/art";
+import { ProductThumb } from "@/components/shop/product-thumb";
 import { ReorderButton } from "@/components/shop/reorder-button";
 import { Container, Pager, Tag, type TagTone } from "@/components/shop/ui";
 import { ButtonLink } from "@/components/ui/button";
@@ -42,7 +42,7 @@ export default async function ClubOrders({ searchParams }: { searchParams: Promi
                   <Link href={`/orders/${o.code}`} className="flex items-center gap-3 p-4 sm:gap-4">
                     <div className="flex shrink-0 -space-x-9 sm:-space-x-3">
                       {o.lines.map((l) => (
-                        <ProductArt key={l.id} slug={l.variant.product.slug} strain={l.variant.product.strain} regClass={l.variant.product.regClass} label={l.variant.product.name} className="h-14 w-14 rounded-xl ring-2 ring-ink-950" />
+                        <ProductThumb key={l.id} slug={l.variant.product.slug} strain={l.variant.product.strain} regClass={l.variant.product.regClass} label={l.variant.product.name} className="h-14 w-14 rounded-xl ring-2 ring-ink-950" />
                       ))}
                     </div>
                     <div className="min-w-0 flex-1">
