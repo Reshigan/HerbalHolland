@@ -32,10 +32,10 @@ const shot = async (name) => { await page.waitForTimeout(400); await page.screen
 
 // 1. Add two products to the bag
 await page.goto(`${base}/p/calm-cbd-oil-600`, { waitUntil: "networkidle" });
-await page.getByRole("button", { name: "Add to bag" }).click();
+await page.locator('form:has([aria-label="Quantity"])').getByRole("button", { name: /^Add .*to bag/ }).click();
 await page.getByText("View bag").waitFor();
 await page.goto(`${base}/p/sunset-grinder`, { waitUntil: "networkidle" });
-await page.getByRole("button", { name: "Add to bag" }).click();
+await page.locator('form:has([aria-label="Quantity"])').getByRole("button", { name: /^Add .*to bag/ }).click();
 await page.getByText("View bag").waitFor();
 await shot("added");
 await page.goto(`${base}/cart`, { waitUntil: "networkidle" });
