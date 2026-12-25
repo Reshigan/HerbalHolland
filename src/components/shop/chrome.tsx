@@ -118,7 +118,7 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
         Skip to content
       </a>
       {/* Side insets: a camera cut-out on the left or right (fold phones, any phone lying down) must not cover the bag or the menu. */}
-      <div className="flex min-h-dvh flex-col bg-ink-950 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-ink-100" inert={age === "unknown" || undefined} data-appframe={compact || undefined}>
+      <div className="hh-app flex min-h-dvh flex-col bg-ink-950 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-ink-100" inert={age === "unknown" || undefined} data-appframe={compact || undefined}>
         {/* iOS draws the status bar over the page in the installed app: this strip keeps its white text on black, and content from sliding under it. */}
         <div aria-hidden className="fixed inset-x-0 top-0 z-50 hidden h-[env(safe-area-inset-top)] bg-ink-950 app:block" />
         <nav aria-label="Offers" className={cn("pt-[env(safe-area-inset-top)]", strip !== messages ? "hh-edge-b bg-ink-950 text-brand-400" : "bg-brand-500 text-ink-950")}>

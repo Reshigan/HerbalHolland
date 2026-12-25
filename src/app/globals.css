@@ -461,3 +461,22 @@ a, button, input, select, textarea, label, summary { touch-action: manipulation;
     background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--color-gold-400) 60%, transparent) 35%, color-mix(in oklab, var(--color-brand-500) 55%, transparent) 65%, transparent);
   }
 }
+
+/*
+ * The member app ("The Counter"): the shop reads like the store's menu board and till slip. One face, Archivo, on
+ * black; names and prices condensed and heavy, small text at normal width; hairline rules, not boxes. .hh-app on the
+ * shop and club roots switches both font roles to Archivo; the website, till and back office keep Outfit and Inter.
+ */
+.hh-app {
+  --font-display: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
+}
+/* Menu-board type: condensed and heavy, tabular figures. .menu-name for product names, .menu-price for amounts, .menu-title for a screen's one big word. */
+.menu-name, .menu-price, .menu-title { font-family: var(--font-archivo), ui-sans-serif, system-ui, sans-serif; font-stretch: 68%; font-weight: 700; letter-spacing: 0; line-height: 1.05; }
+.menu-price { font-variant-numeric: tabular-nums; font-weight: 800; }
+.menu-title { font-stretch: 62%; font-weight: 900; text-transform: uppercase; line-height: 0.92; }
+/* The till slip's dotted leader between a line and its amount: a flex child that fills the gap. */
+.slip-leader { flex: 1 1 1rem; min-width: 1rem; align-self: flex-end; margin: 0 0.5rem 0.3em; border-bottom: 1px dotted var(--color-ink-600); }
+/* A grade heading bar in the price list. */
+.menu-bar { display: flex; align-items: baseline; justify-content: space-between; background: var(--color-ink-900); padding: 0.375rem 1rem; font-size: 0.8125rem; font-weight: 700; color: var(--color-ink-100); }
