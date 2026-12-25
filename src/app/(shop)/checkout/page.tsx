@@ -191,7 +191,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
         options={options}
         deliveryOnly={offered.deliveryOnly}
         collectOnly={!deliveryLive()}
-        payInStoreOnly={required.length > 0 || !onlinePaymentLive()}
+        payInStoreOnly={(medical && required.length > 0) || !onlinePaymentLive()}
         onlineOff={!onlinePaymentLive()}
         medical={medical}
         onlineNote={onlineGateway() === "PEACH" ? "Card and more, secured by Peach Payments" : onlineGateway() === "YOCO" ? "Card or Instant EFT, secured by Yoco" : "Card, Instant EFT or PayShap"}

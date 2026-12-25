@@ -29,7 +29,7 @@ export function CheckoutForm(props: {
   options: FulfilOption[]; // only what some store can serve (never an empty list: courier is always there)
   deliveryOnly: boolean; // no store trading yet
   collectOnly?: boolean; // delivery is not open yet: /legal/delivery is the collection policy
-  payInStoreOnly?: boolean; // licensed medicines in the bag: no online payment provider accepts them
+  payInStoreOnly?: boolean; // online payment is off, or (medical mode) licensed medicines are in the bag
   onlineOff?: boolean; // no live payment keys yet: every order is paid at the counter
   medical?: boolean; // THC mode: "medicines" wording is for medical mode only
   onlineNote: string; // how "Pay online now" pays

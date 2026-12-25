@@ -41,7 +41,7 @@ export function collectionPolicy(f: PolicyFacts, o: { payOnline?: boolean; medic
     {
       list: [
         "Choose your store when you order. We let you know when your order is ready.",
-        o.payOnline ? `You can pay in the app when you order, or at the counter when you collect. ${o.medical ? "Licensed medicines" : "Orders with THC products"} are paid for at the counter. Collection is free.` : "You pay at the counter when you collect. Collection is free.",
+        o.payOnline ? `You can pay in the app when you order, or at the counter when you collect. ${o.medical ? "Licensed medicines are paid for at the counter. " : ""}Collection is free.` : "You pay at the counter when you collect. Collection is free.",
         `Collect within ${o.collectHoldDays} days. After that we cancel the order and release its stock.`,
       ],
     },
