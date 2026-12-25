@@ -195,7 +195,7 @@ try {
   await timed("Product card → product page", () => card.click(), () => page.getByRole("heading", { level: 1, name: target.name }).waitFor());
   await page.getByRole("group", { name: "Quantity" }).getByRole("button", { name: "One more" }).click();
   const before = extra ? 1 : 0;
-  await timed("Product: Add to bag (2) → toast", () => page.getByRole("button", { name: "Add to bag", exact: true }).click(), () => page.getByRole("link", { name: `View bag (${before + 2})` }).waitFor());
+  await timed("Product: Add to bag (2) → toast", () => page.locator('form:has([aria-label="Quantity"])').getByRole("button", { name: /^Add .*to bag/ }).click(), () => page.getByRole("link", { name: `View bag (${before + 2})` }).waitFor());
   await page.getByRole("link", { name: `Bag, ${before + 2} items` }).waitFor();
   ok(`added 2 × ${target.name}; header bag shows ${before + 2}`);
   await shot(page, "product-added");

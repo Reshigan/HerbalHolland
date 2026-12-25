@@ -2,7 +2,6 @@ import { currentKeyTerms } from "@/server/shop/context";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { ChevronLeft, IdCard, ShieldCheck, Info } from "lucide-react";
 import { db } from "@/server/db";
 import { getCustomer } from "@/server/auth";
 import { getSettings } from "@/server/settings";
@@ -27,7 +26,9 @@ import { CheckoutForm, type CollectStore, type FulfilOption } from "@/components
 import { PhoneAuth } from "@/components/shop/phone-auth";
 import { VerifyAge } from "@/components/shop/verify-age";
 import { fmtWhen } from "@/components/shop/launch-cards";
-import { Callout, Container, Panel } from "@/components/shop/ui";
+import { Container } from "@/components/shop/ui";
+import { SlipLine, SlipNote, slipLink } from "@/components/shop/slip-parts";
+import { cn } from "@/lib/cn";
 import { deliveryLive, onlineGateway, onlinePaymentLive } from "@/server/payments";
 import { distanceKm, offeredFulfilment } from "@/lib/routing";
 import { PROVINCES, type ProvinceCode } from "@/lib/sa";
@@ -51,20 +52,20 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
   const trading = stores.filter((s) => s.status === "ACTIVE");
 
   const header = (
-    <div className="mb-8">
-      <Link href="/cart" className="relative inline-flex items-center gap-1 after:absolute after:-inset-x-2 after:-inset-y-3 text-sm text-ink-400 hover:text-white">
-        <ChevronLeft className="h-4 w-4" /> Back to bag
+    <div className="mb-4">
+      <Link href="/cart" className={cn(slipLink, "relative text-sm font-normal text-ink-300 after:absolute after:-inset-x-2 after:-inset-y-3")}>
+        Back to bag
       </Link>
-      <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight text-white sm:text-5xl">Checkout</h1>
+      <h1 className="menu-title mt-4 text-[2.75rem] text-ink-100 sm:text-6xl">Checkout</h1>
     </div>
   );
 
   if (!customer)
     return (
-      <Container className="pt-10 sm:pt-14">
+      <Container className="pb-6 pt-6 sm:pt-10">
         {header}
-        <div className="grid grid-cols-1 gap-6 min-[660px]:grid-cols-[minmax(0,1fr)_18rem] lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-12">
-          <Panel className="p-6 sm:p-8">
+        <div className="grid grid-cols-1 gap-8 min-[660px]:grid-cols-[minmax(0,1fr)_18rem] lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-14">
+          <div className="border-t border-ink-100 pt-5">
             <PhoneAuth keyTerms={await currentKeyTerms()} turnstileSiteKey={turnstileSiteKey()}
               next="/checkout"
               stores={homeStoreOptions(stores)}
@@ -73,7 +74,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
               title="First, your mobile number"
               intro="We sell to members only. Members check out in seconds; new here? Join free in one short step: you'll accept the membership terms and earn points on this order."
             />
-          </Panel>
+          </div>
           <Summary lines={q.lines} total={q.totalCents} joinSavings={q.joinSavingsCents} />
         </div>
       </Container>
@@ -149,43 +150,43 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
   const sameDayCities = [...new Set(trading.filter((s) => s.sameDay).map((s) => s.city))];
 
   return (
-    <Container className="pt-10 sm:pt-14">
+    <Container className="pb-6 pt-6 sm:pt-10">
       {header}
-      <p className="-mt-4 mb-8 text-sm text-ink-400">
+      <p className="mb-5 text-sm text-ink-300">
         Signed in as <strong className="text-ink-100">{customer.firstName}</strong> · {customer.memberNo}
       </p>
       {welcome && (
-        <Callout tone="success" icon={<Info className="h-5 w-5" />} title={`Welcome to Herbal Holland Rewards, ${customer.firstName}!`} className="mb-8">
+        <SlipNote tone="success" role="status" title={`Welcome to Herbal Holland Rewards, ${customer.firstName}`}>
           {q.memberSavingsCents > 0 ? `Your ${tierMeta(customer.tier).name} member prices are already applied below, and ` : "You're in, and "}
           {fmtPoints(settings.loyalty.signupBonus)} are waiting in your account.
-        </Callout>
+        </SlipNote>
       )}
       {needsAge && (
-        <Callout tone="warn" icon={<IdCard className="h-5 w-5" />} title="Confirm your age to order online" className="mb-8">
+        <SlipNote tone="warn" role="status" title="Confirm your age to order online">
           <p>Your bag has age-restricted items. Add your SA ID number and we&apos;ll verify you instantly, or show your ID or passport at any store and our team will verify you there.</p>
           <VerifyAge className="mt-4 max-w-md" />
-        </Callout>
+        </SlipNote>
       )}
       {shared && !needsAge && (
-        <Callout tone="warn" icon={<ShieldCheck className="h-5 w-5" />} title="We can't take this order yet" className="mb-8">
+        <SlipNote tone="warn" role="status" title="We can't take this order yet">
           {shared}. {medical ? "Update your bag, or speak to an authorised dispenser in store." : "Update your bag, or ask in store."}
-        </Callout>
+        </SlipNote>
       )}
       {dropNotes.map((n) => (
-        <Callout key={n.title} tone="warn" icon={<Info className="h-5 w-5" />} title={n.title} className="mb-8">
+        <SlipNote key={n.title} tone="warn" role="status" title={n.title}>
           {n.body}{" "}
-          <Link href="/cart" className="font-semibold text-white underline">
+          <Link href="/cart" className={cn(slipLink, "relative after:absolute after:inset-x-0 after:-inset-y-3")}>
             Update your bag
           </Link>
           {n.slug && (
             <>
               {" · "}
-              <Link href={`/drops/${n.slug}`} className="font-semibold text-white underline">
+              <Link href={`/drops/${n.slug}`} className={cn(slipLink, "relative after:absolute after:inset-x-0 after:-inset-y-3")}>
                 About the drop
               </Link>
             </>
           )}
-        </Callout>
+        </SlipNote>
       ))}
       <CheckoutForm
         options={options}
@@ -228,29 +229,27 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
 function Summary({ lines, total, joinSavings }: { lines: { variantId: string; productName: string; variantName: string; qty: number; totalCents: number }[]; total: number; joinSavings: number }) {
   return (
     <aside className="lg:sticky lg:top-28 lg:self-start">
-      <Panel className="p-5">
-        <h2 className="font-display text-lg font-semibold text-white">Your bag</h2>
-        <ul className="mt-4 space-y-2.5 text-sm">
-          {lines.map((l) => (
-            <li key={l.variantId} className="flex justify-between gap-3">
-              <span className="min-w-0 text-ink-300">
-                <span className="tnum text-ink-450">{l.qty}×</span> {l.productName} <span className="text-ink-450">· {l.variantName}</span>
-              </span>
-              <span className="tnum shrink-0 text-ink-100">{zar(l.totalCents)}</span>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-4 flex items-baseline justify-between border-t border-ink-800 pt-3">
-          <span className="font-semibold text-white">Total</span>
-          <span className="tnum font-display text-2xl font-semibold text-white">{zar(total)}</span>
-        </div>
-        <p className="mt-1 text-xs text-ink-450">Before {deliveryLive() ? "delivery and " : ""}points · prices include VAT</p>
-        {joinSavings > 0 && (
-          <p className="mt-4 rounded-xl border border-brand-500/35 bg-brand-500/10 px-3 py-2.5 text-sm text-brand-100">
-            Join free in the next step and save <strong className="text-white">{zar(joinSavings)}</strong> on this order with your instant Rewards price.
-          </p>
-        )}
-      </Panel>
+      <h2 className="menu-name border-t border-ink-100 pt-5 text-2xl text-ink-100">Your bag</h2>
+      <div className="mt-3 space-y-2">
+        {lines.map((l) => (
+          <SlipLine
+            key={l.variantId}
+            label={
+              <>
+                <span className="tnum text-ink-400">{l.qty}×</span> {l.productName}, {l.variantName}
+              </>
+            }
+            amount={zar(l.totalCents)}
+          />
+        ))}
+      </div>
+      <SlipLine size="lg" label="Total" amount={zar(total)} className="mt-3 border-t border-ink-700 pt-4" />
+      <p className="mt-1 text-xs text-ink-400">Before {deliveryLive() ? "delivery and " : ""}points · prices include VAT</p>
+      {joinSavings > 0 && (
+        <SlipNote className="mt-4">
+          Join free in the next step and save <strong className="text-brand-500">{zar(joinSavings)}</strong> on this order with your instant Rewards price.
+        </SlipNote>
+      )}
     </aside>
   );
 }

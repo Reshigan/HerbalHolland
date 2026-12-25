@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useState, useTransition } from "react";
-import { Bell, BellRing, Camera, Star, X } from "lucide-react";
+import { Star, X } from "lucide-react";
 import type { AlertState, ReviewState } from "@/app/(shop)/p/[slug]/actions";
 import { buttonClass } from "@/components/ui/button";
 import { FieldRow, TextInput, inputClass } from "./ui";
@@ -12,20 +12,20 @@ export function NotifyMe({ action, signedIn, next, already }: { action: () => Pr
   const [pending, start] = useTransition();
   if (!signedIn)
     return (
-      <Link href={`/club/join?next=${encodeURIComponent(next)}`} className={buttonClass("outline-dark", "xl", "w-full")}>
-        <Bell className="h-5 w-5" /> Sign in to get a restock alert
+      <Link href={`/club/join?next=${encodeURIComponent(next)}`} className={buttonClass("outline-dark", "xl", "w-full whitespace-normal rounded-[3px] border-ink-100 px-4 text-center leading-tight")}>
+        Sign in to get a restock alert
       </Link>
     );
   if (state.ok)
     return (
-      <p className="flex items-center gap-3 rounded-2xl border border-leaf-500/35 bg-leaf-500/10 px-4 py-3.5 text-sm text-leaf-100" role="status">
-        <BellRing className="h-5 w-5 shrink-0" /> We&apos;ll send you an SMS as soon as it&apos;s back in stock.
+      <p className="border-y border-ink-700 py-3.5 text-sm font-semibold text-ink-100" role="status">
+        We&apos;ll send you an SMS as soon as it&apos;s back in stock.
       </p>
     );
   return (
     <div>
-      <button disabled={pending} onClick={() => start(async () => setState(await action()))} className={buttonClass("outline-dark", "xl", "w-full")}>
-        <Bell className="h-5 w-5" /> {pending ? "Saving…" : "Notify me when it's back"}
+      <button disabled={pending} onClick={() => start(async () => setState(await action()))} className={buttonClass("outline-dark", "xl", "w-full whitespace-normal rounded-[3px] border-ink-100 px-4 text-center leading-tight")}>
+        {pending ? "Saving…" : "Notify me when it's back"}
       </button>
       {state.error && <p className="mt-2 text-sm text-rose-100" role="alert">{state.error}</p>}
     </div>
@@ -67,14 +67,14 @@ export function ReviewForm({ action }: { action: (s: ReviewState, f: FormData) =
   };
   if (state.ok)
     return (
-      <p className="rounded-2xl border border-leaf-500/35 bg-leaf-500/10 px-4 py-4 text-sm text-leaf-100" role="status">
+      <p className="border-y border-ink-700 py-4 text-sm font-semibold text-ink-100" role="status">
         Thanks. Your review is live. It helps other members choose well.
       </p>
     );
   return (
-    <form action={submit} ref={syncFiles} className="space-y-4 hh-surface rounded-2xl border border-ink-800 bg-ink-900/70 p-5">
+    <form action={submit} ref={syncFiles} className="space-y-4 border-t border-ink-700 pt-5">
       <div>
-        <h3 className="font-display text-lg font-semibold text-white">Write a review</h3>
+        <h3 className="menu-name text-xl text-ink-100">Write a review</h3>
         <p className="mt-1 text-sm text-ink-400">You bought this, so your review will show as a verified purchase. Keep it to taste, aroma, quality and experience.</p>
       </div>
       <fieldset>
@@ -97,10 +97,10 @@ export function ReviewForm({ action }: { action: (s: ReviewState, f: FormData) =
         <textarea id="rv-body" name="body" required minLength={10} maxLength={1200} rows={4} defaultValue={state.values?.body} className={cn(inputClass, "py-3")} placeholder="What did you like? How does it compare?" />
       </FieldRow>
       <div>
-        <label htmlFor="rv-photos" className="mb-1.5 flex items-center gap-1.5 text-[0.8rem] font-semibold text-ink-200">
-          <Camera className="h-4 w-4 text-brand-500" aria-hidden /> Add photos (optional)
+        <label htmlFor="rv-photos" className="mb-1.5 block text-[0.8rem] font-semibold text-ink-200">
+          Add photos (optional)
         </label>
-        <input id="rv-photos" name="photos" type="file" accept="image/jpeg,image/png" multiple onChange={(e) => addPhotos(e.currentTarget.files)} className="block w-full text-sm text-ink-300 file:mr-3 file:h-11 file:cursor-pointer file:rounded-full file:border-0 file:bg-ink-800 file:px-4 file:text-sm file:font-semibold file:text-white hover:file:bg-ink-700" />
+        <input id="rv-photos" name="photos" type="file" accept="image/jpeg,image/png" multiple onChange={(e) => addPhotos(e.currentTarget.files)} className="block w-full text-sm text-ink-300 file:mr-3 file:h-11 file:cursor-pointer file:rounded-[3px] file:border-0 file:bg-ink-800 file:px-4 file:text-sm file:font-semibold file:text-white hover:file:bg-ink-700" />
         <p className="mt-1.5 text-xs text-ink-400">Up to {PHOTO_MAX} photos of the product, JPG or PNG, 5 MB each. They&apos;re shown with your review.</p>
         {photoError && (
           <p className="mt-1.5 text-xs font-medium text-rose-100" role="alert">
@@ -112,7 +112,7 @@ export function ReviewForm({ action }: { action: (s: ReviewState, f: FormData) =
             {photos.map((p, i) => (
               <li key={p.url} className="relative">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={p.url} alt="" className="h-16 w-16 rounded-xl object-cover ring-1 ring-ink-700" />
+                <img src={p.url} alt="" className="h-16 w-16 rounded-[3px] object-cover ring-1 ring-ink-700" />
                 <button type="button" onClick={() => setPhotos((ps) => ps.filter((_, j) => j !== i))} aria-label={`Remove photo ${i + 1}`} className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center after:absolute after:-inset-2.5 rounded-full bg-ink-800 text-ink-200 ring-1 ring-ink-600 hover:bg-ink-700">
                   <X className="h-3.5 w-3.5" aria-hidden />
                 </button>
@@ -122,7 +122,7 @@ export function ReviewForm({ action }: { action: (s: ReviewState, f: FormData) =
         )}
       </div>
       {state.error && <p className="text-sm font-medium text-rose-100" role="alert">{state.error}</p>}
-      <button disabled={pending || !rating} className={buttonClass("primary", "lg")}>
+      <button disabled={pending || !rating} className={buttonClass("primary", "lg", "rounded-[3px] shadow-none")}>
         {pending ? "Posting…" : "Post review"}
       </button>
     </form>

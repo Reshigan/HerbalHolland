@@ -10,7 +10,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { AlertTriangle, ArrowRight, BadgeCheck, ChevronDown, ChevronRight, Info, Leaf, MapPin, Package, ShieldCheck, Store, Truck } from "lucide-react";
+import { AlertTriangle, ChevronDown } from "lucide-react";
 import { db } from "@/server/db";
 import { getCustomer } from "@/server/auth";
 import { getSettings } from "@/server/settings";
@@ -32,7 +32,8 @@ import { getDrop, isWatching } from "@/server/shop/launch";
 import { requestStockAlert, submitReview } from "./actions";
 import { watchDropAction } from "../../drops/actions";
 import { ProductArt } from "@/components/product/art";
-import { AddToBag } from "@/components/shop/add-to-bag";
+import { ProductAdd } from "@/components/shop/product-add";
+import { ProductPriceTable, type PriceRow } from "@/components/shop/product-price-table";
 import { BuyBar } from "@/components/shop/buy-bar";
 import { DeliveryReturns } from "@/components/shop/delivery-returns";
 import { DispensaryGate } from "@/components/shop/dispensary-gate";
@@ -47,7 +48,7 @@ import { ChooseStoreButton } from "@/components/shop/nav-client";
 import { Countdown } from "@/components/shop/countdown";
 import { DropFacts, DropStatus, fmtWhen } from "@/components/shop/launch-cards";
 import { WatchDrop } from "@/components/shop/launch-forms";
-import { Callout, Container, Fold, Panel, Price, Stars, Tag } from "@/components/shop/ui";
+import { Callout, Container, Fold, Stars } from "@/components/shop/ui";
 import { JsonLd } from "@/components/shop/json-ld";
 import { ButtonLink } from "@/components/ui/button";
 import { breadcrumbJsonLd, LOCALE, metaDescription, pageTitle, productJsonLd, SITE_NAME, siteUrl, type Availability } from "@/lib/seo";
@@ -152,12 +153,11 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   const walkIn = Math.max(line.shelfCents, line.unitPriceCents);
   const was = walkIn > line.totalCents ? walkIn : null;
   const tierName = customer ? tierMeta(customer.tier).name : null;
-  const priceNote = [
+  const noteParts = [
     line.memberSavingsCents > 0 && tierName ? `${tierName} price` : !customer ? null : line.priceRule,
-    line.discountCents ? q.applied.find((a) => a.discountCents > 0 && !isOffer(a.id))?.name : null, // My Deals show as their own badge
-  ]
-    .filter(Boolean)
-    .join(" · ");
+    line.discountCents ? q.applied.find((a) => a.discountCents > 0 && !isOffer(a.id))?.name : null, // My Deals show as their own line
+  ].filter(Boolean);
+  const priceNote = noteParts.join(" · ");
   const guestRewards = customer ? null : rewardsPrice(variant, product.regClass, pricing);
   const direct = directDeal(product, pricing);
   const rewardsCents = guestRewards == null || (direct && pricing.noStack) ? null : withDeal(guestRewards, direct);
@@ -196,12 +196,12 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
         <Link href={`/stores/${x.store.slug}`} className="flex min-h-11 items-center justify-between gap-3 py-1.5">
           <span className="min-w-0">
             <span className="block truncate font-medium text-ink-100">{x.store.name}</span>
-            <span className="block truncate text-xs text-ink-450">
+            <span className="block truncate text-xs text-ink-400">
               {x.store.city}
               {x.km != null && ` · ${x.km < 10 ? x.km.toFixed(1) : Math.round(x.km)} km`}
             </span>
           </span>
-          <span className={cn("shrink-0 text-xs font-semibold", n > 3 ? "text-leaf-100" : "text-amber-100")}>{n > 3 ? "In stock" : `${n} left`}</span>
+          <span className={cn("shrink-0 text-xs font-semibold", n > 3 ? "text-ink-100" : "text-amber-100")}>{n > 3 ? "In stock" : `${n} left`}</span>
         </Link>
       </li>
     );
@@ -211,19 +211,19 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
     const rest = nearby.slice(lead);
     return (
       <div className="mt-2 lg:hidden">
-        {lead > 0 && <ul className="divide-y divide-ink-800">{nearby.slice(0, lead).map(stockRow)}</ul>}
+        {lead > 0 && <ul className="divide-y divide-ink-700">{nearby.slice(0, lead).map(stockRow)}</ul>}
         {rest.length > 0 ? (
           <details className="group">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 text-xs font-semibold text-brand-400 hover:underline [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-semibold text-ink-100 underline underline-offset-4 [&::-webkit-details-marker]:hidden">
               {lead > 0 ? "More stores with stock" : "Other stores with stock"} <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" aria-hidden />
             </summary>
-            <ul className="divide-y divide-ink-800">{rest.map(stockRow)}</ul>
-            <Link href="/stores" className="inline-flex min-h-11 items-center text-xs font-semibold text-brand-400 hover:underline">
+            <ul className="divide-y divide-ink-700">{rest.map(stockRow)}</ul>
+            <Link href="/stores" className="inline-flex min-h-11 items-center text-sm font-semibold text-ink-100 underline underline-offset-4">
               All stores
             </Link>
           </details>
         ) : (
-          <Link href="/stores" className="inline-flex min-h-11 items-center text-xs font-semibold text-brand-400 hover:underline">
+          <Link href="/stores" className="inline-flex min-h-11 items-center text-sm font-semibold text-ink-100 underline underline-offset-4">
             All stores
           </Link>
         )}
@@ -311,34 +311,24 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
       { name: product.name, path: `/p/${product.slug}` },
     ]),
   ];
-  const badges = (
-    <>
-      {product.heritage && (
-        <Tag tone="orange" className="bg-ink-950/85">
-          Heritage
-        </Tag>
-      )}
-      {product.line && product.line !== "HERITAGE" && <Tag className="bg-ink-950/85">{gradeOf(product.line)?.name ?? `${product.line.charAt(0) + product.line.slice(1).toLowerCase()} line`}</Tag>}
-    </>
-  );
   const reminderChannels = REMINDER_CHANNELS.map((c) => ({ ...c, disabled: c.key === "EMAIL" && !customer?.email ? "add an email in Settings" : c.key === "PUSH" && !devices ? "turn on app notifications" : undefined }));
 
   // Two reviews in view; the rest of the loaded page opens in place, and "all" (the link) shows everything.
   const reviewLead = sp.reviews === "all" ? reviews.rows : reviews.rows.slice(0, 2);
   const reviewRest = reviews.rows.slice(reviewLead.length);
   const reviewCard = (r: (typeof reviews.rows)[number]) => (
-    <li key={r.id} className="flex flex-col hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-5">
+    <li key={r.id} className="py-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Stars value={r.rating} />
-        <span className="text-xs text-ink-450">{fmtDate(r.createdAt)}</span>
+        <span className="text-xs text-ink-400">{fmtDate(r.createdAt)}</span>
       </div>
-      {r.title && <h3 className="mt-2 font-semibold text-white">{r.title}</h3>}
+      {r.title && <h3 className="mt-2 font-semibold text-ink-100">{r.title}</h3>}
       {r.body && <p className="mt-1 text-sm leading-relaxed text-ink-300">{r.body}</p>}
       {asList(r.photoUploadIds).length > 0 && (
         <ul className="mt-3 flex flex-wrap gap-2" aria-label="Photos with this review">
           {asList(r.photoUploadIds).map((id) => (
             <li key={id}>
-              <a href={`/media/${id}`} target="_blank" rel="noreferrer" className="block h-16 w-16 overflow-hidden rounded-lg bg-ink-900 ring-1 ring-ink-700 transition hover:ring-brand-500">
+              <a href={`/media/${id}`} target="_blank" rel="noreferrer" className="block h-16 w-16 overflow-hidden rounded-[3px] bg-ink-900 ring-1 ring-ink-700 transition hover:ring-ink-100">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={`/media/${id}`} alt="" width={64} height={64} loading="lazy" decoding="async" className="h-full w-full object-cover" />
               </a>
@@ -346,388 +336,335 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
           ))}
         </ul>
       )}
-      <p className="mt-auto flex items-center gap-1.5 pt-3 text-xs text-ink-400">
-        <BadgeCheck className="h-3.5 w-3.5 text-leaf-500" /> {r.customer.firstName} {r.customer.lastName ? `${r.customer.lastName[0]}.` : ""} · Verified purchase
+      <p className="pt-3 text-xs text-ink-400">
+        {r.customer.firstName} {r.customer.lastName ? `${r.customer.lastName[0]}.` : ""} · Verified purchase
       </p>
     </li>
   );
   const showAllReviews = reviews.count > reviews.rows.length && (
-    <Link href={`/p/${product.slug}?${new URLSearchParams({ ...(sp.v ? { v: sp.v } : {}), reviews: "all" })}#reviews`} scroll={false} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-400 hover:underline">
+    <Link href={`/p/${product.slug}?${new URLSearchParams({ ...(sp.v ? { v: sp.v } : {}), reviews: "all" })}#reviews`} scroll={false} className="inline-flex min-h-11 items-center text-sm font-semibold text-ink-100 underline underline-offset-4">
       Show all {reviews.count} reviews
     </Link>
   );
 
+  // The menu board's type: section headings in .menu-name, the quiet word above them plain.
+  const H2 = "menu-name text-2xl text-ink-100";
+  const KICK = "text-sm text-ink-400";
+  const foldTitle = (t: string) => <h2 className="menu-name text-xl text-ink-100">{t}</h2>;
+  const textLink = "font-semibold text-ink-100 underline underline-offset-4 hover:text-brand-400";
+  const memberPrice = line.memberSavingsCents > 0 && !!tierName;
+  const smallNote = (memberPrice ? noteParts.slice(1) : noteParts).join(" · ");
+  const lineName = product.line && product.line !== "HERITAGE" ? (gradeOf(product.line)?.name ?? `${product.line.charAt(0) + product.line.slice(1).toLowerCase()} line`) : null;
+  const stockNote = open && canCollect && store ? (hereQty > 0 ? `In stock at ${store.name}${hereQty <= 3 ? `, only ${hereQty} left` : ""}` : `Not in stock at ${store.name}`) : null;
+  // The price table: what each variant usually costs and what this shopper pays, from the same quotes as the headline.
+  const yours = !!customer && quotes.some((x) => (x.lines[0]?.memberSavingsCents ?? 0) > 0);
+  const priceRows: PriceRow[] = product.variants.map((v, i) => {
+    const l = quotes[i].lines[0];
+    const total = l?.totalCents ?? v.priceCents;
+    const usual = l ? Math.max(l.shelfCents, l.unitPriceCents) : v.priceCents;
+    return { id: v.id, name: v.name, usual: yours || usual > total ? zar(usual) : null, struck: usual > total, price: zar(total), member: (l?.memberSavingsCents ?? 0) > 0 && !!customer, out: !v.podSku && stockOf(v.id) <= 0 };
+  });
+  const tableLabel = product.category.slug === "apparel" ? "Size" : product.variants.every((v) => v.grams) ? "Weight" : "Size / pack";
+  const quickFacts: [string, React.ReactNode][] =
+    potency.length > 0 || product.cbdMgPerPack != null
+      ? [
+          ...potency.map((p) => [p.label, p.value] as [string, React.ReactNode]),
+          ...(product.strain && product.regClass === "THC" ? [["Type", <span key="t" className="capitalize">{product.strain.toLowerCase()}</span>] as [string, React.ReactNode]] : []),
+          ...(product.cbdMgPerPack != null ? [["CBD per pack", `${product.cbdMgPerPack} mg`] as [string, React.ReactNode]] : []),
+          ...(tested && batch ? [["Batch", <a key="b" href="#lab" className="relative underline underline-offset-4 after:absolute after:-inset-y-3 after:inset-x-0 hover:text-brand-400">{batch.code}</a>] as [string, React.ReactNode]] : []),
+        ]
+      : [];
+  const factsList = (className: string) =>
+    quickFacts.length > 0 && (
+      <dl className={cn("gap-x-6 border-t border-ink-700 sm:grid-cols-2", className)}>
+        {quickFacts.map(([k, v]) => (
+          <div key={k} className="flex min-h-11 items-baseline justify-between gap-3 border-b border-ink-700 py-2.5">
+            <dt className="text-sm text-ink-300">{k}</dt>
+            <dd className="menu-price text-right text-lg text-ink-100">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    );
+
   return (
     <>
       {jsonLd && <JsonLd data={jsonLd} />}
-      <Container className="pt-6">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-ink-400">
-          <Link href={licensed ? "/dispensary" : "/shop"} className="hover:text-white">
+      <Container className="sm:pt-6">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm text-ink-400 max-sm:sr-only">
+          <Link href={licensed ? "/dispensary" : "/shop"} className="hover:text-ink-100">
             {licensed ? "Dispensary" : "Shop"}
           </Link>
-          <ChevronRight className="h-3.5 w-3.5" />
-          <Link href={licensed ? `/dispensary?category=${product.category.slug}` : `/shop?category=${product.category.slug}`} className="hover:text-white">
+          <span aria-hidden>/</span>
+          <Link href={licensed ? `/dispensary?category=${product.category.slug}` : `/shop?category=${product.category.slug}`} className="hover:text-ink-100">
             {product.category.name}
           </Link>
-          <ChevronRight className="h-3.5 w-3.5" />
+          <span aria-hidden>/</span>
           <span className="truncate text-ink-200" aria-current="page">
             {product.name}
           </span>
         </nav>
 
-        <div className="mt-4 grid grid-cols-1 gap-6 sm:mt-6 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-14">
+        <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:mt-6 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-x-14">
           {/* Pictures + potency */}
-          <div className="max-sm:mx-auto max-sm:w-full max-sm:max-w-md sm:top-28 sm:self-start sm:[@media(min-height:44rem)]:sticky lg:sticky">
-            <ProductGallery photos={photos} name={product.name} badges={badges} art={<ProductArt slug={product.slug} strain={product.strain} regClass={product.regClass} label={product.name} className="aspect-square w-full" />} />
-            {(potency.length > 0 || product.cbdMgPerPack != null) && (
-              <dl className="mt-4 hidden grid-cols-2 lg:grid gap-3 sm:grid-cols-4">
-                {potency.map((p) => (
-                  <div key={p.label} className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-3">
-                    <dt className="text-xs font-semibold text-ink-400">{p.label}</dt>
-                    <dd className="tnum mt-1 font-display text-lg font-semibold text-white">{p.value}</dd>
-                  </div>
-                ))}
-                {product.strain && product.regClass === "THC" && (
-                  <div className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-3">
-                    <dt className="text-xs font-semibold text-ink-400">Type</dt>
-                    <dd className="mt-1 font-display text-lg font-semibold capitalize text-white">{product.strain.toLowerCase()}</dd>
-                  </div>
-                )}
-                {product.cbdMgPerPack != null && (
-                  <div className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-3">
-                    <dt className="text-xs font-semibold text-ink-400">CBD per pack</dt>
-                    <dd className="tnum mt-1 font-display text-lg font-semibold text-white">{product.cbdMgPerPack} mg</dd>
-                  </div>
-                )}
-                {tested && batch && (
-                  <div className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-3">
-                    <dt className="text-xs font-semibold text-ink-400">Batch</dt>
-                    <dd className="mt-1 break-all font-display text-base font-semibold text-white">
-                      <a href="#lab" className="hover:text-brand-300">
-                        {batch.code}
-                      </a>
-                    </dd>
-                  </div>
-                )}
-              </dl>
-            )}
+          <div className="max-sm:-mx-4 sm:top-28 sm:self-start sm:[@media(min-height:44rem)]:sticky lg:sticky">
+            <ProductGallery photos={photos} name={product.name} art={<ProductArt slug={product.slug} strain={product.strain} regClass={product.regClass} label={product.name} className="aspect-[3/2] w-full sm:aspect-square" />} />
+            {factsList("mt-4 hidden lg:grid")}
           </div>
 
           {/* Buy box */}
-          <div id="buy-box">
-            <div className="eyebrow text-brand-500">
-              {product.category.name}
-              {product.origin && <span className="text-ink-400"> · {product.origin}</span>}
-            </div>
-            <h1 className="mt-2 font-display text-3xl font-semibold leading-[1.05] tracking-tight text-white md:text-4xl lg:mt-3 lg:text-5xl">{product.name}</h1>
-            {product.tagline && <p className="mt-2 text-base text-ink-300 lg:mt-3 lg:text-lg">{product.tagline}</p>}
+          <div id="buy-box" className="min-w-0">
+            <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 text-sm text-ink-300">
+              <span>
+                {product.heritage && "Heritage · "}
+                {lineName && `${lineName} · `}
+                <Link href={licensed ? `/dispensary?category=${product.category.slug}` : `/shop?category=${product.category.slug}`} className="relative hover:text-ink-100 after:absolute after:-inset-x-1 after:-inset-y-3">
+                  {product.category.name}
+                </Link>
+              </span>
+              {stockNote && <span className={hereQty > 0 && hereQty <= 3 ? "text-amber-100" : undefined}>{stockNote}</span>}
+            </p>
+            <h1 className={cn("menu-title mt-2 text-balance break-words text-ink-100", product.name.length > 22 ? "text-[clamp(2.25rem,13vw,3.25rem)] lg:text-6xl" : "text-[clamp(2.75rem,17vw,4.25rem)] lg:text-7xl")}>{product.name}</h1>
+            {product.tagline && <p className="mt-2 text-base text-ink-300">{product.tagline}</p>}
             {reviews.count > 0 && (
-              <a href="#reviews" className="mt-2 inline-flex min-h-11 lg:mt-4 items-center gap-2 text-sm text-ink-300 hover:text-white">
-                <Stars value={reviews.avg} /> <span className="tnum font-semibold text-white">{reviews.avg.toFixed(1)}</span> · {reviews.count} verified review{reviews.count === 1 ? "" : "s"}
+              <a href="#reviews" className="mt-1 inline-flex min-h-11 items-center gap-2 text-sm text-ink-300 hover:text-ink-100">
+                <Stars value={reviews.avg} /> <span className="tnum font-semibold text-ink-100">{reviews.avg.toFixed(1)}</span> · {reviews.count} verified review{reviews.count === 1 ? "" : "s"}
               </a>
             )}
 
-            <div className="mt-4 lg:mt-7">
-              <Price cents={line.totalCents} was={was} size="lg" />
-              {myDeal && (
-                <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-400">
-                  <Tag tone="orange" className="text-[0.75rem]">
-                    Your deal: {describePromo(offerPromo(myDeal))}
-                  </Tag>
-                  {line.offerCents > 0 ? "Already in this price" : "Applies automatically"} · one use · ends {fmtDay(myDeal.endsAt)}
-                </p>
-              )}
-              <p className="mt-1.5 text-sm text-ink-400">
-                {priceNote ? <span className="font-semibold text-brand-300">{priceNote} · </span> : null}
-                {variant.name} · incl. VAT
+            <div className="mt-3">
+              <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-ink-300">
+                <span className={cn("menu-price text-[2rem]", memberPrice ? "text-brand-500" : "text-ink-100")}>{zar(line.totalCents)}</span>
+                <span className="min-w-0 flex-1">
+                  {variant.name}
+                  {memberPrice && `, your ${tierName} price`}
+                </span>
+                {was != null && (
+                  <s className="tnum">
+                    <span className="sr-only">was </span>
+                    {zar(was)}
+                  </s>
+                )}
+              </p>
+              <p className="mt-1 text-xs text-ink-400">
+                {smallNote ? <span className="font-semibold text-ink-200">{smallNote} · </span> : null}
+                incl. VAT
                 {variant.grams && licensed ? ` · ${variant.grams} g dried-flower equivalent` : ""}
               </p>
+              {deals.map((d) => (
+                <p key={d.id} className="mt-2 text-sm text-ink-300">
+                  <span className="font-semibold text-ink-100">{d.name}</span> · {describePromo(d)}
+                  {d.description && ` · ${d.description}`}
+                </p>
+              ))}
+              {myDeal && (
+                <p className="mt-2 text-sm text-ink-300">
+                  <span className="font-semibold text-brand-500">Your deal: {describePromo(offerPromo(myDeal))}</span> · {line.offerCents > 0 ? "Already in this price" : "Applies automatically"} · one use · ends {fmtDay(myDeal.endsAt)}
+                </p>
+              )}
               {rewardsCents != null && (
-                <Link href={`/club/join?next=${encodeURIComponent(`/p/${product.slug}?v=${variant.id}`)}`} className="mt-3 inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-brand-500/40 bg-brand-500/10 px-3.5 py-2 text-sm text-brand-100 hover:border-brand-500">
+                <Link href={`/club/join?next=${encodeURIComponent(`/p/${product.slug}?v=${variant.id}`)}`} className="mt-1 flex min-h-11 flex-wrap items-center gap-x-2 text-sm text-ink-300">
                   <span>
-                    <strong className="tnum text-white">{zar(rewardsCents)}</strong> with Herbal Holland Rewards
+                    <strong className="menu-price text-lg text-brand-500">{zar(rewardsCents)}</strong> with Herbal Holland Rewards
                   </span>
-                  <span className="font-semibold text-brand-300">Join free</span>
+                  <span className={textLink}>Join free</span>
                 </Link>
               )}
             </div>
 
-            {product.variants.length > 1 && (
-              <fieldset className="mt-6">
-                <legend className="mb-2 text-[0.8rem] font-semibold text-ink-200">{product.category.slug === "apparel" ? "Size" : "Size / pack"}</legend>
-                <div className="flex flex-wrap gap-2">
-                  {product.variants.map((v, i) => {
-                    const on = v.id === variant.id;
-                    const out = !v.podSku && stockOf(v.id) <= 0;
-                    return (
-                      <Link
-                        key={v.id}
-                        href={`/p/${product.slug}?v=${v.id}`}
-                        scroll={false}
-                        replace
-                        aria-current={on ? "true" : undefined}
-                        className={cn("flex min-h-12 flex-col justify-center rounded-2xl border px-4 py-2 transition", on ? "border-brand-500 bg-brand-500/10" : "border-ink-700 hover:border-ink-500", out && "opacity-60")}
-                      >
-                        <span className={cn("text-sm font-semibold", on ? "text-white" : "text-ink-100")}>{v.name}</span>
-                        <span className="tnum text-xs text-ink-400">
-                          {zar(quotes[i].lines[0]?.totalCents ?? v.priceCents)}
-                          {out ? " · out of stock" : ""}
-                        </span>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </fieldset>
-            )}
+            {product.variants.length > 1 && <ProductPriceTable slug={product.slug} current={variant.id} label={tableLabel} yours={yours} rows={priceRows} className="mt-4 max-sm:-mx-4" />}
 
             {drop && (
-              <Link href={`/drops/${drop.slug}`} className="group mt-6 block rounded-2xl border border-brand-500/40 bg-brand-500/[0.06] p-4 transition hover:border-brand-500">
+              <Link href={`/drops/${drop.slug}`} className="group mt-6 block border-y border-ink-700 py-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="eyebrow text-brand-500">Limited drop</span>
+                  <span className={KICK}>Limited drop</span>
                   {!dropWaiting && <DropStatus d={drop} />}
                 </div>
-                <div className="mt-1.5 flex items-center gap-1.5 font-display text-lg font-semibold text-white group-hover:text-brand-100">
-                  {drop.name} <ChevronRight className="h-4 w-4 text-brand-400" />
-                </div>
+                <div className="menu-name mt-1 text-xl text-ink-100 underline-offset-4 group-hover:underline">{drop.name}</div>
                 {dropWaiting && (
                   <p className="mt-1 text-sm text-ink-300">
-                    Opens for you {fmtWhen(drop.opensAt)} · <Countdown to={drop.opensAt} label={`Opens ${fmtWhen(drop.opensAt)}`} className="font-semibold text-white" />
+                    Opens for you {fmtWhen(drop.opensAt)} · <Countdown to={drop.opensAt} label={`Opens ${fmtWhen(drop.opensAt)}`} className="font-semibold text-ink-100" />
                   </p>
                 )}
                 <DropFacts d={drop} className="mt-3" />
               </Link>
             )}
 
-            <div className="mt-6">
+            <div className="mt-5">
               {!open ? (
-                <Callout tone="info" icon={<Info className="h-5 w-5" />} title="Online shopping opens soon">
+                <Callout tone="info" className="rounded-[3px]" title="Online shopping opens soon">
                   {PHASE_CLOSED} <Link href={customer ? "/club" : "/club/join"} className="font-semibold text-brand-300 underline-offset-2 hover:underline">{customer ? "Your Rewards" : "Join free"}</Link>
                 </Callout>
               ) : inStoreOnly ? (
-                <Callout tone="warn" icon={<Store className="h-5 w-5" />} title="In-store only">
+                <Callout tone="warn" className="rounded-[3px]" icon={<AlertTriangle className="h-5 w-5" aria-hidden />} title="In-store only">
                   Under current tobacco-products rules this item can only be bought in store.
                 </Callout>
               ) : drop && dropGated && buyable && !dropWaiting ? (
-                <ButtonLink href={`/club/join?next=${encodeURIComponent(`/p/${product.slug}?v=${variant.id}`)}`} size="xl" className="w-full">
+                <ButtonLink href={`/club/join?next=${encodeURIComponent(`/p/${product.slug}?v=${variant.id}`)}`} size="xl" className="w-full whitespace-normal rounded-[3px] px-4 text-center leading-tight shadow-none">
                   Join free to buy (members-only drop)
                 </ButtonLink>
               ) : drop && dropWaiting ? (
                 <WatchDrop action={watchDropAction.bind(null, drop.id)} signedIn={!!customer} next={`/p/${product.slug}?v=${variant.id}`} already={watching} reach={devices ? "push" : customer?.consentSms ? "sms" : "none"} />
               ) : buyable ? (
                 <>
-                  <AddToBag variantId={variant.id} name={`${product.name} · ${variant.name}`} label={licensed && medical ? "Add to dispensary order" : "Add to bag"} />
-                  {drop && drop.phase !== "ended" && <p className="mt-2 text-center text-xs text-ink-450">Limit {drop.perMemberLimit} per member from this drop, checked at checkout.</p>}
+                  <ProductAdd variantId={variant.id} what={product.variants.length > 1 ? variant.name : null} dest={licensed && medical ? "dispensary order" : "bag"} price={zar(line.totalCents)} />
+                  {drop && drop.phase !== "ended" && <p className="mt-2 text-center text-xs text-ink-400">Limit {drop.perMemberLimit} per member from this drop, checked at checkout.</p>}
                 </>
               ) : (
                 <NotifyMe action={requestStockAlert.bind(null, variant.id)} signedIn={!!customer} next={`/p/${product.slug}?v=${variant.id}`} already={!!alert && !alert.notifiedAt} />
               )}
-              <div className="mt-3 flex flex-wrap items-center gap-3">
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
                 <WishlistButton variantId={variant.id} on={!!wished?.has(variant.id)} signedIn={!!customer} next={path} />
                 {!licensed && !made && usage.length > 0 && <RemindMe variantId={variant.id} signedIn={!!customer} next={path} existing={reminder ? { id: reminder.id, everyDays: reminder.everyDays, channel: reminder.channel } : null} days={REMINDER_DAYS} channels={reminderChannels} className="min-w-0 flex-1" />}
               </div>
             </div>
 
-            {(potency.length > 0 || product.cbdMgPerPack != null) && (
-              <dl className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4 lg:hidden">
-                {potency.map((p) => (
-                  <div key={p.label} className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-3">
-                    <dt className="text-xs font-semibold text-ink-400">{p.label}</dt>
-                    <dd className="tnum mt-1 font-display text-lg font-semibold text-white">{p.value}</dd>
-                  </div>
-                ))}
-                {product.strain && product.regClass === "THC" && (
-                  <div className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-3">
-                    <dt className="text-xs font-semibold text-ink-400">Type</dt>
-                    <dd className="mt-1 font-display text-lg font-semibold capitalize text-white">{product.strain.toLowerCase()}</dd>
-                  </div>
-                )}
-                {product.cbdMgPerPack != null && (
-                  <div className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-3">
-                    <dt className="text-xs font-semibold text-ink-400">CBD per pack</dt>
-                    <dd className="tnum mt-1 font-display text-lg font-semibold text-white">{product.cbdMgPerPack} mg</dd>
-                  </div>
-                )}
-                {tested && batch && (
-                  <div className="hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-3">
-                    <dt className="text-xs font-semibold text-ink-400">Batch</dt>
-                    <dd className="mt-1 break-all font-display text-base font-semibold text-white">
-                      <a href="#lab" className="hover:text-brand-300">
-                        {batch.code}
-                      </a>
-                    </dd>
-                  </div>
-                )}
-              </dl>
-            )}
+            {factsList("mt-6 grid lg:hidden")}
+
             {/* Availability per way of getting it (once online shopping is open) */}
-            {open && <Panel className="mt-6 divide-y divide-ink-800">
-              {canCollect && (
-                <div className="flex items-start gap-3 p-4">
-                  <Store className={cn("mt-0.5 h-5 w-5 shrink-0", hereQty > 0 ? "text-leaf-500" : "text-ink-450")} />
-                  <div className="min-w-0 flex-1 text-sm">
+            {open && (canCollect || (canShip && delivers) || licensed) && (
+              <div className="mt-6 divide-y divide-ink-700 border-y border-ink-700 text-sm">
+                {canCollect && (
+                  <div className="py-3">
                     {store ? (
                       hereQty > 0 ? (
                         <>
-                          <div className="font-semibold text-white">
+                          <div className="font-semibold text-ink-100">
                             In stock at {store.name}
                             {hereQty <= 3 && <span className="ml-2 font-medium text-amber-100">· only {hereQty} left</span>}
                           </div>
-                          <div className="text-ink-400">{collectLine(store.hours)}</div>
+                          <div className="text-ink-300">{collectLine(store.hours)}</div>
                           <NearbyStock lead={0} />
                         </>
                       ) : (
                         <>
-                          <div className="font-semibold text-white">Not in stock at {store.name}</div>
-                          <div className="text-ink-400">{withStock.length ? `Available to collect from ${withStock.length} other store${withStock.length === 1 ? "" : "s"}.` : "Not available to collect right now."}</div>
+                          <div className="font-semibold text-ink-100">Not in stock at {store.name}</div>
+                          <div className="text-ink-300">{withStock.length ? `Available to collect from ${withStock.length} other store${withStock.length === 1 ? "" : "s"}.` : "Not available to collect right now."}</div>
                           <NearbyStock />
                         </>
                       )
                     ) : (
                       <>
-                        <div className="font-semibold text-white">{withStock.length ? `Collect from ${withStock.length} store${withStock.length === 1 ? "" : "s"}` : "Not available to collect right now"}</div>
-                        <div className="text-ink-400">
-                          <ChooseStoreButton className="-my-2 inline-flex min-h-11 items-center font-medium text-brand-400 hover:underline">Choose your store</ChooseStoreButton> to see what&apos;s on the shelf.
+                        <div className="font-semibold text-ink-100">{withStock.length ? `Collect from ${withStock.length} store${withStock.length === 1 ? "" : "s"}` : "Not available to collect right now"}</div>
+                        <div className="text-ink-300">
+                          <ChooseStoreButton className={cn("-my-2 inline-flex min-h-11 items-center", textLink)}>Choose your store</ChooseStoreButton> to see what&apos;s on the shelf.
                         </div>
                         <NearbyStock />
                       </>
                     )}
                   </div>
-                </div>
-              )}
-              {canShip && delivers && (
-                <div className="flex items-start gap-3 p-4">
-                  <Truck className={cn("mt-0.5 h-5 w-5 shrink-0", networkQty > 0 ? "text-leaf-500" : "text-ink-450")} />
-                  <div className="text-sm">
-                    <div className="font-semibold text-white">{made ? "Made to order · ships nationwide" : networkQty > 0 ? `Delivery · arrives ${estimate.label}` : "Out of stock for delivery"}</div>
-                    <div className="text-ink-400">
+                )}
+                {canShip && delivers && (
+                  <div className="py-3">
+                    <div className="font-semibold text-ink-100">{made ? "Made to order · ships nationwide" : networkQty > 0 ? `Delivery · arrives ${estimate.label}` : "Out of stock for delivery"}</div>
+                    <div className="text-ink-300">
                       {made && `Made for you in South Africa and couriered to your door in ${MADE_TO_ORDER_LEAD}. Courier ${zar(eco.merchCourierCents)}, added at checkout; it ships on its own. ${eco.merchNotice}`}
                       {sameDayHere ? `Same-day from ${store!.name} when you order by ${eco.sameDayCutoffHour}:00. ` : ""}
                       {!made && `Courier ${zar(eco.courierFeeCents)}, free over ${zar(eco.freeDeliveryOverCents)}. ID (18+) checked on delivery.`}
                     </div>
                   </div>
-                </div>
-              )}
-              {licensed && (
-                <div className="flex items-start gap-3 p-4">
-                  <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand-500" />
-                  <div className="text-sm">
-                    <div className="font-semibold text-white">{medical ? "Collect only · from an authorised dispenser" : "Collect only · in store"}</div>
-                    <div className="text-ink-400">
+                )}
+                {licensed && (
+                  <div className="py-3">
+                    <div className="font-semibold text-ink-100">{medical ? "Collect only · from an authorised dispenser" : "Collect only · in store"}</div>
+                    <div className="text-ink-300">
                       {medical
                         ? `Handed over after an ID check, within your authorised monthly quantity${access?.allowed && access.mode === "MEDICAL" ? ` (${Math.round(access.remainingGrams * 10) / 10} g left in the last 30 days)` : ""}. No promotions or points apply to medicines.`
                         : "We check your ID (18+) and the daily limit when you collect."}
                     </div>
                   </div>
-                </div>
-              )}
-            </Panel>}
-
-            {deals.length > 0 && (
-              <div className="mt-6 space-y-2">
-                {deals.map((d) => (
-                  <div key={d.id} className="flex items-start gap-3 rounded-2xl border border-brand-500/35 bg-brand-500/[0.06] p-4">
-                    <Info className="mt-0.5 h-5 w-5 shrink-0 text-brand-400" />
-                    <div className="text-sm">
-                      <div className="font-semibold text-white">{d.name}</div>
-                      <div className="text-ink-300">
-                        {describePromo(d)}
-                        {d.description && ` · ${d.description}`}
-                      </div>
-                    </div>
-                  </div>
-                ))}
+                )}
               </div>
             )}
 
             <div className="mt-8 border-b border-ink-800">
-            <Fold open title={<h2 className="eyebrow text-brand-500">About</h2>}>
-              <p className="text-[1.02rem] leading-relaxed text-ink-300">{product.description}</p>
-              {effects.length > 0 && (
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {effects.map((e) => (
-                    <Link key={e} href={`/shop?mood=${e}`} className={cn("rounded-full border border-ink-700 px-3 py-1 text-sm text-ink-100 hover:border-brand-500", licensed && "capitalize")}>
-                      {licensed ? e : momentChip(e)}
-                    </Link>
-                  ))}
-                </div>
+              <Fold open title={foldTitle("About")}>
+                <p className="text-[1.02rem] leading-relaxed text-ink-300">{product.description}</p>
+                {effects.length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {effects.map((e) => (
+                      <Link key={e} href={`/shop?mood=${e}`} className={cn("inline-flex min-h-11 items-center rounded-[3px] border border-ink-700 px-3 text-sm text-ink-100 hover:border-ink-100", licensed && "capitalize")}>
+                        {licensed ? e : momentChip(e)}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+                {licensed && feel.length > 0 && (
+                  <div className="mt-6">
+                    <h3 className="menu-name text-lg text-ink-100">What you might feel</h3>
+                    <dl className="mt-2 divide-y divide-ink-700 border-y border-ink-700">
+                      {feel.map((n) => (
+                        <div key={n.effect} className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-3 py-3 text-sm">
+                          <dt className="font-semibold capitalize text-ink-100">{n.effect}</dt>
+                          <dd className="text-ink-100">
+                            {n.feel} <span className="block text-ink-400">Members reach for it: {n.when.charAt(0).toLowerCase() + n.when.slice(1)}</span>
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                    <p className="mt-2 text-xs text-ink-400">How members describe it. Everyone responds differently, so start low and go slow. Not medical advice.</p>
+                  </div>
+                )}
+              </Fold>
+
+              {steps.length > 0 && (
+                <Fold title={foldTitle("How to use")}>
+                  <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-ink-200 marker:text-ink-400">
+                    {steps.map((u) => (
+                      <li key={u}>{u}</li>
+                    ))}
+                  </ul>
+                </Fold>
               )}
-              {licensed && feel.length > 0 && (
-                <div className="mt-6">
-                  <h3 className="font-display text-lg font-semibold text-white">What you might feel</h3>
-                  <dl className="mt-3 divide-y divide-ink-800 rounded-2xl border border-ink-800">
-                    {feel.map((n) => (
-                      <div key={n.effect} className="grid grid-cols-[6.5rem_1fr] gap-3 px-4 py-3 text-sm">
-                        <dt className="font-semibold capitalize text-brand-500">{n.effect}</dt>
-                        <dd className="text-ink-100">
-                          {n.feel} <span className="block text-ink-400">Members reach for it: {n.when.charAt(0).toLowerCase() + n.when.slice(1)}</span>
-                        </dd>
+              {showContents && (
+                <Fold title={foldTitle("What's in it")}>
+                  <dl className="space-y-2 text-sm">
+                    {product.ingredients && facts?.includes("ingredients") && (
+                      <div>
+                        <dt className="text-ink-400">Ingredients</dt>
+                        <dd className="leading-relaxed text-ink-100">{product.ingredients}</dd>
+                      </div>
+                    )}
+                    {contents.map(([k, v]) => (
+                      <div key={k} className="flex justify-between gap-4">
+                        <dt className="text-ink-400">{k}</dt>
+                        <dd className="tnum text-right font-medium text-ink-100">{v}</dd>
                       </div>
                     ))}
-                  </dl>
-                  <p className="mt-2 text-xs text-ink-450">How members describe it. Everyone responds differently, so start low and go slow. Not medical advice.</p>
-                </div>
-              )}
-            </Fold>
-
-                {steps.length > 0 && (
-                  <Fold title={<h2 className="eyebrow text-brand-500">How to use</h2>}>
-                    <ul className="space-y-2 text-sm leading-relaxed text-ink-200">
-                      {steps.map((u) => (
-                        <li key={u} className="flex gap-2">
-                          <Leaf className="mt-1 h-3.5 w-3.5 shrink-0 text-brand-500" aria-hidden /> {u}
-                        </li>
-                      ))}
-                    </ul>
-                  </Fold>
-                )}
-                {showContents && (
-                  <Fold title={<h2 className="eyebrow text-brand-500">What&apos;s in it</h2>}>
-                    <dl className="space-y-2 text-sm">
-                      {product.ingredients && facts?.includes("ingredients") && (
-                        <div>
-                          <dt className="text-ink-400">Ingredients</dt>
-                          <dd className="leading-relaxed text-ink-100">{product.ingredients}</dd>
-                        </div>
-                      )}
-                      {contents.map(([k, v]) => (
-                        <div key={k} className="flex justify-between gap-4">
-                          <dt className="text-ink-400">{k}</dt>
-                          <dd className="tnum text-right font-medium text-ink-100">{v}</dd>
-                        </div>
-                      ))}
-                      {product.regClass === "CBD_FOOD" && product.naturalCbd && (
-                        <div>
-                          <dt className="text-ink-400">CBD source</dt>
-                          <dd className="text-ink-100">Only what&apos;s naturally in its hemp ingredients, none added</dd>
-                        </div>
-                      )}
-                    </dl>
-                    {allergenText && (
-                      <p className={cn("mt-3 flex items-start gap-2 rounded-xl px-3 py-2.5 text-sm font-medium", declaresAllergens(allergens) ? "bg-amber-500/10 text-amber-100" : "bg-ink-850 text-ink-200")}>
-                        {declaresAllergens(allergens) ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> : <Info className="mt-0.5 h-4 w-4 shrink-0 text-ink-400" aria-hidden />}
-                        <span>
-                          <span className="sr-only">Allergens: </span>
-                          {allergenText}
-                        </span>
-                      </p>
+                    {product.regClass === "CBD_FOOD" && product.naturalCbd && (
+                      <div>
+                        <dt className="text-ink-400">CBD source</dt>
+                        <dd className="text-ink-100">Only what&apos;s naturally in its hemp ingredients, none added</dd>
+                      </div>
                     )}
-                  </Fold>
-                )}
+                  </dl>
+                  {allergenText && (
+                    <p className={cn("mt-3 flex items-start gap-2 text-sm font-medium", declaresAllergens(allergens) ? "rounded-[3px] bg-amber-500/10 px-3 py-2.5 text-amber-100" : "text-ink-200")}>
+                      {declaresAllergens(allergens) && <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />}
+                      <span>
+                        <span className="sr-only">Allergens: </span>
+                        {allergenText}
+                      </span>
+                    </p>
+                  )}
+                </Fold>
+              )}
 
-            {open && <DeliveryReturns
-              f={{
-                regClass: product.regClass, licensed, medical, payInStore: !onlinePaymentLive(), made, canCollect, canShip: canShip && delivers,
-                sameDay: sameDayHere && store ? { store: store.name, feeCents: eco.sameDayFeeCents, cutoffHour: eco.sameDayCutoffHour } : null,
-                courier: { feeCents: eco.courierFeeCents, freeOverCents: eco.freeDeliveryOverCents, merchCents: eco.merchCourierCents, estimate: estimate.label, note: estimate.note },
-              }}
-            />}
+              {open && (
+                <DeliveryReturns
+                  f={{
+                    regClass: product.regClass, licensed, medical, payInStore: !onlinePaymentLive(), made, canCollect, canShip: canShip && delivers,
+                    sameDay: sameDayHere && store ? { store: store.name, feeCents: eco.sameDayFeeCents, cutoffHour: eco.sameDayCutoffHour } : null,
+                    courier: { feeCents: eco.courierFeeCents, freeOverCents: eco.freeDeliveryOverCents, merchCents: eco.merchCourierCents, estimate: estimate.label, note: estimate.note },
+                  }}
+                />
+              )}
             </div>
           </div>
         </div>
 
         {/* Details: each block is its own Suspense boundary so it hydrates in slices, after the buy box (see ProductGrid). */}
-        <div className="mt-10 grid grid-cols-1 gap-8 lg:mt-20 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-14">
-          <div className="space-y-10 lg:space-y-14">
+        <div className="mt-10 grid grid-cols-1 lg:mt-16 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-14">
+          <div className="[&>section]:border-t [&>section]:border-ink-700 [&>section]:py-8 [&>section:first-child]:border-t-0 [&>section:first-child]:pt-0">
             {tested && batch && (
               <Suspense>
                 <LabCertificate batch={batch} lab={lab} potency={potency} />
@@ -739,44 +676,34 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                 <section aria-labelledby="profile" className="grid grid-cols-1 gap-8 md:grid-cols-2">
                   {terps.length > 0 && (
                     <div>
-                      <div className="eyebrow text-brand-500">Terpenes</div>
-                      <h2 id="profile" className="mt-2 font-display text-2xl font-semibold text-white">
+                      <div className={KICK}>Terpenes</div>
+                      <h2 id="profile" className={cn(H2, "mt-1")}>
                         Aroma profile
                       </h2>
                       <p className="mt-1 text-sm text-ink-400">{lab?.terpenes?.length ? `Measured in batch ${batch?.code}` : "Typical profile"} · % by weight</p>
                       <TerpeneBars terps={terps} className="mt-5" />
                     </div>
                   )}
-                  <div className="space-y-6">
+                  <dl className="space-y-4 text-sm">
                     {flavours.length > 0 && (
                       <div>
-                        <h3 className="text-sm font-semibold text-ink-200">Flavours</h3>
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          {flavours.map((f) => (
-                            <span key={f} className="rounded-full bg-ink-850 px-3 py-1 text-sm text-ink-100">
-                              {f}
-                            </span>
-                          ))}
-                        </div>
+                        <dt className="font-semibold text-ink-100">Flavours</dt>
+                        <dd className="text-ink-300">{flavours.join(", ")}</dd>
                       </div>
                     )}
-                    {(product.lineage || product.origin) && (
-                      <dl className="space-y-2 text-sm">
-                        {product.lineage && (
-                          <div>
-                            <dt className="font-semibold text-ink-200">Lineage</dt>
-                            <dd className="text-ink-300">{product.lineage}</dd>
-                          </div>
-                        )}
-                        {product.origin && (
-                          <div>
-                            <dt className="font-semibold text-ink-200">Origin</dt>
-                            <dd className="text-ink-300">{product.origin}</dd>
-                          </div>
-                        )}
-                      </dl>
+                    {product.lineage && (
+                      <div>
+                        <dt className="font-semibold text-ink-100">Lineage</dt>
+                        <dd className="text-ink-300">{product.lineage}</dd>
+                      </div>
                     )}
-                  </div>
+                    {product.origin && (
+                      <div>
+                        <dt className="font-semibold text-ink-100">Origin</dt>
+                        <dd className="text-ink-300">{product.origin}</dd>
+                      </div>
+                    )}
+                  </dl>
                 </section>
               </Suspense>
             )}
@@ -784,52 +711,47 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
             {(product.legalBasis || claims.length > 0) && (
               <Suspense>
                 <section aria-labelledby="legal">
-                  <div className="eyebrow text-brand-500">Legal basis</div>
-                  <h2 id="legal" className="mt-2 font-display text-2xl font-semibold text-white">
+                  <div className={KICK}>Legal basis</div>
+                  <h2 id="legal" className={cn(H2, "mt-1")}>
                     What this product is, and isn&apos;t
                   </h2>
-                  <Panel className="mt-5 p-5">
-                    <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+                  <dl className="mt-4 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+                    <div>
+                      <dt className="text-ink-400">Classification</dt>
+                      <dd className="mt-0.5 font-medium text-ink-100">{REG_CLASS_LABEL[product.regClass]}</dd>
+                    </div>
+                    {product.legalBasis && (
                       <div>
-                        <dt className="text-ink-400">Classification</dt>
-                        <dd className="mt-0.5 font-medium text-ink-100">{REG_CLASS_LABEL[product.regClass]}</dd>
-                      </div>
-                      {product.legalBasis && (
-                        <div>
-                          <dt className="text-ink-400">Legal basis</dt>
-                          <dd className="mt-0.5 font-medium text-ink-100">{product.legalBasis}</dd>
-                        </div>
-                      )}
-                    </dl>
-                    {claims.length > 0 && (
-                      <div className="mt-5 border-t border-ink-800 pt-5">
-                        <h3 className="text-sm font-semibold text-ink-200">Approved claims</h3>
-                        <ul className="mt-2 space-y-1.5">
-                          {claims.map((c) => (
-                            <li key={c} className="flex items-center gap-2 text-sm text-ink-100">
-                              <BadgeCheck className="h-4 w-4 shrink-0 text-leaf-500" /> {c}
-                            </li>
-                          ))}
-                        </ul>
+                        <dt className="text-ink-400">Legal basis</dt>
+                        <dd className="mt-0.5 font-medium text-ink-100">{product.legalBasis}</dd>
                       </div>
                     )}
-                    <p className="mt-5 flex gap-2 border-t border-ink-800 pt-4 text-xs leading-relaxed text-ink-400">
-                      <Info className="mt-px h-3.5 w-3.5 shrink-0" />
-                      {product.regClass === "CBD"
-                        ? "Use as directed and don't exceed the daily serving. Not intended to diagnose, treat, cure or prevent any disease. If you're pregnant, breastfeeding or take medication, speak to a pharmacist or doctor first. Adults 18+."
-                        : product.regClass === "CBD_FOOD"
-                          ? "A food, not a medicine: it holds only the CBD naturally present in its hemp ingredients. Not intended to diagnose, treat, cure or prevent any disease. If you're pregnant, breastfeeding or take medication, speak to a pharmacist or doctor first. Adults 18+."
-                          : product.regClass === "CBD_TOPICAL"
-                            ? "For use on the skin only. Patch-test first and stop if irritation develops. Not intended to diagnose, treat, cure or prevent any disease. Adults 18+."
-                            : product.regClass === "SUPPLEMENT"
-                              ? "A food supplement: don't take more than the serving on the label, and use it alongside a varied diet. If you're pregnant, breastfeeding or take medication, speak to a pharmacist or doctor first."
-                              : licensed
-                                ? medical
-                                  ? "A medicine supplied on a SAHPRA Section 21 authorisation. Use only as directed by your prescriber."
-                                  : "For adults 18+. Keep sealed, locked away and out of reach of children and pets."
-                                : "For adults 18+. Keep out of reach of children."}
-                    </p>
-                  </Panel>
+                  </dl>
+                  {claims.length > 0 && (
+                    <div className="mt-5 border-t border-ink-700 pt-4">
+                      <h3 className="text-sm font-semibold text-ink-100">Approved claims</h3>
+                      <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-ink-100 marker:text-ink-400">
+                        {claims.map((c) => (
+                          <li key={c}>{c}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  <p className="mt-5 border-t border-ink-700 pt-4 text-sm leading-relaxed text-ink-300">
+                    {product.regClass === "CBD"
+                      ? "Use as directed and don't exceed the daily serving. Not intended to diagnose, treat, cure or prevent any disease. If you're pregnant, breastfeeding or take medication, speak to a pharmacist or doctor first. Adults 18+."
+                      : product.regClass === "CBD_FOOD"
+                        ? "A food, not a medicine: it holds only the CBD naturally present in its hemp ingredients. Not intended to diagnose, treat, cure or prevent any disease. If you're pregnant, breastfeeding or take medication, speak to a pharmacist or doctor first. Adults 18+."
+                        : product.regClass === "CBD_TOPICAL"
+                          ? "For use on the skin only. Patch-test first and stop if irritation develops. Not intended to diagnose, treat, cure or prevent any disease. Adults 18+."
+                          : product.regClass === "SUPPLEMENT"
+                            ? "A food supplement: don't take more than the serving on the label, and use it alongside a varied diet. If you're pregnant, breastfeeding or take medication, speak to a pharmacist or doctor first."
+                            : licensed
+                              ? medical
+                                ? "A medicine supplied on a SAHPRA Section 21 authorisation. Use only as directed by your prescriber."
+                                : "For adults 18+. Keep sealed, locked away and out of reach of children and pets."
+                              : "For adults 18+. Keep out of reach of children."}
+                  </p>
                 </section>
               </Suspense>
             )}
@@ -837,14 +759,14 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
             {/* Reviews */}
             {!licensed && (
               <section id="reviews" aria-labelledby="reviews-title" className="scroll-mt-28">
-                <div className="eyebrow text-brand-500">Verified reviews</div>
-                <h2 id="reviews-title" className="mt-2 font-display text-2xl font-semibold text-white">
+                <div className={KICK}>Verified reviews</div>
+                <h2 id="reviews-title" className={cn(H2, "mt-1")}>
                   What members say
                 </h2>
                 {reviews.count > 0 ? (
-                  <div className="mt-6 grid grid-cols-1 gap-8 md:grid-cols-[14rem_minmax(0,1fr)]">
+                  <div className="mt-5 grid grid-cols-1 gap-8 md:grid-cols-[14rem_minmax(0,1fr)]">
                     <div className="md:sticky md:top-28 md:self-start">
-                      <div className="tnum font-display text-5xl font-semibold text-white">{reviews.avg.toFixed(1)}</div>
+                      <div className="menu-price text-5xl text-ink-100">{reviews.avg.toFixed(1)}</div>
                       <Stars value={reviews.avg} className="mt-2" />
                       <p className="mt-1 text-sm text-ink-400">
                         {reviews.count} verified review{reviews.count === 1 ? "" : "s"}
@@ -853,8 +775,8 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                         {reviews.distribution.map((d) => (
                           <li key={d.rating} className="flex items-center gap-2 text-xs text-ink-400">
                             <span className="tnum w-3">{d.rating}</span>
-                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-ink-800">
-                              <div className="h-full rounded-full bg-brand-500" style={{ width: `${reviews.count ? (d.count / reviews.count) * 100 : 0}%` }} />
+                            <div className="h-1.5 flex-1 overflow-hidden bg-ink-800">
+                              <div className="h-full bg-ink-100" style={{ width: `${reviews.count ? (d.count / reviews.count) * 100 : 0}%` }} />
                             </div>
                             <span className="tnum w-6 text-right">{d.count}</span>
                           </li>
@@ -862,11 +784,11 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                       </ul>
                       {reviewPhotos.length > 0 && (
                         <div className="mt-6">
-                          <h3 className="text-sm font-semibold text-ink-200">Photos from members</h3>
+                          <h3 className="text-sm font-semibold text-ink-100">Photos from members</h3>
                           <ul className="mt-2 grid grid-cols-4 gap-2 md:grid-cols-3" aria-label="Members' photos">
                             {reviewPhotos.map((ph) => (
                               <li key={ph.id}>
-                                <a href={`/media/${ph.id}`} target="_blank" rel="noreferrer" className="block aspect-square overflow-hidden rounded-xl bg-ink-900 ring-1 ring-ink-700 transition hover:ring-brand-500">
+                                <a href={`/media/${ph.id}`} target="_blank" rel="noreferrer" className="block aspect-square overflow-hidden rounded-[3px] bg-ink-900 ring-1 ring-ink-700 transition hover:ring-ink-100">
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
                                   <img src={`/media/${ph.id}`} alt={`Photo from ${ph.by}`} width={160} height={160} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                                 </a>
@@ -877,13 +799,13 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                       )}
                     </div>
                     <div>
-                      <ul className="grid grid-cols-1 gap-4 xl:grid-cols-2">{reviewLead.map(reviewCard)}</ul>
+                      <ul className="divide-y divide-ink-700 border-y border-ink-700">{reviewLead.map(reviewCard)}</ul>
                       {reviewRest.length > 0 ? (
                         <details className="group">
-                          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 pt-2 text-sm font-semibold text-brand-400 hover:underline group-open:hidden [&::-webkit-details-marker]:hidden">
+                          <summary className={cn("flex min-h-11 cursor-pointer list-none items-center gap-1 pt-2 text-sm group-open:hidden [&::-webkit-details-marker]:hidden", textLink)}>
                             Show {reviewRest.length} more review{reviewRest.length === 1 ? "" : "s"} <ChevronDown className="h-4 w-4" aria-hidden />
                           </summary>
-                          <ul className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">{reviewRest.map(reviewCard)}</ul>
+                          <ul className="divide-y divide-ink-700 border-b border-ink-700">{reviewRest.map(reviewCard)}</ul>
                           {showAllReviews}
                         </details>
                       ) : (
@@ -894,7 +816,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                 ) : (
                   <p className="mt-3 text-sm text-ink-400">No reviews yet. Reviews come only from members who bought the product.</p>
                 )}
-                <div className="mt-8 max-w-2xl">
+                <div className="mt-6 max-w-2xl">
                   {customer && bought && !reviewed ? (
                     <ReviewForm action={submitReview.bind(null, product.id)} />
                   ) : customer && reviewed ? (
@@ -902,7 +824,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                   ) : !customer ? (
                     <p className="text-sm text-ink-400">
                       Bought this?{" "}
-                      <Link href={`/club/join?next=${encodeURIComponent(`/p/${product.slug}#reviews`)}`} className="font-semibold text-brand-400 hover:underline">
+                      <Link href={`/club/join?next=${encodeURIComponent(`/p/${product.slug}#reviews`)}`} className={cn("-my-3 inline-flex min-h-11 items-center", textLink)}>
                         Sign in
                       </Link>{" "}
                       to leave a verified review.
@@ -915,75 +837,70 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
 
           {/* Side: stores + complete the deal */}
           <Suspense>
-            <aside className="space-y-6 lg:sticky lg:top-28 lg:self-start">
+            <aside className="lg:sticky lg:top-28 lg:self-start [&>section]:border-t [&>section]:border-ink-700 [&>section]:py-6">
               {canCollect && open && (
-                <Panel className="p-5 max-lg:hidden">
-                  <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
-                    <MapPin className="h-5 w-5 text-brand-500" /> {store ? "Stock near you" : "Stock in stores"}
-                  </h2>
+                <section className="max-lg:hidden">
+                  <h2 className="menu-name text-xl text-ink-100">{store ? "Stock near you" : "Stock in stores"}</h2>
                   <p className="mt-1 text-xs text-ink-400">{variant.name} · live, less open online orders</p>
-                  <ul className="mt-4 divide-y divide-ink-800">
+                  <ul className="mt-3 divide-y divide-ink-700">
                     {stores.slice(0, 6).map((x) => {
                       const n = x.qty[variant.id] ?? 0;
                       return (
                         <li key={x.store.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                          <Link href={`/stores/${x.store.slug}`} className="min-w-0 hover:text-white">
-                            <span className={cn("block truncate font-medium", x.store.id === store?.id ? "text-brand-300" : "text-ink-100")}>{x.store.name}</span>
-                            <span className="block truncate text-xs text-ink-450">
+                          <Link href={`/stores/${x.store.slug}`} className="min-w-0 hover:underline">
+                            <span className={cn("block truncate text-ink-100", x.store.id === store?.id ? "font-bold" : "font-medium")}>{x.store.name}</span>
+                            <span className="block truncate text-xs text-ink-400">
                               {x.store.city}
                               {x.km != null && ` · ${x.km < 10 ? x.km.toFixed(1) : Math.round(x.km)} km`}
                             </span>
                           </Link>
-                          <span className={cn("shrink-0 text-xs font-semibold", n > 3 ? "text-leaf-100" : n > 0 ? "text-amber-100" : "text-ink-450")}>{n > 3 ? "In stock" : n > 0 ? `${n} left` : "Out of stock"}</span>
+                          <span className={cn("shrink-0 text-xs font-semibold", n > 3 ? "text-ink-100" : n > 0 ? "text-amber-100" : "text-ink-400")}>{n > 3 ? "In stock" : n > 0 ? `${n} left` : "Out of stock"}</span>
                         </li>
                       );
                     })}
                   </ul>
-                  <Link href="/stores" className="mt-3 inline-flex min-h-11 items-center text-xs font-semibold text-brand-400 hover:underline">
+                  <Link href="/stores" className={cn("mt-1 inline-flex min-h-11 items-center text-sm", textLink)}>
                     All stores
                   </Link>
-                </Panel>
+                </section>
               )}
               {suggestions.length > 0 && (
-                <Panel className="border-brand-500/40 p-5">
-                  <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
-                    <Package className="h-5 w-5 text-brand-500" /> Complete the deal
-                  </h2>
+                <section>
+                  <h2 className="menu-name text-xl text-ink-100">Complete the deal</h2>
                   <ul className="mt-3 space-y-2.5 text-sm text-ink-300">
                     {suggestions.map((s) => (
                       <li key={s.promoId + s.message}>
-                        {!s.message.includes(s.name) && <span className="block font-semibold text-white">{s.name}</span>}
+                        {!s.message.includes(s.name) && <span className="block font-semibold text-ink-100">{s.name}</span>}
                         {s.message}
                       </li>
                     ))}
                   </ul>
-                </Panel>
+                </section>
               )}
             </aside>
           </Suspense>
         </div>
 
         {complete.length > 0 && (
-          <section className="mt-10 lg:mt-20" aria-labelledby="complete">
-            <div className="eyebrow text-brand-500">Complete the deal</div>
-            <h2 id="complete" className="mb-6 mt-2 font-display text-2xl font-semibold text-white">
+          <section className="mt-4 border-t border-ink-700 pt-8" aria-labelledby="complete">
+            <div className={KICK}>Complete the deal</div>
+            <h2 id="complete" className={cn(H2, "mb-5 mt-1")}>
               Goes well with
             </h2>
             <ProductGrid items={complete} row />
           </section>
         )}
         {related.length > 0 && (
-          <section className="mt-10 lg:mt-20" aria-labelledby="related">
-            <div className="eyebrow text-brand-500">{product.category.name}</div>
-            <h2 id="related" className="mb-6 mt-2 font-display text-2xl font-semibold text-white">
+          <section className="mt-4 border-t border-ink-700 pt-8" aria-labelledby="related">
+            <div className={KICK}>{product.category.name}</div>
+            <h2 id="related" className={cn(H2, "mb-5 mt-1")}>
               You might also like
             </h2>
             <ProductGrid items={related} row />
           </section>
         )}
-        <p className="mt-8 flex items-center gap-2 text-xs text-ink-450 lg:mt-16">
-          <ArrowRight className="h-3.5 w-3.5" />
-          <Link href={licensed ? "/dispensary" : `/shop?category=${product.category.slug}`} className="underline hover:text-white">
+        <p className="mt-6 text-sm text-ink-300">
+          <Link href={licensed ? "/dispensary" : `/shop?category=${product.category.slug}`} className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-ink-100">
             More in {product.category.name}
           </Link>
         </p>

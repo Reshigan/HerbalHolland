@@ -1,12 +1,11 @@
 "use client";
-// The product card is a client component on purpose: a catalogue page shows dozens of cards, and shipping each one
-// to the browser as a small product record plus its server-rendered art (instead of the whole rendered card tree in
+// The product row is a client component on purpose: a catalogue page shows dozens of rows, and shipping each one
+// to the browser as a small product record plus its server-rendered art (instead of the whole rendered row tree in
 // the RSC payload) roughly halves what the browser has to parse and hydrate. The markup is still server-rendered.
 import Link from "next/link";
-import { Truck, Store, Package, CircleOff, ChevronRight, Shirt, Info } from "lucide-react";
+import { Truck, Store, Package, CircleOff, Shirt, Info } from "lucide-react";
 import { AddToBag } from "./add-to-bag";
 import { WishlistButton } from "./wishlist-button";
-import { Price, Stars, Tag } from "./ui";
 import { cn } from "@/lib/cn";
 import { zar } from "@/lib/money";
 import type { ProductCard as Card } from "@/server/shop/catalogue";
@@ -31,59 +30,55 @@ export function StockLine({ stock, online = true, delivers = true, className }: 
 }
 
 /**
- * The card is a container: under 14rem wide (two-up on a phone, three-up on a fold) it keeps to name, price and stock;
- * wider, it adds the category, tagline and rating.
+ * One row of the price list: a small photo, the name, one quiet line (the deal, else stock), and the price in a strict
+ * column on the right. The whole row is the link; the heart and the quick-add sit above it, between name and price.
  * `art` is the server-rendered picture; `buyable={false}` drops the quick-add (e.g. a limited drop that isn't open to
  * this shopper yet); `wished` (a member's wishlist state for the first variant) shows the heart (null for guests).
  */
 export function ProductCardView({ p, art, buyable = true, online = true, delivers = true, wished = null }: { p: Card; art: React.ReactNode; buyable?: boolean; online?: boolean; delivers?: boolean; wished?: boolean | null }) {
   const low = (p.stock.kind === "store" || p.stock.kind === "ships") && p.stock.low;
+  const out = p.stock.kind === "out";
+  // A cut that is not the deal's is the shopper's own price (their tier or a member list): the menu marks it in orange.
+  const own = p.wasCents != null && p.priceNote !== p.deal?.name;
   return (
-    <article className="@container hh-surface hh-lift hh-press group relative flex flex-col overflow-hidden hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 hover:border-ink-600">
-      <div className="relative aspect-square overflow-hidden">
-        {art}
-        <div className="absolute left-2 top-2 flex flex-wrap gap-1.5 @[14rem]:left-3 @[14rem]:top-3">
-          {p.deal && <Tag tone="solid">{p.deal.label}</Tag>}
-          {p.heritage && <Tag tone="orange" className="bg-ink-950/85">Heritage</Tag>}
-          {low && <Tag tone="amber" className="bg-ink-950/85">Low stock</Tag>}
-        </div>
-        {wished != null && <WishlistButton compact variantId={p.firstVariantId} on={wished} signedIn name={p.name} next={`/p/${p.slug}`} className="absolute right-2 top-2" />}
-      </div>
-      <div className="flex flex-1 flex-col p-3 @[14rem]:p-4">
-        <div className="eyebrow hidden text-[0.62rem] text-ink-400 @[14rem]:block">{p.category.name}{p.grade ? ` · ${p.grade.name}` : ""}</div>
-        <h3 className="line-clamp-2 font-display text-[0.95rem] font-semibold leading-snug text-white @[14rem]:mt-1 @[14rem]:text-[1.05rem]">
-          <Link href={`/p/${p.slug}`} className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none">
+    <article className="@container relative border-b border-ink-800 hover:bg-ink-900/50">
+      {/* Under 21rem (a 320px phone) the row tightens: smaller photo, name and gaps, so the name keeps two readable lines. */}
+      <div className="flex min-h-16 items-center gap-3 py-2 @max-[21rem]:gap-2">
+      <div className={cn("h-12 w-12 shrink-0 overflow-hidden rounded bg-ink-900 @max-[21rem]:h-10 @max-[21rem]:w-10", out && "opacity-50")}>{art}</div>
+      <div className="min-w-0 flex-1">
+        <h3 className={cn("menu-name line-clamp-2 break-words text-xl @max-[21rem]:text-lg", out ? "text-ink-400" : "text-ink-100")}>
+          <Link href={`/p/${p.slug}`} className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand-500">
             {p.name}
           </Link>
         </h3>
-        {p.tagline && <p className="mt-1 line-clamp-2 text-sm leading-snug text-ink-400 @max-[14rem]:hidden">{p.tagline}</p>}
-        {p.rating && p.rating.count > 0 && (
-          <div className="mt-2 hidden items-center gap-1.5 text-xs text-ink-400 @[14rem]:flex">
-            <Stars value={p.rating.avg} />
-            <span className="tnum">({p.rating.count})</span>
-          </div>
-        )}
-        <div className="mt-auto pt-2 @[14rem]:pt-4">
-          <div className="flex items-center justify-between gap-2">
-            <Price cents={p.priceCents} was={p.wasCents} from={p.variantCount > 1} className="min-w-0" />
-            {buyable && p.variantCount === 1 && p.stock.kind !== "out" ? (
-              <AddToBag compact variantId={p.firstVariantId} name={p.name} className="shrink-0" />
-            ) : (
-              // Not interactive on its own: clicks fall through to the card link underneath.
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-ink-700 text-xs font-semibold text-ink-200 transition group-hover:border-brand-500 group-hover:text-brand-300 @[14rem]:flex @[14rem]:h-auto @[14rem]:w-auto @[14rem]:px-3 @[14rem]:py-1.5">
-                <ChevronRight className="h-5 w-5 @[14rem]:hidden" aria-hidden />
-                <span className="sr-only @[14rem]:not-sr-only">{p.stock.kind === "out" || p.variantCount === 1 ? "View" : `${p.variantCount} options`}</span>
-              </span>
-            )}
-          </div>
-          {p.priceNote && p.wasCents && p.priceNote !== p.deal?.name && <p className="mt-1 truncate text-[0.7rem] font-semibold text-brand-300 @max-[14rem]:hidden">{p.priceNote}</p>}
-          {p.rewardsCents != null && (
-            <p className="mt-1 flex w-fit max-w-full items-center gap-1 rounded-md bg-brand-500/15 px-1.5 py-0.5 text-[0.7rem] font-semibold text-brand-200 @[14rem]:mt-1.5">
-              Rewards <span className="tnum truncate">{zar(p.rewardsCents)}</span>
-            </p>
-          )}
+        <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-xs leading-snug text-ink-400">
+          {p.deal && !out && online ? <span>{p.deal.label}</span> : <StockLine stock={p.stock} online={online} delivers={delivers} className="font-normal text-ink-400 [&>svg]:hidden" />}
+          {low && <span className="font-medium text-ink-200">Low stock</span>}
+          {p.heritage && <span>Heritage</span>}
+          {own && p.priceNote && <span className="sr-only">{p.priceNote}</span>}
         </div>
-        <StockLine stock={p.stock} online={online} delivers={delivers} className="mt-2 @[14rem]:mt-3 @[14rem]:border-t @[14rem]:border-ink-800 @[14rem]:pt-3" />
+      </div>
+      {wished != null && <WishlistButton compact variantId={p.firstVariantId} on={wished} signedIn name={p.name} next={`/p/${p.slug}`} className="-mx-2.5 shrink-0 [&_button]:bg-transparent [&_button]:text-ink-400 [&_button]:hover:bg-transparent [&_button]:hover:text-ink-100" />}
+      {buyable && p.variantCount === 1 && !out && (
+        <AddToBag compact variantId={p.firstVariantId} name={p.name} className="-mx-2.5 shrink-0 [&>button]:rounded [&>button]:bg-transparent [&>button]:text-ink-300 [&>button]:shadow-none [&>button]:hover:bg-transparent [&>button]:hover:text-ink-100" />
+      )}
+      <div className="shrink-0 text-right">
+        <div className="flex items-baseline justify-end gap-1">
+          {p.variantCount > 1 && <span className="text-xs text-ink-400">from</span>}
+          <span className={cn("menu-price text-[1.4375rem] @max-[21rem]:text-xl", out ? "text-ink-400" : own ? "text-brand-500" : "text-ink-100")}>{zar(p.priceCents)}</span>
+        </div>
+        {p.wasCents != null && p.wasCents > p.priceCents && (
+          <s className="tnum mt-0.5 block text-xs text-ink-400">
+            <span className="sr-only">was </span>
+            {zar(p.wasCents)}
+          </s>
+        )}
+        {p.rewardsCents != null && (
+          <p className="mt-0.5 text-[0.7rem] text-ink-300">
+            Rewards <span className="tnum">{zar(p.rewardsCents)}</span>
+          </p>
+        )}
+      </div>
       </div>
     </article>
   );

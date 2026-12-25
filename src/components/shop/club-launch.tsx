@@ -1,10 +1,10 @@
 // Rewards (/club) sections for the launch programme: welcome gift, My Deals and event tickets.
 import Link from "next/link";
-import { ArrowRight, BadgePercent, CalendarDays, Gift, Ticket } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { ProductThumb } from "@/components/shop/product-thumb";
 import { AddToBag } from "./add-to-bag";
 import { DateBlock, EventCardView, storePlace } from "./launch-cards";
-import { Panel, Tag } from "./ui";
+import { Tag } from "./ui";
 import type { EventCard, WelcomeGift } from "@/server/shop/launch";
 import { fmtDay, fmtTime } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -13,15 +13,9 @@ import { cn } from "@/lib/cn";
 export function WelcomeGiftBanner({ gift, where = "card", canBuy = true, className }: { gift: WelcomeGift; where?: "card" | "bag"; canBuy?: boolean; className?: string }) {
   const what = gift.name.replace(/^welcome gift:\s*/i, "");
   return (
-    <div className={cn("flex flex-col gap-4 rounded-2xl border border-brand-500/40 bg-ink-900 p-4 sm:flex-row sm:items-center", className)}>
+    <div className={cn("flex flex-col gap-3 border-y border-ink-700 py-3 sm:flex-row sm:items-center", className)}>
       <div className="flex min-w-0 flex-1 items-center gap-4">
-        {gift.product ? (
-          <ProductThumb slug={gift.product.slug} strain={gift.product.strain} regClass={gift.product.regClass} label={gift.product.name} className="h-14 w-14 shrink-0 rounded-xl" />
-        ) : (
-          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-brand-500 text-ink-950">
-            <Gift className="h-6 w-6" />
-          </span>
-        )}
+        {gift.product && <ProductThumb slug={gift.product.slug} strain={gift.product.strain} regClass={gift.product.regClass} label={gift.product.name} className="h-12 w-12 shrink-0 rounded-md" />}
         <div className="min-w-0 text-sm">
           <div className="font-semibold text-white">
             Your welcome gift: {what} with your first purchase
@@ -58,31 +52,25 @@ type Deal = { id: string; title: string; label: string; endsAt: Date; product: {
 /** `shop` is false in the Play Store build, which has no product pages to link to. */
 export function DealsPanel({ deals, personalised, shop = true }: { deals: Deal[]; personalised: boolean; shop?: boolean }) {
   return (
-    <Panel id="deals" className="scroll-mt-28 p-5">
+    <section id="deals" className="scroll-mt-28 border-t border-ink-700 py-5">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
-          <BadgePercent className="h-5 w-5 text-brand-500" /> My Deals
-        </h2>
+        <h2 className="menu-name text-xl text-white">My Deals</h2>
         <Link href="/club/settings#deals" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-400 hover:underline">
           Profile
         </Link>
       </div>
-      <p className="mt-1 text-sm text-ink-400">Personal deals on your card. They apply automatically at the till and in the app, with no codes and one use each.</p>
+      <p className="text-sm text-ink-400">Personal deals on your card. They apply automatically at the till and in the app, with no codes and one use each.</p>
       {deals.length ? (
         <More head={3} noun="deal" className="mt-3 divide-y divide-ink-800">
           {deals.map((d) => {
             const body = (
               <>
                 {d.product ? (
-                  <ProductThumb slug={d.product.slug} strain={d.product.strain} regClass={d.product.regClass} label={d.product.name} className="h-12 w-12 shrink-0 rounded-xl" />
-                ) : (
-                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-brand-500/10 text-brand-400">
-                    <BadgePercent className="h-5 w-5" />
-                  </span>
-                )}
+                  <ProductThumb slug={d.product.slug} strain={d.product.strain} regClass={d.product.regClass} label={d.product.name} className="h-12 w-12 shrink-0 rounded-md" />
+                ) : null}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium text-ink-100">{d.title}</span>
-                  <span className="block text-xs text-ink-450">Ends {fmtDay(d.endsAt)} · applies automatically at the till and in the app</span>
+                  <span className="block text-xs text-ink-400">Ends {fmtDay(d.endsAt)} · applies automatically at the till and in the app</span>
                 </span>
                 <Tag tone="orange" className="shrink-0">
                   {d.label}
@@ -103,9 +91,9 @@ export function DealsPanel({ deals, personalised, shop = true }: { deals: Deal[]
           })}
         </More>
       ) : personalised ? (
-        <p className="mt-4 rounded-xl border border-dashed border-ink-700 bg-ink-950/40 px-4 py-3 text-sm text-ink-300">No deals on your card right now. New ones land every Monday, picked from what you buy most.</p>
+        <p className="mt-3 text-sm text-ink-300">No deals on your card right now. New ones land every Monday, picked from what you buy most.</p>
       ) : (
-        <p className="mt-4 rounded-xl bg-ink-850 px-4 py-3 text-sm text-ink-300">
+        <p className="mt-3 text-sm text-ink-300">
           Personalised deals are off.{" "}
           <Link href="/club/settings#deals" className="font-semibold text-brand-400 hover:underline">
             Turn them on
@@ -113,7 +101,7 @@ export function DealsPanel({ deals, personalised, shop = true }: { deals: Deal[]
           for a weekly deal on something you buy often.
         </p>
       )}
-    </Panel>
+    </section>
   );
 }
 
@@ -122,15 +110,13 @@ type TicketRow = { id: string; checkedInAt: Date | null; event: { slug: string; 
 /** Upcoming tickets; with none, what's coming up. */
 export function TicketsPanel({ tickets, suggestions }: { tickets: TicketRow[]; suggestions: EventCard[] }) {
   return (
-    <Panel className="p-5">
-      <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
-        <Ticket className="h-5 w-5 text-brand-500" /> Your tickets
-      </h2>
+    <section className="border-t border-ink-700 py-5">
+      <h2 className="menu-name text-xl text-white">Your tickets</h2>
       {tickets.length ? (
-        <More head={2} noun="ticket" className="mt-3 space-y-2">
+        <More head={2} noun="ticket" className="mt-1 divide-y divide-ink-800">
           {tickets.map((t) => (
             <li key={t.id}>
-              <Link href={`/events/${t.event.slug}`} className="group flex items-center gap-3 rounded-2xl border border-ink-800 p-2.5 pr-4 transition hover:border-brand-500/60">
+              <Link href={`/events/${t.event.slug}`} className="group flex items-center gap-3 py-3 hover:text-white">
                 <DateBlock date={t.event.startsAt} className="w-14" />
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 font-medium leading-snug text-white">{t.event.title}</span>
@@ -147,8 +133,8 @@ export function TicketsPanel({ tickets, suggestions }: { tickets: TicketRow[]; s
         </More>
       ) : (
         <>
-          <p className="mt-1 flex items-center gap-2 text-sm text-ink-400">
-            <CalendarDays className="h-4 w-4 shrink-0" /> No tickets yet. Here&apos;s what&apos;s coming up. RSVP is free.
+          <p className="mt-1 text-sm text-ink-400">
+            No tickets yet. Here&apos;s what&apos;s coming up. RSVP is free.
           </p>
           <div className="mt-3 grid gap-2">
             {suggestions.map((e) => (
@@ -157,6 +143,6 @@ export function TicketsPanel({ tickets, suggestions }: { tickets: TicketRow[]; s
           </div>
         </>
       )}
-    </Panel>
+    </section>
   );
 }
