@@ -1,6 +1,7 @@
 // Storefront primitives on the dark brand surface (ink-950). The shared @/components/ui
 // set is tuned for the light back office; these mirror it for the consumer shop.
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { zar } from "@/lib/money";
 import { num } from "@/lib/format";
@@ -29,6 +30,19 @@ export function SectionHead({ eyebrow, title, description, action, className, as
 
 export function Panel({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return <div className={cn("hh-surface rounded-2xl border border-ink-800 bg-ink-900/70", className)} {...props} />;
+}
+
+/** A section that opens in place (native details): long pages keep their words without the scroll. `title` is the section's heading. */
+export function Fold({ title, open, className, children }: { title: React.ReactNode; open?: boolean; className?: string; children: React.ReactNode }) {
+  return (
+    <details open={open} className={cn("group/fold border-t border-ink-800", className)}>
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-2 text-ink-100 hover:text-white [&::-webkit-details-marker]:hidden">
+        {title}
+        <ChevronDown className="h-4 w-4 shrink-0 text-ink-400 transition-transform group-open/fold:rotate-180" aria-hidden />
+      </summary>
+      <div className="pb-5">{children}</div>
+    </details>
+  );
 }
 
 export type TagTone = "orange" | "green" | "amber" | "red" | "neutral" | "violet" | "solid";

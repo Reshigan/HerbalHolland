@@ -23,7 +23,7 @@ import { ReorderButton } from "@/components/shop/reorder-button";
 import { PhoneAuth } from "@/components/shop/phone-auth";
 import { DealsPanel, TicketsPanel, WelcomeGiftBanner } from "@/components/shop/club-launch";
 import { ShareButton } from "@/components/shop/share";
-import { Callout, Container, Meter, Panel, Tag, type TagTone } from "@/components/shop/ui";
+import { Callout, Container, Fold, Meter, Panel, Tag, type TagTone } from "@/components/shop/ui";
 import { ButtonLink } from "@/components/ui/button";
 import { InstallPrompt } from "@/components/ui/install-prompt";
 import { fmtDate, timeAgo } from "@/lib/format";
@@ -230,14 +230,12 @@ async function Standing({ rest, savings, earnPer100, canBuy, welcome }: { rest: 
               <span className="tnum shrink-0 text-ink-450">{Math.min(99, Math.floor((m.spend / m.goal.tier.minCents) * 100))}%</span>
             </div>
             <Meter value={m.spend} max={m.goal.tier.minCents} className="mt-2" label={`Progress to ${m.goal.tier.name}`} />
-            <p className="mt-2 text-xs text-ink-450">
-              {m.goal.mode === "keep" ? "Your tier is reviewed with every purchase against your last 12 months of spend in store and in the app." : "Tiers follow your rolling 12-month spend in store and in the app."}
-            </p>
           </div>
         ) : (
           <p className="mt-5 text-sm text-brand-200">You&apos;re at our top tier. Thank you for being one of our best members.</p>
         )}
-        <div className="mt-5 grid grid-cols-1 gap-3 border-t border-ink-800 pt-5 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
+        <Fold className="-mb-3 mt-4" title={<span className="text-sm font-semibold">Your perks and how tiers work</span>}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
           <div>
             <h3 className="text-xs font-semibold text-ink-400">Your perks</h3>
             <ul className="mt-2 space-y-1.5 text-sm text-ink-100">
@@ -266,6 +264,10 @@ async function Standing({ rest, savings, earnPer100, canBuy, welcome }: { rest: 
             </div>
           )}
         </div>
+        <p className="mt-4 text-xs text-ink-450">
+          {m.goal?.mode === "keep" ? "Your tier is reviewed with every purchase against your last 12 months of spend in store and in the app." : "Tiers follow your rolling 12-month spend in store and in the app."}
+        </p>
+        </Fold>
       </Panel>
     </>
   );
@@ -278,7 +280,7 @@ async function Activity({ rest, play }: { rest: Rest; play: boolean }) {
   const medical = classes.thcMode === "MEDICAL";
   return (
     <>
-      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
         <DealsPanel deals={deals} personalised={m.customer.personalisedOffers} shop={!play} />
         {(tickets.length > 0 || coming.length > 0) && <TicketsPanel tickets={tickets} suggestions={coming} />}
 
@@ -291,7 +293,7 @@ async function Activity({ rest, play }: { rest: Rest; play: boolean }) {
           </div>
           {m.ledger.length ? (
             <ul className="mt-3 divide-y divide-ink-800">
-              {m.ledger.map((e) => (
+              {m.ledger.slice(0, 3).map((e) => (
                 <li key={e.id} className="flex items-center justify-between gap-3 py-3 text-sm">
                   <div className="min-w-0">
                     <div className="truncate font-medium text-ink-100">{ledgerTitle(e)}</div>
@@ -323,7 +325,7 @@ async function Activity({ rest, play }: { rest: Rest; play: boolean }) {
               {m.orders.map((o) => {
                 const [label, tone] = ORDER_TONE[o.status];
                 return (
-                  <li key={o.id} className="py-3 text-sm sm:flex sm:items-center sm:gap-3">
+                  <li key={o.id} className="py-3 text-sm lg:flex lg:items-center lg:gap-3">
                     <Link href={`/orders/${o.code}`} className="flex min-w-0 flex-1 items-center justify-between gap-3 hover:text-white">
                       <div className="min-w-0">
                         <div className="font-medium text-ink-100">
@@ -338,7 +340,7 @@ async function Activity({ rest, play }: { rest: Rest; play: boolean }) {
                         <div className="tnum mt-1 text-xs text-ink-400">{zar(o.totalCents - o.pointsRedeemed * POINT_VALUE_CENTS)}</div>
                       </div>
                     </Link>
-                    {o.status === "COMPLETED" && <ReorderButton orderId={o.id} size="sm" variant="ghost-dark" label="Buy again" className="mt-2 shrink-0 sm:mt-0" />}
+                    {o.status === "COMPLETED" && <ReorderButton orderId={o.id} size="sm" variant="ghost-dark" label="Buy again" className="mt-2 shrink-0 lg:mt-0" />}
                   </li>
                 );
               })}

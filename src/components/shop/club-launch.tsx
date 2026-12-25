@@ -34,6 +34,25 @@ export function WelcomeGiftBanner({ gift, where = "card", canBuy = true, classNa
   );
 }
 
+/** A list that shows its first `head` rows and opens the rest in place. */
+function More({ head, noun, className, children }: { head: number; noun: string; className?: string; children: React.ReactNode[] }) {
+  const rest = children.slice(head);
+  return (
+    <>
+      <ul className={className}>{children.slice(0, head)}</ul>
+      {rest.length > 0 && (
+        <details className="group">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-semibold text-brand-400 hover:underline group-open:hidden [&::-webkit-details-marker]:hidden">
+            {rest.length} more {noun}
+            {rest.length === 1 ? "" : "s"}
+          </summary>
+          <ul className={cn(className, "mt-0")}>{rest}</ul>
+        </details>
+      )}
+    </>
+  );
+}
+
 type Deal = { id: string; title: string; label: string; endsAt: Date; product: { slug: string; name: string; strain: string | null; regClass: string } | null };
 
 /** `shop` is false in the Play Store build, which has no product pages to link to. */
@@ -50,7 +69,7 @@ export function DealsPanel({ deals, personalised, shop = true }: { deals: Deal[]
       </div>
       <p className="mt-1 text-sm text-ink-400">Personal deals on your card. They apply automatically at the till and in the app, with no codes and one use each.</p>
       {deals.length ? (
-        <ul className="mt-3 divide-y divide-ink-800">
+        <More head={3} noun="deal" className="mt-3 divide-y divide-ink-800">
           {deals.map((d) => {
             const body = (
               <>
@@ -82,7 +101,7 @@ export function DealsPanel({ deals, personalised, shop = true }: { deals: Deal[]
               </li>
             );
           })}
-        </ul>
+        </More>
       ) : personalised ? (
         <p className="mt-4 rounded-xl border border-dashed border-ink-700 bg-ink-950/40 px-4 py-3 text-sm text-ink-300">No deals on your card right now. New ones land every Monday, picked from what you buy most.</p>
       ) : (
@@ -108,7 +127,7 @@ export function TicketsPanel({ tickets, suggestions }: { tickets: TicketRow[]; s
         <Ticket className="h-5 w-5 text-brand-500" /> Your tickets
       </h2>
       {tickets.length ? (
-        <ul className="mt-3 space-y-2">
+        <More head={2} noun="ticket" className="mt-3 space-y-2">
           {tickets.map((t) => (
             <li key={t.id}>
               <Link href={`/events/${t.event.slug}`} className="group flex items-center gap-3 rounded-2xl border border-ink-800 p-2.5 pr-4 transition hover:border-brand-500/60">
@@ -125,7 +144,7 @@ export function TicketsPanel({ tickets, suggestions }: { tickets: TicketRow[]; s
               </Link>
             </li>
           ))}
-        </ul>
+        </More>
       ) : (
         <>
           <p className="mt-1 flex items-center gap-2 text-sm text-ink-400">

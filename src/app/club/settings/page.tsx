@@ -161,6 +161,14 @@ export default async function ClubSettings() {
               </Link>
               <a href="https://herbalholland.com/paia" className="inline-flex min-h-11 items-center font-semibold text-brand-400 hover:underline">PAIA manual</a>
             </p>
+            {/* The installed app has no footer: its legal pages are reached from here. */}
+            <p className="flex flex-wrap gap-x-4 border-t border-ink-800 pt-2">
+              {[["Membership terms", "/legal/terms"], ["Returns & refunds", "/legal/returns"], ["Delivery", "/legal/delivery"], ["Referral rules", "/legal/referrals"], ["Responsible use", "/learn/responsible-use"]].map(([label, href]) => (
+                <Link key={href} href={href} className="inline-flex min-h-11 items-center font-semibold text-brand-400 hover:underline">
+                  {label}
+                </Link>
+              ))}
+            </p>
             <p className="mt-2 text-xs text-ink-450">{legalNameOf(company)} is the responsible party for Rewards.</p>
           </Panel>
 

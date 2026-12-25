@@ -6,6 +6,7 @@ import { NO_COOLING_OFF_CLASSES, RETURN_WINDOWS, SEALED_CLASSES } from "@/lib/re
 import { MADE_TO_ORDER_LEAD } from "@/lib/merch";
 import { zar } from "@/lib/money";
 import type { RegClass } from "@/lib/compliance";
+import { Fold } from "./ui";
 
 export type DeliveryFacts = {
   regClass: RegClass;
@@ -42,9 +43,8 @@ export function DeliveryReturns({ f, className }: { f: DeliveryFacts; className?
       : `${sealed ? "Unopened and sealed, " : ""}from delivery or collection, and ${RETURN_WINDOWS.defectMonths} months if it's faulty or not as described.`,
   });
   return (
-    <div className={className}>
-      <h2 className="eyebrow text-brand-500">{f.canShip ? "Delivery & returns" : "Collection & returns"}</h2>
-      <ul className="mt-3 divide-y divide-ink-800 hh-surface rounded-2xl border border-ink-800 bg-ink-900/60">
+    <Fold className={className} title={<h2 className="eyebrow text-brand-500">{f.canShip ? "Delivery & returns" : "Collection & returns"}</h2>}>
+      <ul className="divide-y divide-ink-800 hh-surface rounded-2xl border border-ink-800 bg-ink-900/60">
         {rows.map((r) => (
           <li key={r.title} className="flex items-start gap-3 px-4 py-3 text-sm">
             <span className="mt-0.5 shrink-0 text-brand-500">{r.icon}</span>
@@ -64,6 +64,6 @@ export function DeliveryReturns({ f, className }: { f: DeliveryFacts; className?
           Returns &amp; refunds
         </Link>
       </p>
-    </div>
+    </Fold>
   );
 }
