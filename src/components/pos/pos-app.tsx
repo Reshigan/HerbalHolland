@@ -9,7 +9,7 @@ import { useAutoUpdate } from "@/components/ui/auto-update";
 import { useKeepAwake } from "@/components/ui/keep-awake";
 import { cn } from "@/lib/cn";
 import { zar } from "@/lib/money";
-import { fmtTime } from "@/lib/format";
+import { dayKey, fmtDate, fmtTime } from "@/lib/format";
 import { api, ApiError, errorText, OfflineError, onPosEvent, setTrainingGuard } from "./lib/api";
 import {
   claimDevice, commitSeq as storeCommitSeq, enqueue, EMPTY_CART, loadAuth, loadBoot, loadCart, loadOutbox, loadSession, peekSeq,
@@ -281,10 +281,14 @@ export function PosApp({ deviceId }: { deviceId: string }) {
   const revalidate = useCallback(
     async (initial = false) => {
       try {
+        const asked = authRef.current.at;
         const s = await api<SessionInfo>("/api/pos/session");
         setSession(s);
         saveSession(s);
         const cur = authRef.current;
+        // Someone signed in or locked the till while this was on its way: the answer describes the session before
+        // that (a PIN sign-in replaces the session), so it must not lock the till on the person who just signed in.
+        if (cur.at !== asked) return;
         if (s.me && cur.me?.id === s.me.id && !cur.locked) {
           setAuth({ me: s.me, locked: false, at: Date.now() });
           if (!bootAsks.current) await refreshBoot();
@@ -953,6 +957,16 @@ export function PosApp({ deviceId }: { deviceId: string }) {
             <span>No shift is open on this till. Open one with a counted float to start selling.</span>
             <button type="button" onClick={() => setTab("shift")} className="h-12 shrink-0 rounded-full bg-amber-500 px-5 text-sm font-semibold text-ink-950">
               Open shift
+            </button>
+          </div>
+        )}
+
+        {/* A shift left open from an earlier day: yesterday's cash is still uncounted, and its sales sit in one long shift. */}
+        {boot.shift && !training && tab !== "shift" && dayKey(new Date(boot.shift.openedAt)) < dayKey(new Date()) && (
+          <div className="flex shrink-0 items-center justify-between gap-3 bg-amber-500/10 px-4 py-2 text-sm text-[#f3c65a]" data-testid="stale-shift">
+            <span>This shift has been open since {fmtDate(boot.shift.openedAt)}. Count the cash and close it, then open today&apos;s shift.</span>
+            <button type="button" onClick={() => setTab("shift")} className="h-12 shrink-0 rounded-full bg-amber-500 px-5 text-sm font-semibold text-ink-950">
+              Cash up
             </button>
           </div>
         )}
