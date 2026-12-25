@@ -32,6 +32,7 @@ import { tierInfo } from "@/lib/loyalty-rules";
 import { plural } from "@/lib/plural";
 import { contactEmailOf, legalNameOf } from "@/lib/contact";
 import { cn } from "@/lib/cn";
+import { PlaySession } from "./play-session";
 
 const SITE = "https://herbalholland.com";
 
@@ -112,6 +113,7 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
   return (
     <>
       <ShopSurface />
+      <PlaySession play={play} />
       <a href="#main" className="sr-only z-[70] rounded-full bg-brand-500 px-4 py-2 font-semibold text-ink-950 focus:not-sr-only focus:fixed focus:left-4 focus:top-3">
         Skip to content
       </a>
