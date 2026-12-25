@@ -4,7 +4,7 @@ import { BellRing, X } from "lucide-react";
 import { getCustomer } from "@/server/auth";
 import { listReminders } from "@/server/shop/reminders";
 import { cancelReminderForm } from "@/server/shop/feature-actions";
-import { ProductArt } from "@/components/product/art";
+import { ProductThumb } from "@/components/shop/product-thumb";
 import { Container } from "@/components/shop/ui";
 import { ButtonLink } from "@/components/ui/button";
 import { fmtDate } from "@/lib/format";
@@ -28,7 +28,7 @@ export default async function ClubReminders() {
           {rows.map((r) => (
             <li key={r.id} className="flex gap-4 hh-surface rounded-2xl border border-ink-800 bg-ink-900/60 p-4">
               <Link href={isHiddenCategory(r.variant.product.category.slug) ? "/shop" : `/p/${r.variant.product.slug}?v=${r.variantId}`} className="shrink-0">
-                <ProductArt slug={r.variant.product.slug} strain={r.variant.product.strain} regClass={r.variant.product.regClass} label={r.variant.product.name} className="h-20 w-20 rounded-xl" />
+                <ProductThumb slug={r.variant.product.slug} strain={r.variant.product.strain} regClass={r.variant.product.regClass} label={r.variant.product.name} className="h-20 w-20 rounded-xl" />
               </Link>
               <div className="min-w-0 flex-1">
                 <Link href={isHiddenCategory(r.variant.product.category.slug) ? "/shop" : `/p/${r.variant.product.slug}?v=${r.variantId}`} className="block truncate font-semibold text-white hover:text-brand-300">

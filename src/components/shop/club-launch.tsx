@@ -1,7 +1,7 @@
 // Rewards (/club) sections for the launch programme: welcome gift, My Deals and event tickets.
 import Link from "next/link";
 import { ArrowRight, BadgePercent, CalendarDays, Gift, Ticket } from "lucide-react";
-import { ProductArt } from "@/components/product/art";
+import { ProductThumb } from "@/components/shop/product-thumb";
 import { AddToBag } from "./add-to-bag";
 import { DateBlock, EventCardView, storePlace } from "./launch-cards";
 import { Panel, Tag } from "./ui";
@@ -16,7 +16,7 @@ export function WelcomeGiftBanner({ gift, where = "card", canBuy = true, classNa
     <div className={cn("flex flex-col gap-4 rounded-2xl border border-brand-500/40 bg-ink-900 p-4 sm:flex-row sm:items-center", className)}>
       <div className="flex min-w-0 flex-1 items-center gap-4">
         {gift.product ? (
-          <ProductArt slug={gift.product.slug} strain={gift.product.strain} regClass={gift.product.regClass} label={gift.product.name} className="h-14 w-14 shrink-0 rounded-xl" />
+          <ProductThumb slug={gift.product.slug} strain={gift.product.strain} regClass={gift.product.regClass} label={gift.product.name} className="h-14 w-14 shrink-0 rounded-xl" />
         ) : (
           <span className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-brand-500 text-ink-950">
             <Gift className="h-6 w-6" />
@@ -55,7 +55,7 @@ export function DealsPanel({ deals, personalised, shop = true }: { deals: Deal[]
             const body = (
               <>
                 {d.product ? (
-                  <ProductArt slug={d.product.slug} strain={d.product.strain} regClass={d.product.regClass} label={d.product.name} className="h-12 w-12 shrink-0 rounded-xl" />
+                  <ProductThumb slug={d.product.slug} strain={d.product.strain} regClass={d.product.regClass} label={d.product.name} className="h-12 w-12 shrink-0 rounded-xl" />
                 ) : (
                   <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-brand-500/10 text-brand-400">
                     <BadgePercent className="h-5 w-5" />

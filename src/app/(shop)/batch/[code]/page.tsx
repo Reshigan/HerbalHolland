@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { AlertOctagon, ArrowRight, BadgeCheck, CalendarDays, Factory, FlaskConical, PauseCircle, ScanLine, Sprout } from "lucide-react";
 import { db } from "@/server/db";
 import { getClasses, getDispensaryAccess } from "@/server/shop/access";
-import { ProductArt } from "@/components/product/art";
+import { ProductThumb } from "@/components/shop/product-thumb";
 import { asLab, SafetyResult, SAFETY_PANELS, TerpeneBars } from "@/components/shop/product-parts";
 import { Callout, Container, Panel, Tag } from "@/components/shop/ui";
 import { fmtDate } from "@/lib/format";
@@ -50,7 +50,7 @@ export default async function BatchPage({ params }: { params: Promise<{ code: st
       )}
 
       <div className="mt-8 grid grid-cols-1 gap-8 md:grid-cols-[14rem_minmax(0,1fr)] md:items-center">
-        <ProductArt slug={p.slug} strain={p.strain} regClass={p.regClass} label={p.name} className="aspect-square w-40 rounded-3xl md:w-full" />
+        <ProductThumb slug={p.slug} strain={p.strain} regClass={p.regClass} label={p.name} className="aspect-square w-40 rounded-3xl md:w-full" />
         <div>
           <div className="eyebrow text-brand-500">{tested ? "Certificate of analysis" : "Batch record"}</div>
           <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-white">{p.name}</h1>

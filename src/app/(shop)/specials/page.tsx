@@ -9,7 +9,7 @@ import { getCustomer } from "@/server/auth";
 import { activePromotions } from "@/server/pricing";
 import { APP_URL } from "@/server/invoices";
 import { ShareLink } from "@/components/shop/club-client";
-import { ProductArt } from "@/components/product/art";
+import { ProductThumb } from "@/components/shop/product-thumb";
 import { Reveal } from "@/components/shop/motion";
 import { Container, Panel, Tag } from "@/components/shop/ui";
 import { ButtonLink } from "@/components/ui/button";
@@ -60,7 +60,7 @@ export default async function SpecialsPage() {
               <Panel key={p.id} className="flex h-full flex-col p-5">
                 <div className="flex items-start gap-4">
                   {product ? (
-                    <ProductArt slug={product.slug} strain={product.strain} regClass={product.regClass} label={product.name} className="h-16 w-16 shrink-0 rounded-2xl" />
+                    <ProductThumb slug={product.slug} strain={product.strain} regClass={product.regClass} label={product.name} className="h-16 w-16 shrink-0 rounded-2xl" />
                   ) : (
                     <span className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-brand-500/10 text-brand-400">
                       <BadgePercent className="h-7 w-7" strokeWidth={1.9} />

@@ -17,7 +17,7 @@ import { Lockup, Mark, PETAL } from "@/components/brand/logo";
 import { Sky } from "@/components/shop/sky";
 import { JsonLd } from "@/components/shop/json-ld";
 import { LOCALE, organizationJsonLd, parseSameAs, SITE_NAME, siteUrl, websiteJsonLd } from "@/lib/seo";
-import { ProductArt } from "@/components/product/art";
+import { ProductThumb } from "@/components/shop/product-thumb";
 import { categoryIcon } from "@/components/product/category-icons";
 import { categoryImage } from "@/lib/category-images";
 import { ButtonLink } from "@/components/ui/button";
@@ -428,7 +428,7 @@ export default async function Home() {
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {heritage.slice(0, 2).map((p) => (
                     <Link key={p.id} href={`/p/${p.slug}`} className="group flex items-center gap-4 rounded-2xl border border-ink-800 p-3 transition hover:border-brand-500/60">
-                      <ProductArt slug={p.slug} strain={p.strain} regClass={p.regClass} label={p.name} className="h-16 w-16 shrink-0 rounded-xl" />
+                      <ProductThumb slug={p.slug} strain={p.strain} regClass={p.regClass} label={p.name} className="h-16 w-16 shrink-0 rounded-xl" />
                       <div className="min-w-0">
                         <div className="truncate font-semibold text-white group-hover:text-brand-300">{p.name}</div>
                         <div className="truncate text-xs text-ink-400">{p.tagline}</div>

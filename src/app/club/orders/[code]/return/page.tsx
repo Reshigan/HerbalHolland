@@ -4,7 +4,7 @@ import { CheckCircle2, ChevronLeft, FileText, Undo2 } from "lucide-react";
 import { getCustomer } from "@/server/auth";
 import { returnableOrder } from "@/server/returns";
 import { ReturnForm } from "@/components/shop/return-form";
-import { ProductArt } from "@/components/product/art";
+import { ProductThumb } from "@/components/shop/product-thumb";
 import { Callout, Container, Panel, Tag, type TagTone } from "@/components/shop/ui";
 import { RETURN_REASON, RETURN_REASONS, RETURN_STATUS, RETURN_WINDOWS, type ReturnItem, type ReturnStatusKey } from "@/lib/returns";
 import { fmtDate, fmtDateTime } from "@/lib/format";
@@ -71,7 +71,7 @@ export default async function ReturnPage({ params, searchParams }: { params: Pro
                     const l = lineOf(it.variantId);
                     return (
                       <li key={it.variantId} className="flex items-center gap-2 rounded-xl bg-ink-950/60 py-1 pl-1 pr-3 text-sm text-ink-200">
-                        {l && <ProductArt slug={l.variant.product.slug} strain={l.variant.product.strain} regClass={l.variant.product.regClass} label={l.variant.product.name} className="h-8 w-8 rounded-lg" />}
+                        {l && <ProductThumb slug={l.variant.product.slug} strain={l.variant.product.strain} regClass={l.variant.product.regClass} label={l.variant.product.name} className="h-8 w-8 rounded-lg" />}
                         {it.qty} × {l ? `${l.variant.product.name} · ${l.variant.name}` : "item"}
                       </li>
                     );
