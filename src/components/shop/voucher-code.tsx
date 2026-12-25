@@ -1,8 +1,7 @@
 "use client";
 import { useActionState } from "react";
-import { Gift, X } from "lucide-react";
 import { applyVoucherCode, removeVoucherCode, type VoucherState } from "@/server/shop/feature-actions";
-import { buttonClass } from "@/components/ui/button";
+import { slipButtonQuiet, slipInput, slipLink } from "./slip-parts";
 import { inputClass } from "./ui";
 import { zar } from "@/lib/money";
 import { cn } from "@/lib/cn";
@@ -15,11 +14,9 @@ export function VoucherCode({ code, applied, error, payAtCounter }: { code: stri
   const [state, action, pending] = useActionState<VoucherState, FormData>(applyVoucherCode, {});
   if (code && applied && !error)
     return (
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-leaf-500/35 bg-leaf-500/10 px-3.5 py-2.5 text-sm">
+      <div className="flex items-center justify-between gap-3 border-t border-ink-700 py-1 text-sm">
         <span className="min-w-0">
-          <span className="flex items-center gap-2 font-semibold text-leaf-100">
-            <Gift className="h-4 w-4 shrink-0" /> <span className="truncate">Gift voucher {code}</span>
-          </span>
+          <span className="block truncate font-semibold text-leaf-100">Gift voucher {code}</span>
           <span className="block text-xs text-ink-300">
             {payAtCounter
               ? `Keep this code and pay with it at the counter when you collect. ${zar(applied.balanceCents)} on the voucher.`
@@ -27,8 +24,8 @@ export function VoucherCode({ code, applied, error, payAtCounter }: { code: stri
           </span>
         </span>
         <form action={removeVoucherCode}>
-          <button className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-300 hover:bg-ink-800 hover:text-white" aria-label={`Remove voucher ${code}`}>
-            <X className="h-4 w-4" />
+          <button className={cn(slipLink, "h-11 shrink-0 text-sm")} aria-label={`Remove voucher ${code}`}>
+            Remove
           </button>
         </form>
       </div>
@@ -39,8 +36,8 @@ export function VoucherCode({ code, applied, error, payAtCounter }: { code: stri
         <label htmlFor="voucher" className="sr-only">
           Gift voucher code
         </label>
-        <input id="voucher" name="code" defaultValue={state.code ?? code ?? ""} placeholder="Gift voucher code" autoCapitalize="characters" autoComplete="off" className={cn(inputClass, "h-11 uppercase placeholder:normal-case")} aria-invalid={!!(state.error || error)} />
-        <button disabled={pending} className={buttonClass("outline-dark", "md", "h-11 shrink-0")}>
+        <input id="voucher" name="code" defaultValue={state.code ?? code ?? ""} placeholder="Gift voucher code" autoCapitalize="characters" autoComplete="off" className={cn(inputClass, slipInput, "h-11 min-w-0 uppercase placeholder:normal-case")} aria-invalid={!!(state.error || error)} />
+        <button disabled={pending} className={slipButtonQuiet}>
           {pending ? "Checking…" : "Redeem"}
         </button>
       </form>
@@ -49,7 +46,7 @@ export function VoucherCode({ code, applied, error, payAtCounter }: { code: stri
           <span>{state.error || error}</span>
           {error && code && (
             <form action={removeVoucherCode}>
-              <button className="inline-flex min-h-11 items-center font-semibold underline">Remove voucher</button>
+              <button className={cn(slipLink, "min-h-11 shrink-0 text-rose-100")}>Remove voucher</button>
             </form>
           )}
         </div>

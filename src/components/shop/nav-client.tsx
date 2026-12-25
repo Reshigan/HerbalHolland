@@ -48,18 +48,16 @@ export function AppTabBar({ bag, play = false, dispensary = false }: { bag: numb
   // The longest matching tab wins, so /club/orders lights Orders and not My card.
   const current = tabs.filter((t) => [t.href, ...(t.also ?? [])].some((h) => isActive(path, h))).sort((a, b) => b.href.length - a.href.length)[0]?.href;
   return (
-    <nav aria-label="App" className="fixed inset-x-0 bottom-0 z-40 hidden pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] hh-edge-t bg-ink-950/80 pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_32px_rgb(0_0_0/0.45)] backdrop-blur-xl backdrop-saturate-150 app:block">
+    <nav aria-label="App" className="fixed inset-x-0 bottom-0 z-40 hidden pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] border-t border-ink-700 bg-ink-950 pb-[env(safe-area-inset-bottom)] app:block">
       <ul className="mx-auto grid max-w-xl auto-cols-fr grid-flow-col">
         {tabs.map((t) => {
           const on = t.href === current;
           return (
             <li key={t.href}>
-              <Link href={t.href} onClick={() => setTap(t.href)} aria-current={on ? "page" : undefined} className={cn("group relative flex h-16 select-none flex-col items-center justify-center gap-1 text-[0.68rem] font-semibold transition-colors", on ? "text-brand-300" : "text-ink-400 active:text-ink-200")}>
-                <span className={cn("grid h-7 w-14 place-items-center rounded-full transition-colors duration-200", on && "bg-brand-500/15")}>
-                  <t.icon className="h-5 w-5 transition-transform motion-safe:group-active:scale-90" strokeWidth={on ? 2.3 : 1.9} />
-                </span>
+              <Link href={t.href} onClick={() => setTap(t.href)} aria-current={on ? "page" : undefined} className={cn(TAB, on ? TAB_ON : TAB_OFF)}>
+                <t.icon className="h-[22px] w-[22px]" strokeWidth={1.6} />
                 {t.label}
-                {t.label === "Shop" && !!bag && <span className="tnum absolute left-1/2 top-2 ml-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-brand-500 px-1 text-[0.6rem] font-semibold text-ink-950">{bag}</span>}
+                {t.label === "Shop" && !!bag && <span className="tnum absolute left-1/2 top-2 ml-2.5 grid h-4 min-w-4 place-items-center rounded-[2px] border border-current bg-ink-950 px-0.5 text-[0.62rem] font-bold leading-none">{bag}</span>}
               </Link>
             </li>
           );
@@ -68,6 +66,11 @@ export function AppTabBar({ bag, play = false, dispensary = false }: { bag: numb
     </nav>
   );
 }
+
+/** One cell of a bottom tab bar (the installed app's, and Rewards' on a phone browser): icon over label, and on the current tab a 2px orange line on the bar's top edge. */
+export const TAB = "relative flex h-16 select-none flex-col items-center justify-center gap-1.5 text-[0.7rem] font-medium transition-colors";
+export const TAB_ON = "font-bold text-brand-500 before:absolute before:inset-x-0 before:-top-px before:h-0.5 before:bg-brand-500";
+export const TAB_OFF = "text-ink-400 active:text-ink-200";
 
 export function NavLinks({ items, className }: { items: NavItem[]; className?: string }) {
   const path = usePathname();
@@ -80,10 +83,10 @@ export function NavLinks({ items, className }: { items: NavItem[]; className?: s
             key={i.href}
             href={i.href}
             aria-current={active ? "page" : undefined}
-            className={cn("relative inline-flex min-h-11 items-center rounded-full px-3.5 text-[0.9rem] font-medium transition-colors", active ? "text-white" : "text-ink-300 hover:text-white")}
+            className={cn("relative inline-flex min-h-11 items-center rounded-[3px] px-3.5 text-[0.9rem] font-medium transition-colors", active ? "text-ink-100" : "text-ink-400 hover:text-ink-100")}
           >
             {i.label}
-            {active && <span className="absolute inset-x-3.5 -bottom-[1px] h-0.5 rounded-full bg-brand-500" />}
+            {active && <span className="absolute inset-x-3.5 bottom-0 h-0.5 bg-brand-500" />}
           </Link>
         );
       })}
@@ -97,19 +100,19 @@ export function MobileMenu({ items, footer }: { items: NavItem[]; footer?: React
   useEffect(() => ref.current?.close(), [path]);
   return (
     <>
-      <button onClick={() => ref.current?.showModal()} className="-ml-2 grid h-11 w-11 place-items-center rounded-full text-ink-200 hover:bg-ink-850 xl:hidden" aria-label="Open menu">
-        <Menu className="h-6 w-6" strokeWidth={1.9} />
+      <button onClick={() => ref.current?.showModal()} className="-ml-2 grid h-11 w-11 shrink-0 place-items-center rounded-[3px] text-ink-100 transition-colors hover:text-white xl:hidden" aria-label="Open menu">
+        <Menu className="h-6 w-6" strokeWidth={1.6} />
       </button>
       <dialog
         ref={ref}
         aria-label="Menu"
-        className="m-0 h-dvh max-h-none w-[min(22rem,88vw)] max-w-none bg-ink-950 p-0 text-ink-100 backdrop:bg-ink-950/70 backdrop:backdrop-blur-sm open:animate-rise"
+        className="m-0 h-dvh max-h-none w-[min(22rem,88vw)] max-w-none bg-ink-950 p-0 text-ink-100 backdrop:bg-ink-950/80 open:animate-rise"
         onClick={(e) => e.target === ref.current && ref.current?.close()}
       >
         <div className="flex h-full flex-col p-5">
           <div className="mb-6 flex items-center justify-between">
-            <span className="eyebrow text-brand-500">Menu</span>
-            <button onClick={() => ref.current?.close()} className="grid h-11 w-11 place-items-center rounded-full text-ink-300 hover:bg-ink-850" aria-label="Close menu">
+            <span className="text-sm font-semibold text-ink-400">Menu</span>
+            <button onClick={() => ref.current?.close()} className="grid h-11 w-11 place-items-center rounded-[3px] text-ink-300 transition-colors hover:text-white" aria-label="Close menu">
               <X className="h-5 w-5" />
             </button>
           </div>
@@ -119,7 +122,7 @@ export function MobileMenu({ items, footer }: { items: NavItem[]; footer?: React
                 key={i.href}
                 href={i.href}
                 aria-current={isActive(path, i.href) ? "page" : undefined}
-                className={cn("border-b border-ink-850 py-4 font-display text-2xl font-medium", isActive(path, i.href) ? "text-brand-400" : "text-white")}
+                className={cn("menu-name border-b border-ink-800 py-4 text-2xl", isActive(path, i.href) ? "text-brand-500" : "text-ink-100")}
               >
                 {i.label}
               </Link>
@@ -161,8 +164,8 @@ export function NearMeButton() {
   };
   return (
     <div className="shrink-0">
-      <button type="button" onClick={locate} disabled={locating} className="flex h-12 items-center gap-2 rounded-full border border-ink-700 px-4 text-sm font-medium text-ink-100 hover:border-brand-500 disabled:opacity-60">
-        <LocateFixed className="h-4 w-4 text-brand-500" />
+      <button type="button" onClick={locate} disabled={locating} className="flex h-12 items-center gap-2 rounded-[3px] border border-ink-600 px-4 text-sm font-semibold text-ink-100 transition-colors hover:border-ink-400 disabled:opacity-60">
+        <LocateFixed className="h-4 w-4" />
         {locating ? "Locating…" : "Near me"}
       </button>
       {error && (
@@ -280,13 +283,13 @@ export function StorePicker({ current, variant = "pill", className }: { current:
         onClick={open}
         className={cn(
           variant === "pill"
-            ? "relative flex h-10 max-w-[14rem] after:absolute after:-inset-y-0.5 after:inset-x-0 items-center gap-2 rounded-full border border-ink-800 pl-3 pr-2.5 text-sm text-ink-200 transition hover:border-ink-600 hover:text-white"
+            ? "flex h-11 max-w-[14rem] items-center gap-2 rounded-[3px] border border-ink-700 pl-3 pr-2.5 text-sm text-ink-200 transition-colors hover:border-ink-500 hover:text-white"
             : "flex min-h-11 w-full items-center gap-2 py-2 text-left text-[0.8rem] text-ink-300",
           className,
         )}
         aria-haspopup="dialog"
       >
-        <MapPin className="h-4 w-4 shrink-0 text-brand-500" strokeWidth={1.9} />
+        <MapPin className="h-4 w-4 shrink-0 text-ink-400" strokeWidth={1.6} />
         {current ? (
           <span className="min-w-0 truncate">
             <span className="font-semibold text-white">{current.name}</span>
@@ -300,7 +303,7 @@ export function StorePicker({ current, variant = "pill", className }: { current:
       <dialog
         ref={ref}
         aria-label="Choose your store"
-        className="m-auto max-h-[min(40rem,90dvh)] w-[min(34rem,calc(100vw-2rem))] overflow-hidden rounded-3xl border border-ink-800 bg-ink-950 p-0 text-ink-100 shadow-lift backdrop:bg-ink-950/75 backdrop:backdrop-blur-sm"
+        className="m-auto max-h-[min(40rem,90dvh)] w-[min(34rem,calc(100vw-2rem))] overflow-hidden rounded-[4px] border border-ink-600 bg-ink-950 p-0 text-ink-100 backdrop:bg-ink-950/80"
         onClick={(e) => e.target === ref.current && ref.current?.close()}
       >
         {opened && (
@@ -308,10 +311,10 @@ export function StorePicker({ current, variant = "pill", className }: { current:
           <div className="border-b border-ink-800 p-5">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className="font-display text-xl font-semibold text-white">Choose your store</h2>
+                <h2 className="menu-name text-2xl text-ink-100">Choose your store</h2>
                 <p className="mt-1 text-sm text-ink-400">We&apos;ll show what&apos;s in stock there and use it for click &amp; collect.</p>
               </div>
-              <button onClick={() => ref.current?.close()} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-300 hover:bg-ink-850" aria-label="Close">
+              <button onClick={() => ref.current?.close()} className="grid h-11 w-11 shrink-0 place-items-center rounded-[3px] text-ink-300 transition-colors hover:text-white" aria-label="Close">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -323,17 +326,17 @@ export function StorePicker({ current, variant = "pill", className }: { current:
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
                   placeholder="Suburb or city"
-                  className="h-11 w-full rounded-full border border-ink-700 bg-ink-900 pl-10 pr-4 text-sm text-white placeholder:text-ink-450 focus:border-brand-500 focus:outline-none"
+                  className="h-11 w-full rounded-[3px] border border-ink-700 bg-ink-950 pl-10 pr-4 text-base text-ink-100 placeholder:text-ink-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
                 />
               </label>
-              <button onClick={locate} disabled={locating} aria-label={locating ? "Locating…" : "Near me"} className="flex h-11 shrink-0 items-center gap-2 rounded-full border border-ink-700 px-4 text-sm font-medium text-ink-100 hover:border-brand-500 disabled:opacity-60">
-                <LocateFixed className="h-4 w-4 text-brand-500" />
+              <button onClick={locate} disabled={locating} aria-label={locating ? "Locating…" : "Near me"} className="flex h-11 shrink-0 items-center gap-2 rounded-[3px] border border-ink-600 px-4 text-sm font-semibold text-ink-100 transition-colors hover:border-ink-400 disabled:opacity-60">
+                <LocateFixed className="h-4 w-4" />
                 <span className="hidden sm:inline">{locating ? "Locating…" : "Near me"}</span>
               </button>
             </div>
             {error && <p className="mt-2 text-xs font-medium text-rose-100" role="alert">{error}</p>}
           </div>
-          <ul className="flex-1 overflow-y-auto p-2" aria-busy={pending}>
+          <ul className="flex-1 divide-y divide-ink-800 overflow-y-auto px-5" aria-busy={pending}>
             {list.map((s) => {
               const soon = s.status !== "ACTIVE";
               const selected = current?.code === s.code;
@@ -342,13 +345,11 @@ export function StorePicker({ current, variant = "pill", className }: { current:
                   <button
                     disabled={soon || pending}
                     onClick={() => pick(s.code)}
-                    className={cn("flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition", selected ? "bg-brand-500/10" : "hover:bg-ink-900", soon && "cursor-not-allowed opacity-60")}
+                    className={cn("group flex min-h-14 w-full items-center gap-3 py-3 text-left", soon && "cursor-not-allowed opacity-60")}
                   >
-                    <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-full", selected ? "bg-brand-500 text-ink-950" : "bg-ink-850 text-brand-500")}>
-                      {selected ? <Check className="h-4 w-4" strokeWidth={2.4} /> : <MapPin className="h-4 w-4" />}
-                    </span>
+                    <span className="grid h-5 w-5 shrink-0 place-items-center text-ink-100">{selected && <Check className="h-4 w-4" strokeWidth={2.4} />}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold text-white">{s.name}</span>
+                      <span className="block truncate font-semibold text-ink-100 group-hover:underline">{s.name}</span>
                       <span className="block truncate text-xs text-ink-400">
                         {s.suburb}, {s.city}
                         {s.km != null && ` · ${s.km < 10 ? s.km.toFixed(1) : Math.round(s.km)} km`}

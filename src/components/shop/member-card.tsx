@@ -38,13 +38,15 @@ export function MemberCard({ name, memberNo, tierName, tierIndex, points, foundi
   const s = founding ? { ...tier, ...FOUNDING } : tier;
   return (
     <div
-      className={cn(!!founding && "hh-founding", "hh-card overflow-hidden rounded-[1.6rem] shadow-lift ring-1", s.ring, className)}
+      className={cn(!!founding && "hh-founding", "hh-card overflow-hidden rounded-[1.25rem] shadow-lift ring-1", s.ring, className)}
       role="group"
       aria-label={`${tierName} Rewards card for ${name}${founding ? `, Founding Member ${foundingLabel(founding)}` : ""}`}
     >
-      <div className={cn("relative isolate overflow-hidden bg-gradient-to-br p-5 sm:p-6", s.card)}>
+      {/* A bank card's proportion (1.586:1) when the content fits; a long name or a narrow column lets it grow. */}
+      <div className={cn("relative isolate grid overflow-hidden bg-gradient-to-br", s.card)}>
+        <span aria-hidden className="pointer-events-none aspect-[1.586/1] w-full [grid-area:1/1]" />
         <Scene src={founding ? "/club/founding" : `/club/tier-${TIER_PHOTO[tierIndex] ?? TIER_PHOTO[0]}`} eager widths={[640, 960]} sizes="(min-width: 640px) 28rem, 100vw" scrim={founding ? "bg-gradient-to-r from-ink-950/90 via-ink-950/55 to-ink-950/10" : "bg-gradient-to-r from-ink-950/85 via-ink-950/45 to-transparent"} />
-        {founding && <span aria-hidden className="pointer-events-none absolute inset-[5px] rounded-[1.35rem] ring-1 ring-gold-800" />}
+        <span aria-hidden className={cn("pointer-events-none absolute inset-[6px] rounded-[0.9rem] ring-1", founding ? "ring-gold-800" : "ring-white/15")} />
         <span aria-hidden className={cn("pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent to-transparent", s.line)} />
         <CardSheen />
         {earned > 0 && (
@@ -55,30 +57,27 @@ export function MemberCard({ name, memberNo, tierName, tierIndex, points, foundi
           </span>
         )}
         {founding && <span aria-hidden className="pointer-events-none absolute inset-x-6 bottom-0 h-px bg-gradient-to-r from-transparent via-gold-400/80 to-transparent" />}
-        {founding && (
-          <div className="mb-4 flex items-center gap-3 border-b border-gold-600/50 pb-3">
-            <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-transparent to-gold-400/70" />
-            <span className="font-display text-[0.8rem] font-semibold uppercase tracking-[0.42em] text-gold-200 sm:text-sm">Founding Member</span>
-            <span aria-hidden className="h-px flex-1 bg-gradient-to-l from-transparent to-gold-400/70" />
+        <div className="flex min-w-0 flex-col gap-3 p-4 [grid-area:1/1] sm:p-5">
+        {/* Top: who the card is for at the left and the tier at the right, on one row; between them the windmill, centred across the card and in the height above the member's lines. */}
+        <div className="grid flex-1 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-3">
+          <div className="menu-name text-base text-gold-200">{founding ? "Founding Member" : null}</div>
+          <div className="flex flex-col items-center gap-1.5 self-center drop-shadow-[0_2px_6px_rgb(0_0_0/0.6)]" style={{ color: founding ? "var(--color-gold-400)" : TIER_MARK[tierIndex] ?? TIER_MARK[0] }}>
+            <Mark className="h-14 w-14 sm:h-20 sm:w-20" />
+            <Wordmark className="items-center text-[0.7rem]" />
           </div>
-        )}
-        <div className="flex justify-end">
-          <span className="flex flex-col items-end gap-1">
-            <span className={cn("rounded-full px-2.5 py-0.5 text-[0.7rem] font-semibold uppercase tracking-wider", s.chip)}>{tierName}</span>
-            {floorUntil && <span className="text-[0.66rem] font-medium text-white/90 [text-shadow:0_1px_2px_rgb(0_0_0/0.8)]">{tierName} until {fmtDate(floorUntil)}</span>}
+          <span className="flex flex-col items-end gap-1 text-right">
+            <span className={cn("rounded-[3px] px-2 py-0.5 text-xs font-semibold", s.chip)}>{tierName}</span>
+            {floorUntil && <span className="text-[0.66rem] font-medium leading-tight text-white/90 [text-shadow:0_1px_2px_rgb(0_0_0/0.8)]">{tierName} until {fmtDate(floorUntil)}</span>}
           </span>
         </div>
-        <div className="flex flex-col items-center gap-2 py-5 drop-shadow-[0_2px_6px_rgb(0_0_0/0.6)] sm:py-7" style={{ color: founding ? "var(--color-gold-400)" : TIER_MARK[tierIndex] ?? TIER_MARK[0] }}>
-          <Mark className="h-24 w-24 sm:h-28 sm:w-28" />
-          <Wordmark className="text-[0.8rem]" />
-        </div>
-        <div className="flex items-end justify-between gap-4">
+        {/* Bottom: the member's own lines, and the QR on plain white with nothing over it. */}
+        <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-[0.62rem] font-semibold uppercase tracking-[0.2em] text-ink-300">
+            <div className="text-xs font-medium text-ink-300">
               {founding ? (
                 <span className="text-gold-400">
-                  Member <span className="tnum text-[0.9rem] tracking-[0.14em] text-gold-200 drop-shadow-[0_1px_0_rgb(0_0_0/0.8)]">{foundingLabel(founding)}</span>
-                  <span className="text-ink-400"> of 2,026</span>
+                  Member <span className="tnum text-sm font-semibold text-gold-200 drop-shadow-[0_1px_0_rgb(0_0_0/0.8)]">{foundingLabel(founding)}</span>
+                  <span className="text-ink-300"> of 2,026</span>
                 </span>
               ) : firstYear ? (
                 <span className="text-brand-200">First Year Member</span>
@@ -86,15 +85,16 @@ export function MemberCard({ name, memberNo, tierName, tierIndex, points, foundi
                 "Rewards member"
               )}
             </div>
-            <div className="mt-1 truncate font-display text-2xl font-semibold text-white">{name}</div>
-            <div className="tnum mt-1 font-display text-xl font-semibold text-white">
+            <div className="menu-name mt-1 truncate text-2xl text-white">{name}</div>
+            <div className="menu-price mt-1 text-xl text-white">
               <CountUp value={points} from={Math.max(0, countFrom)} /> pts
             </div>
+            <div className="tnum mt-0.5 text-xs text-ink-200">{memberNo}</div>
           </div>
-          <div className="relative z-10 shrink-0 rounded-lg bg-white p-1 text-center">
+          <div className="relative z-10 shrink-0 rounded-md bg-white p-1">
             <QrCode value={memberNo} label={`Member number ${memberNo} as a QR code`} margin={2} className="w-24" />
-            <div className="tnum text-[0.6rem] font-semibold tracking-[0.08em] text-ink-950">{memberNo}</div>
           </div>
+        </div>
         </div>
       </div>
     </div>

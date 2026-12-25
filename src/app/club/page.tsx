@@ -2,7 +2,7 @@ import { currentKeyTerms } from "@/server/shop/context";
 import { Suspense } from "react";
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { ArrowRight, BadgePercent, Cake, CalendarClock, Crown, Gift, Pill, ShieldCheck, Info, Trophy, Users } from "lucide-react";
+import { BadgePercent, Cake, CalendarClock, ChevronRight, Gift, Info, Users } from "lucide-react";
 import { getCustomer } from "@/server/auth";
 import { getSettings } from "@/server/settings";
 import { getClasses } from "@/server/shop/access";
@@ -98,39 +98,36 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
   const countFrom = sp.welcome ? 0 : earned ? customer.points - earned : latest && Date.now() - latest.createdAt.getTime() < 3_600_000 ? customer.points - latest.points : customer.points;
 
   return (
-    <Container className="pt-8">
+    <Container className="pt-6 sm:pt-10">
       {sp.welcome && (
-        <Callout tone="success" icon={<Info className="h-5 w-5" />} title={`Welcome to Herbal Holland Rewards, ${customer.firstName}!`} className="hh-enter mb-8">
+        <Callout tone="success" title={`Welcome to Herbal Holland Rewards, ${customer.firstName}!`} className="hh-enter mb-6">
           {customer.foundingNo
             ? `You're Founding Member ${foundingLabel(customer.foundingNo)}, and that number is yours for good. ${fmtPoints(settings.loyalty.signupBonus)} are already on your card.`
             : `Your card is ready. Show the QR code at any till to earn points. We've added ${fmtPoints(settings.loyalty.signupBonus)} to get you started.`}
         </Callout>
       )}
-      {sp.welcome && <InstallPrompt app="rewards" priority className="hh-enter mb-8 [--hh-delay:250ms]" />}
+      {sp.welcome && <InstallPrompt app="rewards" priority className="hh-enter mb-6 [--hh-delay:250ms]" />}
       <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-12">
-        <div id="founding" className="hh-enter mx-auto w-full max-w-md scroll-mt-28 space-y-4 md:max-w-none">
+        {/* The card is the screen: alone at the top, with the one line that says what it is for. */}
+        <div id="founding" className="hh-enter mx-auto w-full max-w-md scroll-mt-28 pt-4 md:max-w-none md:pt-0">
           <MemberCard name={name} memberNo={customer.memberNo} tierName={tier.name} tierIndex={tierIndex(customer.tier)} points={customer.points} founding={customer.foundingNo} firstYear={!customer.foundingNo && !!floor && !!launch.at && customer.createdAt < launch.at} floorUntil={floorUntil} countFrom={countFrom} earned={earned} className={sp.welcome ? "hh-shimmer-once" : undefined} />
-          <p className="text-center text-xs text-ink-400">Scan at the till to earn and spend points</p>
-          {/* The card's QR is the only one on this page: a till must never pick up the invite code by mistake. */}
-          <div id="refer" className="scroll-mt-28">
-            <ButtonLink href="/club/invite" variant="outline-dark" size="lg" className="w-full">
-              <Users className="h-5 w-5" /> Invite a friend
-            </ButtonLink>
-          </div>
-          <WalletButtons />
-          {!sp.welcome && <InstallPrompt app="rewards" />}
+          <p className="mt-4 text-center text-sm text-ink-300">Scan at the till to earn and spend points</p>
         </div>
 
-        <div className="hh-enter hh-stagger space-y-6 [--hh-delay:80ms]">
-          <div>
-            <div className="eyebrow text-brand-500">{tier.name} member{homeStore ? ` · ${homeStore.name}` : ""}</div>
-            <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-white">Hi {customer.firstName}</h1>
-            <p className="mt-2 text-ink-300">
-              Your {tier.name} price takes {savings[tier.key]}% off instantly, and you earn {settings.loyalty.earnPer100} points for every R100. Member since {fmtDate(customer.createdAt)}.
+        <div className="hh-enter mx-auto w-full max-w-md [--hh-delay:80ms] md:max-w-none">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <div className="menu-name text-3xl text-white">{tier.name}</div>
+            <p className="text-sm text-ink-300">
+              {savings[tier.key]}% member price, {settings.loyalty.earnPer100} points per R100
             </p>
           </div>
-          <Suspense fallback={<div className="min-h-[40rem]" />}>
-            <Standing rest={rest} savings={savings} earnPer100={settings.loyalty.earnPer100} canBuy={canBuyOnline(settings.launch.phase) && !play} welcome={!!sp.welcome} />
+          <Suspense fallback={<div className="min-h-[30rem]" />}>
+            <Standing rest={rest} savings={savings} earnPer100={settings.loyalty.earnPer100} canBuy={canBuyOnline(settings.launch.phase) && !play} welcome={!!sp.welcome} shop={play ? null : store?.name ?? ""} greeting={
+              <div className="py-3 text-sm text-ink-300">
+                <h1 className="inline font-semibold text-ink-100">Hi {customer.firstName}</h1>
+                {homeStore ? ` · ${homeStore.name}` : ""} · Member since {fmtDate(customer.createdAt)}. Your {tier.name} price takes {savings[tier.key]}% off instantly, and you earn {settings.loyalty.earnPer100} points for every R100.
+              </div>
+            } />
           </Suspense>
         </div>
       </div>
@@ -143,8 +140,12 @@ export default async function ClubPage({ searchParams }: { searchParams: Promise
   );
 }
 
-/** Beside the card: savings, credit, sharing, welcome gifts and the tier. */
-async function Standing({ rest, savings, earnPer100, canBuy, welcome }: { rest: Rest; savings: Record<TierKey, number>; earnPer100: number; canBuy: boolean; welcome: boolean }) {
+/** A quiet section heading for everything below the card. */
+const H2 = "menu-name text-xl text-white";
+const MORE = "inline-flex min-h-11 items-center text-sm font-semibold text-brand-400 hover:underline";
+
+/** Under the card: the tier as one line of progress, the way to the shelf, then the quiet rows (savings, credit, sharing, welcome gifts, perks). */
+async function Standing({ rest, savings, earnPer100, canBuy, welcome, shop, greeting }: { rest: Rest; savings: Record<TierKey, number>; earnPer100: number; canBuy: boolean; welcome: boolean; shop: string | null; greeting: React.ReactNode }) {
   const { m, gifts, passkeys } = await rest;
   const idx = tierIndex(m.customer.tier);
   const { boostHolds, floorHolds } = tierHolds(m);
@@ -153,22 +154,79 @@ async function Standing({ rest, savings, earnPer100, canBuy, welcome }: { rest: 
   const card = { referralCode: m.customer.referralCode, firstName: m.customer.firstName, tier: m.customer.tier as TierKey };
   const shareSavings = m.savedCents >= 100 ? `${base}${sharePath({ ...card, savedCents: m.savedCents })}` : null;
   const shareTier = `${base}${sharePath({ ...card, savedCents: 0 })}`;
+  // The stretch that leads to the tier being worked towards fills with the member's 12-month spend against that tier's line.
+  const goalIdx = m.goal ? tierIndex(m.goal.tier.key) : -1;
+  const goalPct = m.goal ? Math.max(0, Math.min(1, m.spend / m.goal.tier.minCents)) : 0;
   return (
     <>
-      <div className="space-y-4">
+      <div className="mt-3 grid grid-cols-3 gap-1" aria-hidden>
+        {TIERS.slice(1).map((t, i) => (
+          <div key={t.key} className="h-0.5 overflow-hidden bg-ink-700">
+            <div className="h-full bg-ink-100" style={{ width: i + 1 <= idx ? "100%" : i + 1 === goalIdx ? `${goalPct * 100}%` : "0%" }} />
+          </div>
+        ))}
+      </div>
+      <ol className="mt-2 flex justify-between gap-2 text-sm" aria-label="Tiers">
+        {TIERS.map((t, i) => (
+          <li key={t.key} className={cn(i === idx ? "font-semibold text-white" : "text-ink-400", i === TIERS.length - 1 && "text-right")} aria-current={i === idx ? "step" : undefined}>
+            {t.name}
+            <span className="block text-xs font-normal text-ink-400">{savings[t.key]}% off</span>
+          </li>
+        ))}
+      </ol>
+      {m.goal ? (
+        <p className="mt-3 flex justify-between gap-3 text-sm text-ink-300" role="meter" aria-valuenow={Math.round(m.spend)} aria-valuemin={0} aria-valuemax={Math.round(m.goal.tier.minCents)} aria-label={`Progress to ${m.goal.tier.name}`}>
+          <span>
+            Spend <strong className="text-white">{zarWhole(Math.max(0, m.goal.remainingCents))}</strong> more {m.goal.mode === "keep" ? "to keep" : "to reach"} <strong className="text-white">{m.goal.tier.name}</strong>
+          </span>
+          <span className="tnum shrink-0 text-ink-400">{Math.min(99, Math.floor((m.spend / m.goal.tier.minCents) * 100))}%</span>
+        </p>
+      ) : (
+        <p className="mt-3 text-sm text-ink-300">You&apos;re at our top tier. Thank you for being one of our best members.</p>
+      )}
+
+      {shop !== null && (
+        <Link href="/shop" className="mt-6 flex min-h-14 items-center justify-between gap-3 border-y border-ink-700 py-3 text-lg text-ink-100 hover:text-white">
+          <span>{shop ? `${shop}: on the shelf today` : "On the shelf today"}</span>
+          <ChevronRight className="h-5 w-5 shrink-0 text-ink-400" aria-hidden />
+        </Link>
+      )}
+
+      <div className={cn("divide-y divide-ink-800 border-b border-ink-800", shop === null && "mt-6 border-t")}>
+        {greeting}
+        <p className="tnum py-3 text-sm text-ink-300">{zarWhole(m.spend)} in the last 12 months</p>
+        {boostHolds && (
+          <p className="py-3 text-sm text-ink-300">
+            Thanks to your friends you hold <strong className="font-semibold text-white">{m.boost!.tier.name}</strong> until {fmtDate(m.boost!.until)}, whatever you spend.
+            {m.floor && m.floor.until > m.boost!.until && <> After that, you keep at least {m.floor.tier.name} until {fmtDate(m.floor.until)}.</>}
+          </p>
+        )}
+        {floorHolds && (
+          <p className="py-3 text-sm text-ink-300">
+            As a {m.customer.foundingNo ? "Founding" : "First Year"} Member you keep <strong className="font-semibold text-white">{m.floor!.tier.name}</strong> until {fmtDate(m.floor!.until)}, whatever you spend.
+          </p>
+        )}
         {m.savedCents > 0 && (
-          <p className="flex w-fit max-w-full items-center gap-2 rounded-2xl border border-brand-500/40 bg-brand-500/10 px-4 py-2 text-sm text-brand-100">
-            <BadgePercent className="h-4 w-4 shrink-0 text-brand-400" />
-            <span>You&apos;ve saved <strong className="tnum text-white">{zar(m.savedCents)}</strong> with Herbal Holland Rewards</span>
+          <p className="py-3 text-sm text-ink-300">
+            You&apos;ve saved <strong className="tnum text-white">{zar(m.savedCents)}</strong> with Herbal Holland Rewards
           </p>
         )}
         {m.referralCredit && m.referralCredit.balanceCents > 0 && (
-          <Link href="/club/invite" className="flex w-fit max-w-full items-center gap-2 rounded-2xl border border-emerald-400/40 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-50 hover:border-emerald-300">
-            <Gift className="h-4 w-4 shrink-0 text-emerald-300" strokeWidth={1.9} />
+          <Link href="/club/invite" className="flex min-h-11 items-center py-3 text-sm text-ink-300 hover:text-white">
             <span><strong className="tnum text-white">{zar(m.referralCredit.balanceCents)}</strong> referral credit. Use it in store: show your card at the till</span>
           </Link>
         )}
-        <div className="flex flex-wrap gap-2">
+        {gifts.map((g) => (
+          <div key={g.id}>
+            <WelcomeGiftBanner gift={g} canBuy={canBuy} className="border-0" />
+          </div>
+        ))}
+        {/* The card's QR is the only one on this page: a till must never pick up the invite code by mistake. */}
+        <Link id="refer" href="/club/invite" className="flex min-h-12 scroll-mt-28 items-center justify-between gap-3 py-3 text-ink-100 hover:text-white">
+          Invite a friend
+          <ChevronRight className="h-4 w-4 shrink-0 text-ink-400" aria-hidden />
+        </Link>
+        <div className="flex flex-wrap gap-2 py-3">
           {shareSavings && (
             <ShareButton
               url={shareSavings}
@@ -178,97 +236,37 @@ async function Standing({ rest, savings, earnPer100, canBuy, welcome }: { rest: 
             />
           )}
           <ShareButton url={shareTier} title="Herbal Holland Rewards" text={`I'm a ${m.tier.name} member of Herbal Holland Rewards. Join free with my link (adults 18+):`} label="Share your tier" />
+          <WalletButtons />
         </div>
-      </div>
-
-      {!welcome && passkeys === 0 && (
-        <PasskeyToggle count={0} prompt />
-      )}
-      {gifts.map((g) => (
-        <WelcomeGiftBanner key={g.id} gift={g} canBuy={canBuy} />
-      ))}
-
-      <Panel className="p-5">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <h2 className="flex shrink-0 items-center gap-2 font-display text-lg font-semibold text-white">
-            <Trophy className="h-5 w-5 text-brand-500" /> Your tier
-          </h2>
-          <span className="tnum text-sm text-ink-400">{zarWhole(m.spend)} in the last 12 months</span>
-        </div>
-        <ol className="mt-5 grid grid-cols-4 gap-2" aria-label="Tiers">
-          {TIERS.map((t, i) => (
-            <li key={t.key} className="text-center">
-              <div className={cn("h-1.5 rounded-full", i <= idx ? "bg-brand-500" : "bg-ink-800")} />
-              <div className={cn("mt-2 text-xs font-semibold", i === idx ? "text-white" : i < idx ? "text-ink-300" : "text-ink-450")}>{t.name}</div>
-              <div className="text-[0.68rem] text-ink-450">{savings[t.key]}% off</div>
-            </li>
-          ))}
-        </ol>
-        {boostHolds && (
-          <p className="mt-5 flex items-start gap-2.5 rounded-xl border border-brand-500/30 bg-brand-500/[0.07] px-3.5 py-3 text-sm text-brand-100">
-            <Users className="mt-0.5 h-4 w-4 shrink-0 text-brand-400" />
-            <span>
-              Thanks to your friends you hold <strong className="font-semibold text-white">{m.boost!.tier.name}</strong> until {fmtDate(m.boost!.until)}, whatever you spend.
-              {m.floor && m.floor.until > m.boost!.until && <> After that, you keep at least {m.floor.tier.name} until {fmtDate(m.floor.until)}.</>}
-            </span>
-          </p>
-        )}
-        {floorHolds && (
-          <p className="mt-5 flex items-start gap-2.5 rounded-xl border border-brand-500/30 bg-brand-500/[0.07] px-3.5 py-3 text-sm text-brand-100">
-            <Crown className="mt-0.5 h-4 w-4 shrink-0 text-brand-400" />
-            <span>
-              As a {m.customer.foundingNo ? "Founding" : "First Year"} Member you keep <strong className="font-semibold text-white">{m.floor!.tier.name}</strong> until {fmtDate(m.floor!.until)}, whatever you spend.
-            </span>
-          </p>
-        )}
-        {m.goal ? (
-          <div className="mt-5">
-            <div className="flex justify-between gap-3 text-sm">
-              <span className="text-ink-300">
-                Spend <strong className="text-white">{zarWhole(Math.max(0, m.goal.remainingCents))}</strong> more {m.goal.mode === "keep" ? "to keep" : "to reach"} <strong className="text-white">{m.goal.tier.name}</strong>
-              </span>
-              <span className="tnum shrink-0 text-ink-450">{Math.min(99, Math.floor((m.spend / m.goal.tier.minCents) * 100))}%</span>
-            </div>
-            <Meter value={m.spend} max={m.goal.tier.minCents} className="mt-2" label={`Progress to ${m.goal.tier.name}`} />
-          </div>
-        ) : (
-          <p className="mt-5 text-sm text-brand-200">You&apos;re at our top tier. Thank you for being one of our best members.</p>
-        )}
-        <Fold className="-mb-3 mt-4" title={<span className="text-sm font-semibold">Your perks and how tiers work</span>}>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
-          <div>
-            <h3 className="text-xs font-semibold text-ink-400">Your perks</h3>
-            <ul className="mt-2 space-y-1.5 text-sm text-ink-100">
-              {tierBenefits(m.tier.key, savings, earnPer100, deliveryLive()).map((p) => (
-                <li key={p} className="flex gap-2">
-                  <Gift className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" /> {p}
-                </li>
-              ))}
-              {idx > 0 && (
-                <li className="flex gap-2">
-                  <Gift className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" /> Every {TIERS[idx - 1].name} perk, too
-                </li>
-              )}
-            </ul>
-          </div>
-          {m.goal?.mode === "reach" && (
+        <Fold className="border-t-0" title={<span className="text-sm font-semibold">Your perks and how tiers work</span>}>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
             <div>
-              <h3 className="text-xs font-semibold text-ink-400">Unlock at {m.goal.tier.name}</h3>
-              <ul className="mt-2 space-y-1.5 text-sm text-ink-400">
-                {tierBenefits(m.goal.tier.key, savings, earnPer100, deliveryLive()).map((p) => (
-                  <li key={p} className="flex gap-2">
-                    <Info className="mt-0.5 h-4 w-4 shrink-0 text-ink-600" /> {p}
-                  </li>
+              <h3 className="text-xs font-semibold text-ink-400">Your perks</h3>
+              <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-ink-100 marker:text-ink-500">
+                {tierBenefits(m.tier.key, savings, earnPer100, deliveryLive()).map((p) => (
+                  <li key={p}>{p}</li>
                 ))}
+                {idx > 0 && <li>Every {TIERS[idx - 1].name} perk, too</li>}
               </ul>
             </div>
-          )}
-        </div>
-        <p className="mt-4 text-xs text-ink-450">
-          {m.goal?.mode === "keep" ? "Your tier is reviewed with every purchase against your last 12 months of spend in store and in the app." : "Tiers follow your rolling 12-month spend in store and in the app."}
-        </p>
+            {m.goal?.mode === "reach" && (
+              <div>
+                <h3 className="text-xs font-semibold text-ink-400">Unlock at {m.goal.tier.name}</h3>
+                <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-ink-400 marker:text-ink-600">
+                  {tierBenefits(m.goal.tier.key, savings, earnPer100, deliveryLive()).map((p) => (
+                    <li key={p}>{p}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+          <p className="mt-4 text-xs text-ink-400">
+            {m.goal?.mode === "keep" ? "Your tier is reviewed with every purchase against your last 12 months of spend in store and in the app." : "Tiers follow your rolling 12-month spend in store and in the app."}
+          </p>
         </Fold>
-      </Panel>
+      </div>
+      {!welcome && passkeys === 0 && <div className="mt-4"><PasskeyToggle count={0} prompt /></div>}
+      {!welcome && <InstallPrompt app="rewards" className="mt-4" />}
     </>
   );
 }
@@ -280,28 +278,28 @@ async function Activity({ rest, play }: { rest: Rest; play: boolean }) {
   const medical = classes.thcMode === "MEDICAL";
   return (
     <>
-      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
+      <div className="mt-6 grid grid-cols-1 gap-x-12 sm:grid-cols-2">
         <DealsPanel deals={deals} personalised={m.customer.personalisedOffers} shop={!play} />
         {(tickets.length > 0 || coming.length > 0) && <TicketsPanel tickets={tickets} suggestions={coming} />}
 
-        <Panel className="p-5">
+        <section className="border-t border-ink-700 py-5">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-lg font-semibold text-white">Recent points</h2>
-            <Link href="/club/points" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-400 hover:underline">
+            <h2 className={H2}>Recent points</h2>
+            <Link href="/club/points" className={MORE}>
               All activity
             </Link>
           </div>
           {m.ledger.length ? (
-            <ul className="mt-3 divide-y divide-ink-800">
+            <ul className="mt-1 divide-y divide-ink-800">
               {m.ledger.slice(0, 3).map((e) => (
                 <li key={e.id} className="flex items-center justify-between gap-3 py-3 text-sm">
                   <div className="min-w-0">
                     <div className="truncate font-medium text-ink-100">{ledgerTitle(e)}</div>
-                    <div className="truncate text-xs text-ink-450">
+                    <div className="truncate text-xs text-ink-400">
                       {LEDGER_LABEL[e.kind] ?? e.kind} · {timeAgo(e.createdAt)}
                     </div>
                   </div>
-                  <span className={cn("tnum shrink-0 font-semibold", e.points >= 0 ? "text-leaf-100" : "text-ink-300")}>
+                  <span className={cn("menu-price shrink-0 text-base", e.points >= 0 ? "text-leaf-100" : "text-ink-300")}>
                     {e.points >= 0 ? "+" : "−"}
                     {fmtPoints(Math.abs(e.points))}
                   </span>
@@ -311,19 +309,19 @@ async function Activity({ rest, play }: { rest: Rest; play: boolean }) {
           ) : (
             <p className="mt-3 text-sm text-ink-400">No activity yet. Your first purchase earns points.</p>
           )}
-        </Panel>
+        </section>
 
-        {!play && <Panel className="p-5">
+        {!play && <section className="border-t border-ink-700 py-5">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-lg font-semibold text-white">Recent orders</h2>
-            <Link href="/club/orders" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-400 hover:underline">
+            <h2 className={H2}>Recent orders</h2>
+            <Link href="/club/orders" className={MORE}>
               All orders
             </Link>
           </div>
           {m.orders.length ? (
-            <ul className="mt-3 divide-y divide-ink-800">
+            <ul className="mt-1 divide-y divide-ink-800">
               {m.orders.map((o) => {
-                const [label, tone] = ORDER_TONE[o.status];
+                const [label] = ORDER_TONE[o.status];
                 return (
                   <li key={o.id} className="py-3 text-sm lg:flex lg:items-center lg:gap-3">
                     <Link href={`/orders/${o.code}`} className="flex min-w-0 flex-1 items-center justify-between gap-3 hover:text-white">
@@ -331,13 +329,13 @@ async function Activity({ rest, play }: { rest: Rest; play: boolean }) {
                         <div className="font-medium text-ink-100">
                           Order {o.code} · {o._count.lines} item{o._count.lines === 1 ? "" : "s"}
                         </div>
-                        <div className="truncate text-xs text-ink-450">
+                        <div className="truncate text-xs text-ink-400">
                           {o.fulfilment === "COLLECT" ? `Collect at ${o.store.name}` : "Delivery"} · {fmtDate(o.createdAt)}
                         </div>
                       </div>
                       <div className="shrink-0 text-right">
-                        <Tag tone={tone}>{label}</Tag>
-                        <div className="tnum mt-1 text-xs text-ink-400">{zar(o.totalCents - o.pointsRedeemed * POINT_VALUE_CENTS)}</div>
+                        <div className="text-xs font-semibold text-ink-200">{label}</div>
+                        <div className="menu-price mt-0.5 text-base text-ink-100">{zar(o.totalCents - o.pointsRedeemed * POINT_VALUE_CENTS)}</div>
                       </div>
                     </Link>
                     {o.status === "COMPLETED" && <ReorderButton orderId={o.id} size="sm" variant="ghost-dark" label="Buy again" className="mt-2 shrink-0 lg:mt-0" />}
@@ -353,47 +351,43 @@ async function Activity({ rest, play }: { rest: Rest; play: boolean }) {
               </Link>
             </div>
           )}
-        </Panel>}
+        </section>}
 
-        {!play && medical && <Panel className="p-5">
-          <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
-            <Pill className="h-5 w-5 text-brand-500" /> Patient authorisation
-          </h2>
+        {!play && medical && <section className="border-t border-ink-700 py-5">
+          <h2 className={H2}>Patient authorisation</h2>
           {m.auth ? (
             <div className="mt-3 space-y-3 text-sm">
-              <div className="flex items-center gap-2">
-                <Tag tone="green" icon={<ShieldCheck className="h-3 w-3" />}>
-                  Active
-                </Tag>
+              <div className="flex flex-wrap items-center gap-2">
+                <Tag tone="green">Active</Tag>
                 <span className="text-ink-300">SAHPRA Section 21 · {m.auth.authNumber}</span>
               </div>
               <dl className="grid grid-cols-2 gap-3">
                 <div>
-                  <dt className="text-xs text-ink-450">Prescriber</dt>
+                  <dt className="text-xs text-ink-400">Prescriber</dt>
                   <dd className="text-ink-100">{m.auth.prescriber}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-ink-450">Valid until</dt>
+                  <dt className="text-xs text-ink-400">Valid until</dt>
                   <dd className="text-ink-100">{fmtDate(m.auth.validTo)}</dd>
                 </div>
                 <div className="col-span-2">
-                  <dt className="text-xs text-ink-450">Scope</dt>
+                  <dt className="text-xs text-ink-400">Scope</dt>
                   <dd className="text-ink-100">{m.auth.scope}</dd>
                 </div>
               </dl>
               {m.patient && (
                 <div>
-                  <div className="flex justify-between text-xs text-ink-400">
+                  <div className="flex justify-between gap-3 text-xs text-ink-400">
                     <span>Authorised quantity left (rolling 30 days)</span>
-                    <span className="tnum font-semibold text-white">
+                    <span className="tnum shrink-0 font-semibold text-white">
                       {Math.round(m.patient.remainingGrams * 10) / 10} g / {m.auth.monthlyLimitGrams} g
                     </span>
                   </div>
                   <Meter value={m.patient.remainingGrams} max={m.auth.monthlyLimitGrams} className="mt-2" />
                 </div>
               )}
-              <ButtonLink href="/dispensary" variant="outline-dark" size="md">
-                Open the dispensary <ArrowRight className="h-4 w-4" />
+              <ButtonLink href="/dispensary" variant="outline-dark" size="md" className="h-11">
+                Open the dispensary
               </ButtonLink>
             </div>
           ) : (
@@ -404,7 +398,7 @@ async function Activity({ rest, play }: { rest: Rest; play: boolean }) {
               </Link>
             </p>
           )}
-        </Panel>}
+        </section>}
       </div>
 
       {!play && !m.customer.ageVerifiedAt && (

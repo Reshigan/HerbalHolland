@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useActionState, useEffect, useState, useTransition } from "react";
-import { BellRing, CalendarClock, Check, X } from "lucide-react";
+import { X } from "lucide-react";
 import { cancelReminderAction, setReminderAction, type ReminderState } from "@/server/shop/feature-actions";
 import { buttonClass } from "@/components/ui/button";
 import { inputClass } from "./ui";
@@ -33,10 +33,9 @@ export function RemindMe({ variantId, signedIn, next, existing, days, channels, 
   if (!signedIn)
     return (
       <p className={cn("flex items-center gap-2 text-sm text-ink-400", className)}>
-        <CalendarClock className="h-4 w-4 shrink-0 text-brand-500" />
         <span>
           Running low later?{" "}
-          <Link href={`/club/join?next=${encodeURIComponent(next)}`} className="font-semibold text-brand-400 hover:underline">
+          <Link href={`/club/join?next=${encodeURIComponent(next)}`} className="-my-3 inline-flex min-h-11 items-center font-semibold text-ink-100 underline underline-offset-4">
             Sign in
           </Link>{" "}
           to set a reorder reminder.
@@ -45,11 +44,11 @@ export function RemindMe({ variantId, signedIn, next, existing, days, channels, 
     );
   if (current && !open)
     return (
-      <div className={cn("flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-leaf-500/35 bg-leaf-500/10 px-4 py-3 text-sm text-leaf-100", className)} role="status">
+      <div className={cn("flex flex-wrap items-center justify-between gap-2 border-y border-ink-700 py-2 text-sm text-ink-100", className)} role="status">
         <span className="flex items-center gap-2">
-          <BellRing className="h-4 w-4 shrink-0" /> We&apos;ll remind you every {current.everyDays} days by {CHANNEL_LABEL[current.channel]}.
+          We&apos;ll remind you every {current.everyDays} days by {CHANNEL_LABEL[current.channel]}.
         </span>
-        <span className="flex gap-3 text-xs font-semibold">
+        <span className="flex gap-4 text-sm font-semibold [&>*]:inline-flex [&>*]:min-h-11 [&>*]:items-center">
           <button type="button" onClick={() => setOpen(true)} className="underline hover:text-white">
             Change
           </button>
@@ -73,18 +72,18 @@ export function RemindMe({ variantId, signedIn, next, existing, days, channels, 
     );
   if (!open)
     return (
-      <button type="button" onClick={() => setOpen(true)} className={cn("flex min-h-11 items-center gap-2 text-sm text-ink-300 hover:text-white", className)}>
-        <CalendarClock className="h-4 w-4 shrink-0 text-brand-500" /> Remind me to reorder
+      <button type="button" onClick={() => setOpen(true)} className={cn("flex min-h-11 items-center text-left text-sm font-semibold text-ink-100 underline underline-offset-4", className)}>
+        Remind me to reorder
       </button>
     );
   return (
-    <form action={action} className={cn("hh-surface rounded-2xl border border-ink-800 bg-ink-900/70 p-4", className)}>
+    <form action={action} className={cn("basis-full border-y border-ink-700 py-4", className)}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="font-display text-base font-semibold text-white">Remind me to reorder</h3>
+          <h3 className="menu-name text-lg text-ink-100">Remind me to reorder</h3>
           <p className="mt-0.5 text-xs text-ink-400">One message with a one-tap link that adds this to your bag. Nothing is charged; stop it any time.</p>
         </div>
-        <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="relative grid h-8 w-8 shrink-0 place-items-center after:absolute after:-inset-1.5 rounded-full text-ink-400 hover:bg-ink-800 hover:text-white">
+        <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="relative grid h-8 w-8 shrink-0 place-items-center text-ink-300 after:absolute after:-inset-1.5 hover:text-ink-100">
           <X className="h-4 w-4" />
         </button>
       </div>
@@ -116,8 +115,8 @@ export function RemindMe({ variantId, signedIn, next, existing, days, channels, 
           {state.error}
         </p>
       )}
-      <button disabled={pending} className={buttonClass("primary", "md", "mt-3")}>
-        {pending ? "Saving…" : <><Check className="h-4 w-4" /> Set reminder</>}
+      <button disabled={pending} className={buttonClass("primary", "md", "mt-3 h-11 rounded-[3px] shadow-none")}>
+        {pending ? "Saving…" : "Set reminder"}
       </button>
     </form>
   );

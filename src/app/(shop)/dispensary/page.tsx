@@ -7,7 +7,8 @@ import { listCatalogue, PAGE_SIZE } from "@/server/shop/catalogue";
 import { getPreferredStore } from "@/server/shop/context";
 import { DispensaryGate } from "@/components/shop/dispensary-gate";
 import { ProductGrid } from "@/components/shop/product-card";
-import { Chip, Container, Meter, Pager, Panel } from "@/components/shop/ui";
+import { MenuTabs, MenuTierNote } from "@/components/shop/menu-parts";
+import { Container, Meter, Pager } from "@/components/shop/ui";
 import { pageParam } from "@/components/ui/pagination";
 import { fmtDate } from "@/lib/format";
 
@@ -42,75 +43,72 @@ export default async function DispensaryPage({ searchParams }: { searchParams: P
   };
 
   return (
-    <Container className="pt-10 sm:pt-14">
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-end">
+    <Container className="pt-5 sm:pt-8">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-end">
         <div>
-          <div className="eyebrow text-brand-500">Dispensary</div>
-          <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-white sm:text-5xl">Your dispensary</h1>
-          <p className="mt-3 max-w-2xl text-[1.02rem] leading-relaxed text-ink-300">
+          {/* The menu board's heading: the store whose shelf this is. */}
+          <h1 className="menu-name text-[1.75rem] text-ink-100 sm:text-4xl">{store?.name ?? "Your dispensary"}</h1>
+          {store && <p className="mt-0.5 text-xs text-ink-400">On the shelf today</p>}
+          <p className="mt-2 max-w-2xl text-xs leading-relaxed text-ink-400">
             {access.mode === "MEDICAL"
               ? "Medicines are collect-only and handed over by an authorised dispenser after an ID check. Prices are the same for every patient: no promotions, member prices or points apply."
               : "Collect in store. We check your ID (18+) and the daily limit when you collect."}
           </p>
         </div>
         {access.mode === "MEDICAL" && (
-          <Panel className="p-5">
+          <div className="border border-ink-800 p-4">
             <div className="flex items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-full bg-leaf-500/15 text-leaf-100">
-                <ShieldCheck className="h-5 w-5" />
-              </span>
+              <ShieldCheck className="h-5 w-5 shrink-0 text-leaf-100" />
               <div className="min-w-0">
-                <div className="text-sm font-semibold text-white">Authorisation {access.auth.authNumber}</div>
+                <div className="text-sm font-semibold text-ink-100">Authorisation {access.auth.authNumber}</div>
                 <div className="text-xs text-ink-400">Valid until {fmtDate(access.auth.validTo)}</div>
               </div>
             </div>
             <div className="mt-4 flex items-baseline justify-between text-sm">
               <span className="text-ink-300">Left in the last 30 days</span>
-              <span className="tnum font-semibold text-white">
+              <span className="tnum font-semibold text-ink-100">
                 {Math.round(access.remainingGrams * 10) / 10} g <span className="font-normal text-ink-450">/ {access.auth.monthlyLimitGrams} g</span>
               </span>
             </div>
             <Meter value={access.remainingGrams} max={access.auth.monthlyLimitGrams} className="mt-2" label="Authorised quantity remaining" />
-          </Panel>
+          </div>
         )}
       </div>
 
-      <div className="scrollbar-none -mx-4 mt-8 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="Categories">
-        <Chip href={href({ category: undefined })} active={!sp.category}>
-          All
-        </Chip>
-        {res.categories.map((c) => (
-          <Chip key={c.slug} href={href({ category: c.slug })} active={sp.category === c.slug} count={c.count}>
-            {c.name}
-          </Chip>
-        ))}
-        {/* The Shop tab lands here for members, so the rest of the range is always one tap away. */}
-        <Chip href="/shop">CBD, accessories &amp; more</Chip>
-      </div>
+      <MenuTabs
+        label="Categories"
+        className="mt-4"
+        items={[
+          { key: "all", href: href({ category: undefined }), label: "All", active: !sp.category },
+          ...res.categories.map((c) => ({ key: c.slug, href: href({ category: c.slug }), label: c.name, active: sp.category === c.slug, count: c.count })),
+          // The Shop tab lands here for members, so the rest of the range is always one tap away.
+          { key: "shop", href: "/shop", label: <>CBD, accessories &amp; more</> },
+        ]}
+      />
       {res.grades.length > 1 && (
-        <div className="scrollbar-none -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="Grades">
-          <Chip href={href({ grade: undefined })} active={!sp.grade}>
-            All grades
-          </Chip>
-          {res.grades.map((g) => (
-            <Chip key={g.key} href={href({ grade: g.key })} active={sp.grade === g.key} count={g.count}>
-              {g.name}
-            </Chip>
-          ))}
-        </div>
+        <MenuTabs
+          quiet
+          label="Grades"
+          className="mt-1"
+          items={[
+            { key: "all", href: href({ grade: undefined }), label: "All grades", active: !sp.grade },
+            ...res.grades.map((g) => ({ key: g.key, href: href({ grade: g.key }), label: g.name, active: sp.grade === g.key, count: g.count })),
+          ]}
+        />
       )}
+      {customer && <MenuTierNote items={res.items} className="mt-2" />}
 
-      <div className="mt-8">
+      <div className="mt-3">
         {res.items.length ? (
           <>
             <h2 className="sr-only">Products</h2>
-            <ProductGrid items={res.items} />
+            <ProductGrid items={res.items} menu eager />
             <Pager page={page} pageSize={PAGE_SIZE} total={res.total} href={(p) => href({ page: p })} noun="products" />
           </>
         ) : (
-          <div className="rounded-3xl border border-dashed border-ink-800 px-6 py-16 text-center text-ink-400">
+          <div className="border-y border-ink-800 px-6 py-16 text-center text-sm text-ink-400">
             <p>Nothing in this category right now.</p>
-            <Link href="/dispensary" className="mt-3 inline-block font-semibold text-white underline">
+            <Link href="/dispensary" className="mt-3 inline-flex min-h-11 items-center font-semibold text-ink-100 underline">
               All dispensary products
             </Link>
           </div>

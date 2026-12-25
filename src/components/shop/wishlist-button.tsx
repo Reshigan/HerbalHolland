@@ -13,7 +13,7 @@ export function WishlistButton({ variantId, on: initial, signedIn, next, compact
   const [pending, start] = useTransition();
   const shape = compact
     ? "grid h-11 w-11 place-items-center rounded-full bg-ink-950/85 text-white transition hover:bg-ink-950"
-    : "inline-flex h-11 items-center gap-2 rounded-full border border-ink-700 px-4 text-sm font-semibold text-ink-100 transition hover:border-brand-500 hover:text-white";
+    : "inline-flex h-11 items-center gap-2 rounded-[3px] border border-ink-700 px-4 text-sm font-semibold text-ink-100 transition hover:border-ink-100";
   if (!signedIn)
     return (
       <Link href={`/club/join?next=${encodeURIComponent(next)}`} aria-label={`Sign in to save ${what}to your wishlist`} title="Save to your wishlist" className={cn("relative z-10", shape, className)}>
@@ -36,7 +36,7 @@ export function WishlistButton({ variantId, on: initial, signedIn, next, compact
             else (setOn(r.on), setError(null));
           })
         }
-        className={cn(shape, on && !compact && "border-brand-500 text-white", pending && "opacity-70")}
+        className={cn(shape, on && !compact && "border-ink-100", pending && "opacity-70")}
       >
         <Heart className={cn("h-5 w-5 transition", on ? "fill-brand-500 text-brand-500" : "")} strokeWidth={1.9} />
         {!compact && (on ? "Saved" : "Save")}

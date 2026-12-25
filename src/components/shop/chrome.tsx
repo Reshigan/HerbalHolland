@@ -114,28 +114,28 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
     <>
       <ShopSurface />
       <PlaySession play={play} />
-      <a href="#main" className="sr-only z-[70] rounded-full bg-brand-500 px-4 py-2 font-semibold text-ink-950 focus:not-sr-only focus:fixed focus:left-4 focus:top-3">
+      <a href="#main" className="sr-only z-[70] rounded-[3px] bg-brand-500 px-4 py-2 font-bold text-ink-950 focus:not-sr-only focus:fixed focus:left-4 focus:top-3">
         Skip to content
       </a>
       {/* Side insets: a camera cut-out on the left or right (fold phones, any phone lying down) must not cover the bag or the menu. */}
       <div className="hh-app flex min-h-dvh flex-col bg-ink-950 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] text-ink-100" inert={age === "unknown" || undefined} data-appframe={compact || undefined}>
         {/* iOS draws the status bar over the page in the installed app: this strip keeps its white text on black, and content from sliding under it. */}
         <div aria-hidden className="fixed inset-x-0 top-0 z-50 hidden h-[env(safe-area-inset-top)] bg-ink-950 app:block" />
-        <nav aria-label="Offers" className={cn("pt-[env(safe-area-inset-top)]", strip !== messages ? "hh-edge-b bg-ink-950 text-brand-400" : "bg-brand-500 text-ink-950")}>
-          <Container className={cn("flex h-9 items-center justify-center gap-6 text-[0.78rem] font-semibold", compact && "appframe:hidden")}>
+        <nav aria-label="Offers" className={cn("border-b border-ink-800 bg-ink-950 pt-[env(safe-area-inset-top)]", strip !== messages ? "text-ink-300" : "text-ink-100", compact && "appframe:border-b-0")}>
+          <Container className={cn("flex h-8 items-center justify-center gap-6 text-xs font-medium", compact && "appframe:hidden")}>
             {strip.filter((m) => !play || !["/shop", "/specials"].includes(m.href)).map((m, i) => (
               <Link key={m.text} href={m.href} className={cn("truncate hover:underline", i > 0 && "hidden md:inline", i > 1 && "md:hidden lg:inline")}>
                 {m.text}
               </Link>
             ))}
             <span className="hidden shrink-0 items-center gap-1.5 xl:inline-flex">
-              <span className={cn("rounded-full px-1.5 py-px text-[0.62rem] font-semibold", strip !== messages ? "bg-brand-500 text-ink-950" : "bg-ink-950 text-brand-500")}>18+</span>
+              <span className="rounded-[2px] border border-ink-500 px-1 py-px text-[0.62rem] font-semibold">18+</span>
               Adults only
             </span>
           </Container>
         </nav>
 
-        <header className="sticky top-[env(safe-area-inset-top)] z-40 border-b border-ink-850 bg-ink-950/85 backdrop-blur-xl supports-[backdrop-filter]:bg-ink-950/70">
+        <header className="sticky top-[env(safe-area-inset-top)] z-40 border-b border-ink-800 bg-ink-950">
           <Container className="flex h-16 items-center gap-2 lg:h-[4.5rem] lg:gap-4">
             <div className={cn("contents", compact && "appframe:hidden")}>
               <MobileMenu
@@ -145,7 +145,7 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
                 }
               />
             </div>
-            <Link href="/" className="flex min-h-11 shrink-0 items-center rounded-lg" aria-label="Herbal Holland home">
+            <Link href="/" className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-[3px]" aria-label="Herbal Holland home">
               {/* Under 400px the row (menu, logo, search, profile, bag) is wider than the screen: show the mark alone there. */}
               <Logo markClassName="h-9 w-9 lg:h-10 lg:w-10" className="[&>span]:max-[399px]:hidden" />
             </Link>
@@ -165,20 +165,20 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
                   enterKeyHint="search"
                   maxLength={60}
                   placeholder="Search products"
-                  className="h-10 w-48 rounded-full border border-ink-800 bg-ink-900/60 pl-10 pr-4 text-sm text-white placeholder:text-ink-450 transition-[width] hover:border-ink-600 focus:w-60 focus:border-brand-500 focus:outline-none"
+                  className="h-11 w-48 rounded-[3px] border border-ink-700 bg-ink-950 pl-10 pr-4 text-sm text-ink-100 placeholder:text-ink-400 transition-[width] hover:border-ink-500 focus:w-60 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
                 />
               </Form>
               </>}
               <StorePicker current={current} className="hidden md:flex" />
               {compact && (
                 // iPhone's Add to Home Screen steps open as a panel under the bar, not inside the row.
-                <div className="relative hidden appframe:block [&>p]:absolute [&>p]:right-0 [&>p]:top-full [&>p]:z-50 [&>p]:mt-2 [&>p]:w-64 [&>p]:rounded-2xl [&>p]:border [&>p]:border-ink-800 [&>p]:bg-ink-900 [&>p]:p-4 [&>p]:text-ink-200 [&>p]:shadow-lift">
+                <div className="relative hidden appframe:block [&>p]:absolute [&>p]:right-0 [&>p]:top-full [&>p]:z-50 [&>p]:mt-2 [&>p]:w-64 [&>p]:rounded-[4px] [&>p]:border [&>p]:border-ink-600 [&>p]:bg-ink-950 [&>p]:p-4 [&>p]:text-ink-200">
                   <InstallPrompt app="rewards" variant="button" label="Get the app" className="h-11 px-4 text-sm" />
                 </div>
               )}
               <Link
                 href={customer ? "/club/settings" : "/club/join?next=/club"}
-                className="flex h-11 shrink-0 items-center gap-2 rounded-full px-2.5 text-sm font-medium text-ink-200 transition hover:bg-ink-850 hover:text-white sm:px-3"
+                className="flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-[3px] px-2 text-sm font-medium text-ink-100 transition-colors hover:text-white sm:px-3"
                 aria-label={customer ? `Your profile: ${customer.firstName}` : "Sign in to Herbal Holland Rewards"}
               >
                 <span className="relative">
@@ -188,11 +188,11 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
                 <span className="hidden max-w-[7rem] truncate sm:inline">{customer ? customer.firstName : "Sign in"}</span>
               </Link>
               {buy && (
-              <Link href="/cart" className="relative flex h-11 items-center gap-2 rounded-full px-2.5 text-sm font-medium text-ink-200 transition hover:bg-ink-850 hover:text-white sm:px-3" aria-label={`Bag, ${count} item${count === 1 ? "" : "s"}`}>
+              <Link href="/cart" className="flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-[3px] px-2 text-sm font-medium text-ink-100 transition-colors hover:text-white sm:px-3" aria-label={`Bag, ${count} item${count === 1 ? "" : "s"}`}>
                 <ShoppingBag className="h-[22px] w-[22px]" strokeWidth={1.8} />
                 <span className="hidden sm:inline">Bag</span>
                 {count > 0 && (
-                  <span className="tnum absolute right-0 top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-brand-500 px-1 text-[0.68rem] font-semibold text-ink-950 sm:static sm:h-6 sm:min-w-6">{count}</span>
+                  <span className="tnum grid h-6 min-w-6 place-items-center rounded-[2px] border border-ink-100 px-1 text-xs font-bold text-ink-100">{count}</span>
                 )}
               </Link>
               )}
@@ -212,14 +212,14 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
                   enterKeyHint="search"
                   maxLength={60}
                   placeholder="Search oils, flower, grinders…"
-                  className="h-11 w-full rounded-full border border-ink-700 bg-ink-900 pl-11 pr-4 text-base text-white placeholder:text-ink-400 focus:border-brand-500 focus:outline-none"
+                  className="h-11 w-full rounded-[3px] border border-ink-700 bg-ink-950 pl-11 pr-4 text-base text-ink-100 placeholder:text-ink-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40"
                 />
               </Container>
             </Form>
           )}
         </header>
         {/* Below the sticky header, so it scrolls away and leaves room for products. */}
-        <div className={cn("border-t border-ink-850 md:hidden", compact && "appframe:hidden")}>
+        <div className={cn("border-b border-ink-800 md:hidden", compact && "appframe:hidden")}>
           <Container>
             <StorePicker current={current} variant="bar" />
           </Container>
@@ -274,7 +274,7 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
           <div className="border-t border-ink-850">
             <Container className="flex flex-col gap-4 py-6 text-xs leading-relaxed text-ink-400 md:flex-row md:items-start md:justify-between">
               <div className="flex items-start gap-3">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 border-brand-500 font-display text-[0.7rem] font-semibold text-brand-500">18+</span>
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[3px] border border-ink-500 text-[0.7rem] font-bold text-ink-100">18+</span>
                 <p className="max-w-2xl">
                   For adults 18 and older only. Keep all products out of reach of children and pets.{" "}
                   {medical
@@ -326,10 +326,10 @@ export function FooterCol({ title, links }: { title: string; links: [string, str
 /** Full-screen 18+ confirmation over server-rendered content. Works without JavaScript. */
 export function AgeGate() {
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="age-title" aria-describedby="age-desc" className="fixed inset-0 z-[100] overflow-y-auto bg-ink-950/90 backdrop-blur-xl">
+    <div role="dialog" aria-modal="true" aria-labelledby="age-title" aria-describedby="age-desc" className="hh-app fixed inset-0 z-[100] overflow-y-auto bg-ink-950/95">
       <style>{"body{overflow:hidden}"}</style>
       <div className="flex min-h-full items-center justify-center p-4">
-        <div className="hh-frame w-full max-w-md animate-rise px-6 py-10 text-center sm:px-10">
+        <div className="w-full max-w-md animate-rise rounded-[4px] border border-ink-700 bg-ink-950 px-6 py-10 text-center sm:px-10">
           <Mark spin className="mx-auto h-24 w-24 text-brand-500" />
           <Wordmark className="mt-4 items-center text-xl text-brand-500" />
           <h2 id="age-title" className="mt-8 font-display text-3xl font-semibold text-white">

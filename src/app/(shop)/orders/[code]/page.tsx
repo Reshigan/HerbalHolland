@@ -6,7 +6,7 @@ import { pickupLabel } from "@/server/shop/hours";
 import Link from "next/link";
 import { isHiddenCategory } from "@/lib/range";
 import type { Metadata } from "next";
-import { CheckCircle2, Circle, Clock, CreditCard, FileText, Gift, IdCard, Loader2, MapPin, Navigation, Package, Phone, Truck, Undo2, XCircle } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 import { db } from "@/server/db";
 import { headers } from "next/headers";
 import { getCustomer, getStaff } from "@/server/auth";
@@ -18,15 +18,13 @@ import { invoiceUrl } from "@/server/invoices";
 import { hostedGateway, HOSTED_GATEWAYS } from "@/server/payments";
 import { openState, parseHours, weekRows } from "@/server/shop/hours";
 import { isVoucherOrder, redemptionsOf, voucherOfOrder } from "@/server/shop/vouchers";
-import { mainImages, productImageUrl } from "@/server/shop/images";
 import { directionsUrl } from "@/components/shop/store-card";
 import { QrCode } from "@/components/shop/qr";
 import { AwaitPayment } from "@/components/shop/pay-form";
 import { LiveRefresh } from "@/components/shop/live-refresh";
 import { ReorderButton } from "@/components/shop/reorder-button";
 import { ButtonLink } from "@/components/ui/button";
-import { Callout, Container, Panel, Tag, type TagTone } from "@/components/shop/ui";
-import { ProductArt } from "@/components/product/art";
+import { Callout, Container, type TagTone } from "@/components/shop/ui";
 import { deliveryEstimate } from "@/lib/delivery";
 import { fmtDate, fmtDateTime, fmtTime } from "@/lib/format";
 import { fmtPoints, POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
@@ -84,11 +82,10 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const full = mine || !!staff;
   const gift = isVoucherOrder(order.lines);
   // The member's own delivered order can be returned (or a problem reported) from here.
-  const [returns, vouchers, voucher, photos] = await Promise.all([
+  const [returns, vouchers, voucher] = await Promise.all([
     mine && order.status === "COMPLETED" && !gift ? db.returnRequest.findMany({ where: { orderId: order.id }, orderBy: { createdAt: "desc" }, select: { id: true, number: true, status: true, createdAt: true } }) : [],
     redemptionsOf(order.id),
     gift ? voucherOfOrder(order.id) : null,
-    mine ? mainImages(order.lines.map((l) => l.variant.product.id)) : new Map(),
   ]);
   const events = (order.events as Event[]) ?? [];
   const at = (s: OrderStatus) => events.filter((e) => e.status === s).at(-1)?.at;
@@ -118,7 +115,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const voucherCents = vouchers.reduce((s, v) => s + v.cents, 0);
   const due = order.totalCents - order.pointsRedeemed * POINT_VALUE_CENTS - voucherCents;
   const saved = order.lines.reduce((s, l) => s + l.memberSavingsCents, 0);
-  const [statusLabel, tone] = STATUS[order.status];
+  const [statusLabel] = STATUS[order.status];
   const holdUntil = new Date(order.createdAt.getTime() + settings.ecommerce.unpaidHoldMinutes * 60_000);
   const readyAt = at("READY");
   const store = openState(parseHours(order.store.hours));
@@ -134,167 +131,159 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const payCancelled = pending && (pay === "cancelled" || pay === "failed");
   const EVENT_LABEL: Record<string, string> = { PENDING_PAYMENT: "Awaiting payment", PLACED: gift ? "Paid" : "Placed", PICKING: merchOnly ? "Being made" : "Being packed", READY: collect ? "Ready for collection" : "Packed", OUT_FOR_DELIVERY: "Out for delivery", COMPLETED: gift ? "Voucher issued" : collect ? "Collected" : "Delivered", CANCELLED: "Cancelled" };
 
+  // The collection pass: an open click & collect order that is confirmed (paid, or to be paid in store).
+  const pass = collect && !gift && open && order.status !== "PENDING_PAYMENT";
+  const giftStub = gift && !!voucher && full;
+
   return (
-    <Container className="pt-10 sm:pt-14">
+    <Container className="pt-6 sm:pt-10">
       <LiveRefresh active={open} />
+      <div className="mx-auto max-w-[28rem] lg:mx-0 lg:max-w-none">
       {mine && sp.placed && order.status !== "CANCELLED" && (
-        <Callout tone="success" icon={<CheckCircle2 className="h-5 w-5" />} title={`Thank you${customer ? `, ${customer.firstName}` : ""}. Your order is in.`} className="mb-8">
+        <Callout tone="success" title={`Thank you${customer ? `, ${customer.firstName}` : ""}. Your order is in.`} className="mb-6">
           We&apos;ve sent a confirmation by SMS{collect ? (store.open ? ` and ${order.store.name} is getting it ready` : ` and ${order.store.name} will get it ready when it opens (${store.label.replace(/^Opens/, "opens")})`) : ""}. {order.payMethod !== "ONLINE" ? `Pay ${zar(due)} when you collect.` : ""}
         </Callout>
       )}
       {mine && (sp.paid || pay) && order.paymentStatus === "PAID" && order.status !== "CANCELLED" && (
-        <Callout tone="success" icon={<CreditCard className="h-5 w-5" />} title="Payment received. Thank you." className="mb-8">
+        <Callout tone="success" title="Payment received. Thank you." className="mb-6">
           {gift ? `Your gift voucher is ready. The code is below, and it's on its way by ${customer?.email ? "email and SMS" : "SMS"}.` : `Your tax invoice will be emailed${collect ? " when you collect" : " when your order is dispatched"}.`}
         </Callout>
       )}
       {waiting && (
-        <Callout tone="info" icon={<Loader2 className="h-5 w-5 animate-spin" />} title="Waiting for payment confirmation…" className="mb-8">
+        <Callout tone="info" icon={<Loader2 className="h-5 w-5 animate-spin" />} title="Waiting for payment confirmation…" className="mb-6">
           {partner} is confirming your payment. This page updates by itself.
           <AwaitPayment gateway={partner} />
         </Callout>
       )}
       {mine && pay === "success" && order.status === "CANCELLED" && order.paymentStatus !== "REFUNDED" && (
-        <Callout tone="warn" icon={<CreditCard className="h-5 w-5" />} title="This order was cancelled before your payment reached us" className="mb-8">
+        <Callout tone="warn" title="This order was cancelled before your payment reached us" className="mb-6">
           We&apos;ll refund you in full; there&apos;s nothing you need to do. Questions? Quote order {order.code}.
         </Callout>
       )}
       {payCancelled && (
-        <Callout tone="warn" icon={<XCircle className="h-5 w-5" />} title="Payment cancelled" className="mb-8">
+        <Callout tone="warn" title="Payment cancelled" className="mb-6">
           {pay === "failed" ? "The payment didn't go through, so nothing was charged." : `You left ${possessive(partner)} page before paying, so nothing was charged.`} We&apos;re holding your order until {fmtTime(holdUntil)}.
           <div className="mt-3">
-            <ButtonLink href={`/checkout/pay/${order.id}`} size="md">
+            <ButtonLink href={`/checkout/pay/${order.id}`} size="md" className="h-11">
               Try again · {zar(due)}
             </ButtonLink>
           </div>
         </Callout>
       )}
 
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="eyebrow text-brand-500">Order {order.code}</div>
-          <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-white sm:text-5xl">
-            {gift
-              ? order.status === "COMPLETED" ? "Your gift voucher is ready" : order.status === "CANCELLED" ? "Order cancelled" : "Gift voucher"
-              : order.status === "CANCELLED" ? "Order cancelled" : order.status === "COMPLETED" ? (collect ? "Collected. Thank you" : "Delivered. Thank you") : collect ? (full ? `Collect at ${order.store.name}` : "Click & collect") : "On its way to you"}
-          </h1>
-          <p className="mt-2 text-ink-400">
-            Placed {fmtDateTime(order.createdAt)} · {gift ? "Gift voucher" : collect ? "Click & collect" : order.fulfilment === "SAME_DAY" ? "Same-day delivery" : "Courier delivery"}
-          </p>
-        </div>
-        <div className="flex flex-col items-start gap-1 sm:items-end">
-          <Tag tone={tone} className="px-3 py-1 text-xs">
-            {statusLabel}
-          </Tag>
-          {open && <span className="text-[0.7rem] text-ink-450">Updates by itself while it&apos;s open</span>}
-        </div>
-      </div>
+      <h1 className="menu-title text-4xl text-white sm:text-5xl">
+        {gift
+          ? order.status === "COMPLETED" ? "Your gift voucher is ready" : order.status === "CANCELLED" ? "Order cancelled" : "Gift voucher"
+          : order.status === "CANCELLED" ? "Order cancelled" : order.status === "COMPLETED" ? (collect ? "Collected. Thank you" : "Delivered. Thank you") : collect ? (full ? `Collect at ${order.store.name}` : "Click & collect") : "On its way to you"}
+      </h1>
+      <p className="mt-3 text-sm text-ink-300">
+        Placed {fmtDateTime(order.createdAt)} · {gift ? "Gift voucher" : collect ? "Click & collect" : order.fulfilment === "SAME_DAY" ? "Same-day delivery" : "Courier delivery"}
+      </p>
+      <p className="mt-1 text-sm text-ink-400">
+        <span className="font-semibold text-ink-100">{statusLabel}</span>
+        {open && <span> · Updates by itself while it&apos;s open</span>}
+      </p>
 
       {order.status === "PENDING_PAYMENT" && !waiting && !payCancelled && (
-        <Callout tone="warn" icon={<Clock className="h-5 w-5" />} title={`Complete payment by ${fmtTime(holdUntil)}`} className="mt-8">
+        <Callout tone="warn" title={`Complete payment by ${fmtTime(holdUntil)}`} className="mt-6">
           {gift ? "Unpaid voucher orders lapse after " : "Unpaid orders are released after "}
           {settings.ecommerce.unpaidHoldMinutes} minutes{gift ? "." : " and the stock goes back on the shelf."}
           {mine && (
             <div className="mt-3">
-              <ButtonLink href={`/checkout/pay/${order.id}`} size="md">
+              <ButtonLink href={`/checkout/pay/${order.id}`} size="md" className="h-11">
                 Pay {zar(due)} now
               </ButtonLink>
             </div>
           )}
         </Callout>
       )}
+      </div>
 
-      <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-12">
-        <div className="space-y-8">
-          {/* Gift voucher */}
-          {gift && voucher && full && (
-            <Panel className="hh-beads-foot relative overflow-hidden p-6 pb-8">
-              <div className="eyebrow flex items-center gap-2 text-brand-500">
-                <Gift className="h-4 w-4" /> Gift voucher · {zar(voucher.amountCents)}
+      <div className="mx-auto mt-6 grid max-w-[28rem] grid-cols-1 gap-6 lg:mx-0 lg:max-w-none lg:grid-cols-[28rem_minmax(0,1fr)] lg:items-start lg:gap-12">
+        {/* The ticket: the code on the stub, a perforation, then the steps, the slip lines and what to bring. */}
+        <article className="relative rounded-lg bg-[#EFE6D3] text-[#14110F]" aria-label={`Order ${order.code}`}>
+          <div className="flex flex-wrap items-start justify-between gap-4 p-5">
+            {giftStub ? (
+              <div className="min-w-0">
+                <div className="text-sm text-[#5A5046]">Gift voucher · {zar(voucher.amountCents)}</div>
+                {mine && voucher.status !== "PENDING" && voucher.status !== "CANCELLED" ? (
+                  <>
+                    <div className="menu-title tnum mt-2 break-all text-4xl">{voucher.code}</div>
+                    <p className="mt-3 font-medium">
+                      {zar(voucher.balanceCents)} left · valid until {fmtDate(voucher.expiresAt)}
+                      {voucher.status === "REDEEMED" ? " · used up" : voucher.status === "EXPIRED" ? " · expired" : ""}
+                    </p>
+                    <p className="mt-2 text-sm text-[#5A5046]">
+                      {voucher.recipientEmail ? `Emailed to ${voucher.recipientName ? `${voucher.recipientName} at ` : ""}${voucher.recipientEmail}${customer?.email ? ` and to you at ${customer.email}` : ""}.` : customer?.email ? `Emailed to you at ${customer.email}.` : "Add an email address in Settings to have it emailed; the code above is all that's needed."}{" "}
+                      Redeem it at checkout under Gift voucher, or show it at the counter.
+                    </p>
+                    {voucher.message && <blockquote className="mt-3 border-l-2 border-[#14110F]/30 pl-3 text-sm italic">“{voucher.message}”</blockquote>}
+                    <Link href="/club/vouchers" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold underline">
+                      All your vouchers
+                    </Link>
+                  </>
+                ) : (
+                  <p className="mt-2 text-sm">{voucher.status === "CANCELLED" ? "This voucher purchase was cancelled." : mine ? "The code appears here, and goes out by email, as soon as the order is paid." : "Sign in to see the voucher."}</p>
+                )}
               </div>
-              {mine && voucher.status !== "PENDING" && voucher.status !== "CANCELLED" ? (
-                <>
-                  <div className="tnum mt-3 font-display text-3xl font-semibold tracking-[0.08em] text-white sm:text-4xl">{voucher.code}</div>
-                  <p className="mt-2 text-sm text-ink-300">
-                    {zar(voucher.balanceCents)} left · valid until {fmtDate(voucher.expiresAt)}
-                    {voucher.status === "REDEEMED" ? " · used up" : voucher.status === "EXPIRED" ? " · expired" : ""}
-                  </p>
-                  <p className="mt-3 text-sm text-ink-400">
-                    {voucher.recipientEmail ? `Emailed to ${voucher.recipientName ? `${voucher.recipientName} at ` : ""}${voucher.recipientEmail}${customer?.email ? ` and to you at ${customer.email}` : ""}.` : customer?.email ? `Emailed to you at ${customer.email}.` : "Add an email address in Settings to have it emailed; the code above is all that's needed."}{" "}
-                    Redeem it at checkout under Gift voucher, or show it at the counter.
-                  </p>
-                  {voucher.message && <blockquote className="mt-4 rounded-xl bg-ink-850 px-4 py-3 text-sm italic text-ink-200">“{voucher.message}”</blockquote>}
-                  <Link href="/club/vouchers" className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-brand-400 hover:underline">
-                    All your vouchers
-                  </Link>
-                </>
-              ) : (
-                <p className="mt-3 text-sm text-ink-300">{voucher.status === "CANCELLED" ? "This voucher purchase was cancelled." : mine ? "The code appears here, and goes out by email, as soon as the order is paid." : "Sign in to see the voucher."}</p>
-              )}
-            </Panel>
-          )}
-
-          {/* Collection pass */}
-          {collect && !gift && open && order.status !== "PENDING_PAYMENT" && (
-            <Panel className="overflow-hidden">
-              <div className="grid grid-cols-1 gap-6 p-6 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
+            ) : pass ? (
+              <>
+                <div className="min-w-0">
+                  <div className="text-sm text-[#5A5046]">Collection code</div>
+                  <div className="menu-title tnum mt-2 whitespace-nowrap text-6xl">{mine ? order.collectionCode : "••••••"}</div>
+                  {full && <div className="mt-3">Herbal Holland {order.store.name}</div>}
+                  {order.pickupAt && full && <div className="font-bold">Pick-up time: {pickupLabel(order.pickupAt)}</div>}
+                </div>
                 {mine ? (
-                  <div className="mx-auto w-44 rounded-2xl bg-white p-3 sm:mx-0">
-                    <QrCode value={`HHORDER:${order.code}:${order.collectionCode}`} label={`Collection QR for order ${order.code}`} />
+                  <div className="shrink-0 rounded-md bg-white p-1.5">
+                    <QrCode value={`HHORDER:${order.code}:${order.collectionCode}`} label={`Collection QR for order ${order.code}`} className="w-28" />
                   </div>
                 ) : (
-                  <div className="mx-auto grid h-44 w-44 place-items-center rounded-2xl border border-dashed border-ink-700 text-center text-xs text-ink-400 sm:mx-0">Sign in to see your collection code</div>
+                  <div className="w-28 shrink-0 text-sm text-[#5A5046]">Sign in to see your collection code</div>
                 )}
-                <div>
-                  <div className="eyebrow text-ink-400">Collection code</div>
-                  <div className="tnum mt-1 font-display text-5xl font-semibold tracking-[0.15em] text-white sm:text-6xl">{mine ? order.collectionCode : "••••••"}</div>
-                  {order.pickupAt && full && <p className="mt-3 font-medium text-white">Pick-up time: {pickupLabel(order.pickupAt)}</p>}
-                  <p className="mt-3 flex items-start gap-2 text-sm text-ink-300">
-                    <IdCard className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" /> Show this code and your ID (18+) at the counter, where your ID is checked. Only you can collect this order.
-                  </p>
-                  {order.status === "READY" && (
-                    <p className="mt-2 text-sm text-leaf-100">
-                      Ready since {readyAt ? fmtDateTime(readyAt) : "today"}. We&apos;ll hold it for {settings.ecommerce.collectHoldDays} days{order.paymentStatus !== "PAID" ? `. Pay ${zar(due)} at the counter` : ""}.
-                    </p>
-                  )}
-                  {order.status !== "READY" && <p className="mt-2 text-sm text-ink-400">We&apos;ll SMS you as soon as it&apos;s ready. Collections are held for {settings.ecommerce.collectHoldDays} days.</p>}
-                </div>
+              </>
+            ) : (
+              <div className="min-w-0">
+                <div className="text-sm text-[#5A5046]">Order</div>
+                <div className="menu-title tnum mt-2 break-all text-6xl">{order.code}</div>
+                <div className="mt-3">{gift ? "Gift voucher" : collect ? (full ? `Herbal Holland ${order.store.name}` : "Click & collect") : order.fulfilment === "SAME_DAY" ? "Same-day delivery" : "Courier delivery"}</div>
+                {collect && order.pickupAt && full && open && <div className="font-bold">Pick-up time: {pickupLabel(order.pickupAt)}</div>}
               </div>
-            </Panel>
-          )}
+            )}
+          </div>
 
-          {/* Timeline */}
-          <Panel className="p-6">
-            <h2 className="font-display text-lg font-semibold text-white">Progress</h2>
+          {/* Perforation: a dashed line and a half circle punched out of each edge. */}
+          <div className="relative" aria-hidden>
+            <span className="absolute -left-2.5 -top-2.5 h-5 w-5 rounded-full bg-ink-950" />
+            <span className="absolute -right-2.5 -top-2.5 h-5 w-5 rounded-full bg-ink-950" />
+            <div className="mx-5 border-t-2 border-dashed border-[#14110F]/30" />
+          </div>
+
+          <div className="p-5">
             {order.status === "CANCELLED" ? (
-              <p className="mt-4 flex items-start gap-3 text-sm text-ink-300">
-                <XCircle className="h-5 w-5 shrink-0 text-rose-500" />
+              <p className="font-medium">
                 Cancelled {at("CANCELLED") ? fmtDateTime(at("CANCELLED")!) : ""}. {order.paymentStatus === "REFUNDED" ? "Your payment has been refunded." : ""} {order.pointsRedeemed ? `${fmtPoints(order.pointsRedeemed)} have been returned to your balance.` : ""}{" "}
                 {voucherCents ? "The gift voucher's balance has been restored." : ""}
               </p>
             ) : (
-              <ol className="mt-5">
+              <ol>
                 {steps.map((s, i) => {
                   const done = i < current || order.status === "COMPLETED";
                   const now = i === current && order.status !== "COMPLETED";
                   const when = at(s.key);
                   return (
-                    <li key={s.key} className="relative flex gap-4 pb-6 last:pb-0">
-                      {i < steps.length - 1 && <span className={cn("absolute left-[11px] top-7 h-[calc(100%-1.5rem)] w-0.5", done ? "bg-leaf-500" : "bg-ink-800")} aria-hidden />}
-                      <span className="relative z-10 mt-0.5 shrink-0">
-                        {done ? (
-                          <CheckCircle2 className="h-6 w-6 text-leaf-500" />
-                        ) : now ? (
-                          <span className="relative grid h-6 w-6 place-items-center">
-                            <span className="absolute inset-0 animate-pulse-ring rounded-full bg-brand-500/50" />
-                            <span className="h-3.5 w-3.5 rounded-full bg-brand-500" />
-                          </span>
-                        ) : (
-                          <Circle className="h-6 w-6 text-ink-700" />
-                        )}
+                    <li key={s.key} className="relative flex gap-3 pb-4 last:pb-0" aria-current={now ? "step" : undefined}>
+                      {i < steps.length - 1 && <span className={cn("absolute bottom-0 left-[9px] top-6 w-0.5", done ? "bg-[#14110F]" : "bg-[#14110F]/25")} aria-hidden />}
+                      <span className={cn("relative mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full", done || now ? "bg-[#14110F] text-[#EFE6D3]" : "border-2 border-[#14110F]/40")} aria-hidden>
+                        {done ? <Check className="h-3 w-3" strokeWidth={3.5} /> : now ? <span className="h-2 w-2 rounded-full bg-[#EFE6D3]" /> : null}
                       </span>
                       <div className="min-w-0">
-                        <div className={cn("font-semibold", done || now ? "text-white" : "text-ink-450")}>{s.label}</div>
-                        <div className="text-sm text-ink-400">
+                        <div className={cn(now ? "font-bold" : done ? "font-medium" : "text-[#5A5046]")}>
+                          {done && <span className="sr-only">Done: </span>}
+                          {s.label}
+                          {now && <span className="text-sm font-normal text-[#5A5046]"> now</span>}
+                        </div>
+                        <div className="text-sm text-[#5A5046]">
                           {when && (done || now) ? <time dateTime={when}>{fmtDateTime(when)}</time> : null}
                           {when && (done || now) ? " · " : ""}
                           {s.sub}
@@ -306,130 +295,135 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               </ol>
             )}
             {events.length > 1 && full && (
-              <details className="mt-5 border-t border-ink-800 pt-4">
-                <summary className="cursor-pointer text-sm font-semibold text-ink-300 hover:text-white">Every update ({events.length})</summary>
-                <ol className="mt-3 space-y-1.5 text-sm">
+              <details className="mt-3">
+                <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">Every update ({events.length})</summary>
+                <ol className="space-y-1.5 pb-1 text-sm">
                   {events.map((e, i) => (
-                    <li key={`${e.at}-${i}`} className="flex flex-wrap gap-x-3 text-ink-400">
-                      <time dateTime={e.at} className="tnum shrink-0 text-ink-450">
+                    <li key={`${e.at}-${i}`} className="flex flex-wrap gap-x-3 text-[#5A5046]">
+                      <time dateTime={e.at} className="tnum shrink-0">
                         {fmtDateTime(e.at)}
                       </time>
-                      <span className="font-medium text-ink-100">{EVENT_LABEL[e.status] ?? e.status}</span>
+                      <span className="font-medium text-[#14110F]">{EVENT_LABEL[e.status] ?? e.status}</span>
                       {e.note && <span>{e.note}</span>}
                     </li>
                   ))}
                 </ol>
               </details>
             )}
-          </Panel>
+          </div>
 
-          {/* Items */}
+          {/* The slip: lines and totals */}
           {mine && !gift && (
-            <Panel>
-              <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5">
-                <h2 className="font-display text-lg font-semibold text-white">Items</h2>
-                <ReorderButton orderId={order.id} size="sm" />
-              </div>
-              <ul className="divide-y divide-ink-800 px-6">
-                {order.lines.map((l) => {
-                  const photo = photos.get(l.variant.product.id);
-                  return (
-                    <li key={l.id} className="flex items-center gap-4 py-4">
-                      {photo ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={productImageUrl(photo.id)} alt="" width={56} height={56} loading="lazy" decoding="async" className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+            <div className="mx-5 border-t border-[#14110F]/20 py-4 text-sm">
+              <h2 className="sr-only">Items</h2>
+              <ul className="space-y-2">
+                {order.lines.map((l) => (
+                  <li key={l.id} className="flex items-baseline justify-between gap-4">
+                    <span className="min-w-0 text-[#5A5046]">
+                      {isHiddenCategory(l.variant.product.category.slug) ? (
+                        <span className="font-medium text-[#14110F]">{l.variant.product.name}</span>
                       ) : (
-                        <ProductArt slug={l.variant.product.slug} strain={l.variant.product.strain} regClass={l.variant.product.regClass} label={l.variant.product.name} className="h-14 w-14 shrink-0 rounded-xl" />
+                        <Link href={`/p/${l.variant.product.slug}?v=${l.variantId}`} className="font-medium text-[#14110F] hover:underline">
+                          {l.variant.product.name}
+                        </Link>
                       )}
-                      <div className="min-w-0 flex-1">
-                        {isHiddenCategory(l.variant.product.category.slug) ? (
-                          <span className="block truncate font-medium text-white">{l.variant.product.name}</span>
-                        ) : (
-                          <Link href={`/p/${l.variant.product.slug}?v=${l.variantId}`} className="block truncate font-medium text-white hover:text-brand-300">
-                            {l.variant.product.name}
-                          </Link>
-                        )}
-                        <div className="text-sm text-ink-400">
-                          {l.variant.name} · qty {l.qty}
-                        </div>
-                      </div>
-                      <div className="tnum text-right text-sm text-ink-100">{zar(l.totalCents)}</div>
-                    </li>
-                  );
-                })}
+                      , {l.variant.name} · qty {l.qty}
+                    </span>
+                    <span className="tnum shrink-0">{zar(l.totalCents)}</span>
+                  </li>
+                ))}
               </ul>
-              <dl className="space-y-2 border-t border-ink-800 px-6 pt-5 text-sm">
+              <dl className="mt-3 space-y-2 text-[#5A5046]">
                 {order.discountCents > 0 && (
-                  <div className="flex justify-between text-leaf-100">
+                  <div className="flex justify-between gap-4">
                     <dt>Discounts</dt>
                     <dd className="tnum">−{zar(order.discountCents)}</dd>
                   </div>
                 )}
-                <div className="flex justify-between">
-                  <dt className="text-ink-300">{collect ? "Collection" : "Delivery"}</dt>
-                  <dd className="tnum text-ink-100">{order.deliveryCents ? zar(order.deliveryCents) : "Free"}</dd>
+                <div className="flex justify-between gap-4">
+                  <dt>{collect ? "Collection" : "Delivery"}</dt>
+                  <dd className="tnum">{order.deliveryCents ? zar(order.deliveryCents) : "Free"}</dd>
                 </div>
                 {order.pointsRedeemed > 0 && (
-                  <div className="flex justify-between text-leaf-100">
+                  <div className="flex justify-between gap-4">
                     <dt>Points redeemed</dt>
                     <dd className="tnum">−{zar(order.pointsRedeemed * POINT_VALUE_CENTS)}</dd>
                   </div>
                 )}
                 {vouchers.map((v) => (
-                  <div key={v.code} className="flex justify-between gap-3 text-leaf-100">
+                  <div key={v.code} className="flex justify-between gap-4">
                     <dt className="truncate">Gift voucher {v.code}</dt>
                     <dd className="tnum shrink-0">−{zar(v.cents)}</dd>
                   </div>
                 ))}
-                <div className="flex items-baseline justify-between border-t border-ink-800 pt-3">
-                  <dt className="font-semibold text-white">{order.paymentStatus === "PAID" ? "Paid" : collect && order.payMethod !== "ONLINE" ? "To pay in store" : "Total"}</dt>
-                  <dd className="tnum font-display text-2xl font-semibold text-white">{zar(due)}</dd>
+                <div className="flex items-baseline justify-between gap-4 pt-2 text-[#14110F]">
+                  <dt className="text-base font-medium">{order.paymentStatus === "PAID" ? "Paid" : collect && order.payMethod !== "ONLINE" ? "To pay in store" : "Total"}</dt>
+                  <dd className="menu-price text-3xl">{zar(due)}</dd>
                 </div>
               </dl>
-              <div className="space-y-2 px-6 pb-5 pt-2 text-sm">
-                {order.vatCents > 0 && <p className="text-right text-xs text-ink-450">Includes VAT of {zar(order.vatCents)}</p>}
-                {saved > 0 && <p className="rounded-xl bg-brand-500/10 px-3 py-2 text-sm font-semibold text-brand-100">You saved {zar(saved)} with Herbal Holland Rewards</p>}
-              </div>
-            </Panel>
+              {order.vatCents > 0 && <p className="mt-1 text-right text-xs text-[#5A5046]">Includes VAT of {zar(order.vatCents)}</p>}
+              {saved > 0 && <p className="mt-2 font-semibold">You saved {zar(saved)} with Herbal Holland Rewards</p>}
+            </div>
           )}
-        </div>
 
-        <aside className="space-y-4">
+          {/* What to bring */}
+          {pass && (
+            <div className="mx-5 border-t border-[#14110F]/20 py-4">
+              <p className="font-medium">Show this code and your ID (18+) at the counter, where your ID is checked. Only you can collect this order.</p>
+              {order.status === "READY" ? (
+                <p className="mt-2 text-sm text-[#5A5046]">
+                  Ready since {readyAt ? fmtDateTime(readyAt) : "today"}. We&apos;ll hold it for {settings.ecommerce.collectHoldDays} days{order.paymentStatus !== "PAID" ? `. Pay ${zar(due)} at the counter` : ""}.
+                </p>
+              ) : (
+                <p className="mt-2 text-sm text-[#5A5046]">We&apos;ll SMS you as soon as it&apos;s ready. Collections are held for {settings.ecommerce.collectHoldDays} days.</p>
+              )}
+            </div>
+          )}
+          {!collect && !gift && full && idAtDoor && open && (
+            <div className="mx-5 border-t border-[#14110F]/20 py-4">
+              <p className="font-medium">Your ID (18+) will be checked on delivery. We can&apos;t leave the parcel without it.</p>
+            </div>
+          )}
+        </article>
+
+        {/* Beside or under the ticket: the store or the delivery, then every action as a plain row. */}
+        <aside className="min-w-0">
+          {sp.cancel === "no" && <Callout tone="brand" title="This order can't be cancelled here any more" className="mb-4">The store has started on it. Call the store and quote your order code.</Callout>}
+          <div className="divide-y divide-ink-700 border-y border-ink-700 text-sm text-ink-300 *:py-4">
           {gift || !full ? null : collect ? (
-            <Panel className="p-5">
-              <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
-                <MapPin className="h-5 w-5 text-brand-500" /> Herbal Holland {order.store.name}
-              </h2>
-              <p className="mt-1 text-sm text-ink-300">
+            <section>
+              <h2 className="menu-name text-xl text-white">Herbal Holland {order.store.name}</h2>
+              <p className="mt-1">
                 {order.store.addressLine}, {order.store.suburb}, {order.store.city}
               </p>
-              <p className={cn("mt-2 text-sm font-medium", store.open ? "text-leaf-100" : "text-ink-400")}>{store.label}</p>
-              <dl className="mt-4 space-y-1 text-sm">
-                {weekRows(parseHours(order.store.hours)).map((r) => (
-                  <div key={r.key} className={cn("flex justify-between", r.today ? "font-semibold text-white" : "text-ink-400")}>
-                    <dt>{r.label}</dt>
-                    <dd className="tnum">{r.span}</dd>
-                  </div>
-                ))}
-              </dl>
-              <div className="mt-5 flex flex-wrap gap-2">
-                <a href={directionsUrl(order.store)} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-1.5 rounded-full bg-brand-500 px-4 text-sm font-semibold text-ink-950 hover:bg-brand-400">
-                  <Navigation className="h-4 w-4" /> Directions
+              <p className={cn("mt-1 font-medium", store.open ? "text-leaf-100" : "text-ink-300")}>{store.label}</p>
+              <details>
+                <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-ink-100">Opening hours</summary>
+                <dl className="space-y-1 pb-2">
+                  {weekRows(parseHours(order.store.hours)).map((r) => (
+                    <div key={r.key} className={cn("flex justify-between", r.today ? "font-semibold text-white" : "text-ink-300")}>
+                      <dt>{r.label}</dt>
+                      <dd className="tnum">{r.span}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </details>
+              <div className="mt-1 flex flex-wrap gap-2">
+                <a href={directionsUrl(order.store)} target="_blank" rel="noopener noreferrer" className={QUIET}>
+                  Directions
                 </a>
                 {order.store.phone && (
-                  <a href={`tel:${order.store.phone.replace(/\s/g, "")}`} className="inline-flex h-10 items-center gap-1.5 rounded-full border border-ink-700 px-4 text-sm font-semibold text-ink-100 hover:border-ink-500">
-                    <Phone className="h-4 w-4" /> Call
+                  <a href={`tel:${order.store.phone.replace(/\s/g, "")}`} className={QUIET}>
+                    Call
                   </a>
                 )}
               </div>
-            </Panel>
+            </section>
           ) : (
-            <Panel className="p-5">
-              <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
-                <Truck className="h-5 w-5 text-brand-500" /> Delivery
-              </h2>
+            <section>
+              <h2 className="menu-name text-xl text-white">Delivery</h2>
               {mine && order.addressLine ? (
-                <p className="mt-2 text-sm leading-relaxed text-ink-300">
+                <p className="mt-1 leading-relaxed">
                   {order.addressLine}
                   <br />
                   {order.suburb}, {order.city}
@@ -437,30 +431,30 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                   {order.province ? PROVINCES[order.province as ProvinceCode] : ""} {order.postalCode}
                 </p>
               ) : (
-                <p className="mt-2 text-sm text-ink-400">Sign in to see the delivery address.</p>
+                <p className="mt-1">Sign in to see the delivery address.</p>
               )}
               {eta && open && (
-                <p className="mt-3 flex items-center gap-2 text-sm text-ink-200">
-                  <Clock className="h-4 w-4 shrink-0 text-brand-500" /> Expected <strong className="text-white">{eta.label}</strong>
+                <p className="mt-3 text-ink-100">
+                  Expected <strong className="text-white">{eta.label}</strong>
                 </p>
               )}
-              <p className="mt-3 text-sm text-ink-400">{merchOnly ? "Made to order in South Africa and couriered to you." : `Ships from ${order.store.name}.`}</p>
+              <p className="mt-3">{merchOnly ? "Made to order in South Africa and couriered to you." : `Ships from ${order.store.name}.`}</p>
               {order.trackingNo ? (
-                <dl className="mt-3 rounded-xl bg-ink-850 px-3 py-2.5 text-sm">
+                <dl className="mt-3 space-y-1">
                   <div className="flex justify-between gap-3">
-                    <dt className="text-ink-400">Courier</dt>
+                    <dt>Courier</dt>
                     <dd className="font-medium text-ink-100">{order.courier}</dd>
                   </div>
-                  <div className="mt-1 flex justify-between gap-3">
-                    <dt className="text-ink-400">Tracking number</dt>
+                  <div className="flex justify-between gap-3">
+                    <dt>Tracking number</dt>
                     <dd className="tnum select-all font-semibold text-white">{order.trackingNo}</dd>
                   </div>
                 </dl>
               ) : (
-                open && <p className="mt-2 text-xs text-ink-450">The courier and tracking number appear here once it&apos;s on its way.</p>
+                open && <p className="mt-2 text-xs text-ink-400">The courier and tracking number appear here once it&apos;s on its way.</p>
               )}
               {made.length > 0 && !merchOnly && (
-                <p className="mt-2 text-sm text-ink-300">
+                <p className="mt-2">
                   Your merch is made to order and ships separately
                   {order.podTracking ? (
                     <>
@@ -473,75 +467,69 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                   .
                 </p>
               )}
-              {idAtDoor && (
-                <p className="mt-3 flex items-start gap-2 rounded-xl bg-ink-850 px-3 py-2.5 text-sm text-ink-200">
-                  <IdCard className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" /> Your ID (18+) will be checked on delivery. We can&apos;t leave the parcel without it.
-                </p>
-              )}
-            </Panel>
+              {idAtDoor && <p className="mt-3 text-ink-100">Your ID (18+) will be checked on delivery. We can&apos;t leave the parcel without it.</p>}
+            </section>
+          )}
+
+          {mine && !gift && (
+            <section>
+              <ReorderButton orderId={order.id} />
+            </section>
           )}
 
           {mine && order.sale && (
-            <Panel className="p-5">
-              <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
-                <FileText className="h-5 w-5 text-brand-500" /> Your invoice
-              </h2>
-              <p className="mt-1 text-sm text-ink-400">
+            <section>
+              <h2 className="font-semibold text-ink-100">Your invoice</h2>
+              <p className="mt-1">
                 Invoice {order.sale.number}
                 {order.sale.pointsEarned > 0 && ` · you earned ${fmtPoints(order.sale.pointsEarned)}`}
               </p>
-              <ButtonLink href={invoiceUrl(order.sale.id).replace(/^https?:\/\/[^/]+/, "")} variant="outline-dark" size="md" className="mt-4">
+              <a href={invoiceUrl(order.sale.id).replace(/^https?:\/\/[^/]+/, "")} className={cn(QUIET, "mt-3")}>
                 View or print invoice
-              </ButtonLink>
-            </Panel>
+              </a>
+            </section>
           )}
 
           {mine && order.status === "COMPLETED" && !gift && (
-            <Panel className="p-5">
-              <h2 className="flex items-center gap-2 font-display text-lg font-semibold text-white">
-                <Undo2 className="h-5 w-5 text-brand-500" /> Returns
-              </h2>
+            <section>
+              <h2 className="font-semibold text-ink-100">Returns</h2>
               {returns.length ? (
-                <ul className="mt-2 space-y-1.5 text-sm">
+                <ul className="mt-2 space-y-1.5">
                   {returns.map((r) => (
                     <li key={r.id} className="flex items-center justify-between gap-3">
                       <span className="font-semibold text-white">{r.number}</span>
-                      <span className="text-ink-300">{RETURN_STATUS[r.status].member}</span>
+                      <span>{RETURN_STATUS[r.status].member}</span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="mt-1 text-sm text-ink-400">
+                <p className="mt-1">
                   Faulty, damaged or not what you ordered? You have {RETURN_WINDOWS.defectMonths} months. Changed your mind? {RETURN_WINDOWS.coolingOffDays} days from delivery.
                 </p>
               )}
-              <ButtonLink href={`/club/orders/${order.code}/return`} variant="outline-dark" size="md" className="mt-4">
+              <Link href={`/club/orders/${order.code}/return`} className={cn(QUIET, "mt-3")}>
                 Return or report a problem
-              </ButtonLink>
-            </Panel>
+              </Link>
+            </section>
           )}
 
           {mine && order.status === "PLACED" && order.paymentStatus === "UNPAID" && !gift && (
-            <Panel className="p-5 text-sm text-ink-300">
-              <details>
-                <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-ink-100">Changed your mind? Cancel this order</summary>
-                <p className="mt-2">Nothing has been paid, so there is nothing to refund. The items go back on the shelf{order.pointsRedeemed ? " and your points come back" : ""}.</p>
-                <form action={cancelMyOrder.bind(null, order.code)} className="mt-3">
-                  <button type="submit" className="inline-flex min-h-11 items-center rounded-full border border-ink-600 px-5 text-sm font-semibold text-white hover:border-brand-500">Yes, cancel my order</button>
-                </form>
-              </details>
-            </Panel>
+            <details className="!py-1">
+              <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-ink-100">Changed your mind? Cancel this order</summary>
+              <p className="mt-1">Nothing has been paid, so there is nothing to refund. The items go back on the shelf{order.pointsRedeemed ? " and your points come back" : ""}.</p>
+              <form action={cancelMyOrder.bind(null, order.code)} className="mb-3 mt-3">
+                <button type="submit" className={QUIET}>Yes, cancel my order</button>
+              </form>
+            </details>
           )}
-          {sp.cancel === "no" && <Callout tone="brand" title="This order can't be cancelled here any more">The store has started on it. Call the store and quote your order code.</Callout>}
 
-          <Panel className="p-5 text-sm text-ink-400">
+          <section>
             <p>
-              <Package className="mr-1.5 inline h-4 w-4 align-[-3px] text-ink-450" />
               Questions about this order? Quote <strong className="text-ink-100">{order.code}</strong>{" "}
               {order.store.phone && !gift && full ? (
                 <>
                   and call {order.store.name} on{" "}
-                  <a href={`tel:${order.store.phone.replace(/\s/g, "")}`} className="text-brand-400 underline">
+                  <a href={`tel:${order.store.phone.replace(/\s/g, "")}`} className={INLINE}>
                     {order.store.phone}
                   </a>
                   .
@@ -549,7 +537,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               ) : (
                 <>
                   in{" "}
-                  <Link href="/club/support" className="text-brand-400 underline">
+                  <Link href="/club/support" className={INLINE}>
                     Help
                   </Link>
                   .
@@ -557,37 +545,42 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               )}
             </p>
             {!mine && (
-              <p className="mt-3">
-                <Link href={`/club/join?next=${encodeURIComponent(`/orders/${order.code}`)}`} className="font-semibold text-brand-400 hover:underline">
+              <p className="mt-1">
+                <Link href={`/club/join?next=${encodeURIComponent(`/orders/${order.code}`)}`} className={cn(INLINE, "font-semibold")}>
                   Sign in
                 </Link>{" "}
                 to see your collection code, items and invoice.
               </p>
             )}
             {mine && (
-              <p className="mt-3">
+              <p className="mt-1">
                 Order history lives in{" "}
-                <Link href="/club/orders" className="font-semibold text-brand-400 hover:underline">
+                <Link href="/club/orders" className={cn(INLINE, "font-semibold")}>
                   your Rewards account
                 </Link>
                 . Placed {fmtDate(order.createdAt)}.
               </p>
             )}
-          </Panel>
+          </section>
+          </div>
         </aside>
       </div>
     </Container>
   );
 }
 
+/** A link inside a sentence: the type stays in the line, the tap area is finger sized. */
+const INLINE = "relative text-brand-400 underline after:absolute after:-inset-y-3 after:inset-x-0";
+/** A quiet action under the ticket. */
+const QUIET = "inline-flex min-h-11 items-center rounded-full border border-ink-600 px-5 text-sm font-semibold text-ink-100 hover:border-ink-400 hover:text-white";
+
 function OrderNotFound({ code }: { code: string }) {
   return (
     <Container className="pt-10 sm:pt-14">
-      <div className="mx-auto max-w-lg rounded-3xl border border-dashed border-ink-800 px-6 py-16 text-center">
-        <Package className="mx-auto h-8 w-8 text-ink-600" />
-        <h1 className="mt-4 font-display text-2xl font-semibold text-white">We can&apos;t find order {code}</h1>
+      <div className="mx-auto max-w-lg py-12 text-center">
+        <h1 className="menu-name text-3xl text-white">We can&apos;t find order {code}</h1>
         <p className="mt-2 text-sm text-ink-400">Check the code in your SMS, or see all your orders in Rewards.</p>
-        <ButtonLink href="/club/orders" variant="outline-dark" className="mt-6">
+        <ButtonLink href="/club/orders" variant="outline-dark" className="mt-6 h-11">
           Your orders
         </ButtonLink>
       </div>

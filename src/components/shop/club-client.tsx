@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { ChartColumn, Check, Copy, CreditCard, History, Image as ImageIcon, Inbox, LifeBuoy, MessageCircle, Package, Receipt, Share2, Users } from "lucide-react";
-import { useTappedPath } from "./nav-client";
+import { TAB, TAB_OFF, TAB_ON, useTappedPath } from "./nav-client";
 import { copyText, whatsappUrl } from "./share";
 import { cn } from "@/lib/cn";
 
@@ -53,23 +53,23 @@ export function ClubNav({ owner = false, play = false, unread = 0 }: { owner?: b
   const active = (href: string) => (href === "/club" ? ![...tabs, ...OWNER_TABS].some((t) => t.href !== "/club" && path.startsWith(t.href)) : path.startsWith(href));
   return (
     <>
-      <nav ref={bar} aria-label="Rewards" data-slide={slide ? "" : undefined} className="scrollbar-none group/nav relative -mx-4 hidden gap-0 overflow-x-auto border-b border-ink-850 px-4 app:flex sm:mx-0 sm:flex sm:gap-1 sm:px-0">
+      <nav ref={bar} aria-label="Rewards" data-slide={slide ? "" : undefined} className="scrollbar-none group/nav relative -mx-4 hidden gap-0 overflow-x-auto border-b border-ink-800 px-4 app:flex sm:mx-0 sm:flex sm:gap-1 sm:px-0">
         {(owner ? [...tabs, ...OWNER_TABS] : tabs).map((t) => (
-          <Link key={t.href} href={t.href} onClick={() => setTap(t.href)} aria-current={active(t.href) ? "page" : undefined} className={cn("relative -mb-px flex flex-1 select-none items-center justify-center gap-2 border-b-2 px-1 py-3 text-[0.8rem] font-medium transition-colors active:text-white sm:flex-none sm:justify-start sm:px-4 sm:text-sm", OWNER_TABS.includes(t) && "max-lg:hidden", active(t.href) ? "border-brand-500 text-white group-data-[slide]/nav:border-transparent" : "border-transparent text-ink-400 hover:text-white")}>
-            <t.icon className="hidden h-4 w-4 sm:block" /> {t.label}
-            {t.href === "/club/inbox" && unread > 0 && <span className="tnum rounded-full bg-brand-500 px-1.5 text-[0.65rem] font-bold text-ink-950" aria-label={`${unread} unread`}>{unread}</span>}
+          <Link key={t.href} href={t.href} onClick={() => setTap(t.href)} aria-current={active(t.href) ? "page" : undefined} className={cn("relative flex min-h-11 flex-1 shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap border-b-2 px-1.5 py-3 text-[0.8rem] font-medium transition-colors active:text-white sm:flex-none sm:justify-start sm:px-4 sm:text-sm", OWNER_TABS.includes(t) && "max-lg:hidden", active(t.href) ? "border-brand-500 font-semibold text-ink-100 group-data-[slide]/nav:border-transparent" : "border-transparent text-ink-400 hover:text-ink-100")}>
+            {t.label}
+            {t.href === "/club/inbox" && unread > 0 && <span className="tnum grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-[2px] border border-ink-400 px-0.5 text-[0.68rem] font-bold leading-none text-ink-100" aria-label={`${unread} unread`}>{unread}</span>}
           </Link>
         ))}
         {slide && <span aria-hidden className="pointer-events-none absolute bottom-0 left-0 h-0.5 w-px origin-left bg-brand-500 transition-transform duration-[var(--dur)] ease-[var(--ease-out-expo)] motion-reduce:transition-none" style={{ transform: slide }} />}
       </nav>
-      <nav aria-label="Rewards" className="fixed inset-x-0 bottom-0 z-40 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] border-t border-white/[0.06] bg-ink-950/80 pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_32px_rgb(0_0_0/0.45)] backdrop-blur-xl backdrop-saturate-150 app:hidden sm:hidden">
+      <nav aria-label="Rewards" className="fixed inset-x-0 bottom-0 z-40 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] border-t border-ink-700 bg-ink-950 pb-[env(safe-area-inset-bottom)] app:hidden sm:hidden">
         <ul className="grid" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
           {tabs.map((t) => (
             <li key={t.href}>
-              <Link href={t.href} onClick={() => setTap(t.href)} aria-current={active(t.href) ? "page" : undefined} className={cn("group flex h-16 select-none flex-col items-center justify-center gap-1 text-[0.68rem] font-semibold transition-colors", active(t.href) ? "text-brand-300" : "text-ink-400 active:text-ink-200")}>
-                <span className={cn("relative grid h-7 w-14 place-items-center rounded-full transition-colors duration-200", active(t.href) && "bg-brand-500/15")}>
-                  <t.icon className="h-5 w-5 transition-transform motion-safe:group-active:scale-90" strokeWidth={active(t.href) ? 2.3 : 1.9} />
-                  {t.href === "/club/inbox" && unread > 0 && <span aria-label={`${unread} unread`} className="absolute right-3 top-0 h-2.5 w-2.5 rounded-full bg-brand-500 ring-2 ring-ink-950" />}
+              <Link href={t.href} onClick={() => setTap(t.href)} aria-current={active(t.href) ? "page" : undefined} className={cn(TAB, active(t.href) ? TAB_ON : TAB_OFF)}>
+                <span className="relative">
+                  <t.icon className="h-[22px] w-[22px]" strokeWidth={1.6} />
+                  {t.href === "/club/inbox" && unread > 0 && <span aria-label={`${unread} unread`} className="absolute -right-1.5 -top-1 h-2 w-2 bg-ink-100 ring-2 ring-ink-950" />}
                 </span>
                 {t.label}
               </Link>
@@ -80,8 +80,8 @@ export function ClubNav({ owner = false, play = false, unread = 0 }: { owner?: b
       {owner && (
         <div className="mt-4 grid grid-cols-2 gap-2 lg:hidden">
           {OWNER_TABS.map((t) => (
-            <Link key={t.href} href={t.href} className="flex h-12 items-center justify-center gap-2 rounded-xl border border-ink-800 bg-ink-900 text-sm font-medium text-ink-100 transition-colors hover:text-white">
-              <t.icon className="h-4 w-4 text-brand-400" aria-hidden /> {t.label}
+            <Link key={t.href} href={t.href} className="flex h-12 items-center justify-center gap-2 rounded-[3px] border border-ink-600 text-sm font-semibold text-ink-100 transition-colors hover:border-ink-400">
+              <t.icon className="h-4 w-4 text-ink-400" aria-hidden /> {t.label}
             </Link>
           ))}
         </div>
@@ -116,24 +116,24 @@ export function ShareLink({ url, text, shareLabel = "Share your invite", status 
   };
   return (
     <div>
-      <div className="flex items-center gap-2 rounded-2xl border border-ink-700 bg-ink-950 p-1.5 pl-4">
+      <div className="flex items-center gap-2 rounded-[3px] border border-ink-700 bg-ink-950 p-1 pl-4">
         <span className="min-w-0 flex-1 truncate font-mono text-sm text-ink-200">{url.replace(/^https?:\/\//, "")}</span>
-        <button type="button" onClick={copy} className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-ink-850 px-3 text-sm font-semibold text-white hover:bg-ink-800" aria-live="polite">
-          {copied ? <Check className="h-4 w-4 text-leaf-500" /> : <Copy className="h-4 w-4" />} {copied ? "Copied" : "Copy"}
+        <button type="button" onClick={copy} className="flex h-11 shrink-0 items-center gap-1.5 rounded-[2px] border-l border-ink-700 px-3 text-sm font-semibold text-ink-100 transition-colors hover:text-white" aria-live="polite">
+          {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} {copied ? "Copied" : "Copy"}
         </button>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         {canShare && (
-          <button type="button" onClick={() => navigator.share({ title: "Herbal Holland Rewards", text, url }).catch(() => undefined)} className="flex h-11 items-center gap-2 rounded-full bg-brand-500 px-5 text-sm font-semibold text-ink-950 hover:bg-brand-400">
+          <button type="button" onClick={() => navigator.share({ title: "Herbal Holland Rewards", text, url }).catch(() => undefined)} className="flex h-11 items-center gap-2 rounded-[3px] bg-brand-500 px-5 text-sm font-bold text-ink-950 transition-colors hover:bg-brand-400">
             <Share2 className="h-4 w-4" /> {shareLabel}
           </button>
         )}
-        <a href={whatsappUrl(text, url)} target="_blank" rel="noopener noreferrer" className="flex h-11 items-center gap-2 rounded-full border border-ink-700 px-5 text-sm font-semibold text-ink-100 hover:border-leaf-500 hover:text-white">
-          <MessageCircle className="h-4 w-4 text-leaf-500" /> WhatsApp
+        <a href={whatsappUrl(text, url)} target="_blank" rel="noopener noreferrer" className="flex h-11 items-center gap-2 rounded-[3px] border border-ink-600 px-5 text-sm font-semibold text-ink-100 transition-colors hover:border-ink-400">
+          <MessageCircle className="h-4 w-4" /> WhatsApp
         </a>
         {status && (
-          <button type="button" disabled={sharing} onClick={() => (setSharing(true), shareStatus(status, text, url).finally(() => setSharing(false)))} className="flex h-11 items-center gap-2 rounded-full border border-ink-700 px-5 text-sm font-semibold text-ink-100 hover:border-brand-500 hover:text-white">
-            <ImageIcon className="h-4 w-4 text-brand-500" /> {sharing ? "Opening…" : "Status card"}
+          <button type="button" disabled={sharing} onClick={() => (setSharing(true), shareStatus(status, text, url).finally(() => setSharing(false)))} className="flex h-11 items-center gap-2 rounded-[3px] border border-ink-600 px-5 text-sm font-semibold text-ink-100 transition-colors hover:border-ink-400 disabled:opacity-60">
+            <ImageIcon className="h-4 w-4" /> {sharing ? "Opening…" : "Status card"}
           </button>
         )}
       </div>

@@ -7,17 +7,17 @@ import { cn } from "@/lib/cn";
 export function ProductGallery({ photos, art, name, badges, className }: { photos: ProductPhoto[]; art: React.ReactNode; name: string; badges?: React.ReactNode; className?: string }) {
   if (!photos.length)
     return (
-      <div className={cn("hh-beads-foot relative overflow-hidden hh-surface rounded-[2rem] border border-ink-800 bg-ink-900", className)}>
+      <div className={cn("relative overflow-hidden bg-ink-900", className)}>
         {art}
         {badges && <div className="absolute left-4 top-4 flex flex-wrap gap-2">{badges}</div>}
       </div>
     );
   return (
     <div className={className}>
-      <div className="hh-beads-foot relative overflow-hidden hh-surface rounded-[2rem] border border-ink-800 bg-ink-900">
+      <div className="relative overflow-hidden bg-[#efe6d6]">
         <ul className="scrollbar-none flex snap-x snap-mandatory overflow-x-auto [scroll-behavior:smooth]" aria-label={`${name}: photos`} tabIndex={0}>
           {photos.map((p, i) => (
-            <li key={p.id} id={`photo-${i + 1}`} className="relative aspect-square w-full shrink-0 snap-center scroll-mt-28">
+            <li key={p.id} id={`photo-${i + 1}`} className="relative aspect-[3/2] w-full shrink-0 snap-center scroll-mt-28 sm:aspect-square">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={productImageUrl(p.id)}
@@ -35,10 +35,10 @@ export function ProductGallery({ photos, art, name, badges, className }: { photo
         {badges && <div className="pointer-events-none absolute left-4 top-4 flex flex-wrap gap-2">{badges}</div>}
       </div>
       {photos.length > 1 && (
-        <ol className="scrollbar-none mt-3 flex gap-2 overflow-x-auto" aria-label="Choose a photo">
+        <ol className="scrollbar-none mt-2 flex gap-2 overflow-x-auto max-sm:px-4" aria-label="Choose a photo">
           {photos.map((p, i) => (
             <li key={p.id} className="shrink-0">
-              <a href={`#photo-${i + 1}`} aria-label={`Photo ${i + 1}`} className="block h-16 w-16 overflow-hidden rounded-xl ring-1 ring-ink-700 transition hover:ring-brand-500 focus-visible:ring-brand-500">
+              <a href={`#photo-${i + 1}`} aria-label={`Photo ${i + 1}`} className="block h-14 w-14 overflow-hidden rounded-[3px] bg-[#efe6d6] ring-1 ring-ink-700 transition hover:ring-ink-100 focus-visible:ring-brand-500">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={productImageUrl(p.id)} alt="" width={128} height={128} loading="lazy" decoding="async" className="h-full w-full object-cover" />
               </a>
