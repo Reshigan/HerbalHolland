@@ -2,7 +2,7 @@ import { currentKeyTerms } from "@/server/shop/context";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import { CheckCircle2, ChevronDown, Download, Gift, MapPin, ShieldCheck, Smartphone, Sparkles } from "lucide-react";
+import { CheckCircle2, ChevronDown, Download, Gift, MapPin, ShieldCheck, Smartphone, Info } from "lucide-react";
 import { db } from "@/server/db";
 import { getCustomer } from "@/server/auth";
 import { getSettings } from "@/server/settings";
@@ -122,7 +122,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
           </h1>
           <div className="mt-3 flex flex-wrap gap-2 empty:hidden sm:hidden">
             {places && (
-              <Tag tone="orange" icon={<Sparkles className="h-3.5 w-3.5" aria-hidden />} className="gap-1.5 px-3 py-1 text-xs">
+              <Tag tone="orange" icon={<Info className="h-3.5 w-3.5" aria-hidden />} className="gap-1.5 px-3 py-1 text-xs">
                 {places.chip}
               </Tag>
             )}

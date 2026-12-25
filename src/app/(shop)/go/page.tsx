@@ -1,7 +1,7 @@
 // The link in our social bios (@herbalhollandza on Instagram, and our Facebook and TikTok): one screen of big buttons on a phone.
 // Social is brand-led only, so the join links carry ?src=bio and this page stays out of search.
 import type { Metadata } from "next";
-import { ArrowRight, BookOpen, Hash, MapPin, MessageCircle, Play, ShoppingBag, Sparkles } from "lucide-react";
+import { ArrowRight, BookOpen, Hash, MapPin, MessageCircle, Play, ShoppingBag, Info } from "lucide-react";
 import { Mark } from "@/components/brand/logo";
 import { Container } from "@/components/shop/ui";
 import { ButtonLink } from "@/components/ui/button";
@@ -23,7 +23,7 @@ export default async function GoPage() {
   const tiktok = socialUrl("tiktok");
   const whatsapp = franchisor?.phone?.replace(/\D/g, "").replace(/^0/, "27") || null;
   const links: { href: string; label: string; note?: string; icon: React.ReactNode; primary?: boolean; external?: boolean }[] = [
-    { href: "/club/join?src=bio", label: "Join Rewards", note: "free", icon: <Sparkles className="h-5 w-5" strokeWidth={1.9} />, primary: true },
+    { href: "/club/join?src=bio", label: "Join Rewards", note: "free", icon: <Info className="h-5 w-5" strokeWidth={1.9} />, primary: true },
     { href: "/club/join?src=bio#founding", label: "Founding Members", note: `first ${num(launch.foundingCap)}`, icon: <Hash className="h-5 w-5" strokeWidth={1.9} /> },
     { href: "/stores", label: "Our stores", icon: <MapPin className="h-5 w-5" strokeWidth={1.9} /> },
     { href: "/learn", label: "Learn", icon: <BookOpen className="h-5 w-5" strokeWidth={1.9} /> },

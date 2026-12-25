@@ -107,7 +107,7 @@ export default async function GiftPage({ searchParams }: { searchParams: Promise
               )}
               {customer && (
                 <Link href="/club/vouchers" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-brand-400 hover:underline">
-                  Vouchers you&apos;ve bought →
+                  Vouchers you&apos;ve bought
                 </Link>
               )}
             </Panel>

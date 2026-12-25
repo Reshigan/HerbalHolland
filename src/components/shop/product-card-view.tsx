@@ -3,7 +3,7 @@
 // to the browser as a small product record plus its server-rendered art (instead of the whole rendered card tree in
 // the RSC payload) roughly halves what the browser has to parse and hydrate. The markup is still server-rendered.
 import Link from "next/link";
-import { Truck, Store, Package, CircleOff, ChevronRight, Shirt, Sparkles } from "lucide-react";
+import { Truck, Store, Package, CircleOff, ChevronRight, Shirt, Info } from "lucide-react";
 import { AddToBag } from "./add-to-bag";
 import { WishlistButton } from "./wishlist-button";
 import { Price, Stars, Tag } from "./ui";
@@ -15,7 +15,7 @@ import type { ProductCard as Card } from "@/server/shop/catalogue";
 export function StockLine({ stock, online = true, delivers = true, className }: { stock: Card["stock"]; online?: boolean; delivers?: boolean; className?: string }) {
   const [icon, text, tone] =
     !online && stock.kind !== "out"
-      ? [<Sparkles key="i" className="h-3.5 w-3.5" />, "Online shopping opens soon", "text-ink-300"]
+      ? [<Info key="i" className="h-3.5 w-3.5" />, "Online shopping opens soon", "text-ink-300"]
       : stock.kind === "made"
       ? [<Shirt key="i" className="h-3.5 w-3.5" />, delivers ? "Made to order · ships nationwide" : "Made to order", "text-ink-300"]
       : stock.kind === "store"

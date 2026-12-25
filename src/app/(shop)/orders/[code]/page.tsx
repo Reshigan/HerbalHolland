@@ -224,7 +224,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                   </p>
                   {voucher.message && <blockquote className="mt-4 rounded-xl bg-ink-850 px-4 py-3 text-sm italic text-ink-200">“{voucher.message}”</blockquote>}
                   <Link href="/club/vouchers" className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-brand-400 hover:underline">
-                    All your vouchers →
+                    All your vouchers
                   </Link>
                 </>
               ) : (
