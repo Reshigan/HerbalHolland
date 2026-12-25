@@ -281,10 +281,14 @@ export function PosApp({ deviceId }: { deviceId: string }) {
   const revalidate = useCallback(
     async (initial = false) => {
       try {
+        const asked = authRef.current.at;
         const s = await api<SessionInfo>("/api/pos/session");
         setSession(s);
         saveSession(s);
         const cur = authRef.current;
+        // Someone signed in or locked the till while this was on its way: the answer describes the session before
+        // that (a PIN sign-in replaces the session), so it must not lock the till on the person who just signed in.
+        if (cur.at !== asked) return;
         if (s.me && cur.me?.id === s.me.id && !cur.locked) {
           setAuth({ me: s.me, locked: false, at: Date.now() });
           if (!bootAsks.current) await refreshBoot();
