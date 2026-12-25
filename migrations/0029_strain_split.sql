@@ -32,3 +32,8 @@ UPDATE "Product" SET "strain" = 'HYBRID', "indicaPct" = 50, "lineage" = 'Black C
 UPDATE "Product" SET "strain" = 'HYBRID', "indicaPct" = 50, "lineage" = 'Strawberry Cough × Lemon OG', "effects" = '["euphoric","relaxed","uplifted"]' WHERE "regClass" = 'THC' AND "name" IN ('Strawberry Lemonade', 'Strawberry Lemonade Pre-roll');
 UPDATE "Product" SET "strain" = 'SATIVA', "indicaPct" = 30, "effects" = '["energised","uplifted","euphoric"]' WHERE "regClass" = 'THC' AND "name" IN ('X Inzane', 'X Inzane Pre-roll');
 UPDATE "Product" SET "strain" = 'SATIVA', "lineage" = 'Super Silver Haze × Banana', "effects" = '["uplifted","relaxed"]' WHERE "regClass" = 'THC' AND "name" IN ('Banana Haze', 'Banana Haze Pre-roll');
+
+-- Names the owner confirmed on 2026-12-25: Holland is Hollands Hope, BD is Blue Dream, Cherry Pop is Cherry Poppers.
+UPDATE "Product" SET "strain" = 'INDICA', "indicaPct" = 90, "effects" = '["relaxed","euphoric","social"]' WHERE "regClass" = 'THC' AND "name" IN ('Holland', 'Holland Pre-roll');
+UPDATE "Product" SET "strain" = 'HYBRID', "indicaPct" = 40, "lineage" = 'Blueberry × Haze', "effects" = '["creative","euphoric","happy"]' WHERE "regClass" = 'THC' AND "name" IN ('BD', 'BD Pre-roll');
+UPDATE "Product" SET "strain" = 'HYBRID', "lineage" = 'Lemon Kush × Cherry Zkittlez' WHERE "regClass" = 'THC' AND "name" IN ('Cherry Pop', 'Cherry Pop Pre-roll');
