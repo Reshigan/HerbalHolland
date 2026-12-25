@@ -45,7 +45,7 @@ A fresh database starts in step 1 (the demo seed starts at step 3); the shop, it
 - [ ] Stitch files and artwork owned by Herbal Holland, whoever embroiders and prints them
 
 ## Devices & people
-- [ ] 10-inch Android tablets (12+, so the till app updates itself with no taps; Chrome, Google services, no developer options) paired per till, held in landscape; camera reads a member QR on the stand
+- [ ] 10-inch Android tablets (12+, so the till app updates itself with no taps; Chrome, Google services, no developer options) paired per till, lying down or standing up (auto-rotate on); camera reads a member QR on the stand
 - [ ] Till hardware per counter: no receipt printer and no handheld scanner. Tax invoices go by email (members see theirs in the app), the tablet camera reads member QR codes, and each store's existing Yoco machine takes card. Confirm one emailed invoice and one camera scan per till; a manager has run training mode with each new cashier
 - [ ] Staff accounts with PINs; managers with passwords; area managers assigned to regions
 - [ ] Training: POS (sale, split tenders, offline, refunds), handover with ID checks, stock takes, receiving, recalls

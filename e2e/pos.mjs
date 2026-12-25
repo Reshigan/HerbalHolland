@@ -131,6 +131,16 @@ try {
   assert(walkin?.customerId === joined.id && walkin.ageCheck === "VERIFIED" && walkin.method === "CASH" && walkin.changeCents === 40000 - walkin.totalCents && walkin.shiftId === shift.id, `sale posted to the new member at the member price (R${(walkin?.totalCents / 100).toFixed(2)}), cash R400 tendered, on the shift`);
   await page.getByTestId("new-sale").click();
 
+  step("Turn the 10-inch tablet upright: the catalogue fills the screen and the basket moves to a bar at the bottom");
+  await page.setViewportSize({ width: 800, height: 1280 });
+  await page.getByTestId("charge-bar").waitFor();
+  assert(!(await page.getByRole("complementary", { name: "Basket" }).isVisible()), "upright: the side basket is gone, the charge bar shows");
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "upright: nothing runs off the side of the screen");
+  await shot("till-upright");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("complementary", { name: "Basket" }).waitFor();
+  ok("lying down again: the basket is back at the side");
+
   step("Patient member (active authorisation, nothing bought this month): licensed flower by card");
   // The seed hands out authorisations at random, so pick any verified patient with a full monthly allowance.
   const patient = (await q(`select c.id, c.email, c."memberNo", pa."authNumber" from "Customer" c join "PatientAuth" pa on pa."customerId" = c.id

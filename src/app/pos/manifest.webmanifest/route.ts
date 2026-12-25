@@ -9,7 +9,7 @@ export function GET() {
     start_url: "/pos",
     scope: "/pos",
     display: "standalone",
-    orientation: "landscape",
+    orientation: "any", // the till turns with the tablet: three columns lying down, catalogue over a basket bar standing up
     background_color: "#0c0a09",
     theme_color: "#0c0a09",
     categories: ["business", "shopping"],
