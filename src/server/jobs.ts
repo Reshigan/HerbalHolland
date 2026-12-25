@@ -178,7 +178,7 @@ export const JOBS: Record<string, Steps> = {
     lowStock: lowStockDigest,
     pruned: { pushEvents: async () => (await pruneStaffPushEvents()).count, exports: pruneExports },
   },
-  // 05:00 SAST: the membership email (MEMBERSHIP_DIGEST_TO) and scheduled report exports, so they are waiting at opening.
+  // 05:00 SAST: the daily report email (MEMBERSHIP_DIGEST_TO) and scheduled report exports, so they are waiting at opening.
   // The back-office bots (/hq/bots) run then too: draft orders and reminders, ready for the day.
   morning: { membership: sendMembershipDigest, exports: runDueExports, bots: botSteps },
 };
