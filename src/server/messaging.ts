@@ -3,15 +3,20 @@
 //          The default, "log", only records messages (development and demos).
 //   Email  Microsoft 365 through Graph, MS_* (email.ts). Campaign emails carry a signed one-click unsubscribe link (RFC 8058).
 //   Push   Web Push to the Rewards app (push.ts; VAPID keys).
-//   WhatsApp has no provider (its commerce policy bans drug and medical products): with a live SMS provider, WhatsApp
-//   messages are logged as FAILED rather than silently dropped.
+//   WhatsApp  Meta's Cloud API (WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_TOKEN). A business may only open a chat with an
+//          approved template, so every message goes out as the template's one text variable: WHATSAPP_TEMPLATE for
+//          order and account news, WHATSAPP_MARKETING_TEMPLATE for campaigns (unset = that kind is not sent).
+//          TRANSACTIONAL_CHANNEL=WHATSAPP sends order and account news there first and falls back to a text when
+//          WhatsApp refuses it (not on WhatsApp, template paused). Sign-in codes always go by text: Meta allows codes
+//          only in its own authentication templates. Its commerce policy bans the sale of drugs, so the wording
+//          stays neutral and the number can be restricted by Meta: the text fallback is what keeps members informed.
 // Copy rules for texts (sender name first, order code next, one GSM-7 segment where possible) live in @/lib/sms.
 import { createHmac } from "node:crypto";
 import { db } from "./db";
 import { deliverEmail, sendEmail } from "./email";
 import { APP_URL, campaignEmail, orderEmail, type OrderEvent } from "./email-templates";
 import { pushToCustomer } from "./push";
-import { gsmSafe, orderSms, shortLink } from "@/lib/sms";
+import { gsmSafe, orderSms, shortLink, whatsAppTemplate } from "@/lib/sms";
 import type { MsgChannel } from "@/generated/prisma/client";
 import { appSecret } from "./secret";
 import { safeEqual } from "./crypto";
@@ -59,6 +64,21 @@ async function smsPortal(msgs: OutboundMessage[]) {
   if (!res.ok) throw new Error(`SMSPortal ${res.status}: ${(await res.text()).slice(0, 200)}`);
 }
 
+/** WhatsApp is live when the Cloud API number and its token are set. */
+const whatsAppOn = () => !!(process.env.WHATSAPP_PHONE_NUMBER_ID && process.env.WHATSAPP_TOKEN);
+
+async function whatsApp(m: OutboundMessage) {
+  const template = m.kind === "MARKETING" ? process.env.WHATSAPP_MARKETING_TEMPLATE : process.env.WHATSAPP_TEMPLATE;
+  if (!template) throw new Error(`No WhatsApp template set for ${m.kind.toLowerCase()} messages`);
+  const res = await fetch(`https://graph.facebook.com/${process.env.WHATSAPP_API_VERSION || "v21.0"}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify(whatsAppTemplate(m.to, m.body, template, process.env.WHATSAPP_TEMPLATE_LANG || "en")),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) throw new Error(`WhatsApp ${res.status}: ${(await res.text()).slice(0, 200)}`);
+}
+
 /** A campaign message as an email: branded layout, and the unsubscribe link + one-click headers on marketing only. */
 function bulkEmail(m: OutboundMessage) {
   const q = m.kind === "MARKETING" && m.customerId ? optOutQuery(m.customerId, "EMAIL") : null;
@@ -92,6 +112,11 @@ async function deliver(channel: MsgChannel, msgs: OutboundMessage[]): Promise<(s
     );
   const provider = process.env.MESSAGING_PROVIDER ?? "log";
   if (provider === "log") return msgs.map(() => null);
+  if (channel === "WHATSAPP" && whatsAppOn()) {
+    const out: (string | null)[] = [];
+    for (let i = 0; i < msgs.length; i += 10) out.push(...(await Promise.all(msgs.slice(i, i + 10).map((m) => whatsApp(m).then(() => null, reason)))));
+    return out;
+  }
   if (channel === "SMS" && provider === "smsportal")
     return smsPortal(msgs).then(
       () => msgs.map(() => null),
@@ -108,22 +133,42 @@ const logRow = (m: OutboundMessage, reason: string | null) => ({
   status: reason ? "FAILED" : "SENT", reason,
 });
 
+/**
+ * WhatsApp first (TRANSACTIONAL_CHANNEL=WHATSAPP, with the Cloud API set up): order and account news that would go by
+ * text is tried on WhatsApp, and goes by text after all when WhatsApp refuses it. Never campaigns (consent is per
+ * channel) and never a message whose body is kept out of the log (a sign-in code). One channel per call, as before.
+ */
+async function route(msgs: OutboundMessage[]): Promise<{ m: OutboundMessage; reason: string | null }[]> {
+  if (!msgs.length) return [];
+  const first = process.env.TRANSACTIONAL_CHANNEL === "WHATSAPP" && whatsAppOn();
+  const wa = msgs.map((m) => first && m.kind === "TRANSACTIONAL" && !m.logBody && (m.channel === "SMS" || m.channel === "WHATSAPP"));
+  const out = msgs.map((m) => ({ m, reason: null as string | null }));
+  const tried = msgs.flatMap((m, i) => (wa[i] ? [i] : []));
+  const refused = new Set<number>();
+  if (tried.length) {
+    const r = await deliver("WHATSAPP", tried.map((i) => ({ ...msgs[i], channel: "WHATSAPP" })));
+    tried.forEach((i, k) => (r[k] ? (console.error("[messaging] WhatsApp, falling back to a text:", r[k]), refused.add(i)) : (out[i].m = { ...msgs[i], channel: "WHATSAPP" })));
+  }
+  const rest = msgs.flatMap((_, i) => (!wa[i] || refused.has(i) ? [i] : []));
+  if (rest.length) {
+    const channel = refused.has(rest[0]) || wa[rest[0]] ? "SMS" : msgs[rest[0]].channel;
+    const batch = rest.map((i) => tidy({ ...msgs[i], channel: wa[i] ? "SMS" : msgs[i].channel }));
+    const r = await deliver(channel, batch);
+    rest.forEach((i, k) => (out[i] = { m: batch[k], reason: r[k] }));
+  }
+  return out;
+}
+
 /** Sends one message and logs it. Check `status` when the caller must know it arrived (sign-in codes). */
 export async function send(msg: OutboundMessage) {
-  const m = tidy(msg);
-  const [reason] = await deliver(m.channel, [m]);
+  const [{ m, reason }] = await route([tidy(msg)]);
   if (reason) console.error("[messaging]", m.channel, reason);
   return db.messageLog.create({ data: logRow(m, reason) });
 }
 
-/**
- * Transactional messages default to SMS: WhatsApp's commerce policy prohibits drug and
- * medical products, so it is optional (utility templates, neutral wording) with SMS fallback.
- */
 /** `logBody`: what the message log keeps instead, when the text carries something that must not be stored (a code). */
 export function notifyCustomer(c: { id: string; phone: string }, body: string, logBody?: string) {
-  const channel = process.env.TRANSACTIONAL_CHANNEL === "WHATSAPP" ? "WHATSAPP" : "SMS";
-  return send({ channel, to: c.phone, body, logBody, kind: "TRANSACTIONAL", customerId: c.id });
+  return send({ channel: "SMS", to: c.phone, body, logBody, kind: "TRANSACTIONAL", customerId: c.id }); // WhatsApp first when it is switched on: route()
 }
 
 // ── Online order updates ─────────────────────────────────────────────────────
@@ -187,10 +232,9 @@ export async function sendBulk(
   kind: OutboundMessage["kind"] = "MARKETING",
 ) {
   if (!rows.length) return 0;
-  const msgs = rows.map((r): OutboundMessage => tidy({ ...r, kind }));
-  const reasons = await deliver(rows[0].channel, msgs);
-  await db.messageLog.createMany({ data: msgs.map((m, i) => logRow(m, reasons[i])) });
-  return reasons.filter((r) => !r).length;
+  const sent = await route(rows.map((r): OutboundMessage => tidy({ ...r, kind })));
+  await db.messageLog.createMany({ data: sent.map(({ m, reason }) => logRow(m, reason)) });
+  return sent.filter((x) => !x.reason).length;
 }
 
 // ── Retention (POPIA: kept no longer than needed) ─────────────────────────────

@@ -460,6 +460,18 @@ buttons, escaping, text alternatives and the 102 KB Gmail limit. Without the Mic
 sent: every email is written to the message log, so HQ → Messages (`/hq/messages`) is the place to read what a member would have got.
 `EMAIL_FROM` sets the sender (with Microsoft 365, the mailbox it sends from); keep it on a domain with SPF/DKIM for the provider.
 
+**WhatsApp.** Order and account news can go by WhatsApp first, with a text as the fallback. It needs Meta's Cloud
+API, not the WhatsApp Business phone app: in Meta Business Manager add the number to a WhatsApp Business Account
+(a number moved there stops working in the phone app), create a system user with a permanent token
+(`whatsapp_business_messaging`), and get two templates approved, each with fixed opening words and one body variable,
+for example "Herbal Holland update: {{1}}": a utility one for order and account news and a marketing one for
+campaigns. Set `WHATSAPP_PHONE_NUMBER_ID` and `WHATSAPP_TOKEN` as secrets and `WHATSAPP_TEMPLATE`,
+`WHATSAPP_MARKETING_TEMPLATE`, `WHATSAPP_TEMPLATE_LANG` and `TRANSACTIONAL_CHANNEL=WHATSAPP` as vars. A message
+WhatsApp refuses (member not on WhatsApp, template paused, number restricted) goes by text and both attempts show in
+HQ → Messages. Sign-in codes stay on text: Meta allows codes only in its authentication templates. Campaigns go to
+WhatsApp only for members who ticked WhatsApp. Meta's commerce policy bans the sale of drugs, so keep template and
+message wording neutral, and expect that Meta may restrict the number: the text fallback keeps members informed.
+
 **Texts.** Order updates, sign-in codes and recall notices go by SMS (`MESSAGING_PROVIDER=smsportal`; without it they're
 only logged). `wrangler.jsonc` sets `smsportal` for the live shop; local, CI and staging Workers override it with
 `MESSAGING_PROVIDER=log` (put it in your `.dev.vars`), since they have no SMS keys. A member can ask for their sign-in code by email instead ("Get my code by email" on the join page): a new
