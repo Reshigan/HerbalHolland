@@ -33,7 +33,24 @@ UPDATE "Product" SET "strain" = 'HYBRID', "indicaPct" = 50, "lineage" = 'Strawbe
 UPDATE "Product" SET "strain" = 'SATIVA', "indicaPct" = 30, "effects" = '["energised","uplifted","euphoric"]' WHERE "regClass" = 'THC' AND "name" IN ('X Inzane', 'X Inzane Pre-roll');
 UPDATE "Product" SET "strain" = 'SATIVA', "lineage" = 'Super Silver Haze × Banana', "effects" = '["uplifted","relaxed"]' WHERE "regClass" = 'THC' AND "name" IN ('Banana Haze', 'Banana Haze Pre-roll');
 
--- Names the owner confirmed on 2026-12-25: Holland is Hollands Hope, BD is Blue Dream, Cherry Pop is Cherry Poppers.
+-- Names the owner confirmed on 2026-12-25: Holland is Hollands Hope, BD is Blue Dream.
 UPDATE "Product" SET "strain" = 'INDICA', "indicaPct" = 90, "effects" = '["relaxed","euphoric","social"]' WHERE "regClass" = 'THC' AND "name" IN ('Holland', 'Holland Pre-roll');
 UPDATE "Product" SET "strain" = 'HYBRID', "indicaPct" = 40, "lineage" = 'Blueberry × Haze', "effects" = '["creative","euphoric","happy"]' WHERE "regClass" = 'THC' AND "name" IN ('BD', 'BD Pre-roll');
-UPDATE "Product" SET "strain" = 'HYBRID', "lineage" = 'Lemon Kush × Cherry Zkittlez' WHERE "regClass" = 'THC' AND "name" IN ('Cherry Pop', 'Cherry Pop Pre-roll');
+
+-- "Pops" are the smaller buds from the lower branches of the same plant (owner, 2026-12-25), so they carry the
+-- parent strain's facts: Cherry Pop is Cherry Punch, Scented Pops is Scented Marker.
+UPDATE "Product" SET "strain" = 'HYBRID', "indicaPct" = 50, "lineage" = 'Cherry AK-47 × Purple Punch', "effects" = '["euphoric","happy","uplifted"]' WHERE "regClass" = 'THC' AND "name" = 'Cherry Pop';
+UPDATE "Product" SET "strain" = 'HYBRID', "indicaPct" = 50, "lineage" = 'Pineapple Fruz × Permanent Marker', "effects" = '["euphoric","focused","happy"]' WHERE "regClass" = 'THC' AND "name" = 'Scented Pops';
+UPDATE "Product" SET "description" = "description" || ' Pops are the smaller buds from the lower branches of the plant.' WHERE "regClass" = 'THC' AND "name" IN ('Cherry Pop', 'Scented Pops', 'Cheese Pops', 'Baked Pop') AND "description" NOT LIKE '%Pops are the smaller buds%';
+
+-- Second research pass, 2026-12-25: where sources differed, the breeder's or the majority figure. Cheese Pops are
+-- pops of OG Cheese. Mulberry Poison shows no lineage, on the owner's instruction.
+UPDATE "Product" SET "strain" = 'INDICA', "indicaPct" = 75 WHERE "regClass" = 'THC' AND "name" IN ('OG Kush', 'OG Kush Pre-roll');
+UPDATE "Product" SET "strain" = 'INDICA', "indicaPct" = 80, "lineage" = 'Skunk #1 × Afghani', "effects" = '["relaxed","happy","euphoric"]' WHERE "regClass" = 'THC' AND "name" IN ('OG Cheese', 'OG Cheese Pre-roll');
+UPDATE "Product" SET "strain" = 'INDICA', "indicaPct" = 80, "lineage" = 'Skunk #1 × Afghani', "effects" = '["relaxed","happy","euphoric"]' WHERE "regClass" = 'THC' AND "name" IN ('Cheese Pops');
+UPDATE "Product" SET "strain" = 'HYBRID', "indicaPct" = 60, "lineage" = 'Banana Kush × MAC', "effects" = '["calm","creative","happy"]' WHERE "regClass" = 'THC' AND "name" IN ('Banana MAC', 'Banana MAC Pre-roll');
+UPDATE "Product" SET "strain" = 'INDICA', "indicaPct" = 100, "lineage" = 'OG Kush × Pre-98 Bubba Kush', "effects" = '["relaxed","sleepy"]' WHERE "regClass" = 'THC' AND "name" IN ('Buddha Kush', 'Buddha Kush Pre-roll');
+UPDATE "Product" SET "strain" = 'HYBRID', "lineage" = 'Mimosa × Orange Punch', "effects" = '["creative","euphoric","relaxed"]' WHERE "regClass" = 'THC' AND "name" IN ('Mimosa Orange', 'Mimosa Orange Pre-roll');
+UPDATE "Product" SET "strain" = 'HYBRID', "lineage" = 'Girl Scout Cookies × Mandarin Sunset', "effects" = '["relaxed","sleepy"]' WHERE "regClass" = 'THC' AND "name" IN ('Cape Cookies', 'Cape Cookies Pre-roll');
+UPDATE "Product" SET "strain" = 'HYBRID', "indicaPct" = 40, "effects" = '["euphoric","relaxed","creative"]' WHERE "regClass" = 'THC' AND "name" IN ('Mulberry Poison');
+UPDATE "Product" SET "lineage" = NULL WHERE "name" = 'Mulberry Poison';
