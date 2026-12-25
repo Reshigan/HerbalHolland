@@ -314,7 +314,7 @@ first-access sign-up.
 
 ## Till hardware
 
-**Tablet.** Tills are 10-inch Android tablets in landscape (the till app and manifest lock it). They need Chrome and Google
+**Tablet.** Tills are 10-inch Android tablets, held lying down or standing up: the till app turns with the tablet (auto-rotate must be on in Android's quick settings). They need Chrome and Google
 Play services: camera scanning uses the browser's BarcodeDetector, which relies on them on Android, so a tablet without
 Google services can't scan by camera. Keep a USB or Bluetooth scanner as the backup. The till remembers which camera it
 scans with: flip it in the scanner sheet if the tablet's stand faces the customer.

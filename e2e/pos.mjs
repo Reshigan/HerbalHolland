@@ -37,7 +37,22 @@ page.setDefaultTimeout(45_000);
 const problems = [];
 page.on("pageerror", (e) => problems.push("pageerror: " + e.message));
 let n = 0;
-const shot = (name) => page.screenshot({ path: `${out}/${String(++n).padStart(2, "0")}-${name}.png` });
+// Every screen is also photographed with the 10-inch tablet standing up (800×1280), and noted if it runs off the side.
+const UPRIGHT = { width: 800, height: 1280 };
+const FLAT = { width: 1280, height: 800 };
+const upright = async (name) => {
+  await page.setViewportSize(UPRIGHT);
+  await page.waitForTimeout(250);
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  if (over > 0) problems.push(`upright: ${name} runs ${over}px off the side`);
+  await page.screenshot({ path: `${out}/upright-${String(n).padStart(2, "0")}-${name}.png` });
+  await page.setViewportSize(FLAT);
+  await page.waitForTimeout(250);
+};
+const shot = async (name) => {
+  await page.screenshot({ path: `${out}/${String(++n).padStart(2, "0")}-${name}.png` });
+  await upright(name);
+};
 const ok = (msg) => console.log("  ✓", msg);
 const fail = (msg) => {
   throw new Error(msg);
@@ -77,11 +92,15 @@ try {
   assert(device, `device paired (prefix ${device?.prefix})`);
 
   step("Lock screen → Shireen Singh → PIN 1111");
-  await page.getByRole("button", { name: /Shireen Singh/ }).click({ timeout: 120_000 });
+  await page.getByRole("button", { name: /Shireen Singh/ }).waitFor({ timeout: 120_000 });
+  await shot("lock-screen");
+  await page.getByRole("button", { name: /Shireen Singh/ }).click();
+  await shot("pin-pad");
   for (const d of "1111") await page.getByRole("button", { name: d, exact: true }).click();
   // With no shift open, unlocking lands on the shift screen.
   await page.getByTestId("open-shift").waitFor();
   ok("signed in, straight to Open a shift");
+  await shot("open-shift");
 
   step("Open a shift with a custom R1,250 float, typed and opened with Enter");
   await page.getByTestId("float-other").fill("abc");
@@ -130,6 +149,22 @@ try {
   const walkin = (await q(`select s.id, s."customerId", s."ageCheck", s."totalCents", s."shiftId", p.method, p."tenderedCents", p."changeCents" from "Sale" s join "Payment" p on p."saleId" = s.id where s.number = $1`, [walkinNo]))[0];
   assert(walkin?.customerId === joined.id && walkin.ageCheck === "VERIFIED" && walkin.method === "CASH" && walkin.changeCents === 40000 - walkin.totalCents && walkin.shiftId === shift.id, `sale posted to the new member at the member price (R${(walkin?.totalCents / 100).toFixed(2)}), cash R400 tendered, on the shift`);
   await page.getByTestId("new-sale").click();
+
+  step("Turn the 10-inch tablet upright: the catalogue fills the screen and the basket moves to a bar at the bottom");
+  await page.setViewportSize(UPRIGHT);
+  await page.getByTestId("charge-bar").waitFor();
+  await page.getByTestId("open-basket").click();
+  await page.getByRole("dialog", { name: "Basket" }).waitFor();
+  await page.waitForTimeout(500); // the sheet slides in
+  await page.screenshot({ path: `${out}/upright-basket-sheet.png` });
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog", { name: "Basket" }).waitFor({ state: "hidden" });
+  assert(!(await page.getByRole("complementary", { name: "Basket" }).isVisible()), "upright: the side basket is gone, the charge bar shows");
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "upright: nothing runs off the side of the screen");
+  await page.screenshot({ path: `${out}/upright-sell.png` });
+  await page.setViewportSize(FLAT);
+  await page.getByRole("complementary", { name: "Basket" }).waitFor();
+  ok("lying down again: the basket is back at the side");
 
   step("Patient member (active authorisation, nothing bought this month): licensed flower by card");
   // The seed hands out authorisations at random, so pick any verified patient with a full monthly allowance.
@@ -588,6 +623,7 @@ try {
   await page.getByRole("button", { name: "Shift" }).first().click();
   const tile = page.getByTestId("my-commission"); // PTA01 pays commission in the demo
   await tile.waitFor();
+  await shot("shift-panel");
   const mine = (await tile.textContent()).replace("Your commission this month", "");
   assert(/^R[\d,]+\.\d\d$|^Held: see your manager$/.test(mine), `commission tile: ${mine}`);
   const invite = page.getByTestId("my-invite"); // my own join QR and how many joined with me this month
@@ -621,6 +657,7 @@ try {
   await page.getByTestId("denom-20000").fill("7");
   // A count out by more than the R50 tolerance needs a note before the shift can close.
   await page.locator("#shift-notes").fill("E2E run: test count");
+  await shot("cash-up-count");
   await page.getByTestId("close-shift").click();
   await page.getByRole("button", { name: "Close shift", exact: true }).click();
   await page.getByTestId("z-report").waitFor();
@@ -693,6 +730,35 @@ try {
   await page.getByRole("button", { name: "Close shift", exact: true }).click();
   await page.getByTestId("z-report").waitFor();
   assert((await openNow()).length === 0, "and it closes with a count like any other");
+
+  step("Opening count: an item on the store's list that was never counted opens it, on the Stock tab");
+  const storeId = (await q(`select "storeId" from "Device" where id = $1`, [device.id]))[0].storeId;
+  // A size of a product the store already sells, never received or counted here.
+  const host = (await q(`select v."productId" from "StoreVariant" sv join "Variant" v on v.id = sv."variantId" join "Product" p on p.id = v."productId" where sv."storeId" = $1 and v.active and p.status = 'ACTIVE' and v."podSku" is null limit 1`, [storeId]))[0];
+  const uncounted = host && { id: "e2e-uncounted" };
+  if (!uncounted) problems.push("opening count: PTA01 sells nothing, so the screen was not photographed");
+  else {
+    await q(`insert into "Variant" (id, "productId", sku, name, "priceCents", "wholesaleCents", "costCents") values ($1, $2, 'E2E-UNCOUNTED', 'Uncounted size', 12000, 6000, 4000)`, [uncounted.id, host.productId]);
+    await q(`insert into "StoreVariant" ("storeId", "variantId") values ($1, $2)`, [storeId, uncounted.id]);
+    try {
+      await page.goto(`${BASE}/pos`);
+      await page.getByRole("button", { name: "Stock" }).first().click({ timeout: 90_000 });
+      page.setDefaultTimeout(15_000);
+      await page.getByRole("button", { name: "Count stock" }).first().click();
+      await page.getByRole("dialog", { name: "Opening count" }).waitFor();
+      await shot("opening-count");
+      await page.getByRole("button", { name: "Add item" }).click();
+      await page.getByLabel("Deal: how many together").waitFor();
+      await shot("opening-count-new-item");
+      ok("opening count and its new-item form open, lying down and standing up");
+    } catch (e) {
+      problems.push("opening count: not photographed: " + e.message.split("\n")[0]); // the till journey itself still stands
+    } finally {
+      page.setDefaultTimeout(45_000);
+      await q(`delete from "StoreVariant" where "storeId" = $1 and "variantId" = $2`, [storeId, uncounted.id]);
+      await q(`delete from "Variant" where id = $1`, [uncounted.id]);
+    }
+  }
 
   step("Clean up: unpair the test till (manager)");
   await page.goto(`${BASE}/pos`);
