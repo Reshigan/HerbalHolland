@@ -48,7 +48,7 @@ export function AppTabBar({ bag, play = false, dispensary = false }: { bag: numb
   // The longest matching tab wins, so /club/orders lights Orders and not My card.
   const current = tabs.filter((t) => [t.href, ...(t.also ?? [])].some((h) => isActive(path, h))).sort((a, b) => b.href.length - a.href.length)[0]?.href;
   return (
-    <nav aria-label="App" className="fixed inset-x-0 bottom-0 z-40 hidden hh-edge-t bg-ink-950/80 pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_32px_rgb(0_0_0/0.45)] backdrop-blur-xl backdrop-saturate-150 app:block">
+    <nav aria-label="App" className="fixed inset-x-0 bottom-0 z-40 hidden pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] hh-edge-t bg-ink-950/80 pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_32px_rgb(0_0_0/0.45)] backdrop-blur-xl backdrop-saturate-150 app:block">
       <ul className="mx-auto grid max-w-xl auto-cols-fr grid-flow-col">
         {tabs.map((t) => {
           const on = t.href === current;
