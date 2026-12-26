@@ -1,5 +1,6 @@
 // The back-office bots (src/lib/bots.ts says what each does; /hq/bots shows them). They prepare, remind and flag, and
-// never approve an order, move money, change a price, close a shift or write stock: a person does that. The reorder
+// never approve an order, move money, change a price or write stock: a person does that. The one thing the cash-up
+// bot does itself is close a shift left open overnight (owner, 2026-12-26), without a count. The reorder
 // bot sends its order to the warehouse only when HQ switched auto replenishment on; the warehouse still approves it.
 // Each run is safe to repeat: an event is claimed (StaffPushEvent) before anyone is told, once a day at most, and a
 // store with a draft order gets no second one. Everything a bot does is an audit row, "bot.<key>", as SYSTEM.
@@ -7,6 +8,7 @@ import { db, prismaCode } from "./db";
 import { audit, SYSTEM } from "./audit";
 import { getSettings } from "./settings";
 import { OPENING_NOTE, TRADED } from "./inventory";
+import { shiftCash } from "./finance";
 import { LEAD_DAYS, replenishmentPlan } from "./replenishment";
 import { createStockOrder } from "./stock-orders";
 import { claimEvents, peopleFor, pushToStaff, subscribedStores } from "./staff-push";
@@ -255,9 +257,36 @@ async function draftReorders(now: Date) {
   return { drafted, pushed };
 }
 
+export const AUTO_CLOSED = "Closed automatically: left open overnight. Cash not counted.";
+
+/** Closes shifts left open overnight, so each day's sales sit in that day's shift. Nobody counted the drawer, so
+ *  the shift keeps what the till expected and no count: it shows as "not counted" and is never banked or posted
+ *  as a variance. The till asks for a new shift, with a counted float, at the next sale. */
+async function closeLeftOpen(now: Date) {
+  const open = await db.shift.findMany({ where: { closedAt: null, openedAt: { lt: startOfDaySA(now) } }, select: { id: true, openedAt: true, store: { select: STORE } }, orderBy: { openedAt: "asc" }, take: 200 });
+  if (!open.length) return 0;
+  const { people } = await subscribedStores();
+  const hq = people.filter((p) => p.role === "HQ_ADMIN" || p.role === "HQ_STAFF").map((p) => p.id);
+  let closed = 0;
+  for (const s of open) {
+    const { expectedCents } = await shiftCash(s.id);
+    // Only if it is still open: a till that closes it at the same moment wins, with its count.
+    const done = await db.shift.updateMany({ where: { id: s.id, closedAt: null }, data: { closedAt: now, expectedCashCents: expectedCents, notes: AUTO_CLOSED } });
+    if (!done.count) continue;
+    closed++;
+    await audit(db, SYSTEM, "bot.cashUp", { storeId: s.store.id, entity: "Shift", entityId: s.id, data: { did: `Closed a shift left open since ${fmtDate(s.openedAt)} at ${s.store.name}, cash not counted`, expected: expectedCents } });
+    await pushToStaff([...new Set([...peopleFor(s.store, people), ...hq])], {
+      title: `Shift closed automatically · ${s.store.name}`,
+      body: `It was open since ${fmtDate(s.openedAt)}. The cash was not counted: count the drawer when you open the next shift.`,
+      url: `/store/${s.store.code}/cash-ups/${s.id}`,
+    });
+  }
+  return closed;
+}
+
 const RUN: Record<BotKey, (now: Date) => Promise<unknown>> = {
   reorder: draftReorders,
-  cashUp: (now) => nudge("cashUp", now),
+  cashUp: async (now) => ({ closed: await closeLeftOpen(now), ...(await nudge("cashUp", now)) }),
   openingCount: (now) => nudge("openingCount", now),
   collections: (now) => nudge("collections", now),
   stockRequests: (now) => nudge("stockRequests", now),

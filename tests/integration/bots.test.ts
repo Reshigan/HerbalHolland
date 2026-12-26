@@ -10,7 +10,7 @@ const who = vi.hoisted(() => ({ user: null as unknown }));
 vi.mock("next/cache", async (orig) => ({ ...(await orig<object>()), revalidatePath: () => {} }));
 vi.mock("@/server/auth", async (orig) => ({ ...(await orig<object>()), getStaff: async () => who.user }));
 
-import { runBot, WAITING } from "@/server/bots";
+import { AUTO_CLOSED, runBot, WAITING } from "@/server/bots";
 import { JOBS, runJob } from "@/server/jobs";
 import { openingCountOpen } from "@/server/inventory";
 import { actOnStockOrder } from "@/server/stock-orders";
@@ -96,15 +96,17 @@ describe("bots", () => {
     expect(await db.stockOrder.count()).toBe(0);
   });
 
-  it("cash-up: flags an overnight shift daily, and a till that is over once", async () => {
+  it("cash-up: closes an overnight shift without a count, and flags a till that is over once", async () => {
     const shift = { storeId: w.store.id, deviceId: w.device.id, openedById: w.budtender.id, openingFloatCents: 0 };
-    await db.shift.create({ data: { ...shift, openedAt: addDays(now, -2) } as never });
+    const left = await db.shift.create({ data: { ...shift, openedAt: addDays(now, -2), openingFloatCents: 50_000 } as never });
+    const today = await db.shift.create({ data: { ...shift, openedAt: now } as never }); // opened today: left alone
     await db.shift.create({ data: { ...shift, openedAt: addDays(now, -1), closedAt: now, expectedCashCents: 10_000, countedCashCents: 60_000 } as never });
     await db.shift.create({ data: { ...shift, openedAt: addDays(now, -1), closedAt: now, expectedCashCents: 60_000, countedCashCents: 10_000 } as never }); // short: a loss alert, not ours
     expect(await WAITING.cashUp(now)).toHaveLength(2);
-    await onceOnly("cashUp", 2);
-    expect(await runBot("cashUp", addDays(now, 1))).toMatchObject({ flagged: 1 });
-    expect(await db.shift.count({ where: { closedAt: null } })).toBe(1);
+    expect(await runBot("cashUp", now)).toMatchObject({ closed: 1, flagged: 1 });
+    expect(await db.shift.findUniqueOrThrow({ where: { id: left.id } })).toMatchObject({ closedAt: now, closedById: null, expectedCashCents: 50_000, countedCashCents: null, notes: AUTO_CLOSED });
+    expect((await db.shift.findUniqueOrThrow({ where: { id: today.id } })).closedAt).toBeNull();
+    expect(await runBot("cashUp", now)).toMatchObject({ closed: 0, flagged: 0 }); // safe to repeat
   });
 
   it("opening count: chases a store until its count is done", async () => {
