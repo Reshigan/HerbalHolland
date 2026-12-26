@@ -12,6 +12,7 @@ import { appOnly, appOnlyOpen, detectPlatform } from "@/lib/install";
 import { safePath } from "@/lib/safe-path";
 import { getCustomer } from "@/server/auth";
 import { APP_URL } from "@/server/email-templates";
+import { AndroidGet } from "@/components/shop/app-only";
 import { AppHandshake } from "../handshake";
 
 // The last step of joining in a browser when the shop is app only (authFlow sends new members here): install the app.
@@ -24,7 +25,16 @@ export default async function InstallStepPage({ searchParams }: { searchParams: 
   if (!appOnly()) redirect(next);
   // Android members go straight to the Google Play listing once it is live (PLAY_STORE_URL unset until then).
   const play = process.env.PLAY_STORE_URL;
-  if (play && !(await cookies()).has("hh_app") && detectPlatform((await headers()).get("user-agent") ?? "").platform === "android") redirect(play);
+  const apk = process.env.MEMBER_APK;
+  if ((play || apk) && !(await cookies()).has("hh_app") && detectPlatform((await headers()).get("user-agent") ?? "").platform === "android") {
+    // With the full app out, Android gets the choice (our download first); before that, straight to Google Play.
+    if (!apk) redirect(play!);
+    return (
+      <div className="min-h-dvh bg-ink-950 text-ink-100">
+        <AndroidGet version={apk} play={play} />
+      </div>
+    );
+  }
   const customer = await getCustomer();
   // Most pages are closed to a browser; only offer to carry on in it when the next page is one it may open.
   const onward = appOnlyOpen(new URL(next, "http://local").pathname) ? next : null;

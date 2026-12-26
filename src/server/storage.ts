@@ -32,6 +32,12 @@ export async function getObject(key: string): Promise<Uint8Array> {
   return new Uint8Array(await obj.arrayBuffer());
 }
 
+/** A large file as a stream (the Android app download): never held in memory. Null when there is no such file. */
+export async function streamObject(key: string): Promise<{ body: ReadableStream; size: number; etag: string } | null> {
+  const obj = await files().get(checkKey(key));
+  return obj ? { body: obj.body as unknown as ReadableStream, size: obj.size, etag: obj.httpEtag } : null;
+}
+
 export async function deleteObject(key: string) {
   await files().delete(checkKey(key)); // deleting a missing key is not an error on R2
 }
