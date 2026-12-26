@@ -27,6 +27,16 @@ export const PRODUCT_INCLUDE = {
 } satisfies Prisma.ProductInclude;
 export type CatalogueProduct = Prisma.ProductGetPayload<{ include: typeof PRODUCT_INCLUDE }>;
 
+/** Products with their active variants. The variants are read by their own filter, not as an ordered include: that binds
+ *  one parameter per product and can't be split, and D1 allows 100 a statement (the shop went blank past 100 products). */
+async function productsWithVariants(where: Prisma.ProductWhereInput, orderBy?: Prisma.ProductOrderByWithRelationInput[]): Promise<CatalogueProduct[]> {
+  const [products, variants] = await Promise.all([
+    db.product.findMany({ where, include: { category: PRODUCT_INCLUDE.category }, orderBy }),
+    db.variant.findMany({ where: { active: true, product: where }, orderBy: { sortOrder: "asc" }, select: { ...PRODUCT_INCLUDE.variants.select, productId: true } }),
+  ]);
+  return products.map((p) => ({ ...p, variants: variants.filter((v) => v.productId === p.id) }));
+}
+
 export type Shopper = { tier: string | null; storeId?: string | null; storeName?: string | null };
 
 // ── Pricing & deals ──────────────────────────────────────────────────────────
@@ -225,11 +235,7 @@ const sellable = (c: ProductCard) => c.stock.kind !== "out";
  *  (the wishlist keeps them, so a saved item can say it is back). */
 export async function cardsWhere(where: Prisma.ProductWhereInput, classes: RegClass[], who: Shopper, take?: number, withOut = false) {
   const [products, reads] = await Promise.all([
-    db.product.findMany({
-      where: { AND: [where, { status: "ACTIVE", regClass: { in: classes }, ...SHOWN_RANGE }] },
-      include: PRODUCT_INCLUDE,
-      orderBy: [{ featured: "desc" }, { heritage: "desc" }, { name: "asc" }],
-    }),
+    productsWithVariants({ AND: [where, { status: "ACTIVE", regClass: { in: classes }, ...SHOWN_RANGE }] }, [{ featured: "desc" }, { heritage: "desc" }, { name: "asc" }]),
     cardReads(who),
   ]);
   const cards = await buildCards(products, who, reads);
@@ -261,10 +267,7 @@ export const PAGE_SIZE = 36;
 export async function listCatalogue(scope: "public" | "licensed", q: ListQuery, who: Shopper) {
   const classes = await getClasses();
   const [products, reads] = await Promise.all([
-    db.product.findMany({
-      where: { status: "ACTIVE", regClass: { in: scope === "public" ? classes.public : classes.licensed }, ...SHOWN_RANGE },
-      include: PRODUCT_INCLUDE,
-    }),
+    productsWithVariants({ status: "ACTIVE", regClass: { in: scope === "public" ? classes.public : classes.licensed }, ...SHOWN_RANGE }),
     cardReads(who),
   ]);
   const all = (await buildCards(products, who, reads)).filter(sellable);
