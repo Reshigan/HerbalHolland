@@ -5,7 +5,7 @@ import { JOB_WINDOWS } from "./jobs";
 
 export const BOTS = [
   { key: "reorder", name: "Reorder", does: "Works out what each store needs from its own sales and writes the stock order when it runs low. A manager checks it and sends it, unless auto replenishment is on." },
-  { key: "cashUp", name: "Cash-up", does: "Flags a shift left open overnight, and a till that closed with too much cash." },
+  { key: "cashUp", name: "Cash-up", does: "Closes a shift left open overnight, without a count, and flags a till that closed with too much cash." },
   { key: "openingCount", name: "Opening count", does: "Reminds a new store to finish counting its first stock on the till." },
   { key: "collections", name: "Collections", does: "Reminds a store about paid orders nobody has collected after a day." },
   { key: "stockRequests", name: "Stock requests", does: "Flags orders that wait more than a day for an answer, and deliveries nobody has received." },

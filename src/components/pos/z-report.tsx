@@ -133,7 +133,7 @@ export function ZReportDocument({ z, printedAt, address, medical = true }: { z: 
           <dt>Closed</dt>
           <dd>
             {z.closedAt ? fmtDateTime(z.closedAt) : "Still open"}
-            <small>{z.closedAt ? `by ${z.closedBy ?? "—"}` : `as at ${fmtTime(printedAt)}`}</small>
+            <small>{z.closedAt ? (z.closedBy ? `by ${z.closedBy}` : "automatically") : `as at ${fmtTime(printedAt)}`}</small>
           </dd>
         </div>
         <div>
@@ -236,9 +236,11 @@ export function ZReportDocument({ z, printedAt, address, medical = true }: { z: 
 
       <div className={`zr-variance${tone}`}>
         <div>
-          <div className="zr-eyebrow">{variance == null ? "Shift still open" : variance === 0 ? "Drawer balanced" : variance < 0 ? "Drawer short" : "Drawer over"}</div>
+          <div className="zr-eyebrow">{variance == null ? (z.closedAt ? "Cash not counted" : "Shift still open") : variance === 0 ? "Drawer balanced" : variance < 0 ? "Drawer short" : "Drawer over"}</div>
           <p>
-            {variance == null && z.blind
+            {variance == null && z.closedAt
+              ? `The shift was left open overnight and closed automatically. The till expected ${zar(z.cash.expectedCents)} in the drawer.`
+              : variance == null && z.blind
               ? "Blind count: what the drawer should hold shows on the Z-report once the shift is closed."
               : variance == null
               ? `Expected in the drawer right now: ${zar(z.cash.expectedCents)}. Close the shift with a blind count to finish the Z-report.`
@@ -247,7 +249,7 @@ export function ZReportDocument({ z, printedAt, address, medical = true }: { z: 
                 : `Counted ${zar(z.cash.countedCents ?? 0)} against ${zar(z.cash.expectedCents)} expected.${Math.abs(variance) > 5_000 ? " Over the R50 tolerance: the owner and area manager see a loss-prevention alert." : " Within the R50 tolerance."}`}
           </p>
         </div>
-        <div className="zr-display">{variance == null ? (z.blind ? "—" : zar(z.cash.expectedCents)) : signed(variance)}</div>
+        <div className="zr-display">{variance == null ? (z.blind && !z.closedAt ? "—" : zar(z.cash.expectedCents)) : signed(variance)}</div>
       </div>
 
       {z.notes && <p className="zr-notes">Notes from the till: {z.notes}</p>}
