@@ -42,11 +42,11 @@ export async function buildBootstrap(device: PosDevice, origin: string): Promise
   const [store, settings] = await Promise.all([db.store.findUniqueOrThrow({ where: { id: device.storeId }, include: { company: true } }), getSettings()]);
   const [categories, products, ranged, avail, promos, lists, marks, shift, staff, fresh, nextEvent] = await Promise.all([
     db.category.findMany({ orderBy: { sortOrder: "asc" }, select: { id: true, slug: true, name: true, icon: true } }),
-    db.product.findMany({
-      where: { status: "ACTIVE" },
-      include: { variants: { where: { active: true }, orderBy: { sortOrder: "asc" } } },
-      orderBy: [{ featured: "desc" }, { name: "asc" }],
-    }),
+    // Variants are read by their own filter, not as an include: an include binds one parameter per product, and D1 allows 100.
+    Promise.all([
+      db.product.findMany({ where: { status: "ACTIVE" }, orderBy: [{ featured: "desc" }, { name: "asc" }] }),
+      db.variant.findMany({ where: { active: true, product: { status: "ACTIVE" } }, orderBy: { sortOrder: "asc" } }),
+    ]).then(([rows, variants]) => rows.map((p) => ({ ...p, variants: variants.filter((v) => v.productId === p.id) }))),
     db.storeVariant.findMany({ where: { storeId: store.id }, select: { variantId: true, priceCents: true } }),
     availability([store.id]),
     // Channel, store and region are JSON lists: the few promotions and price lists live in the window are matched here.

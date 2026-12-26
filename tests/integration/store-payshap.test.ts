@@ -83,3 +83,19 @@ describe("Store settings: the PayShap ShapID", () => {
     expect(await shapIdOf()).toBeNull();
   });
 });
+
+// D1 allows 100 bound parameters a statement: the catalogue must not be read with one parameter per product.
+describe("till catalogue", () => {
+  it("carries every ranged product, past a hundred of them", async () => {
+    const cat = await db.category.findFirstOrThrow();
+    for (let i = 0; i < 120; i++) {
+      const p = await db.product.create({ data: { slug: `many-${i}`, name: `Many ${i}`, categoryId: cat.id, description: "x", regClass: "ACCESSORY", effects: [], flavours: [], claims: [] } });
+      const v = await db.variant.create({ data: { productId: p.id, sku: `MANY-${i}`, name: "Each", priceCents: 1000, wholesaleCents: 500, costCents: 300 } });
+      await db.storeVariant.create({ data: { storeId: w.store.id, variantId: v.id } });
+    }
+    const boot = await buildBootstrap({ ...w.device, store: w.store } as PosDevice, "http://localhost");
+    const many = boot.products.filter((p) => p.slug.startsWith("many-"));
+    expect(many).toHaveLength(120);
+    expect(many.every((p) => p.variants.length === 1)).toBe(true);
+  });
+});
