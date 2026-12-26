@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPushEndpoint } from "@/lib/push-sub";
+import { isAppToken, isPushEndpoint } from "@/lib/push-sub";
 
 describe("isPushEndpoint", () => {
   it("accepts the browsers' push services", () => {
@@ -24,5 +24,12 @@ describe("isPushEndpoint", () => {
       "not a url",
     ])
       expect(isPushEndpoint(s), s).toBe(false);
+  });
+});
+
+describe("isAppToken", () => {
+  it("accepts only the phone app's token", () => {
+    expect(isAppToken("ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]")).toBe(true);
+    for (const s of ["https://exp.host/x", "ExponentPushToken[]", "ExponentPushToken[a b]", "x ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]", ""]) expect(isAppToken(s), s).toBe(false);
   });
 });

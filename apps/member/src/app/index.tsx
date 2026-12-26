@@ -4,18 +4,34 @@ import { AppState, BackHandler, Linking, Platform, Pressable, StyleSheet, Text, 
 import { WebView as RNWebView } from "react-native-webview";
 import * as Brightness from "expo-brightness";
 import * as Haptics from "expo-haptics";
+import * as Notifications from "expo-notifications";
 import * as SplashScreen from "expo-splash-screen";
 import { useFonts, Outfit_300Light, Outfit_600SemiBold, Outfit_800ExtraBold } from "@expo-google-fonts/outfit";
 import { Inter_400Regular, Inter_600SemiBold } from "@expo-google-fonts/inter";
 import { Opening } from "@/components/opening";
 import { Mark } from "@/components/mark";
-import { INJECT, START, inApp, parse, paying } from "@/lib/bridge";
+import { INJECT, PROJECT, START, inApp, landing, parse, paying } from "@/lib/bridge";
 import { C, F } from "@/lib/theme";
 
 SplashScreen.preventAutoHideAsync();
+// A notification that arrives while the app is open still shows.
+Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }) });
+
+/** This phone's notification token for the web app's switch. Asks the system's permission only when the member turned the switch on. */
+async function pushState(ask: boolean): Promise<{ state: string; token?: string }> {
+  if (!PROJECT) return { state: "unavailable" };
+  try {
+    let p = await Notifications.getPermissionsAsync();
+    if (!p.granted && ask && p.canAskAgain) p = await Notifications.requestPermissionsAsync();
+    if (!p.granted) return { state: p.canAskAgain ? "undetermined" : "denied" };
+    return { state: "granted", token: (await Notifications.getExpoPushTokenAsync({ projectId: PROJECT })).data };
+  } catch {
+    return { state: "unavailable" }; // no push on this device (a simulator, or no Google services)
+  }
+}
 // ponytail: react-native-webview 14's prop types collapse to `never` against this React Native's types, so the props
 // used here are declared by hand. Drop this when the library's types catch up.
-type WebRef = { goBack: () => void; reload: () => void };
+type WebRef = { goBack: () => void; reload: () => void; injectJavaScript: (js: string) => void };
 type Ev<T> = { nativeEvent: T };
 const WebView = RNWebView as unknown as ComponentType<Record<string, unknown> & { ref?: Ref<WebRef> }>;
 const CARD = /^\/club\/?$/; // the card's QR: the till's scanner needs a bright screen
@@ -27,6 +43,9 @@ export default function App() {
   const [down, setDown] = useState(false);
   const [canBack, setCanBack] = useState(false);
   const usual = useRef<number | null>(null);
+  // A tapped notification opens the page it is about, whether the app was open or not.
+  const tapped = Notifications.useLastNotificationResponse();
+  const uri = tapped ? landing(tapped.notification.request.content.data?.url) : START;
   const pay = useRef(false); // on the card payment page or the bank's 3-D Secure step after it
 
   useEffect(() => { if (fonts) void SplashScreen.hideAsync(); }, [fonts]);
@@ -51,6 +70,7 @@ export default function App() {
     if (!m) return;
     if (m.t === "tap") void (m.strong ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success) : Haptics.selectionAsync());
     else if (m.t === "path") void bright(CARD.test(m.path));
+    else if (m.t === "push") void pushState(!!m.ask).then((d) => web.current?.injectJavaScript(`dispatchEvent(new CustomEvent("hh-push",{detail:${JSON.stringify(d)}}));true;`));
   }, [bright]);
 
   const allow = useCallback((r: { url: string; isTopFrame?: boolean }) => {
@@ -67,7 +87,7 @@ export default function App() {
       {!down && (
         <WebView
           ref={web}
-          source={{ uri: START }}
+          source={{ uri }}
           style={s.web}
           containerStyle={s.web}
           injectedJavaScriptBeforeContentLoaded={INJECT}

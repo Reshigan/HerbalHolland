@@ -36,9 +36,10 @@ const config: ExpoConfig = {
   },
   plugins: [
     "expo-router",
+    ["expo-notifications", { color: "#f5913c" }],
     ["expo-splash-screen", { backgroundColor: ink, image: "./assets/images/icon.png", imageWidth: 120 }],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
-  extra: { build },
+  extra: { build, eas: { projectId: process.env.EAS_PROJECT_ID } },
 };
 export default config;
