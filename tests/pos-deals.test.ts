@@ -15,6 +15,16 @@ describe("gram deals", () => {
     expect(applyPromotions(grams(10), [fiveFor100]).totalCents).toBe(20000);
   });
 
+  it("two deals on one strain: the bigger pack wins, whatever order they load in", () => {
+    const tenFor175: PromoInput = { ...fiveFor100, id: "g10", name: "10g for R175", value: 17500, buyQty: 10 };
+    for (const deals of [[fiveFor100, tenFor175], [tenFor175, fiveFor100]]) {
+      expect(applyPromotions(grams(5), deals).totalCents).toBe(10000);
+      expect(applyPromotions(grams(10), deals).totalCents).toBe(17500);
+      expect(applyPromotions(grams(15), deals).totalCents).toBe(27500);
+      expect(applyPromotions(grams(16), deals).totalCents).toBe(30500);
+    }
+  });
+
   it("prompts the counter to complete the deal at 4g", () => {
     const r = applyPromotions(grams(4), [fiveFor100]);
     expect(r.totalCents).toBe(12000);

@@ -84,7 +84,8 @@ export function applyPromotions(lines: PricedLine[], promos: PromoInput[], code?
   const free = (t: { productIds: string[]; categoryIds: string[] }) => units.filter((u) => !u.claimed && targets(t, lines[u.line]));
 
   // 1a. Multi-buys: any N qualifying items for a fixed price.
-  for (const p of eligible.filter((x) => x.kind === "MULTIBUY" && (x.buyQty ?? 0) > 1)) {
+  // Cheapest per item first: with "5g for R125" and "10g for R175" on one strain, 10g must cost R175, not two 5g deals.
+  for (const p of eligible.filter((x) => x.kind === "MULTIBUY" && (x.buyQty ?? 0) > 1).sort((a, b) => a.value / a.buyQty! - b.value / b.buyQty!)) {
     const n = p.buyQty!;
     // A deal on named products is one strain, one size: units group per variant. A category-wide deal mixes freely.
     const all = free(p);
