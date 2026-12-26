@@ -12,6 +12,9 @@ export function isPushEndpoint(s: string): boolean {
   return PUSH_HOSTS.includes(u.hostname) || PUSH_SUFFIXES.some((x) => u.hostname.endsWith(x));
 }
 
+/** The phone app's token for this device, as Expo's push service issues it. The server only ever posts these to Expo. */
+export const isAppToken = (s: string) => /^ExponentPushToken\[[\w-]{10,80}\]$/.test(s);
+
 export const PushSub = z.object({
   endpoint: z.string().max(1000).refine(isPushEndpoint, "Invalid endpoint"),
   keys: z.object({ p256dh: z.string().min(16).max(200), auth: z.string().min(8).max(100) }),

@@ -30,5 +30,12 @@ HH_BUILD=play npx expo run:android
 
 `EXPO_PUBLIC_API=http://localhost:3000` points the app at a local web app.
 
+## Notifications
+
+The switch lives in the web app (Profile, "This phone"). It asks the shell for the phone's Expo push token, the shell
+asks the system's permission, and the web app saves the token and sends through Expo's push service. A build needs
+`EAS_PROJECT_ID` set (the Expo project that holds the Apple and Google push keys); without it the switch says the app
+needs an update. A tapped notification opens the page it is about.
+
 Do not run `next dev` from a checkout that has `apps/member/node_modules` installed: the web dev server watches it and
 reloads the page in a loop. Install and run the app from a second checkout.

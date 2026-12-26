@@ -3,6 +3,7 @@
 import webpush from "web-push";
 import { db } from "./db";
 import { FALLBACK_EMAIL } from "@/lib/contact";
+import { isAppToken } from "@/lib/push-sub";
 
 export const vapidPublicKey = () => process.env.WEB_PUSH_PUBLIC_KEY ?? null;
 const live = () => !!(process.env.WEB_PUSH_PUBLIC_KEY && process.env.WEB_PUSH_PRIVATE_KEY);
@@ -12,9 +13,16 @@ export type PushPayload = { title: string; body: string; url?: string };
 
 /** Pushes to every device the member subscribed and prunes subscriptions the browser revoked. Throws if none got it. */
 export async function pushToCustomer(customerId: string, p: PushPayload) {
-  const subs = await db.pushSubscription.findMany({ where: { customerId } });
-  if (!subs.length) throw new Error("No push subscription");
-  if (!live()) return subs.length;
+  const all = await db.pushSubscription.findMany({ where: { customerId } });
+  if (!all.length) throw new Error("No push subscription");
+  const app = all.filter((s) => isAppToken(s.endpoint));
+  const subs = all.filter((s) => !isAppToken(s.endpoint));
+  const toApp = await pushToApp(app, p);
+  if (!subs.length || !live()) {
+    const n = toApp + (live() ? 0 : subs.length); // without keys a browser push is only logged
+    if (!n) throw new Error("Push not delivered");
+    return n;
+  }
   if (!configured) {
     webpush.setVapidDetails(process.env.WEB_PUSH_SUBJECT ?? `mailto:${FALLBACK_EMAIL}`, process.env.WEB_PUSH_PUBLIC_KEY!, process.env.WEB_PUSH_PRIVATE_KEY!);
     configured = true;
@@ -28,8 +36,32 @@ export async function pushToCustomer(customerId: string, p: PushPayload) {
       ),
     ),
   );
-  if (!delivered) throw new Error("Push not delivered");
-  return delivered;
+  if (!delivered && !toApp) throw new Error("Push not delivered");
+  return delivered + toApp;
+}
+
+/**
+ * The phone app (iOS and Android): one request to Expo's push service, which passes it to Apple and Google. A token
+ * the phone has dropped (app removed) is forgotten. Returns how many Expo accepted.
+ */
+async function pushToApp(subs: { id: string; endpoint: string }[], p: PushPayload) {
+  if (!subs.length) return 0;
+  const res = await fetch("https://exp.host/--/api/v2/push/send", {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(process.env.EXPO_ACCESS_TOKEN ? { authorization: `Bearer ${process.env.EXPO_ACCESS_TOKEN}` } : {}) },
+    body: JSON.stringify(subs.map((s) => ({ to: s.endpoint, title: p.title, body: p.body, sound: "default", data: { url: p.url ?? "/club" } }))),
+  }).catch(() => null);
+  if (!res?.ok) return 0;
+  const tickets = ((await res.json().catch(() => null)) as { data?: { status: string; details?: { error?: string } }[] } | null)?.data ?? [];
+  const gone = subs.filter((_, i) => tickets[i]?.details?.error === "DeviceNotRegistered").map((s) => s.id);
+  if (gone.length) await db.pushSubscription.deleteMany({ where: { id: { in: gone } } }).catch(() => null);
+  return tickets.filter((t) => t.status === "ok").length;
+}
+
+/** Saves the phone app's token for a member. It shares the browsers' table: the token is the endpoint, with no keys. */
+export function saveAppToken(customerId: string, token: string) {
+  const data = { customerId, endpoint: token, p256dh: "", auth: "" };
+  return db.pushSubscription.upsert({ where: { endpoint: token }, create: data, update: data });
 }
 
 /** Saves a browser subscription (from PushManager.subscribe) for a member. */

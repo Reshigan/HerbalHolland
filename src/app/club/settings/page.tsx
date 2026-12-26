@@ -11,7 +11,7 @@ import { consentTrail } from "@/server/shop/club";
 import { getFranchisor, getRetailStores, homeStoreOptions } from "@/server/shop/context";
 import { getClasses } from "@/server/shop/access";
 import { capFirst, noIncentiveNames } from "@/components/shop/no-incentive-copy";
-import { disablePush, enablePush, linkOwnerCard, setChannelConsent, setPersonalisedOffers } from "../actions";
+import { appPushOn, disablePush, enableAppPush, enablePush, linkOwnerCard, setChannelConsent, setPersonalisedOffers } from "../actions";
 import { ConsentToggles, SignOutButton } from "@/components/shop/club-client";
 import { PrefSwitch } from "@/components/shop/launch-forms";
 import { PushToggle } from "@/components/shop/push-toggle";
@@ -75,7 +75,7 @@ export default async function ClubSettings() {
               <ConsentToggles channels={channels} action={setChannelConsent} />
             </div>
             <div id="notifications" className="mt-3 scroll-mt-28 border-t border-ink-800 pt-4">
-              <PushToggle vapidKey={vapidPublicKey()} devices={devices} enable={enablePush} disable={disablePush} />
+              <PushToggle vapidKey={vapidPublicKey()} devices={devices} enable={enablePush} disable={disablePush} enableApp={enableAppPush} appOn={appPushOn} />
             </div>
           </Panel>
 

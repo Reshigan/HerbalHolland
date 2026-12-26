@@ -17,7 +17,77 @@ const key = (b64url: string) => {
 const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || !!(navigator as { standalone?: boolean }).standalone;
 
-export function PushToggle({ vapidKey, devices, enable, disable }: { vapidKey: string | null; devices: number; enable: (sub: Sub) => Promise<{ error?: string }>; disable: (endpoint: string | null) => Promise<{ error?: string }> }) {
+type Fn = (x: string) => Promise<{ error?: string }>;
+type AppPush = { state: "granted" | "denied" | "undetermined" | "unavailable"; token?: string };
+/** Asks the phone app for this phone's notification token; `ask` lets it show the system's permission prompt. An app too old to answer counts as unavailable. */
+const askApp = (ask: boolean) =>
+  new Promise<AppPush>((done) => {
+    const got = (e: Event) => { clearTimeout(t); done((e as CustomEvent<AppPush>).detail); };
+    const t = setTimeout(() => { removeEventListener("hh-push", got); done({ state: "unavailable" }); }, ask ? 60_000 : 3_000);
+    addEventListener("hh-push", got, { once: true });
+    (window as { ReactNativeWebView?: { postMessage: (m: string) => void } }).ReactNativeWebView?.postMessage(JSON.stringify({ t: "push", ask }));
+  });
+
+const rest = (a: AppPush) => (a.state === "denied" || a.state === "unavailable" ? a.state : "off");
+
+/** The phone app's switch: the phone gives its token, the server keeps it. */
+function AppPushToggle({ enable, disable, isOn }: { enable: Fn; disable: (endpoint: string | null) => Promise<{ error?: string }>; isOn: (token: string) => Promise<boolean> }) {
+  const router = useRouter();
+  const [state, setState] = useState<"checking" | "on" | "off" | "denied" | "unavailable">("checking");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  useEffect(() => {
+    void askApp(false).then(async (a) => setState(a.state === "granted" && a.token ? ((await isOn(a.token)) ? "on" : "off") : rest(a)));
+  }, [isOn]);
+  const flip = () =>
+    start(async () => {
+      setError(null);
+      const a = await askApp(state !== "on");
+      if (state === "on") {
+        const r = await disable(a.token ?? null);
+        if (r.error) return setError(r.error);
+        setState("off");
+      } else {
+        if (a.state !== "granted" || !a.token) return setState(rest(a));
+        const r = await enable(a.token);
+        if (r.error) return setError(r.error);
+        setState("on");
+      }
+      router.refresh();
+    });
+  const on = state === "on";
+  const note = {
+    checking: "Checking this phone…",
+    on: "On for this phone",
+    off: "Off on this phone",
+    denied: "Notifications are blocked for Herbal Holland. Allow them in your phone's settings, then come back here.",
+    unavailable: "Update the app to get notifications on this phone.",
+  }[state];
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-4 py-2">
+        <div className="min-w-0">
+          <div className="font-medium text-white">This phone</div>
+          <div className="text-xs text-ink-400" aria-live="polite">{note}</div>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-label="App notifications on this phone"
+          disabled={pending || (state !== "on" && state !== "off")}
+          onClick={flip}
+          className={cn("relative h-7 w-12 shrink-0 rounded-full transition after:absolute after:-inset-2 disabled:opacity-40", on ? "bg-brand-500" : "bg-ink-700")}
+        >
+          <span className={cn("absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-[left]", on ? "left-6" : "left-1")} />
+        </button>
+      </div>
+      {error && <p className="mt-2 text-sm text-rose-100" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+export function PushToggle({ vapidKey, devices, enable, disable, enableApp, appOn }: { vapidKey: string | null; devices: number; enable: (sub: Sub) => Promise<{ error?: string }>; disable: (endpoint: string | null) => Promise<{ error?: string }>; enableApp: Fn; appOn: (token: string) => Promise<boolean> }) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>(vapidKey ? "checking" : "soon");
   const [error, setError] = useState<string | null>(null);
@@ -71,8 +141,8 @@ export function PushToggle({ vapidKey, devices, enable, disable }: { vapidKey: s
       }
     });
 
-  // The phone app's web view has no web push, so there is no switch to show there.
-  if (native) return <p className="py-2 text-sm text-ink-400">Notifications are coming to the app soon.</p>;
+  // The phone app's web view has no web push: the phone's own notifications take its place.
+  if (native) return <AppPushToggle enable={enableApp} disable={disable} isOn={appOn} />;
   const on = mode === "on";
   const usable = mode === "on" || mode === "off";
   const others = Math.max(0, devices - (on ? 1 : 0));

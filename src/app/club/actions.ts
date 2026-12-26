@@ -1,7 +1,7 @@
 "use server";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { PushSub } from "@/lib/push-sub";
+import { PushSub, isAppToken } from "@/lib/push-sub";
 import { db } from "@/server/db";
 import { cookies } from "next/headers";
 import { COOKIE, getCustomer, getStaff, sha256, verifySecret } from "@/server/auth";
@@ -10,7 +10,7 @@ import { audit } from "@/server/audit";
 import { actorOf } from "@/server/hq/guard";
 import { INSIGHT_ROLES } from "@/server/insights";
 import { COLLISION_REFUSED, collisionsUsedUp, noteCollision, setConsent } from "@/server/customers";
-import { savePushSubscription, vapidPublicKey } from "@/server/push";
+import { saveAppToken, savePushSubscription, vapidPublicKey } from "@/server/push";
 import type { MsgChannel } from "@/generated/prisma/client";
 import { HOME_STORE_STATUSES } from "@/server/shop/context";
 import { isEmail } from "@/lib/email";
@@ -142,6 +142,23 @@ export async function enablePush(sub: unknown): Promise<{ error?: string }> {
   await setConsent(c.id, "PUSH", true, "CLUB_APP");
   refresh();
   return {};
+}
+
+/** The phone app: saves this phone's token and records consent, as enablePush does for a browser. */
+export async function enableAppPush(token: string): Promise<{ error?: string }> {
+  const c = await getCustomer();
+  if (!c) return { error: "Please sign in again" };
+  if (typeof token !== "string" || !isAppToken(token)) return { error: "Your phone didn't send its notification address. Please try again." };
+  await saveAppToken(c.id, token);
+  await setConsent(c.id, "PUSH", true, "CLUB_APP");
+  refresh();
+  return {};
+}
+
+/** Whether this phone's token is saved for the signed-in member (the phone app's switch reads it). */
+export async function appPushOn(token: string): Promise<boolean> {
+  const c = await getCustomer();
+  return !!c && typeof token === "string" && isAppToken(token) && !!(await db.pushSubscription.count({ where: { customerId: c.id, endpoint: token } }));
 }
 
 /** Turns notifications off: forgets this device's subscription and withdraws app-notification consent. */

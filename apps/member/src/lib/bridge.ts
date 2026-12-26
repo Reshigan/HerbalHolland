@@ -27,8 +27,12 @@ export const INJECT = `(() => {
   addEventListener("click", (e) => { const el = e.target.closest && e.target.closest("a, button, [role=tab], summary"); if (el) send({ t: "tap", strong: !!el.closest("form") || el.matches("[data-haptic=strong]") }); }, true);
 })(); true;`;
 
-export type Msg = { t: "path"; path: string } | { t: "tap"; strong: boolean };
+export type Msg = { t: "path"; path: string } | { t: "tap"; strong: boolean } | { t: "push"; ask: boolean };
 export const parse = (raw: string): Msg | null => { try { return JSON.parse(raw) as Msg; } catch { return null; } };
+/** Push needs the Expo project the build was made under (EAS_PROJECT_ID at build time); a build without one has none. */
+export const PROJECT: string | undefined = Constants.expoConfig?.extra?.eas?.projectId;
+/** Where a tapped notification lands: a path on our own site, or the card. */
+export const landing = (url: unknown) => `${BASE}${typeof url === "string" && /^\/(?!\/)/.test(url) ? url : "/club"}`;
 /** Our own pages stay in the app (and the card payment page, which returns here); everything else opens in the browser. */
 export const inApp = (url: string) => { try { const h = new URL(url).hostname; return h === new URL(BASE).hostname || h.endsWith(".yoco.com"); } catch { return false; } };
 /** Whether a card payment is under way: from the payment page until our own pages are back. The bank's 3-D Secure pages come in between, on hosts of their own. */
