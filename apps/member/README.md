@@ -2,7 +2,7 @@
 
 A React Native (Expo) shell around the member web app at `shop.herbalholland.com`. The web app is the product: every
 screen, price and rule lives there, and a web deploy reaches both phone apps at once. The shell adds what a browser tab
-cannot: the opening animation, haptics, a bright screen for the card's QR, Face ID lock, the Android back button, an
+cannot: the opening animation, haptics, a bright screen for the card's QR, the Android back button, an
 offline screen, and links out to Maps, WhatsApp and the phone.
 
 One codebase, two builds (`HH_BUILD`):
