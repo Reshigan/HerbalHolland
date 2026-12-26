@@ -70,6 +70,9 @@ export default async function ClubOrders({ searchParams }: { searchParams: Promi
             })}
           </ul>
           <Pager page={page} pageSize={PAGE} total={total} href={(p) => `/club/orders?page=${p}`} noun="orders" />
+          <ButtonLink href="/shop" size="lg" className="mt-6">
+            Shop the range
+          </ButtonLink>
         </>
       ) : (
         <div className="mt-6 rounded-3xl border border-dashed border-ink-800 px-6 py-16 text-center">

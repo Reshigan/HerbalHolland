@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { cookies } from "next/headers";
+import { getDispensaryAccess } from "@/server/shop/access";
 import { getCustomer, getStaff } from "@/server/auth";
 import { db } from "@/server/db";
 import { unreadCount } from "@/server/inbox";
@@ -31,12 +32,13 @@ type Member = NonNullable<Awaited<ReturnType<typeof getCustomer>>>;
 
 /** The section tabs with what needs the database: the owner's tab and the unread count. */
 async function MemberNav({ customer, play }: { customer: Member; play: boolean }) {
-  const [staff, linked, unread] = await Promise.all([
+  const [staff, linked, unread, dispensary] = await Promise.all([
     getStaff(),
     db.user.findUnique({ where: { memberId: customer.id }, select: { role: true, active: true, mustChangePassword: true } }),
     unreadCount(customer),
+    play ? false : getDispensaryAccess().then((d) => d.allowed),
   ]);
-  return <ClubNav owner={(!!staff && INSIGHT_ROLES.includes(staff.role)) || cardHolderMayView(linked)} play={play} unread={unread} />;
+  return <ClubNav owner={(!!staff && INSIGHT_ROLES.includes(staff.role)) || cardHolderMayView(linked)} play={play} dispensary={dispensary} unread={unread} />;
 }
 
 /** Inside the chrome, so its reads and the session run together; the tabs never hold the page back. */

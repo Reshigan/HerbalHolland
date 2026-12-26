@@ -1,12 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
-import { ChartColumn, Check, Copy, CreditCard, History, Image as ImageIcon, Inbox, LifeBuoy, MessageCircle, Package, Receipt, Share2, Users } from "lucide-react";
+import { ChartColumn, Check, Copy, CreditCard, History, Image as ImageIcon, Inbox, LifeBuoy, MessageCircle, Package, Receipt, Share2, Store, Users } from "lucide-react";
 import { TAB, TAB_OFF, TAB_ON, useTappedPath } from "./nav-client";
 import { copyText, whatsappUrl } from "./share";
 import { cn } from "@/lib/cn";
 
 const TABS = [
+  // First, so the shop is one tap from every Rewards page (it was only in the menu). Members who may see the dispensary land on it, as on the app's own bar.
+  { href: "/shop", label: "Shop", icon: Store },
   { href: "/club", label: "Card", icon: CreditCard },
   { href: "/club/inbox", label: "Inbox", icon: Inbox },
   { href: "/club/orders", label: "Orders", icon: Package },
@@ -26,9 +28,9 @@ const OWNER_TABS = [
  * slides between the tabs (a 1px bar, moved and stretched with a transform only); until it has been measured, and
  * without html.motion, each tab underlines itself.
  */
-export function ClubNav({ owner = false, play = false, unread = 0 }: { owner?: boolean; play?: boolean; unread?: number }) {
-  // The Play build has no online orders (src/proxy.ts closes /club/orders there).
-  const tabs = play ? TABS.filter((t) => t.href !== "/club/orders") : TABS;
+export function ClubNav({ owner = false, play = false, dispensary = false, unread = 0 }: { owner?: boolean; play?: boolean; dispensary?: boolean; unread?: number }) {
+  // The Play build has no shop and no online orders (src/proxy.ts closes both there).
+  const tabs = (play ? TABS.filter((t) => t.href !== "/club/orders" && t.href !== "/shop") : TABS).map((t) => (t.href === "/shop" && dispensary ? { ...t, href: "/dispensary" } : t));
   const [path, setTap] = useTappedPath();
   const bar = useRef<HTMLElement>(null);
   const [slide, setSlide] = useState<string | null>(null);
@@ -54,7 +56,8 @@ export function ClubNav({ owner = false, play = false, unread = 0 }: { owner?: b
   return (
     <>
       <nav ref={bar} aria-label="Rewards" data-slide={slide ? "" : undefined} className="scrollbar-none group/nav relative -mx-4 hidden gap-0 overflow-x-auto border-b border-ink-800 px-4 app:flex sm:mx-0 sm:flex sm:gap-1 sm:px-0">
-        {(owner ? [...tabs, ...OWNER_TABS] : tabs).map((t) => (
+        {/* No Shop here: this row shows in the app and on wide screens, where the app bar or the header already has it. */}
+        {(owner ? [...tabs, ...OWNER_TABS] : tabs).filter((t) => t.icon !== Store).map((t) => (
           <Link key={t.href} href={t.href} onClick={() => setTap(t.href)} aria-current={active(t.href) ? "page" : undefined} className={cn("relative flex min-h-11 flex-1 shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap border-b-2 px-1.5 py-3 text-[0.8rem] font-medium transition-colors active:text-white sm:flex-none sm:justify-start sm:px-4 sm:text-sm", OWNER_TABS.includes(t) && "max-lg:hidden", active(t.href) ? "border-brand-500 font-semibold text-ink-100 group-data-[slide]/nav:border-transparent" : "border-transparent text-ink-400 hover:text-ink-100")}>
             {t.label}
             {t.href === "/club/inbox" && unread > 0 && <span className="tnum grid h-[1.125rem] min-w-[1.125rem] place-items-center rounded-[2px] border border-ink-400 px-0.5 text-[0.68rem] font-bold leading-none text-ink-100" aria-label={`${unread} unread`}>{unread}</span>}
