@@ -22,7 +22,7 @@ const RISKY = /\b(delete|remove|sign ?out|log ?out|refund|void|pay|approve|rejec
 const VIEWPORTS = [
   { name: "desktop", viewport: { width: 1280, height: 900 } },
   { name: "phone", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
-];
+].filter((v) => !process.env.VIEWPORT || v.name === process.env.VIEWPORT); // VIEWPORT=desktop|phone: one size (CI gives the largest roles a job each)
 
 const crawl = existsSync(crawlFile) ? JSON.parse(readFileSync(crawlFile, "utf8")) : null;
 function pagesFor(role) {
