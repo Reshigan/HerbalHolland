@@ -30,7 +30,15 @@ jobs:
       - run: npm test
       - name: Integration tests (a fresh SQLite file per run)
         run: npm run test:integration
+      - name: Turbopack's build cache from the last deploy (read only, the deploy saves it)
+        uses: actions/cache/restore@v4
+        with:
+          path: .next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       - run: npm run build
+        env:
+          SKIP_BUILD_TYPECHECK: "1" # verify type-checks on its own (npm run typecheck)
       - name: herbalholland.com builds (its own Cloudflare Worker; size budgets and content checks)
         run: npx tsx sites/herbalholland.com/build.ts
 
@@ -106,7 +114,15 @@ jobs:
           DATABASE_URL="file:$D1_FILE" npx tsx prisma/seed.ts
         env:
           SEED_DAYS: "21"
+      - name: Turbopack's build cache from the last deploy (read only, the deploy saves it)
+        uses: actions/cache/restore@v4
+        with:
+          path: .next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       - run: npm run build
+        env:
+          SKIP_BUILD_TYPECHECK: "1" # verify type-checks on its own (npm run typecheck)
       - run: npx playwright install --with-deps chromium
       - name: Start the Worker (wrangler dev with the local D1 and R2, secrets from .dev.vars)
         run: |

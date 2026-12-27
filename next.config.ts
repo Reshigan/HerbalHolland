@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import { staticCsp } from "./src/lib/csp";
+import DROP from "./scripts/trace-drop.json";
 
 // `next dev` gets the local Cloudflare bindings (D1, R2, Browser) through wrangler's platform proxy.
 void initOpenNextCloudflareForDev();
@@ -25,6 +26,10 @@ const buildId = process.env.HH_BUILD_ID ?? "dev";
 
 const config: NextConfig = {
   poweredByHeader: false,
+  // The checks type-check on their own (npm run typecheck), so their builds and the deploy's don't do it a second time.
+  typescript: { ignoreBuildErrors: process.env.SKIP_BUILD_TYPECHECK === "1" },
+  // Keeps what the Worker never runs out of the file traces as they are written (scripts/trace-drop.json; scripts/prune-trace.mjs covers the rest).
+  outputFileTracingExcludes: process.env.HH_TRACE_ALL ? undefined : { "*": DROP.map((p) => `node_modules/${p}/**`) },
   // Which deploy this is: open apps compare it with /api/version to know they're stale.
   env: { NEXT_PUBLIC_BUILD_ID: buildId },
   // Banking slips (photos or PDFs up to 10 MB) and members' photos (up to three of 5 MB with a review or a return) are
