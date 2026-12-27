@@ -214,7 +214,7 @@ export async function placeOrder(input: CheckoutInput) {
         events,
         lines: {
           create: q.lines.map((l) => ({
-            variantId: l.variantId, qty: l.qty, unitPriceCents: l.unitPriceCents, memberSavingsCents: l.memberSavingsCents, offerCents: l.offerCents, noPoints: !!l.noPoints, totalCents: l.totalCents,
+            variantId: l.variantId, qty: l.qty, unitPriceCents: l.unitPriceCents, memberSavingsCents: l.memberSavingsCents, offerCents: l.offerCents, noPoints: l.noPoints === "floor", totalCents: l.totalCents,
           })),
         },
       },

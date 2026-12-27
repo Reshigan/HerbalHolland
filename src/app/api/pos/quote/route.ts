@@ -32,7 +32,7 @@ export const POST = withStaff(async (req, pos) => {
     b.customerId ? db.customer.findUnique({ where: { id: b.customerId }, select: { tier: true } }) : null,
     getSettings(),
   ]);
-  const earnable = q.lines.filter((l) => !l.noEarn && !l.noPoints).reduce((s, l) => s + l.totalCents, 0);
+  const earnable = q.lines.filter((l) => !l.noEarn && l.noPoints !== "floor").reduce((s, l) => s + l.totalCents, 0);
   const names = new Map(q.applied.map((a) => [a.id, a.name]));
   const dto: QuoteDTO = {
     lines: q.lines.map((l) => ({

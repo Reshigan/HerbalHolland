@@ -100,7 +100,7 @@ export default async function CartPage({ searchParams }: { searchParams: Promise
   const blockedLicensed = licensedLines.length > 0 && access && !access.allowed;
   const blockReason = access && !access.allowed ? access.reason : null;
 
-  const earnable = q.lines.filter((l) => !l.noEarn && !l.noPoints).reduce((s, l) => s + l.totalCents, 0);
+  const earnable = q.lines.filter((l) => !l.noEarn && l.noPoints !== "floor").reduce((s, l) => s + l.totalCents, 0);
   const tier = (customer?.tier ?? "SEED") as TierKey;
   const earn = pointsFor(earnable, tier, q.pointsMultiplier, settings.loyalty.earnPer100);
   // Free delivery counts stocked items only; made-to-order merch always carries the merch partner's courier.

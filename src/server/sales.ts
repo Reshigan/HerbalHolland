@@ -170,7 +170,7 @@ export async function postSaleTx(t: Tx, a: PostArgs) {
   if (a.customerId) {
     if (a.quote.offerIds?.length) await redeemOffers(t, a.quote.offerIds, { saleId: sale.id });
     if (a.redeemNow && a.pointsRedeemed > 0) await redeemPoints(t, { customerId: a.customerId, points: a.pointsRedeemed, storeId: a.storeId, saleId: sale.id, overdraw: !!a.offline });
-    const noEarn = a.quote.lines.filter((l) => l.noEarn || l.noPoints).reduce((s, l) => s + l.totalCents, 0);
+    const noEarn = a.quote.lines.filter((l) => l.noEarn || (!!l.noPoints && l.noPoints !== "special")).reduce((s, l) => s + l.totalCents, 0);
     const r = await recordPurchase(t, {
       customerId: a.customerId, storeId: a.storeId, paidCents: Math.max(0, total - a.pointsRedeemed * POINT_VALUE_CENTS - noEarn), totalCents: total,
       multiplier: a.quote.pointsMultiplier, saleId: sale.id, orderId: a.orderId, at: a.createdAt,

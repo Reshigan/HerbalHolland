@@ -112,7 +112,7 @@ export function priceBasket(
     offerName: null,
   }));
 
-  const earnable = lines.filter((l) => !l.noEarn && !l.noPoints).reduce((s, l) => s + l.totalCents, 0);
+  const earnable = lines.filter((l) => !l.noEarn && l.noPoints !== "floor").reduce((s, l) => s + l.totalCents, 0);
   return {
     lines,
     subtotalCents: r.subtotalCents,
