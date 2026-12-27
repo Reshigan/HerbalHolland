@@ -94,14 +94,16 @@ export function tenderLine(t: { method: string; reference?: string | null; cardL
 
 /**
  * A card payment taken on a stand-alone card machine: the store's Yoco machine, or any bank terminal. The cashier charges
- * the amount on the machine, then keys in its reference (required) and, if they like, the card's last 4 digits. The
+ * the amount on the machine, then keys in its reference (required for a bank terminal, optional for Yoco) and, if they like, the card's last 4 digits. The
  * machine has its own connection, so the till only records the payment: it works offline and syncs with the sale.
  */
 export function cardMachineTender(provider: "YOCO" | "EXTERNAL", amountCents: number, reference: string, last4 = ""): { tender: QueuedTender } | { error: string } {
   const ref = reference.trim().replace(/^#/, "");
-  if (!/^[A-Za-z0-9-]{4,40}$/.test(ref)) return { error: provider === "YOCO" ? "Key in the reference from the Yoco machine" : "Enter the approval code printed on the terminal slip" };
+  // The Yoco machine shows no reference once it approves, so there it is optional and free text (whatever the cashier
+  // reads off the machine or the slip): the day's Yoco total is checked at cash-up. A bank terminal needs its approval code.
+  if (provider === "YOCO" ? ref.length > 40 : !/^[A-Za-z0-9-]{4,40}$/.test(ref)) return { error: provider === "YOCO" ? "That reference is too long: 40 characters at most" : "Enter the approval code printed on the terminal slip" };
   if (last4 && !/^\d{4}$/.test(last4)) return { error: "The card's last 4 digits, or leave it blank" };
-  return { tender: { method: "CARD", amountCents, provider, reference: provider === "EXTERNAL" ? ref.toUpperCase() : ref, cardLast4: last4 || undefined } };
+  return { tender: { method: "CARD", amountCents, provider, reference: provider === "EXTERNAL" ? ref.toUpperCase() : ref || undefined, cardLast4: last4 || undefined } };
 }
 
 /** HH••••002: a member number as printed on receipts (the card keeps the full number). */

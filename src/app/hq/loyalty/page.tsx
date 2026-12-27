@@ -285,7 +285,7 @@ export default async function LoyaltyPage({ searchParams }: { searchParams: Prom
                     <FieldError name="affiliateCashMin" />
                   </Field>
                   <div className="col-span-2">
-                    <Checkbox name="noStackOnSpecials" defaultChecked={l.noStackOnSpecials} label="No rewards on specials: deal-priced lines get no tier saving and earn no points" />
+                    <Checkbox name="noStackOnSpecials" defaultChecked={l.noStackOnSpecials} label="No rewards on specials: promotion products get no tier saving and points cannot pay for a deal price; they still earn points" />
                   </div>
                 </fieldset>
                 <p className="mt-3 text-xs text-ink-500">Licensed medicines never earn points while THC is in medical mode (Medicines Act s18A).</p>

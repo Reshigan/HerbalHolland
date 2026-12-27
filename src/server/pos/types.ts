@@ -185,7 +185,7 @@ export type QuoteLineDTO = {
   vatCents: number;
   promoId?: string;
   noEarn: boolean;
-  noPoints?: "special" | "floor"; // earns no points (deal price, or below the margin floor)
+  noPoints?: "special" | "floor"; // "special": deal price (still earns); "floor": earns no points, below the margin floor
   memberSavingsCents: number; // instant Rewards saving vs the walk-in price
   offerCents: number; // My Deals part of discountCents (online only)
   offerName: string | null; // e.g. "15% off Calm CBD Oil"

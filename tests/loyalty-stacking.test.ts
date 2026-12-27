@@ -22,10 +22,15 @@ describe("loyalty guards", () => {
     expect(g.reason[0]).toBe("special");
   });
 
-  it("1g off the deal keeps the tier saving and earns", () => {
+  it("1g of a strain on a deal: walk-in price, no tier saving, still earns", () => {
     const g = applyGuarded([line(1)], [fiveFor100], null, opts);
-    expect(g.units[0]).toBe(2700);
+    expect(g.units[0]).toBe(3000);
     expect(g.reason[0]).toBeUndefined();
+  });
+
+  it("a product on no deal keeps the tier saving next to one that is", () => {
+    const g = applyGuarded([line(1), line(1, { key: "o", productId: "other" })], [fiveFor100], null, opts);
+    expect(g.units).toEqual([3000, 2700]);
   });
 
   it("a quantity-break price counts as a special", () => {

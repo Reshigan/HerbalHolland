@@ -124,7 +124,7 @@ export type QuoteLine = {
   vatCents: number;
   promoId?: string;
   noEarn: boolean; // excluded from incentives incl. points earn
-  noPoints?: "special" | "floor"; // earns no points: priced by a deal (no stacking), or points would take it below the margin floor
+  noPoints?: "special" | "floor"; // "special": priced by a deal (no tier saving, points can't pay for it, still earns); "floor": earns no points, they would take it below the margin floor
   memberSavingsCents: number; // instant Rewards saving on this line vs the non-member price
   offerCents: number; // My Deals discount on this line (HQ-funded)
 };
