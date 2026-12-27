@@ -72,7 +72,7 @@ export const CHROME = {
   navLabel: "Main",
   menu: { open: "Menu", close: "Close", label: "Menu", home: "Home" },
   // The header's button reads "Get first access" until the online shop is live, then "Shop online".
-  cta: { access: "Get first access", join: "Join Rewards", shop: "Shop online", finder: "Find a store", learn: "Learn" },
+  cta: { access: "Get first access", join: "Join Rewards", shop: "Shop online", finder: "Find a store", learn: "Learn", guide: "Product guide" },
   /** Read out after a door that isn't open yet ("Shop online, opening soon"). */
   soonSr: ", opening soon",
   /** The desktop cursor's label over a door that isn't open yet. */

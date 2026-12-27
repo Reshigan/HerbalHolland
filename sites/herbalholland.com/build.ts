@@ -35,6 +35,7 @@ import { ContactPage } from "./src/pages/contact";
 import { HomePage } from "./src/pages/home";
 import { NotFoundPage } from "./src/pages/notfound";
 import { PressPage, ReleasePage } from "./src/pages/press";
+import { GUIDE_META, GuidePage, GuideProductPage, guideList } from "./src/pages/guide";
 import { StorePage, StoresPage } from "./src/pages/stores";
 import { PaiaPage, PrivacyPage, TermsPage } from "./src/pages/legal";
 
@@ -227,6 +228,7 @@ async function main() {
   mkdirSync(join(DIST, "assets"), { recursive: true });
   mkdirSync(join(DIST, "stores"), { recursive: true });
   mkdirSync(join(DIST, "press"), { recursive: true });
+  mkdirSync(join(DIST, "guide"), { recursive: true });
 
   // Fonts, then the CSS that points at them, then the scripts.
   const fonts = {
@@ -251,11 +253,12 @@ async function main() {
   // (static/stores/{key}.webp), fingerprinted like the rest.
   const concept = Object.values(images("concept"));
   const stores = images("stores");
+  const guide = images("guide"); // the product guide's packaging photographs
   const gram = await instagram();
   for (const s of FACTS.stores) if (s.photo && !stores[s.key]) throw new Error(`facts.ts: ${s.name} has a photo, but static/stores/${s.key}.webp (or .jpg) is missing`);
   const iconSvg = readFileSync(join(STATIC, "icon.svg"), "utf8").replace(/\s+/g, " ").trim();
   const icon = `data:image/svg+xml,${iconSvg.replace(/[<>#"%{}]/g, encodeURIComponent)}`;
-  site.assets = { css: CSS_HREF, js: emit("site", "js", js), ...fonts, icon, concept, stores, hero };
+  site.assets = { css: CSS_HREF, js: emit("site", "js", js), ...fonts, icon, concept, stores, hero, guide };
   site.gram = gram;
   site.day = day;
   site.year = Number(day.slice(0, 4));
@@ -271,6 +274,8 @@ async function main() {
     ...FACTS.stores.map((s) => ({ path: `/stores/${s.key}`, file: `stores/${s.key}.html`, render: () => createElement(StorePage, { store: s }), updated: STORES.meta.updated })),
     { path: "/press", file: "press.html", render: () => createElement(PressPage), updated: PRESS.meta.updated },
     ...releasesOn(day).map((r) => ({ path: `/press/${r.slug}`, file: `press/${r.slug}.html`, render: () => createElement(ReleasePage, { release: r }), updated: r.date })),
+    { path: "/guide", file: "guide.html", render: () => createElement(GuidePage), updated: GUIDE_META.updated },
+    ...guideList().map((g) => ({ path: `/guide/${g.slug}`, file: `guide/${g.slug}.html`, render: () => createElement(GuideProductPage, { product: g }), updated: GUIDE_META.updated })),
     { path: "/careers", file: "careers.html", render: () => createElement(CareersPage), updated: CAREERS.meta.updated },
     { path: "/contact", file: "contact.html", render: () => createElement(ContactPage), updated: CONTACT.meta.updated },
     { path: "/privacy", file: "privacy.html", render: () => createElement(PrivacyPage), updated: PRIVACY.meta.updated },

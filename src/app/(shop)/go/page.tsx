@@ -10,6 +10,7 @@ import { getSettings } from "@/server/settings";
 import { tierInfo } from "@/lib/loyalty-rules";
 import { num } from "@/lib/format";
 import { socialUrl } from "@/lib/seo";
+import { GUIDE_PATH } from "@/lib/product-guide";
 
 export const metadata: Metadata = {
   title: "@herbalhollandza",
@@ -27,6 +28,7 @@ export default async function GoPage() {
     { href: "/club/join?src=bio#founding", label: "Founding Members", note: `first ${num(launch.foundingCap)}`, icon: <Hash className="h-5 w-5" strokeWidth={1.9} /> },
     { href: "/stores", label: "Our stores", icon: <MapPin className="h-5 w-5" strokeWidth={1.9} /> },
     { href: "/learn", label: "Learn", icon: <BookOpen className="h-5 w-5" strokeWidth={1.9} /> },
+    { href: GUIDE_PATH, label: "Product guide", note: "balms, creams and oils", icon: <Info className="h-5 w-5" strokeWidth={1.9} /> },
     ...(whatsapp ? [{ href: `https://wa.me/${whatsapp}`, label: "WhatsApp us", icon: <MessageCircle className="h-5 w-5" strokeWidth={1.9} />, external: true }] : []),
     { href: "/shop", label: "The range", icon: <ShoppingBag className="h-5 w-5" strokeWidth={1.9} /> },
     ...(tiktok ? [{ href: tiktok, label: "Watch us on TikTok", icon: <Play className="h-5 w-5" strokeWidth={1.9} />, external: true }] : []),

@@ -12,7 +12,7 @@ import { Btn, Icon, Index, MailTo, Rich, Soon } from "./ui";
 export type Gram = { src: string; alt: string; href: string; day: string };
 
 export const site = {
-  assets: { css: "/assets/site.css", js: "/assets/site.js", outfit: "/assets/outfit.woff2", inter: "/assets/inter.woff2", icon: "/icon.svg", concept: [] as string[], stores: {} as Record<string, string>, hero: {} as Record<string, string> },
+  assets: { css: "/assets/site.css", js: "/assets/site.js", outfit: "/assets/outfit.woff2", inter: "/assets/inter.woff2", icon: "/icon.svg", concept: [] as string[], stores: {} as Record<string, string>, hero: {} as Record<string, string>, guide: {} as Record<string, string> },
   /** The latest Instagram posts (instagram() in ../build.ts); empty when the build has no token. */
   gram: [] as Gram[],
   /** Placeholders the build fills once every page is rendered: the page's critical CSS (inlined) and the head script. */
@@ -273,6 +273,11 @@ function Footer({ page }: { page: string }) {
               <li>
                 <a className="link" href="/stores">
                   {CHROME.cta.finder}
+                </a>
+              </li>
+              <li>
+                <a className="link" href="/guide">
+                  {CHROME.cta.guide}
                 </a>
               </li>
               {FACTS.social.map((x) => (
