@@ -275,6 +275,13 @@ function Footer({ page }: { page: string }) {
                   {CHROME.cta.finder}
                 </a>
               </li>
+              {FACTS.rewards.url && (
+                <li>
+                  <a className="link" href={`${FACTS.rewards.url}/guide`} rel="noopener" target="_blank">
+                    {CHROME.cta.guide}
+                  </a>
+                </li>
+              )}
               {FACTS.social.map((x) => (
                 <li key={x.url}>
                   <a className="link" href={x.url} rel="noopener me" target="_blank">

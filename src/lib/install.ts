@@ -123,7 +123,7 @@ const OPEN_IN_BROWSER = [
   // How people reach the app, and what must never sit behind it: bio link and sign-up, the install page, legal pages,
   // batch certificates (printed QR codes), order pages (card payments return there in the browser), partner brands (a
   // member who joined in a browser lands there after ticking a share), shared Rewards cards, support and unsubscribe.
-  "/go", "/get", "/app", "/club/join", "/club/partners", "/legal", "/batch", "/orders", "/s", "/support", "/unsubscribe",
+  "/go", "/get", "/app", "/guide", "/club/join", "/club/partners", "/legal", "/batch", "/orders", "/s", "/support", "/unsubscribe",
   // The till and the back office, which sign in on their own.
   "/pos", "/hq", "/store", "/staff", "/books", "/insights", "/account", "/login", "/logout", "/invoice", "/labels", "/media", "/social", "/menu",
   // Images and icons, including the ones the install page itself shows.
@@ -133,6 +133,10 @@ const OPEN_IN_BROWSER = [
 const OPEN_TRADE = ["/trade", "/trade/apply", "/trade/terms", "/trade/login"];
 
 export const appOnlyOpen = (pathname: string) => OPEN_TRADE.includes(pathname) || OPEN_IN_BROWSER.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+
+/** The cannabinoid product guide: /guide sends people there (the printed QR codes carry /guide, not this address). */
+export const PRODUCT_GUIDE_URL = "https://herbal-holland-cannabinoid-education.sandyimage16.chatgpt.site/";
+export const PRODUCT_GUIDE_PATH = "/guide";
 
 /** The full Android app in the files bucket, served at MEMBER_APK_PATH. Offered when MEMBER_APK is set (wrangler.jsonc) to its version. */
 export const MEMBER_APK_KEY = "apps/herbal-holland-member.apk";

@@ -10,6 +10,8 @@ import { Tag } from "@/components/shop/ui";
 import { publicQuest } from "@/lib/quests";
 import { cn } from "@/lib/cn";
 import { Scene } from "@/components/brand/scene";
+import { cookies } from "next/headers";
+import { PRODUCT_GUIDE_PATH } from "@/lib/install";
 
 export async function generateMetadata(): Promise<Metadata> {
   const medical = (await getClasses()).thcMode === "MEDICAL";
@@ -34,6 +36,7 @@ export const dynamic = "force-dynamic";
 
 export default async function LearnIndex({ searchParams }: { searchParams: Promise<{ topic?: string }> }) {
   const { thcMode } = await getClasses();
+  const play = (await cookies()).has("hh_play"); // the Google Play app is Rewards only: no product guide there
   const all = articlesForMode(liveArticles(), thcMode);
   const topics = [...new Set(all.map((a) => a.kicker))];
   const { topic: t } = await searchParams;
@@ -60,6 +63,22 @@ export default async function LearnIndex({ searchParams }: { searchParams: Promi
           </p>
         </div>
       </div>
+
+      {!play && (
+        <a
+          href={PRODUCT_GUIDE_PATH}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="product-guide"
+          className="hh-press group mt-8 flex items-center justify-between gap-4 hh-surface rounded-3xl border border-ink-800 bg-ink-900/60 p-5 transition hover:border-brand-500/60 sm:p-6"
+        >
+          <span>
+            <span className="block font-display text-lg font-semibold text-white group-hover:text-brand-100">Cannabinoid product guide</span>
+            <span className="mt-1 block text-sm leading-relaxed text-ink-300">What&apos;s in our balms, creams and oils, and how to use each one safely. Information only, not medical advice.</span>
+          </span>
+          <ArrowRight className="h-5 w-5 shrink-0 text-brand-400 transition group-hover:translate-x-1" />
+        </a>
+      )}
 
       <nav aria-label="Topics" className="-mx-4 mt-10 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
         <TopicChip href="/learn" on={!topic}>All</TopicChip>
