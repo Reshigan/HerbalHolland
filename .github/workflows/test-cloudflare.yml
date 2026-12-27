@@ -154,7 +154,15 @@ jobs:
           CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
 
       - name: Crawl every page as every role (Studio cards render through Browser Rendering here)
-        run: node e2e/crawl.mjs test-results/e2e-crawl
+        # Four crawls side by side, by role: one after another they took an hour against the real D1.
+        run: |
+          for roles in shopper,member manager,owner hq area,trade,accountant; do
+            node e2e/crawl.mjs "test-results/e2e-crawl-$roles" "$roles" > "crawl-$roles.log" 2>&1 &
+          done
+          failed=0
+          for pid in $(jobs -p); do wait "$pid" || failed=1; done
+          for log in crawl-*.log; do echo "::group::$log"; cat "$log"; echo "::endgroup::"; done
+          exit $failed
         env:
           BASE_URL: ${{ steps.deploy.outputs.url }}
           CLOUDFLARE_ACCOUNT_ID: ${{ steps.cf.outputs.account_id }}

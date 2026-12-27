@@ -46,20 +46,22 @@ jobs:
     # Every user journey (checkout, till, back office, HQ, shop & Rewards, trade, the books) and a crawl of every page,
     # against the Worker build under `wrangler dev` with its local D1 and R2 and the demo seed. Browser Rendering is
     # remote-only, so PDFs come back empty locally; the journeys tolerate that.
-    # Five jobs side by side, each with its own Worker and seed, and not waiting for verify: the scripted journeys in
-    # one, and the crawl plus the click-every-button pass split by role over four (controls reads its own shard's crawl).
+    # Nine jobs side by side, each with its own Worker and seed, and not waiting for verify: the scripted journeys over
+    # two, and the crawl plus the click-every-button pass by role over seven (controls reads its own job's crawl; the two
+    # largest roles get a job per screen size). No job's tests run much over eight minutes.
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: journeys
+          - name: journeys-1
             run: |
-              set -e
               node e2e/checkout.mjs test-results/e2e-checkout
               node e2e/pos.mjs test-results/e2e-pos
               node e2e/till-hardware.mjs test-results/e2e-till-hardware
               node e2e/member-scan.mjs test-results/e2e-member-scan
+          - name: journeys-2
+            run: |
               node e2e/backoffice.mjs test-results/e2e-backoffice
               node e2e/hq.mjs test-results/e2e-hq
               node e2e/shop.mjs test-results/e2e-shop
@@ -74,22 +76,34 @@ jobs:
               node e2e/supplier-invoices.mjs test-results/e2e-supplier-invoices
               node e2e/hq-partners.mjs test-results/e2e-hq-partners
               node e2e/hq-franchise.mjs test-results/e2e-hq-franchise
-          - name: pages-1
+          - name: shop
             run: |
               node e2e/crawl.mjs test-results/e2e-crawl shopper,member
               node e2e/controls.mjs test-results/e2e-controls shopper,member
-          - name: pages-2
+          - name: manager
             run: |
-              node e2e/crawl.mjs test-results/e2e-crawl manager,owner
-              node e2e/controls.mjs test-results/e2e-controls manager,owner
-          - name: pages-3
+              node e2e/crawl.mjs test-results/e2e-crawl manager,trade,accountant
+              node e2e/controls.mjs test-results/e2e-controls manager,trade,accountant
+          - name: owner
+            run: |
+              node e2e/crawl.mjs test-results/e2e-crawl owner
+              node e2e/controls.mjs test-results/e2e-controls owner
+          - name: hq-desktop
             run: |
               node e2e/crawl.mjs test-results/e2e-crawl hq
-              node e2e/controls.mjs test-results/e2e-controls hq
-          - name: pages-4
+              VIEWPORT=desktop node e2e/controls.mjs test-results/e2e-controls hq
+          - name: hq-phone
             run: |
-              node e2e/crawl.mjs test-results/e2e-crawl area,trade,accountant
-              node e2e/controls.mjs test-results/e2e-controls area,trade,accountant
+              node e2e/crawl.mjs test-results/e2e-crawl hq
+              VIEWPORT=phone node e2e/controls.mjs test-results/e2e-controls hq
+          - name: area-desktop
+            run: |
+              node e2e/crawl.mjs test-results/e2e-crawl area
+              VIEWPORT=desktop node e2e/controls.mjs test-results/e2e-controls area
+          - name: area-phone
+            run: |
+              node e2e/crawl.mjs test-results/e2e-crawl area
+              VIEWPORT=phone node e2e/controls.mjs test-results/e2e-controls area
     name: e2e (${{ matrix.name }})
     env:
       SESSION_SECRET: ci-only-secret-ci-only-secret-ci-only
@@ -106,22 +120,25 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run generate
-      - name: Local D1 with the schema, then the demo seed (into that file, and its files into the local R2)
-        run: |
-          npx wrangler d1 migrations apply DB --local
-          D1_FILE=$(ls .wrangler/state/v3/d1/miniflare-D1DatabaseObject/*.sqlite | grep -v metadata)
-          echo "D1_FILE=$D1_FILE" >> "$GITHUB_ENV"
-          DATABASE_URL="file:$D1_FILE" npx tsx prisma/seed.ts
-        env:
-          SEED_DAYS: "21"
       - name: Turbopack's build cache from the last deploy (read only, the deploy saves it)
         uses: actions/cache/restore@v4
         with:
           path: .next/cache
           key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
           restore-keys: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
-      - run: npm run build
+      - name: The Worker build, while the demo seed loads into a local D1 with the schema (its files into the local R2)
+        run: |
+          npx wrangler d1 migrations apply DB --local
+          D1_FILE=$(ls .wrangler/state/v3/d1/miniflare-D1DatabaseObject/*.sqlite | grep -v metadata)
+          echo "D1_FILE=$D1_FILE" >> "$GITHUB_ENV"
+          # The build reads neither the local D1 nor the R2, so the two don't wait for each other.
+          (DATABASE_URL="file:$D1_FILE" npx tsx prisma/seed.ts > seed.log 2>&1; echo $? > seed.exit) &
+          npm run build
+          wait
+          cat seed.log
+          test "$(cat seed.exit)" = 0
         env:
+          SEED_DAYS: "21"
           SKIP_BUILD_TYPECHECK: "1" # verify type-checks on its own (npm run typecheck)
       - run: npx playwright install --with-deps chromium
       - name: Start the Worker (wrangler dev with the local D1 and R2, secrets from .dev.vars)
