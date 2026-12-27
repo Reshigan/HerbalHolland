@@ -134,10 +134,6 @@ const OPEN_TRADE = ["/trade", "/trade/apply", "/trade/terms", "/trade/login"];
 
 export const appOnlyOpen = (pathname: string) => OPEN_TRADE.includes(pathname) || OPEN_IN_BROWSER.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
-/** The cannabinoid product guide: /guide sends people there (the printed QR codes carry /guide, not this address). */
-export const PRODUCT_GUIDE_URL = "https://herbal-holland-cannabinoid-education.sandyimage16.chatgpt.site/";
-export const PRODUCT_GUIDE_PATH = "/guide";
-
 /** The full Android app in the files bucket, served at MEMBER_APK_PATH. Offered when MEMBER_APK is set (wrangler.jsonc) to its version. */
 export const MEMBER_APK_KEY = "apps/herbal-holland-member.apk";
 export const MEMBER_APK_PATH = "/apps/herbal-holland.apk";

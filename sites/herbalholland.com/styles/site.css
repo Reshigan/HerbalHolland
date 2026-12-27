@@ -589,6 +589,16 @@ html:not(.motion) .scene--night { background: linear-gradient(#070605, var(--ink
 .frame--link:hover { transform: translateY(-5px); border-color: color-mix(in oklab, var(--brand-500) 40%, transparent); }
 .frame--link:hover .frame__go::after { transform: translateX(5px); }
 .frame--link:focus-within { outline: 2px solid var(--brand-500); outline-offset: 3px; }
+.frame--guide .frame__media { aspect-ratio: 4 / 5; }
+.cover::after { content: ""; position: absolute; inset: 0; }
+.guide__note { max-width: 46rem; margin-top: clamp(2.25rem, 5vw, 3.75rem); padding: 1.25rem 1.4rem; border: 1px solid var(--line); border-radius: 1.25rem; font-size: .92rem; line-height: 1.6; color: var(--ink-300); }
+.guide__note .eyebrow { margin-bottom: .4rem; }
+.guide__pic img { display: block; width: min(100%, 15rem); height: auto; border-radius: 1.25rem; }
+.guide__pic figcaption { margin-top: .6rem; font-size: .82rem; }
+.guide__list { display: grid; gap: .6rem; padding-left: 1.2rem; font-size: 1rem; }
+ul.guide__list { list-style: disc; }
+ol.guide__list { list-style: decimal; }
+.guide__more { margin-top: clamp(1.5rem, 3vw, 2.25rem); }
 .frame--single { max-width: 34rem; margin-top: clamp(1.5rem, 3vw, 2.25rem); }
 .frame--single .frame__media { aspect-ratio: 4 / 3; }
 .sheet .frame { background: var(--ink-950); border-color: transparent; }
