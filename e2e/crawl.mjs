@@ -1,7 +1,7 @@
 // E2E crawl: signs in as each role (shopper, member, store manager, franchise owner, area manager, HQ, trade buyer) and visits every
 // page it can reach by following links. Fails on broken links, server errors, crashes and console errors; reports how
 // long each page took on the server (HTML fully streamed) and to paint.
-//   BASE_URL=http://127.0.0.1:3000 DATABASE_FILE=<the local D1 file> node e2e/crawl.mjs [outdir] [only-role]
+//   BASE_URL=http://127.0.0.1:3000 DATABASE_FILE=<the local D1 file> node e2e/crawl.mjs [outdir] [only-role[,role…]]
 import { chromium } from "@playwright/test";
 import { createDb } from "./_db.mjs";
 import { makeRoles } from "./_roles.mjs";
@@ -54,7 +54,7 @@ const results = [];
 const problems = [];
 const pageLinks = []; // every page's links, to find the ones that go nowhere once every target's landing page is known
 
-for (const role of ROLES.filter((r) => !only || r.name === only)) {
+for (const role of ROLES.filter((r) => !only || only.split(",").includes(r.name))) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   await ctx.addCookies([{ name: "hh_age", value: "1", url: BASE }]);
   const page = await ctx.newPage();

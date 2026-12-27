@@ -46,8 +46,51 @@ jobs:
     # Every user journey (checkout, till, back office, HQ, shop & Rewards, trade, the books) and a crawl of every page,
     # against the Worker build under `wrangler dev` with its local D1 and R2 and the demo seed. Browser Rendering is
     # remote-only, so PDFs come back empty locally; the journeys tolerate that.
-    needs: verify
+    # Five jobs side by side, each with its own Worker and seed, and not waiting for verify: the scripted journeys in
+    # one, and the crawl plus the click-every-button pass split by role over four (controls reads its own shard's crawl).
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: journeys
+            run: |
+              set -e
+              node e2e/checkout.mjs test-results/e2e-checkout
+              node e2e/pos.mjs test-results/e2e-pos
+              node e2e/till-hardware.mjs test-results/e2e-till-hardware
+              node e2e/member-scan.mjs test-results/e2e-member-scan
+              node e2e/backoffice.mjs test-results/e2e-backoffice
+              node e2e/hq.mjs test-results/e2e-hq
+              node e2e/shop.mjs test-results/e2e-shop
+              node e2e/trade.mjs test-results/e2e-trade
+              node e2e/accounting.mjs test-results/e2e-accounting
+              node e2e/returns.mjs test-results/e2e-returns
+              node e2e/password-reset.mjs test-results/e2e-password-reset
+              node e2e/addresses.mjs test-results/e2e-addresses
+              node e2e/gift.mjs test-results/e2e-gift
+              node e2e/reviews.mjs test-results/e2e-reviews
+              node e2e/trade-account.mjs test-results/e2e-trade-account
+              node e2e/supplier-invoices.mjs test-results/e2e-supplier-invoices
+              node e2e/hq-partners.mjs test-results/e2e-hq-partners
+              node e2e/hq-franchise.mjs test-results/e2e-hq-franchise
+          - name: pages-1
+            run: |
+              node e2e/crawl.mjs test-results/e2e-crawl shopper,member
+              node e2e/controls.mjs test-results/e2e-controls shopper,member
+          - name: pages-2
+            run: |
+              node e2e/crawl.mjs test-results/e2e-crawl manager,owner
+              node e2e/controls.mjs test-results/e2e-controls manager,owner
+          - name: pages-3
+            run: |
+              node e2e/crawl.mjs test-results/e2e-crawl hq
+              node e2e/controls.mjs test-results/e2e-controls hq
+          - name: pages-4
+            run: |
+              node e2e/crawl.mjs test-results/e2e-crawl area,trade,accountant
+              node e2e/controls.mjs test-results/e2e-controls area,trade,accountant
+    name: e2e (${{ matrix.name }})
     env:
       SESSION_SECRET: ci-only-secret-ci-only-secret-ci-only
       APP_URL: http://127.0.0.1:3000
@@ -89,92 +132,15 @@ jobs:
           # a soft navigation, and a click that lands before hydration submits a plain GET and the action is lost.
           (npx wrangler dev --port 3000 --ip 127.0.0.1 --local-upstream 127.0.0.1:3000 > server.log 2>&1 &)
           for i in $(seq 1 90); do curl -sf http://127.0.0.1:3000/api/health && break; sleep 2; done
-      - run: node e2e/checkout.mjs test-results/e2e-checkout
-        env:
-          BASE_URL: http://127.0.0.1:3000
-          DATABASE_FILE: ${{ env.D1_FILE }}
-      - run: node e2e/pos.mjs test-results/e2e-pos
-        env:
-          BASE_URL: http://127.0.0.1:3000
-          DATABASE_FILE: ${{ env.D1_FILE }}
-      - run: node e2e/till-hardware.mjs test-results/e2e-till-hardware
-        env:
-          BASE_URL: http://127.0.0.1:3000
-          DATABASE_FILE: ${{ env.D1_FILE }}
-      - run: node e2e/member-scan.mjs test-results/e2e-member-scan
-        env:
-          BASE_URL: http://127.0.0.1:3000
-          DATABASE_FILE: ${{ env.D1_FILE }}
-      - run: node e2e/backoffice.mjs test-results/e2e-backoffice
-        env:
-          BASE_URL: http://127.0.0.1:3000
-          DATABASE_FILE: ${{ env.D1_FILE }}
-      - run: node e2e/hq.mjs test-results/e2e-hq
-        env:
-          BASE_URL: http://127.0.0.1:3000
-          DATABASE_FILE: ${{ env.D1_FILE }}
-      - run: node e2e/shop.mjs test-results/e2e-shop
-        env:
-          BASE_URL: http://127.0.0.1:3000
-          DATABASE_FILE: ${{ env.D1_FILE }}
-      - run: node e2e/trade.mjs test-results/e2e-trade
-        env:
-          BASE_URL: http://127.0.0.1:3000
-          DATABASE_FILE: ${{ env.D1_FILE }}
-      - run: node e2e/accounting.mjs test-results/e2e-accounting
-        env:
-          BASE_URL: http://127.0.0.1:3000
-          DATABASE_FILE: ${{ env.D1_FILE }}
-      - run: node e2e/returns.mjs test-results/e2e-returns
-        env:
-          BASE_URL: http://127.0.0.1:3000
-          DATABASE_FILE: ${{ env.D1_FILE }}
-      - run: node e2e/password-reset.mjs test-results/e2e-password-reset
-        env:
-          BASE_URL: http://127.0.0.1:3000
-          DATABASE_FILE: ${{ env.D1_FILE }}
-      - run: node e2e/addresses.mjs test-results/e2e-addresses
-        env:
-          BASE_URL: http://127.0.0.1:3000
-          DATABASE_FILE: ${{ env.D1_FILE }}
-      - run: node e2e/gift.mjs test-results/e2e-gift
-        env:
-          BASE_URL: http://127.0.0.1:3000
-          DATABASE_FILE: ${{ env.D1_FILE }}
-      - run: node e2e/reviews.mjs test-results/e2e-reviews
-        env:
-          BASE_URL: http://127.0.0.1:3000
-          DATABASE_FILE: ${{ env.D1_FILE }}
-      - run: node e2e/trade-account.mjs test-results/e2e-trade-account
-        env:
-          BASE_URL: http://127.0.0.1:3000
-          DATABASE_FILE: ${{ env.D1_FILE }}
-      - run: node e2e/supplier-invoices.mjs test-results/e2e-supplier-invoices
-        env:
-          BASE_URL: http://127.0.0.1:3000
-          DATABASE_FILE: ${{ env.D1_FILE }}
-      - run: node e2e/hq-partners.mjs test-results/e2e-hq-partners
-        env:
-          BASE_URL: http://127.0.0.1:3000
-          DATABASE_FILE: ${{ env.D1_FILE }}
-      - run: node e2e/hq-franchise.mjs test-results/e2e-hq-franchise
-        env:
-          BASE_URL: http://127.0.0.1:3000
-          DATABASE_FILE: ${{ env.D1_FILE }}
-      - name: Crawl every page as every role (broken links, server errors, crashes, timings)
-        run: node e2e/crawl.mjs test-results/e2e-crawl
-        env:
-          BASE_URL: http://127.0.0.1:3000
-          DATABASE_FILE: ${{ env.D1_FILE }}
-      - name: Click every button on every page as every role, desktop and phone (dead controls)
-        run: node e2e/controls.mjs test-results/e2e-controls
+      - name: ${{ matrix.name }}
+        run: ${{ matrix.run }}
         env:
           BASE_URL: http://127.0.0.1:3000
           DATABASE_FILE: ${{ env.D1_FILE }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: e2e-results
+          name: e2e-results-${{ matrix.name }}
           path: |
             test-results
             server.log
