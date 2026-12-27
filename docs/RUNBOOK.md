@@ -253,7 +253,7 @@ Herbal Holland (Pty) Ltd if online). See the acceptable-use note in INTEGRATIONS
    in the Yoco portal, and `payment.refunded` in the audit log once Yoco confirms it.
 5. **Tills:** `NEXT_PUBLIC_TAP_PROVIDER=YOCO` in `wrangler.jsonc` `vars`, merged (a release); each till
    picks it up on its next refresh (Shift → Card payments: "Yoco card machine"). Cashiers charge the amount on the Yoco
-   machine first, then key in the reference the machine shows (last 4 optional). This works with the till offline.
+   machine first, then tap Add card payment (reference and last 4 optional). This works with the till offline.
 6. From then on, daily: match Yoco's payouts to orders (externalId = order code, checkout id = the order's payment
    reference) and each store's Yoco settlement to its Z-reports' card total.
 

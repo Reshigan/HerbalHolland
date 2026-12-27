@@ -132,7 +132,8 @@ describe("till: Yoco card machine", () => {
   });
 
   it("needs the reference, and a last 4 that is four digits", () => {
-    expect(cardMachineTender("YOCO", 45_000, "")).toEqual({ error: "Key in the reference from the Yoco machine" });
+    expect(cardMachineTender("YOCO", 45_000, "")).toEqual({ tender: { method: "CARD", amountCents: 45_000, provider: "YOCO", cardLast4: undefined } }); // the machine shows no reference
+    expect(cardMachineTender("EXTERNAL", 45_000, "")).toMatchObject({ error: expect.any(String) });
     expect(cardMachineTender("YOCO", 45_000, "12")).toMatchObject({ error: expect.any(String) });
     expect(cardMachineTender("YOCO", 45_000, "ref with spaces")).toMatchObject({ error: expect.any(String) });
     expect(cardMachineTender("YOCO", 45_000, "8F3K22019", "42")).toEqual({ error: "The card's last 4 digits, or leave it blank" });

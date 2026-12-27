@@ -331,7 +331,7 @@ export function PaymentSheet({
                           : t.provider === "EXTERNAL"
                             ? `Bank terminal · auth ${t.reference}`
                             : t.provider === "YOCO"
-                              ? `Yoco machine${t.cardLast4 ? ` •••• ${t.cardLast4}` : ""} · ref ${t.reference}`
+                              ? `Yoco machine${t.cardLast4 ? ` •••• ${t.cardLast4}` : ""}${t.reference ? ` · ref ${t.reference}` : ""}`
                               : `${t.cardBrand ?? "Card"} •••• ${t.cardLast4 ?? ""} · auth ${t.reference}`
                     }
                     amount={t.amountCents}
@@ -616,7 +616,7 @@ export function PaymentSheet({
                 <p className="text-sm text-ink-300">
                   {panel === "yoco" ? (
                     <>
-                      Charge <b className="text-white">{zar(charge)}</b> on the Yoco card machine. Once it&apos;s approved, key in the reference the machine shows.
+                      Charge <b className="text-white">{zar(charge)}</b> on the Yoco card machine. Once it&apos;s approved, tap Add card payment.
                     </>
                   ) : (
                     <>
@@ -625,7 +625,7 @@ export function PaymentSheet({
                   )}
                 </p>
                 <div className="grid grid-cols-[1fr_7rem] gap-2">
-                  <Field label={panel === "yoco" ? "Yoco reference" : "Approval / auth code"} htmlFor="ext-ref">
+                  <Field label={panel === "yoco" ? "Yoco reference (optional)" : "Approval / auth code"} htmlFor="ext-ref">
                     <TextInput id="ext-ref" autoComplete="off" value={extRef} onChange={(e) => setExtRef(e.target.value)} className={cn("font-mono", panel === "external" && "uppercase")} />
                   </Field>
                   <Field label={panel === "yoco" ? "Last 4 (optional)" : "Card last 4"} htmlFor="ext-4">

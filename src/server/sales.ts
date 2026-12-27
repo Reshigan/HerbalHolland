@@ -323,9 +323,11 @@ export async function postPosSale(input: PosSaleInput, ctx: { storeId: string; d
   // A card or PayShap payment that already went through for another total (a price or deal changed between ringing up
   // and posting): the sale is recorded at the prices the till charged, as an offline one is, and loss prevention sees
   // the difference. Refusing it would leave the customer charged without a sale.
-  const charged = input.payments.some((p) => p.method !== "CASH" && p.method !== "VOUCHER" && !!p.reference);
+  // A Yoco machine payment may come without a reference (the machine shows none): its provider marks it as charged.
+  const went = (p: { method: string; reference?: string | null; provider?: string | null }) => !!p.reference || (p.method === "CARD" && p.provider === "YOCO");
+  const charged = input.payments.some((p) => p.method !== "CASH" && p.method !== "VOUCHER" && went(p));
   // Only when all the money is card or PayShap that went through: with cash or EFT in it, the till can simply be told the new total.
-  const allCharged = input.payments.filter((p) => p.method !== "VOUCHER").every((p) => (p.method === "CARD" || p.method === "PAYSHAP") && !!p.reference);
+  const allCharged = input.payments.filter((p) => p.method !== "VOUCHER").every((p) => (p.method === "CARD" || p.method === "PAYSHAP") && went(p));
   const tendered = input.payments.reduce((s, p) => s + p.amountCents, 0) + Math.max(0, Math.floor(input.pointsRedeemed ?? 0)) * POINT_VALUE_CENTS;
   const asCharged = !offline && charged && allCharged && !input.compCode && tendered !== listed.totalCents;
   const priced = asCharged ? await quote({ ...quoteArgs, trustClientPrices: true }) : listed;

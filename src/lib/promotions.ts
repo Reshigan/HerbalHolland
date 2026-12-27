@@ -248,14 +248,19 @@ export type GuardedLine = PricedLine & {
 /**
  * Rewards never stack on a deal, and never sell below the margin floor.
  * - Tier saving stops at the floor (never above the walk-in price).
- * - With `noStack`, a line a deal touched (multibuy, buy-x-get-y, a line promo, a My Deal, a quantity break) is repriced
+ * - With `noStack`, a product on a multi-buy or bonus buy is the walk-in price at any quantity, and a line a deal touched (multibuy, buy-x-get-y, a line promo, a My Deal, a quantity break) is repriced
  *   at the walk-in price and earns no points: the deal price is the reward.
  * - A line that would end below the floor once its points are paid (earnPer100 points per R100, 1 point = POINT_VALUE_CENTS) earns none.
  * `fixed` keeps the units given (offline till sales, priced on the till) and only decides earn.
  */
 export function applyGuarded(lines: GuardedLine[], promos: PromoInput[], code: string | null | undefined, opts: { noStack: boolean; earnPer100: number; fixed?: boolean }) {
   const clamp = (l: GuardedLine) => (opts.fixed || l.unitPriceCents >= l.altUnitCents ? l.unitPriceCents : Math.max(l.unitPriceCents, Math.min(l.altUnitCents, l.floorCents ?? 0)));
-  let units = lines.map(clamp);
+  // A product on a multi-buy or bonus buy is a promotion item whatever the quantity: 3g of a "5g for R125" strain is the
+  // walk-in price, with no tier saving. It still earns points until a deal prices it.
+  const onDeal = (l: GuardedLine) =>
+    opts.noStack && !opts.fixed && !l.noPromo &&
+    promos.some((p) => !p.code && (p.kind === "MULTIBUY" || p.kind === "BUY_X_GET_Y") && (p.productIds.length > 0 || p.categoryIds.length > 0) && targets(p, l));
+  let units = lines.map((l) => (onDeal(l) ? Math.max(clamp(l), l.altUnitCents) : clamp(l)));
   const run = () => applyPromotions(lines.map((l, i) => ({ ...l, unitPriceCents: units[i] })), promos, code);
   let r = run();
   const special = lines.map((l, i) => opts.noStack && !l.noPromo && (!!l.qtyBreak || !!l.onSale || r.lines[i].deal || Object.values(r.lines[i].byPromo).some((c) => c > 0)));
