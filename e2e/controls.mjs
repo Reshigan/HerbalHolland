@@ -73,7 +73,7 @@ const problems = [];
 let clicked = 0;
 const canaries = new Set(), caught = new Set();
 
-for (const role of ROLES.filter((r) => !only || r.name === only)) {
+for (const role of ROLES.filter((r) => !only || only.split(",").includes(r.name))) {
   for (const vp of VIEWPORTS) {
     const ctx = await browser.newContext(vp);
     await ctx.addCookies([{ name: "hh_age", value: "1", url: BASE }]);
