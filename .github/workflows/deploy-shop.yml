@@ -54,7 +54,15 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run generate
+      - name: Turbopack's build cache, kept from deploy to deploy (the checks read it too)
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       - run: npm run build
+        env:
+          SKIP_BUILD_TYPECHECK: "1" # verify type-checks on its own (npm run typecheck)
 
       - name: The production database and buckets (created on the first run), and the database id into wrangler.jsonc
         id: cf

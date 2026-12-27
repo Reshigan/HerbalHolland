@@ -79,7 +79,15 @@ jobs:
         env:
           SEED_DAYS: "21"
 
+      - name: Turbopack's build cache from the last deploy (read only, the deploy saves it)
+        uses: actions/cache/restore@v4
+        with:
+          path: .next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       - run: npm run build
+        env:
+          SKIP_BUILD_TYPECHECK: "1" # verify type-checks on its own (npm run typecheck)
 
       - name: Deploy the staging Worker and set its secrets
         id: deploy
