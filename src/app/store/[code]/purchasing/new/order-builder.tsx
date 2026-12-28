@@ -18,7 +18,8 @@ export type BuilderRow = {
   onOrder: number;
   reorderPoint: number;
   parLevel: number;
-  avgDaily: number;
+  avgDaily: number; // retail only
+  wholesale28: number; // trade units in the last 28 days
   cover: number | null; // null = no sales
   forecastPerWeek: number; // 14-day moving average × 7
   safetyStock: number;
@@ -89,7 +90,7 @@ export function OrderBuilder({ rows, action, dcName }: { rows: BuilderRow[]; act
                 <th className="border-b border-ink-150 bg-ink-50 px-3 py-2.5 text-right">Available</th>
                 <th className="hidden sm:table-cell border-b border-ink-150 bg-ink-50 px-3 py-2.5 text-right">On order</th>
                 <th className="hidden lg:table-cell border-b border-ink-150 bg-ink-50 px-3 py-2.5 text-right">Reorder · par</th>
-                <th className="hidden lg:table-cell border-b border-ink-150 bg-ink-50 px-3 py-2.5 text-right">Sold / day</th>
+                <th className="hidden lg:table-cell border-b border-ink-150 bg-ink-50 px-3 py-2.5 text-right" title="Retail sales a day over 28 days, and trade (wholesale) units in the same 28 days">Retail / day · trade</th>
                 <th className="hidden lg:table-cell border-b border-ink-150 bg-ink-50 px-3 py-2.5 text-right">Forecast</th>
                 <th className="hidden sm:table-cell border-b border-ink-150 bg-ink-50 px-3 py-2.5 text-right">Cover</th>
                 <th className="border-b border-ink-150 bg-ink-50 px-3 py-2.5 text-center">Order qty</th>
@@ -118,7 +119,7 @@ export function OrderBuilder({ rows, action, dcName }: { rows: BuilderRow[]; act
                     <td className="hidden lg:table-cell tnum border-b border-ink-100 px-3 py-2.5 text-right text-ink-500">
                       {r.reorderPoint} · {r.parLevel}
                     </td>
-                    <td className="hidden lg:table-cell tnum border-b border-ink-100 px-3 py-2.5 text-right text-ink-600">{r.avgDaily.toFixed(1)}</td>
+                    <td className="hidden lg:table-cell tnum border-b border-ink-100 px-3 py-2.5 text-right text-ink-600">{r.avgDaily.toFixed(1)}{r.wholesale28 > 0 && <span className="text-ink-500"> · {r.wholesale28} trade</span>}</td>
                     <td className="hidden lg:table-cell tnum whitespace-nowrap border-b border-ink-100 px-3 py-2.5 text-right text-ink-800" title={r.safetyStock ? `14-day moving average · safety stock ${r.safetyStock}` : "14-day moving average"}>
                       {r.forecastPerWeek > 0 ? `${r.forecastPerWeek < 10 ? r.forecastPerWeek.toFixed(1) : Math.round(r.forecastPerWeek)}/week` : <span className="text-ink-500">—</span>}
                     </td>

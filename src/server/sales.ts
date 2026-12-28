@@ -191,7 +191,7 @@ export async function postSaleTx(t: Tx, a: PostArgs) {
     delta[col] = (delta[col] ?? 0) + p.amountCents;
   }
   await bumpStoreStat(t, delta);
-  await bumpVariantStats(t, a.storeId, date, vstats);
+  await bumpVariantStats(t, a.storeId, date, vstats, a.channel === "WHOLESALE");
   await queueStoreDay(t, a.storeId, date); // a till sale that synced after its day: that day's books again
   if (a.offline && a.shiftId) await queuePosting(t, "shift", a.shiftId); // and its cash-up, if it's closed already
   return { ...sale, costCents: cost, pointsEarned };
@@ -703,7 +703,7 @@ export async function refundSale(a: {
       delta[col] = (delta[col] ?? 0) + p.amountCents;
     }
     await bumpStoreStat(t, delta);
-    await bumpVariantStats(t, orig.storeId, date, vstats);
+    await bumpVariantStats(t, orig.storeId, date, vstats, orig.channel === "WHOLESALE");
     await queueStoreDay(t, orig.storeId, date);
     await audit(t, { type: "USER", id: a.staffId, name: a.staffName }, "sale.refund", {
       storeId: orig.storeId, entity: "Sale", entityId: refund.id,

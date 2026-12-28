@@ -1314,6 +1314,10 @@ model DailyVariantStat {
   units     Int      @default(0)
   netCents  Int      @default(0) // VAT excl.
   costCents Int      @default(0)
+  // The part of the three figures above that was trade (WHOLESALE) sales; the rest is retail (in store and online).
+  tradeUnits     Int @default(0)
+  tradeNetCents  Int @default(0)
+  tradeCostCents Int @default(0)
 
   @@id([storeId, date, variantId])
   @@index([date])

@@ -3,7 +3,7 @@
 // /api/reports/[key] re-runs the same definition for the CSV export.
 import type { Role } from "@/generated/prisma/client";
 import { GROUPS, type ReportDef, type ReportScope } from "./types";
-import { onlineOrders, payments, refunds, salesByCategory, salesByHour, salesByProduct, salesByStaff, salesByStore, salesOverview } from "./sales";
+import { onlineOrders, payments, refunds, salesByCategory, salesByHour, salesByProduct, salesByStaff, salesByStore, salesOverview, wholesaleVsRetail } from "./sales";
 import { deadStock, expiry, lowStock, negativeStock, sellThrough, shrinkage, stockMovements, stockValuation } from "./inventory";
 import { purchases, receiving } from "./purchasing";
 import { cashBanking, cashUps, loyaltyLiability, pnl, statements, vat } from "./finance";
@@ -18,7 +18,7 @@ export * from "./types";
 
 export const REPORTS: ReportDef[] = [
   // Sales
-  salesOverview, storeScorecard, productMix, salesByProduct, salesByCategory, salesByStore, salesByHour, salesByStaff, refunds, payments, onlineOrders, tradeSalesReport, tradeSalesAtStore,
+  salesOverview, storeScorecard, productMix, salesByProduct, wholesaleVsRetail, salesByCategory, salesByStore, salesByHour, salesByStaff, refunds, payments, onlineOrders, tradeSalesReport, tradeSalesAtStore,
   // Inventory
   stockValuation, stockMovements, shrinkage, expiry, deadStock, sellThrough, lowStock, negativeStock,
   // Purchasing

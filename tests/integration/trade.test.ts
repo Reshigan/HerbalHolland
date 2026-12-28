@@ -19,6 +19,10 @@ import { tradeEftExpiry, tradeLicenceExpiry, tradeOverdueHolds, tradeStatements 
 import { licenceOverview, licenceProblem, rejectTradeLicence, submitTradeLicence, verifyTradeLicence } from "@/server/trade/licences";
 import { getSettings, saveSetting, DEFAULT_SETTINGS } from "@/server/settings";
 import { dayKey } from "@/lib/format";
+import { replenishmentPlan } from "@/server/replenishment";
+import { getReport } from "@/server/reports";
+import { reportContext } from "@/server/reports/context";
+import type { Staff } from "@/server/auth";
 import { buildWorld, onHand, resetDb, type World } from "./world";
 
 let w: World;
@@ -388,6 +392,23 @@ describe("Click & collect at a store", () => {
       const after = await stat(w.store.id);
       expect((after?.cardCents ?? 0) - (before?.cardCents ?? 0)).toBe(o.totalCents); // the store's till took it
       expect(await tradeBalance(accountId)).toBe(balance); // money, not credit: nothing on the account
+
+      // Wholesale apart from retail: the item's day keeps the trade part, the store's plan forecasts on retail alone
+      // and allows for trade on top, and the report shows both sides.
+      const day = await db.dailyVariantStat.findMany({ where: { storeId: w.store.id, variantId: w.oilV.id } });
+      const sum = (k: "units" | "tradeUnits" | "tradeNetCents") => day.reduce((n, d) => n + d[k], 0);
+      expect(sum("tradeUnits")).toBe(12 + 6); // the on-account pickup above and this one
+      expect(sum("units")).toBe(sum("tradeUnits")); // no retail sale of the oil at this store
+      expect(sum("tradeNetCents")).toBe(216_000 + less * 6);
+      const row = (await replenishmentPlan(w.store.id)).find((r) => r.variantId === w.oilV.id)!;
+      expect(row).toMatchObject({ wholesale28: 18, retail28: 0, avgDaily: 0, forecastPerWeek: 0, wholesaleAllowance: Math.ceil((18 / 28) * 17) });
+      expect(row.suggested).toBeGreaterThanOrEqual(row.wholesaleAllowance - row.available - row.onOrder);
+      const made = await db.user.create({ data: { name: "Hanna HQ", role: "HQ_ADMIN", companyId: w.hq.id, email: "hanna-trade@example.co.za" } });
+      const hqUser = (await db.user.findUniqueOrThrow({ where: { id: made.id }, include: { company: true, store: true, region: true } })) as Staff;
+      const r = await reportContext({ def: getReport("wholesale-vs-retail")!, scope: "hq", user: hqUser, sp: { range: "30d" }, mode: "screen", basePath: "/hq/reports" });
+      const out = await getReport("wholesale-vs-retail")!.run(r.ctx);
+      expect(out.rows.find((x) => x.sku === row.sku)).toMatchObject({ rUnits: 0, wUnits: expect.any(Number), wShare: 1 });
+      expect(out.totals).toMatchObject({ product: "Total" });
     } finally {
       await saveSetting("trade", trade);
     }
