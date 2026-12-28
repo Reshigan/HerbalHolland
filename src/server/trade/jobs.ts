@@ -30,6 +30,20 @@ export async function tradeEftExpiry(now = new Date()) {
 }
 
 /**
+ * Pickups to be paid by card at the store reserve its stock without money. One not collected within
+ * `ecommerce.collectHoldDays` (the same hold as a member's pay-in-store collection) is cancelled, its stock released
+ * and the buyer told.
+ */
+export async function tradeCardPickupExpiry(now = new Date()) {
+  const { ecommerce } = await getSettings();
+  const due = await db.tradeOrder.findMany({
+    where: { payMethod: "CARD", fulfilment: "COLLECT", paidAt: null, status: { in: ["PLACED", "PICKING", "READY"] }, createdAt: { lt: addDays(now, -ecommerce.collectHoldDays) } },
+    select: { id: true }, take: 500,
+  });
+  return each("tradeCardPickupExpiry", due, (o) => advanceTradeOrder(o.id, "cancel", SYSTEM, { note: `Not collected within ${ecommerce.collectHoldDays} days` }));
+}
+
+/**
  * Accounts on credit terms with an invoice still open more than `trade.overdueGraceDays` past its due date (after
  * payments are applied FIFO) go ON_HOLD with the reason "overdue". The hold is emailed, and lifted by itself when settled.
  */
