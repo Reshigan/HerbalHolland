@@ -49,9 +49,9 @@ export const NO_PLAN: RepPlan = { pay: "SALARY", dayTargetCents: 0, weekTargetCe
 export type Progress = { salesCents: number; orders: number; targetCents: number; pct: number | null };
 
 /**
- * A rep's sales today, this week and this month (their orders ex VAT; the caller leaves cancelled ones out) against
- * their targets, and the month's incentive so far: commission on the month's sales (none on a fixed salary), plus the
- * bonus once the month's target is reached.
+ * A rep's sales today, this week and this month against their targets: the orders they took and the sales they made
+ * from their own stock, ex VAT (the caller leaves cancelled orders out). The incentive is not worked out on these:
+ * see repIncentive.
  */
 export function repPerformance(orders: { createdAt: Date; subtotalCents: number }[], plan: RepPlan = NO_PLAN, now = new Date()) {
   const p = repPeriods(now);
@@ -60,9 +60,48 @@ export function repPerformance(orders: { createdAt: Date; subtotalCents: number 
     const salesCents = mine.reduce((s, o) => s + o.subtotalCents, 0);
     return { salesCents, orders: mine.length, targetCents, pct: targetCents > 0 ? Math.round((salesCents / targetCents) * 100) : null };
   };
-  const month = of(p.month, plan.monthTargetCents);
-  const commissionCents = plan.pay === "SALARY" ? 0 : Math.round((month.salesCents * plan.commissionBps) / 10_000);
-  const bonusCents = plan.monthTargetCents > 0 && month.salesCents >= plan.monthTargetCents ? plan.bonusCents : 0;
-  return { day: of(p.day, plan.dayTargetCents), week: of(p.week, plan.weekTargetCents), month, commissionCents, bonusCents, incentiveCents: commissionCents + bonusCents };
+  return { day: of(p.day, plan.dayTargetCents), week: of(p.week, plan.weekTargetCents), month: of(p.month, plan.monthTargetCents) };
 }
 export type RepPerformance = ReturnType<typeof repPerformance>;
+
+/** One tax invoice of the rep's in the month: goods ex VAT, what has been credited back on it, and whether it is paid. */
+export type RepInvoice = { exCents: number; creditedExCents: number; paid: boolean };
+
+/**
+ * The month's incentive. It is earned on what was invoiced in the month and has been paid, less what was credited back
+ * (returns, damages, goods lost in transit): commission on that (none on a fixed salary), plus the bonus once it
+ * reaches the month's target. An invoice paid later raises the figure for the month it was invoiced in.
+ */
+export function repIncentive(invoices: RepInvoice[], plan: RepPlan = NO_PLAN) {
+  const net = (i: RepInvoice) => Math.max(0, i.exCents - i.creditedExCents);
+  const invoicedCents = invoices.reduce((s, i) => s + net(i), 0);
+  const paidCents = invoices.filter((i) => i.paid).reduce((s, i) => s + net(i), 0);
+  const commissionCents = plan.pay === "SALARY" ? 0 : Math.round((paidCents * plan.commissionBps) / 10_000);
+  const bonusCents = plan.monthTargetCents > 0 && paidCents >= plan.monthTargetCents ? plan.bonusCents : 0;
+  return { invoicedCents, paidCents, awaitingCents: invoicedCents - paidCents, commissionCents, bonusCents, incentiveCents: commissionCents + bonusCents };
+}
+export type RepIncentive = ReturnType<typeof repIncentive>;
+
+export const CLAIM_KINDS = { RETURN: "Goods returned", DAMAGED: "Damaged on arrival", LOST_IN_TRANSIT: "Lost in transit" } as const;
+export type ClaimKind = keyof typeof CLAIM_KINDS;
+export const isClaimKind = (v: unknown): v is ClaimKind => typeof v === "string" && v in CLAIM_KINDS;
+
+export type ClaimLine = { saleLineId: string; qty: number };
+
+/**
+ * The lines of a claim against an invoice: whole units above zero, never more than was invoiced on the line less what
+ * earlier credits and open claims already cover. Returns the problem as text when a line asks for too much.
+ */
+export function claimLines(raw: { saleLineId: string; qty: unknown }[], invoiced: { id: string; qty: number; taken: number; name: string }[]): { lines: ClaimLine[] } | { problem: string } {
+  const lines: ClaimLine[] = [];
+  for (const r of raw) {
+    const qty = Math.floor(Number(r.qty) || 0);
+    if (qty <= 0) continue;
+    const l = invoiced.find((x) => x.id === r.saleLineId);
+    if (!l) return { problem: "That item is not on this invoice" };
+    const left = l.qty - l.taken;
+    if (qty > left) return { problem: left > 0 ? `Only ${left} of ${l.name} can still be claimed` : `${l.name} is already claimed or credited in full` };
+    lines.push({ saleLineId: l.id, qty });
+  }
+  return lines.length ? { lines } : { problem: "Give the quantity for at least one item" };
+}

@@ -439,14 +439,14 @@ async function offersUsedElsewhere(t: Tx, customerId: string, promoIds: string[]
 // ── Trade sales at the till ──────────────────────────────────────────────────
 
 /**
- * A trade sale rung up at any till (a retail store or the DC): priced with the WHOLESALE quote for the account (ex VAT,
+ * A trade sale rung up at any till (a retail store or the DC), or by a sales rep from their own stock (no till: `deviceId` null): priced with the WHOLESALE quote for the account (ex VAT,
  * VAT per line; the till's store's licences apply), checked with the trade basket rule (classes allowed, THC never;
  * no member or age-gate rules), paid in money as usual and/or on ACCOUNT when the credit decision allows (that part
  * is invoiced on the account's ledger, due after its payment days). Posts the Sale in channel WHOLESALE with the
  * account's buyer block, earns and redeems nothing, refuses gift vouchers (consumer money) and queued offline sales,
  * and emails the tax invoice to the account's billing address.
  */
-async function postTradeSale(input: PosSaleInput, ctx: { storeId: string; deviceId: string; staffId: string; staffName: string }) {
+export async function postTradeSale(input: PosSaleInput, ctx: { storeId: string; deviceId: string | null; staffId: string; staffName: string }) {
   if (input.offline) throw new SaleError("Trade sales need a connection, so this queued trade sale can't be posted: ring it up again online and discard this one");
   if (input.payments.some((p) => p.method === "VOUCHER")) throw new SaleError("Gift vouchers can't pay for a trade sale: vouchers are consumer money");
   if ((input.pointsRedeemed ?? 0) > 0) throw new SaleError("Points can't be redeemed on a trade sale");
@@ -487,7 +487,7 @@ async function postTradeSale(input: PosSaleInput, ctx: { storeId: string; device
         ? [postLedgerEntry(t, { accountId: account.id, kind: "INVOICE", cents: onAccount, reference: number, saleId: input.id, dueAt: addDays(createdAt, account.paymentDays), note: `Till sale ${number} at ${store.code}`, createdAt, actor })]
         : [],
     });
-    if (input.seq) await t.device.updateMany({ where: { id: ctx.deviceId, seq: { lt: input.seq } }, data: { seq: input.seq } });
+    if (input.seq && ctx.deviceId) await t.device.updateMany({ where: { id: ctx.deviceId, seq: { lt: input.seq } }, data: { seq: input.seq } });
     await audit(t, actor, "trade.sale", { storeId: ctx.storeId, entity: "Sale", entityId: sale.id, data: { account: account.number, total: q.totalCents, onAccount } });
     return { sale, duplicate: false };
   });

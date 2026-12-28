@@ -1,4 +1,5 @@
 // One of the rep's orders: its lines and totals, where it stands, and the tax invoice once it has shipped.
+import Link from "next/link";
 import { FileText } from "lucide-react";
 import { requireRep, repOrder } from "@/server/trade/visits";
 import { invoiceUrl } from "@/server/invoices";
@@ -37,6 +38,11 @@ export default async function RepOrderPage({ params }: { params: Promise<{ id: s
           <FileText className="h-5 w-5" aria-hidden />
           Tax invoice {o.invoiceNumber}
         </a>
+      )}
+      {o.saleId && (
+        <Link href={`/rep/invoices/${o.saleId}`} className={buttonClass("outline-dark", "lg", "mt-2 w-full")}>
+          Report a return, damage or loss
+        </Link>
       )}
       <ul className="mt-6 divide-y divide-ink-800 rounded-2xl border border-ink-800 bg-ink-900">
         {o.lines.map((l) => (

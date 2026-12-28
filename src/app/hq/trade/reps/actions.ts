@@ -11,6 +11,7 @@ import { str, parseRand, parsePctToBps } from "@/server/hq/form";
 import { temporaryPassword, tempPasswordUntil, TEMP_PASSWORD_HOURS } from "@/server/passwords";
 import { isEmail } from "@/lib/email";
 import { isRepPay } from "@/lib/rep";
+import { decideClaim, SaleError, VisitError } from "@/server/trade/visits";
 
 const temporary = async () => {
   const password = temporaryPassword();
@@ -100,4 +101,34 @@ export async function setAccountRep(accountId: string, _: ActionState, fd: FormD
   await audit(db, g.actor, "trade.account.rep", { entity: "TradeAccount", entityId: accountId, data: { number: a.number, repId } });
   revalidatePath(`/hq/trade/accounts/${accountId}`);
   return done(u ? `${u.name} now looks after this account.` : "No rep on this account: HQ looks after it.");
+}
+
+/** Where a rep keeps the stock they sell on the spot: a warehouse set up for their vehicle (empty: orders only). */
+export async function setRepStock(repId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const g = await guard("admin");
+  if (!g) return DENIED;
+  const u = await repById(repId);
+  if (!u) return fail("Rep not found.");
+  const storeId = str(fd, "storeId") || null;
+  const store = storeId ? await db.store.findFirst({ where: { id: storeId, kind: "WAREHOUSE", status: "ACTIVE" }, select: { id: true, code: true } }) : null;
+  if (storeId && !store) return fail("Choose an active warehouse.", { storeId: "Not an active warehouse" });
+  await db.user.update({ where: { id: u.id }, data: { storeId: store?.id ?? null } });
+  await audit(db, g.actor, "trade.rep.stock", { entity: "User", entityId: u.id, data: { store: store?.code ?? null } });
+  refresh();
+  return done(store ? `${u.name} sells from ${store.code}.` : `${u.name} takes orders only.`);
+}
+
+/** HQ's decision on a claim (goods returned, damaged, lost in transit). Approving posts the credit. */
+export async function decideClaimAction(id: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const g = await guard("network");
+  if (!g) return DENIED;
+  const approve = str(fd, "decision") === "approve";
+  try {
+    await decideClaim({ id: g.user.id, name: g.user.name }, id, { approve, restock: fd.get("restock") === "on", note: str(fd, "note") });
+  } catch (e) {
+    if (e instanceof VisitError || e instanceof SaleError) return fail(e.message);
+    throw e;
+  }
+  revalidatePath("/hq/trade/claims");
+  return done(approve ? "Approved and credited." : "Declined.");
 }

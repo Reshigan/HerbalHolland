@@ -47,7 +47,7 @@ export default async function RepToday({ searchParams }: { searchParams: Promise
         <Target label="This week" p={sales.week} />
         <Target label="This month" p={sales.month} />
       </section>
-      <p className="mt-2 text-xs text-ink-450">Orders you took, ex VAT. Cancelled orders are left out.</p>
+      <p className="mt-2 text-xs text-ink-450">Orders you took and sales from your stock, ex VAT. Cancelled orders are left out.</p>
       {(sales.plan.pay !== "SALARY" || sales.plan.bonusCents > 0) && (
         <section className="mt-4 rounded-2xl border border-ink-800 bg-ink-900 p-4">
           <div className="flex items-baseline justify-between gap-3">
@@ -56,13 +56,19 @@ export default async function RepToday({ searchParams }: { searchParams: Promise
           </div>
           <p className="mt-2 text-xs text-ink-300">
             {REP_PAY[sales.plan.pay]}
-            {sales.plan.pay !== "SALARY" && `: ${bps(sales.plan.commissionBps)} of sales`}
+            {sales.plan.pay !== "SALARY" && `: ${bps(sales.plan.commissionBps)} of invoiced sales that are paid, less credits`}
             {sales.plan.bonusCents > 0 && sales.plan.monthTargetCents > 0 && `. ${zarWhole(sales.plan.bonusCents)} bonus at ${zarWhole(sales.plan.monthTargetCents)} for the month${sales.bonusCents ? " (reached)" : ""}`}
             . An estimate: HQ confirms what is paid.
           </p>
+          <dl className="tnum mt-3 grid grid-cols-3 gap-2 text-xs">
+            <div><dt className="text-ink-450">Invoiced</dt><dd className="text-ink-50">{zarWhole(sales.invoicedCents)}</dd></div>
+            <div><dt className="text-ink-450">Paid</dt><dd className="text-ink-50">{zarWhole(sales.paidCents)}</dd></div>
+            <div><dt className="text-ink-450">Not paid yet</dt><dd className="text-ink-50">{zarWhole(sales.awaitingCents)}</dd></div>
+          </dl>
         </section>
       )}
 
+      {sales.cashCents > 0 && <p className="mt-3 rounded-xl border border-amber-500 px-3 py-2 text-sm text-ink-50">Cash you took this month: {zarWhole(sales.cashCents)}. Hand it in to HQ.</p>}
       <div className="mt-8 flex items-center gap-2">
         <Link href={step(-1)} aria-label="The day before" className="flex h-11 w-11 items-center justify-center rounded-full border border-ink-700 text-ink-200">
           <ChevronLeft className="h-5 w-5" aria-hidden />

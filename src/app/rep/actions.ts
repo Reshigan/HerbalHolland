@@ -6,7 +6,7 @@ import { reportFailure } from "@/server/alerts";
 import { background } from "@/server/background";
 import { getStaff } from "@/server/auth";
 import { fail, done, DENIED, type ActionState } from "@/server/hq/guard";
-import { createVisit, markVisit, placeVisitOrder, repVisit, saveVisit, setVisitLines, TradeOrderError, VisitError } from "@/server/trade/visits";
+import { createClaim, createVisit, markVisit, placeVisitOrder, repVisit, saveVisit, sellFromStock, setVisitLines, SaleError, StockError, TradeOrderError, VisitError } from "@/server/trade/visits";
 import { cleanLines, readFix } from "@/lib/rep";
 
 const rep = async () => {
@@ -19,7 +19,7 @@ async function attempt(fn: () => Promise<ActionState>): Promise<ActionState> {
     return await fn();
   } catch (e) {
     unstable_rethrow(e);
-    if (e instanceof VisitError || e instanceof TradeOrderError) return fail(e.message);
+    if (e instanceof VisitError || e instanceof TradeOrderError || e instanceof SaleError || e instanceof StockError) return fail(e.message);
     background("Rep app report", reportFailure(e, "Rep app action"));
     return fail("Something went wrong. Please try again.");
   }
@@ -80,5 +80,29 @@ export async function placeOrderAction(id: string, _: ActionState, fd: FormData)
     const o = await placeVisitOrder(u, id, { payMethod: fd.get("payMethod") === "ACCOUNT" ? "ACCOUNT" : "EFT", reference: String(fd.get("reference") ?? "") || null, collectStoreId: fd.get("fulfilment") === "COLLECT" ? String(fd.get("storeId") ?? "") || "none" : null });
     revalidatePath("/rep");
     redirect(`/rep/orders/${o.id}`);
+  });
+}
+
+/** Sells the visit's quantities now, from the rep's own stock: the tax invoice is issued at once. */
+export async function sellNowAction(id: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await rep();
+  if (!u) return DENIED;
+  return attempt(async () => {
+    const m = fd.get("method");
+    const sale = await sellFromStock(u, id, { method: m === "CASH" || m === "EFT" ? m : "ACCOUNT", reference: String(fd.get("eftReference") ?? "") });
+    revalidatePath("/rep");
+    redirect(`/rep/invoices/${sale.id}`);
+  });
+}
+
+/** Goods returned, damaged or lost in transit, against one of the rep's invoices: HQ decides. */
+export async function claimAction(saleId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const u = await rep();
+  if (!u) return DENIED;
+  return attempt(async () => {
+    const lines = [...fd.entries()].filter(([k]) => k.startsWith("qty:")).map(([k, v]) => ({ saleLineId: k.slice(4), qty: v }));
+    await createClaim({ id: u.id, name: u.name, rep: true }, { saleId, kind: fd.get("kind"), lines, note: fd.get("note") });
+    revalidatePath(`/rep/invoices/${saleId}`);
+    return done("Sent to HQ. You will see the decision here.");
   });
 }

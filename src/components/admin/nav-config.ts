@@ -100,6 +100,7 @@ export const hqNav: NavGroup[] = [
       { label: "Trade accounts", href: "/hq/trade/accounts", icon: "Building2", keywords: "trade business customers" },
       { label: "Trade orders", href: "/hq/trade/orders", icon: "PackageCheck", keywords: "trade wholesale" },
       { label: "Sales reps", href: "/hq/trade/reps", icon: "Users", keywords: "trade rep salesman traders targets commission visits gps" },
+      { label: "Trade returns and claims", href: "/hq/trade/claims", icon: "Undo2", keywords: "trade returns damages damaged lost in transit credit note claim" },
     ],
   },
   {
