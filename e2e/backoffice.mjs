@@ -951,7 +951,7 @@ try {
   assert(counted && into.reachable >= 1, `${into.reachable} of ${into.total} members into CBD & wellness can get SMS, ${member.memberNo} among them`);
   await cpDlg.locator("#cp-msg").fill(`Hi {{firstName}}, you told us you're into CBD & wellness: new balms and oils are on the shelves at ${store.name} this week. Adults 18+.`);
   await shot(page, "campaign-interest");
-  await act(page, "createCampaign · send (Into CBD)", () => cpDlg.getByRole("button", { name: /^(Send to [\d,]+|Schedule send)$/ }).click(), () => status(cpDlg, new RegExp(`“${esc(cbdName)}” is scheduled for|^Sent to [\\d,]+ members`)).waitFor());
+  await act(page, "createCampaign · send (Into CBD)", () => cpDlg.getByRole("button", { name: /^(Send to [\d,]+|Schedule send)$/ }).click(), () => status(cpDlg, new RegExp(`“${esc(cbdName)}” is scheduled for|^Sent to [\\d,]+ members?\\b`)).waitFor());
   const cbdCamp = await campaignRow(cbdName);
   if (cbdCamp?.status === "SCHEDULED") assert(cbdCamp.segment === "interest:CBD" && cbdCamp.scheduledAt > new Date(), `outside the CPA send window: held for ${cbdCamp.scheduledAt.toISOString()}, the next legal slot`);
   else {

@@ -4,12 +4,13 @@ import { requireStaff, HQ_ROLES } from "@/server/auth";
 import { scopeOf, scopedStoreIds } from "@/server/scope";
 import { db } from "@/server/db";
 import { can } from "@/server/hq/guard";
-import { dcStockHealth } from "@/server/hq/distribution";
+import { dcBuyingPlan, dcStockHealth, planDays } from "@/server/hq/distribution";
 import { qs } from "@/server/hq/form";
 import { zar, zarCompact } from "@/lib/money";
 import { fmtDate, num, timeAgo, addDays } from "@/lib/format";
 import { PageHeader, EmptyState } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
+import { buttonClass } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/ui/status";
 import { Stat } from "@/components/ui/stat";
@@ -25,13 +26,14 @@ import type { Prisma, StockOrderStatus } from "@/generated/prisma/client";
 
 export const metadata = { title: "Distribution" };
 
-type SP = { dc?: string; view?: string; low?: string; page?: string; m?: string };
+type SP = { dc?: string; view?: string; low?: string; lead?: string; cover?: string; page?: string; m?: string };
 const VIEWS: { key: string; label: string; status?: StockOrderStatus }[] = [
   { key: "incoming", label: "Incoming", status: "SUBMITTED" },
   { key: "ship", label: "To pick & ship", status: "APPROVED" },
   { key: "transit", label: "In transit", status: "SHIPPED" },
   { key: "received", label: "Received", status: "RECEIVED" },
   { key: "stock", label: "DC stock" },
+  { key: "buy", label: "Buying plan" },
 ];
 
 export default async function DistributionPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -62,7 +64,8 @@ export default async function DistributionPage({ searchParams }: { searchParams:
   const where: Prisma.StockOrderWhereInput = { ...base, status: view.status, ...(view.status === "RECEIVED" && { receivedAt: { gte: recent } }) };
   const act = can(user, "network");
 
-  const [counts, orders, total, stock, monthValue, waiting] = await Promise.all([
+  const plan = planDays(sp.lead, sp.cover);
+  const [counts, orders, total, stock, buy, monthValue, waiting] = await Promise.all([
     db.stockOrder.groupBy({ by: ["status"], where: { ...base, status: { in: ["SUBMITTED", "APPROVED", "SHIPPED"] } }, _count: true, _sum: { totalCents: true } }),
     view.status
       ? db.stockOrder.findMany({
@@ -75,6 +78,7 @@ export default async function DistributionPage({ searchParams }: { searchParams:
       : [],
     view.status ? db.stockOrder.count({ where }) : 0,
     view.key === "stock" ? dcStockHealth(dc.id) : null,
+    view.key === "buy" ? dcBuyingPlan(dc.id, plan) : null,
     db.stockOrder.aggregate({ where: { ...base, status: { in: ["SHIPPED", "RECEIVED"] }, shippedAt: { gte: recent } }, _sum: { totalCents: true }, _count: true }),
     db.stockOrder.groupBy({ by: ["sellerId"], where: { kind: "WHOLESALE", sellerId: { in: dcs.map((d) => d.id) }, buyerId: { in: ids }, status: { in: ["SUBMITTED", "APPROVED"] } }, _count: true }),
   ]);
@@ -82,6 +86,8 @@ export default async function DistributionPage({ searchParams }: { searchParams:
   const tabHref = (p: Record<string, string | undefined>) => `/hq/distribution${qs({ dc: dc.code, view: view.key, ...p })}`;
   const stockRows = stock ? (sp.low ? stock.filter((r) => r.low) : stock) : [];
   const stockPage = stockRows.slice((page - 1) * 50, page * 50);
+  const toBuy = (buy ?? []).filter((r) => r.suggested > 0);
+  const buyPage = (buy ?? []).slice((page - 1) * 50, page * 50);
 
   return (
     <>
@@ -167,6 +173,60 @@ export default async function DistributionPage({ searchParams }: { searchParams:
             </tbody>
           </Table>
           <Pagination page={page} pageSize={pageSize} total={total} href={(p) => tabHref({ page: String(p) })} />
+        </Card>
+      ) : buy ? (
+        <Card>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink-100 p-4">
+            <p className="max-w-3xl text-sm text-ink-600">
+              To buy for {dc.name}: <b className="text-ink-900">{num(toBuy.reduce((s, r) => s + r.suggested, 0))} units</b> across {toBuy.length} items, about{" "}
+              <b className="text-ink-900">{zar(toBuy.reduce((s, r) => s + r.valueCents, 0))}</b> at cost, ex VAT. Demand is what the stores this centre serves sold, retail and wholesale, plus the trade orders it
+              delivered. Stock already on order from suppliers is not counted here: take it off before you order.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <FilterForm action="/hq/distribution" keep={{ dc: dc.code, view: "buy" }}>
+                <FilterSelect name="lead" label="Supplier lead time" allLabel={null} defaultValue={String(plan.leadDays)} options={[3, 7, 14, 21, 30].map((d) => ({ value: String(d), label: `Lead time: ${d} days` }))} />
+                <FilterSelect name="cover" label="Cover" allLabel={null} defaultValue={String(plan.coverDays)} options={[14, 28, 42, 56].map((d) => ({ value: String(d), label: `Cover: ${d} days` }))} />
+              </FilterForm>
+              <a href={`/hq/distribution/buying-plan${qs({ dc: dc.code, lead: String(plan.leadDays), cover: String(plan.coverDays) })}`} download className={buttonClass("outline")}>
+                Download CSV
+              </a>
+            </div>
+          </div>
+          <Table stickyFirst className="relative">
+            <thead>
+              <tr>
+                <Th>Item</Th>
+                <Th align="right">Free at the DC</Th>
+                <Th align="right" className="hidden sm:table-cell">Retail 28d</Th>
+                <Th align="right" className="hidden sm:table-cell">Wholesale 28d</Th>
+                <Th align="right" className="hidden md:table-cell">Forecast / week</Th>
+                <Th align="right">Cover</Th>
+                <Th align="right">To buy</Th>
+                <Th align="right" className="hidden md:table-cell">Value ex VAT</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {buyPage.length === 0 && <EmptyRow cols={8}>No sales and no stock for this centre yet.</EmptyRow>}
+              {buyPage.map((r) => (
+                <Tr key={r.variantId}>
+                  <Td>
+                    <span className="font-medium text-ink-850">{r.name}</span>
+                    <span className="block text-xs text-ink-500">
+                      <span className="font-mono">{r.sku}</span> · {r.category}
+                    </span>
+                  </Td>
+                  <Td align="right" className={r.available <= 0 ? "font-semibold text-rose-600" : ""}>{num(r.available)}</Td>
+                  <Td align="right" className="hidden text-ink-600 sm:table-cell">{num(r.retail28)}</Td>
+                  <Td align="right" className="hidden text-ink-600 sm:table-cell">{num(r.wholesale28)}</Td>
+                  <Td align="right" className="hidden text-ink-600 md:table-cell">{num(Math.round(r.forecastPerWeek))}</Td>
+                  <Td align="right">{r.cover === Infinity ? <span className="text-ink-500">No demand</span> : `${Math.max(0, Math.floor(r.cover))} days`}</Td>
+                  <Td align="right" className="font-semibold">{r.suggested > 0 ? num(r.suggested) : <span className="font-normal text-ink-500">Enough</span>}</Td>
+                  <Td align="right" className="hidden md:table-cell">{r.suggested > 0 ? zar(r.valueCents) : ""}</Td>
+                </Tr>
+              ))}
+            </tbody>
+          </Table>
+          <Pagination page={page} pageSize={50} total={buy.length} href={(p) => tabHref({ lead: sp.lead, cover: sp.cover, page: String(p) })} />
         </Card>
       ) : (
         <Card>

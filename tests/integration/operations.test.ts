@@ -17,6 +17,7 @@ import { checklist, checklistProgressByStore, completeTask, reopenTask, reschedu
 import { createSchedule, exportUrl, isDue, runDueExports, runExport, verifyExportToken } from "@/server/exports";
 import { claimEvents, lowStockDigest, notifyAlerts, notifyAnnouncements, notifyDepositsDue, notifyExpiringBatches, notifyNewOrders, pushToStaff, saveStaffSubscription, subscribedStores } from "@/server/staff-push";
 import { replenishmentPlan } from "@/server/replenishment";
+import { dcBuyingPlan } from "@/server/hq/distribution";
 import { getReport } from "@/server/reports";
 import { reportContext } from "@/server/reports/context";
 import { runJob } from "@/server/jobs";
@@ -341,6 +342,13 @@ describe("Forecast-driven replenishment and cohort reports", () => {
     expect(coffee.safetyStock).toBe(0);
     // 11 available (one reserved by the open order), nothing on order, reorder point 20 → top up to 17 days × 2
     expect(coffee).toMatchObject({ available: 11, onOrder: 0, suggested: 34 - 11 });
+    // The distribution centre buys for the stores it serves: the same sales, over its own lead time (7) and cover (28).
+    const buy = (await dcBuyingPlan(w.dc.id)).find((r) => r.variantId === w.coffeeV.id)!;
+    expect(buy).toMatchObject({ retail28: 28, wholesale28: 0 });
+    expect(buy.forecastPerWeek).toBeCloseTo(14);
+    expect(buy.suggested).toBe(Math.max(0, 70 - buy.available));
+    expect(buy.valueCents).toBe(buy.suggested * buy.costCents);
+    expect((await dcBuyingPlan(w.dc.id, { leadDays: 3, coverDays: 14 })).find((r) => r.variantId === w.coffeeV.id)!.suggested).toBe(Math.max(0, 34 - buy.available));
     const flower = plan.find((r) => r.variantId === w.flowerV.id)!;
     expect(flower).toMatchObject({ forecastPerWeek: 0, suggested: 0 });
 
