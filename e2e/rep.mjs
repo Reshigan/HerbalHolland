@@ -115,6 +115,28 @@ try {
   await page.locator("#confirm").press("Enter");
   await page.waitForURL(/\/rep$/);
   assert(true, "they land on the rep app");
+
+  step("The tour on first use, and Help");
+  const tour = page.getByRole("dialog");
+  await tour.getByRole("heading", { name: "Your day" }).waitFor();
+  await shot(page, "rep-tour");
+  await hydrated(tour.getByRole("button", { name: "Next" }));
+  for (let i = 0; i < 5; i++) await tour.getByRole("button", { name: "Next" }).click();
+  await tour.getByRole("heading", { name: "When something goes wrong" }).waitFor();
+  await tour.getByRole("button", { name: "Close" }).click();
+  await page.reload();
+  await page.getByRole("link", { name: "Add a visit" }).waitFor();
+  assert((await page.getByRole("dialog").count()) === 0, "the tour runs once on this phone");
+  await page.getByRole("link", { name: "Help" }).click();
+  await page.getByText("Check in and check out").click();
+  await page.getByText("Tap Check out when you leave.").waitFor();
+  await page.getByRole("link", { name: /^Email / }).waitFor();
+  await hydrated(page.getByRole("button", { name: "Show the tour again" }));
+  await page.getByRole("button", { name: "Show the tour again" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Skip" }).click();
+  assert((await page.getByRole("dialog").count()) === 0, "Help has the steps, HQ's address and the tour again");
+  await shot(page, "rep-help");
+  await page.goto(`${BASE}/rep`);
   await shot(page, "rep-today-empty");
 
   step("A visit to their customer: check in with the phone's position");

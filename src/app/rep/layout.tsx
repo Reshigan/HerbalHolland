@@ -2,9 +2,10 @@
 // trade orders and their invoices, and the rep's sales against targets. Dark, one hand, large targets.
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
-import { CalendarCheck, LogOut, ReceiptText, Store } from "lucide-react";
+import { CalendarCheck, CircleHelp, LogOut, ReceiptText, Store } from "lucide-react";
 import { Mark } from "@/components/brand/logo";
 import { requireRep } from "@/server/trade/visits";
+import { Tour } from "./tour";
 
 export const metadata: Metadata = { title: { default: "Herbal Holland Trade rep", template: "%s · Trade rep" }, robots: { index: false, follow: false } };
 export const viewport: Viewport = { themeColor: "#0c0a09" };
@@ -13,6 +14,7 @@ const NAV = [
   { href: "/rep", label: "Today", Icon: CalendarCheck },
   { href: "/rep/customers", label: "Customers", Icon: Store },
   { href: "/rep/orders", label: "Orders", Icon: ReceiptText },
+  { href: "/rep/help", label: "Help", Icon: CircleHelp },
 ];
 
 export default async function RepLayout({ children }: { children: React.ReactNode }) {
@@ -28,6 +30,7 @@ export default async function RepLayout({ children }: { children: React.ReactNod
           </button>
         </form>
       </header>
+      <Tour />
       <main id="main" className="mx-auto w-full max-w-xl flex-1 px-4 pb-28 pt-5">{children}</main>
       <nav aria-label="Rep app" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink-850 bg-ink-950 pb-[env(safe-area-inset-bottom)]">
         <ul className="mx-auto flex max-w-xl">
