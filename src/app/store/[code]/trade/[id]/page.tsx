@@ -146,7 +146,7 @@ export default async function StoreTradeOrderPage({ params }: { params: Promise<
                 <Line label="VAT @ 15%" value={zar(o.vatCents)} />
                 <Line label="Total incl. VAT" value={zar(o.totalCents)} strong />
                 {invoiced != null && invoiced !== o.totalCents && <Line label="Invoiced (short)" value={zar(invoiced)} strong />}
-                <Line label={o.payMethod === "ACCOUNT" ? "Invoiced to the account" : "Paid to HQ by EFT"} value={o.payMethod === "ACCOUNT" ? `due ${o.account.paymentDays} days after collection` : o.paidAt ? "paid" : "awaiting"} muted />
+                <Line label={o.payMethod === "ACCOUNT" ? "Invoiced to the account" : o.payMethod === "CARD" ? "Card at the till" : "Paid to HQ by EFT"} value={o.payMethod === "ACCOUNT" ? `due ${o.account.paymentDays} days after collection` : o.paidAt ? "paid" : o.payMethod === "CARD" ? "taken at handover, on the POS" : "awaiting"} muted />
               </div>
             </div>
           </Card>

@@ -209,13 +209,22 @@ try {
   await page.locator('input[name^="qty:"]').first().fill(String(stepBy * 40));
   await page.getByRole("button", { name: "Save quantities" }).click();
   await page.getByText("Quantities saved").waitFor();
+  await page.getByRole("heading", { name: "Stock in our stores" }).waitFor();
+  await page.getByLabel(/Your discount on this order \(%\), up to 5%/).fill("5");
+  await page.getByRole("button", { name: "Save quantities" }).click();
+  assert(await until(async () => (await one(`SELECT "discountBps" FROM "TradeVisit" WHERE id = $1`, [pickupVisit])).discountBps === 500), "the rep's 5% is on the visit");
+  await page.reload();
   await hydrated(page.getByRole("button", { name: "Place the order" }));
   await page.getByText("The shop picks it up at one of our stores").click();
+  await page.getByText("Card at the store, when the shop picks it up").click();
   const storeId = await page.getByLabel("Pickup store").inputValue();
   await page.getByRole("button", { name: "Place the order" }).click();
   await page.waitForURL(/\/rep\/orders\/[a-z0-9-]+$/);
   const picked = await one(`SELECT o.* FROM "TradeOrder" o JOIN "TradeVisit" v ON v."tradeOrderId" = o.id WHERE v.id = $1`, [pickupVisit]);
   assert(picked && picked.fulfilment === "COLLECT" && picked.storeId === storeId && picked.collectionCode && picked.repId === rep.id, `order ${picked?.number} is for pickup at the chosen store, with a collection code`);
+  const pl = await one(`SELECT l."unitCents", v."priceCents" FROM "TradeOrderLine" l JOIN "Variant" v ON v.id = l."variantId" WHERE l."tradeOrderId" = $1`, [picked.id]);
+  const rule = Math.round((pl.priceCents * 0.75) / 1.15);
+  assert(pl.unitCents === Math.round(rule * 0.95) && picked.payMethod === "CARD" && picked.status === "PLACED", `priced at retail less 25%, ex VAT, less the rep's 5% (${pl.unitCents} from retail ${pl.priceCents}, ${picked.payMethod}, ${picked.status}); paid by card at the store`);
   await page.getByText(/Pickup at /).waitFor();
 
   step("A sale on the spot from the rep's own stock, paid in cash");

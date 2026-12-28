@@ -13,7 +13,7 @@ export const metadata = { title: "Order" };
 
 const NEXT: Record<string, string> = {
   PENDING_PAYMENT: "The pro forma invoice was emailed to the shop. HQ confirms the EFT, then the order is picked.",
-  PLACED: "Confirmed. Stock is reserved and the warehouse picks it next.",
+  PLACED: "Confirmed. Stock is reserved and it is picked next.",
   PICKING: "Being picked at the warehouse.",
   READY: "Packed at the store and waiting for the shop to pick it up with its collection code.",
   SHIPPED: "Shipped. The tax invoice was emailed to the shop.",

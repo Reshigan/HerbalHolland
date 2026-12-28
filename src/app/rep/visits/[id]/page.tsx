@@ -8,7 +8,7 @@ import { getSettings } from "@/server/settings";
 import { OrderStatusTag, AccountStatusTag } from "@/components/trade/status";
 import { buttonClass } from "@/components/ui/button";
 import { fmtDay, fmtTime } from "@/lib/format";
-import { zar } from "@/lib/money";
+import { zar, vatOnExcl } from "@/lib/money";
 import { TRADE_KINDS } from "@/lib/trade";
 import { cleanLines, INTERESTS, mapUrl } from "@/lib/rep";
 import { markVisitAction, placeOrderAction, saveLinesAction, saveVisitAction, sellNowAction } from "../../actions";
@@ -37,6 +37,7 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
   // Where the shop could pick the order up: our stores with click and collect, its own province first.
   const pickup = v.account && quote?.lines.length && !v.order && !v.saleId ? (await collectStoresFor(quote.lines.map((l) => ({ variantId: l.variantId, qty: l.qty, regClass: l.regClass })), v.account, { pageSize: 30 })).rows : [];
   const van = await repStockStore(user);
+  const maxOff = settings.trade.repDiscretionPct ?? 0;
   const rest = lines.filter((l) => !found?.rows.some((r) => r.variantId === l.variantId));
   const approved = v.account?.status === "APPROVED" || v.account?.status === "ON_HOLD";
 
@@ -179,7 +180,7 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
                     <li key={r.variantId} className="flex items-center gap-3 px-4 py-3">
                       <label htmlFor={`f-${r.variantId}`} className="min-w-0 flex-1 text-sm">
                         <span className="block text-ink-50">{r.productName} · {r.variantName}</span>
-                        <span className="tnum text-ink-300">{zar(r.unitCents)} each{r.caseQty > 1 ? `, cases of ${r.caseQty}` : ""} · {r.available} in stock</span>
+                        <span className="tnum text-ink-300">{zar(r.unitCents)} ex VAT ({zar(r.unitCents + vatOnExcl(r.unitCents))} incl.){r.caseQty > 1 ? `, cases of ${r.caseQty}` : ""} · {r.available} in stock</span>
                       </label>
                       <input id={`f-${r.variantId}`} name={`qty:${r.variantId}`} type="number" inputMode="numeric" min={0} step={r.caseQty} defaultValue={lines.find((l) => l.variantId === r.variantId)?.qty ?? ""} placeholder="0" className={`${inputClass} tnum w-20 text-right`} />
                     </li>
@@ -197,7 +198,7 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
                         <li key={l.variantId} className="flex items-center gap-3 px-4 py-3">
                           <label htmlFor={`l-${l.variantId}`} className="min-w-0 flex-1 text-sm">
                             <span className="block text-ink-50">{p?.name ?? "No longer in the trade range"}</span>
-                            {p && <span className="tnum text-ink-300">{zar(p.unitPriceCents)} each · {zar(p.exCents)}</span>}
+                            {p && <span className="tnum text-ink-300">{zar(p.unitPriceCents)} ex VAT each · {zar(p.exCents)}</span>}
                           </label>
                           <input id={`l-${l.variantId}`} name={`qty:${l.variantId}`} type="number" inputMode="numeric" min={0} step={p?.caseQty ?? 1} defaultValue={l.qty} className={`${inputClass} tnum w-20 text-right`} />
                         </li>
@@ -206,18 +207,46 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
                   </ul>
                 </>
               )}
+              {maxOff > 0 && lines.length > 0 && (
+                <div className="mt-4">
+                  <label htmlFor="discount" className={label}>Your discount on this order (%), up to {maxOff}%</label>
+                  <input id="discount" name="discount" type="number" inputMode="decimal" min={0} max={maxOff} step={0.5} defaultValue={v.discountBps ? v.discountBps / 100 : ""} placeholder="0" className={`${inputClass} tnum mt-1`} />
+                </div>
+              )}
             </RepForm>
           </>
         )}
         {quote && (
           <dl className="tnum mt-4 space-y-1 rounded-2xl border border-ink-800 bg-ink-900 p-4 text-sm">
-            <div className="flex justify-between"><dt className="text-ink-300">Goods, ex VAT</dt><dd className="text-white">{zar(exCents)}</dd></div>
-            <div className="flex justify-between"><dt className="text-ink-300">VAT</dt><dd className="text-white">{zar(quote.vatCents)}</dd></div>
+            <div className="flex justify-between"><dt className="text-ink-300">Goods, ex VAT{v.discountBps > 0 ? `, after your ${v.discountBps / 100}%` : ""}</dt><dd className="text-white">{zar(exCents)}</dd></div>
+            <div className="flex justify-between"><dt className="text-ink-300">VAT, 15%</dt><dd className="text-white">{zar(quote.vatCents)}</dd></div>
             <div className="flex justify-between font-semibold"><dt className="text-ink-100">Goods, incl. VAT</dt><dd className="text-white">{zar(quote.totalCents)}</dd></div>
             {exCents < settings.trade.minOrderCents && <p className="pt-2 text-xs text-ink-300">Minimum order {zar(settings.trade.minOrderCents)} ex VAT. Delivery is added to the order.</p>}
           </dl>
         )}
       </section>
+
+      {pickup.length > 0 && (
+        <section className="mt-10">
+          <H2>Stock in our stores</H2>
+          <p className="mt-1 text-sm text-ink-300">For these quantities, if the shop wants to pick up.</p>
+          <ul className="mt-3 divide-y divide-ink-800 rounded-2xl border border-ink-800 bg-ink-900">
+            {pickup.map((p) => (
+              <li key={p.id} className="px-4 py-3 text-sm">
+                <p className="flex justify-between gap-3">
+                  <span className="font-semibold text-white">{p.name}, {p.city}</span>
+                  <span className={p.allInStock ? "text-leaf-400" : "text-amber-400"}>{p.allInStock ? "All in stock" : "Short"}</span>
+                </p>
+                {p.short.map((x) => (
+                  <p key={x.variantId} className="tnum mt-1 text-ink-300">
+                    {priced.get(x.variantId)?.name ?? "Item"}: {x.available} of {x.qty}
+                  </p>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="mt-10">
         <H2>Order</H2>
@@ -252,6 +281,12 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
                   <label className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-ink-700 bg-ink-900 px-3 text-sm text-ink-100 has-checked:border-brand-500">
                     <input type="radio" name="payMethod" value="ACCOUNT" defaultChecked className="accent-brand-500" />
                     On account, {v.account.paymentDays} days
+                  </label>
+                )}
+                {pickup.length > 0 && (
+                  <label className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-ink-700 bg-ink-900 px-3 text-sm text-ink-100 has-checked:border-brand-500">
+                    <input type="radio" name="payMethod" value="CARD" className="accent-brand-500" />
+                    Card at the store, when the shop picks it up
                   </label>
                 )}
               </div>

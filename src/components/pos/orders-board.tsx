@@ -188,7 +188,7 @@ export function OrdersBoard() {
                 Pick-up {pickupLabel(o.pickupAt)}
               </Chip>
             )}
-            {o.trade ? <Chip tone="green">{o.trade.payMethod === "ACCOUNT" ? "On account" : "Paid by EFT"}</Chip> : o.paid ? <Chip tone="green">Paid</Chip> : <Chip tone="amber">Pay {zar(o.dueCents)} in store</Chip>}
+            {o.trade ? o.trade.payMethod === "CARD" ? <Chip tone="amber">Wholesale · card {zar(o.totalCents)} at handover</Chip> : <Chip tone="green">{o.trade.payMethod === "ACCOUNT" ? "On account" : "Paid by EFT"}</Chip> : o.paid ? <Chip tone="green">Paid</Chip> : <Chip tone="amber">Pay {zar(o.dueCents)} in store</Chip>}
             {pos.boot.settings.compliance.thcMode === "MEDICAL" && o.licensed && (
               <Chip tone="orange" icon={<Pill className="h-3 w-3" />}>
                 Dispenser
@@ -295,6 +295,8 @@ function OrderSheet({
   const pos = usePos();
   const [code, setCode] = useState("");
   const [idOk, setIdOk] = useState(false);
+  const [cardOk, setCardOk] = useState(false);
+  const [last4, setLast4] = useState("");
   const [courier, setCourier] = useState(COURIERS[0]);
   const [tracking, setTracking] = useState("");
   const [reason, setReason] = useState("");
@@ -338,11 +340,13 @@ function OrderSheet({
     setError(null);
     if (o.ageRestricted && !idOk) return setError("Tick the ID check (adults 18+ only)");
     if (trade && !/^\d{6}$/.test(code.replace(/\D/g, ""))) return setError("Enter the 6-digit collection code from the buyer's email or text");
+    if (trade?.payMethod === "CARD" && !cardOk) return setError(`Take ${zar(o.totalCents)} on the card machine first, then tick that it went through`);
+    if (trade?.payMethod === "CARD" && last4 && !/^\d{4}$/.test(last4)) return setError("The card's last 4 digits, or leave it empty");
     setBusy(true);
     try {
       if (trade) {
         // The server checks the code against the order and posts the WHOLESALE sale at this store with the handling fee.
-        await api(`/api/pos/trade/orders/${trade.id}/collect`, { body: { code: code.replace(/\D/g, ""), idChecked: idOk } });
+        await api(`/api/pos/trade/orders/${trade.id}/collect`, { body: { code: code.replace(/\D/g, ""), idChecked: idOk, ...(trade.payMethod === "CARD" ? { cardPaid: cardOk, ...(last4 ? { cardLast4: last4 } : {}) } : {}) } });
         await onDone(`${o.code} handed over to ${o.customer.name}`);
         return;
       }
@@ -437,7 +441,7 @@ function OrderSheet({
             {trade && (
               <Alert tone="info">
                 <span data-testid="trade-handover">
-                  Trade order for <b>{trade.account.name}</b> ({trade.account.number}) · {trade.payMethod === "ACCOUNT" ? "on the account's terms" : "paid by EFT to HQ"}, so there&apos;s nothing to take at the till. Handing it over posts the tax invoice with the handling fee.
+                  Trade order for <b>{trade.account.name}</b> ({trade.account.number}) · {trade.payMethod === "CARD" ? <>pays <b>{zar(o.totalCents)}</b> by card now, on the card machine. Handing it over posts the tax invoice with the handling fee.</> : <>{trade.payMethod === "ACCOUNT" ? "on the account's terms" : "paid by EFT to HQ"}, so there&apos;s nothing to take at the till. Handing it over posts the tax invoice with the handling fee.</>}
                 </span>
               </Alert>
             )}
@@ -462,6 +466,14 @@ function OrderSheet({
                 label={trade ? "I've checked the collector's ID (adults 18+ only)" : "I've checked their ID (adults 18+ only)"}
                 description={trade ? "A trade order is collected by an adult buying for the business. Check an ID document." : o.customer.ageVerified ? "Their age is verified on their profile; check the ID matches the member." : "Their age isn't verified yet, so check an ID document."}
               />
+            )}
+            {trade?.payMethod === "CARD" && (
+              <>
+                <CheckRow checked={cardOk} onChange={setCardOk} label={`The card payment of ${zar(o.totalCents)} went through`} description="Charge the full amount on the card machine before you hand the goods over." />
+                <Field label="Card's last 4 digits (optional)" htmlFor="trade-last4">
+                  <TextInput id="trade-last4" inputMode="numeric" autoComplete="off" maxLength={4} value={last4} onChange={(e) => setLast4(e.target.value.replace(/\D/g, ""))} className="h-12 font-mono tracking-widest" />
+                </Field>
+              </>
             )}
             {needsDispenser && (
               <Alert tone="warn">
@@ -524,7 +536,7 @@ function OrderSheet({
             </div>
           )}
           <div className="mt-2 flex justify-between border-t border-ink-800 pt-2 text-sm">
-            <span className="text-ink-400">{trade ? (trade.payMethod === "ACCOUNT" ? "On account · invoiced at handover (incl VAT)" : "Paid by EFT to HQ (incl VAT)") : o.paid ? "Paid online" : o.pointsRedeemed ? `Due in store (after ${o.pointsRedeemed} points)` : "Due in store"}</span>
+            <span className="text-ink-400">{trade ? (trade.payMethod === "CARD" ? "Card at handover (incl VAT)" : trade.payMethod === "ACCOUNT" ? "On account · invoiced at handover (incl VAT)" : "Paid by EFT to HQ (incl VAT)") : o.paid ? "Paid online" : o.pointsRedeemed ? `Due in store (after ${o.pointsRedeemed} points)` : "Due in store"}</span>
             <span className="font-semibold text-white tnum">{zar(o.paid ? o.totalCents : o.dueCents)}</span>
           </div>
           {trade?.reference && <p className="mt-2 text-sm text-ink-300">Buyer&apos;s reference: {trade.reference}</p>}

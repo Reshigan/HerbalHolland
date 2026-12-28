@@ -65,5 +65,5 @@ export const ACCOUNT_STATUS: Record<string, [string, TagTone]> = {
 export const accountStatus = (s: string): [string, TagTone] => ACCOUNT_STATUS[s] ?? [s.toLowerCase(), "neutral"];
 
 export const FULFILMENT_LABEL: Record<string, string> = { COURIER: "Courier from the DC", COLLECT: "Click & collect", SAME_DAY: "Same-day delivery" };
-export const PAY_LABEL: Record<string, string> = { EFT: "EFT (pro forma)", ACCOUNT: "On account" };
+export const PAY_LABEL: Record<string, string> = { EFT: "EFT (pro forma)", ACCOUNT: "On account", CARD: "Card at the store" };
 export const LEDGER_LABEL: Record<string, string> = { INVOICE: "Invoice", PAYMENT: "Payment", CREDIT_NOTE: "Credit note", ADJUSTMENT: "Adjustment" };

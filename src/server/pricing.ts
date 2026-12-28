@@ -158,6 +158,8 @@ export type QuoteInput = {
   /** WHOLESALE: the trade account buying (its own TRADE price list comes first). */
   tradeAccountId?: string | null;
   trustClientPrices?: boolean;
+  /** WHOLESALE: a sales rep's discretionary discount off the trade price, in basis points (capped at trade.repDiscretionPct). */
+  repDiscountBps?: number;
   at?: Date;
 };
 
@@ -327,8 +329,17 @@ async function tradeQuote(opts: QuoteInput): Promise<Quote> {
       const noPromo = thc || excluded.includes(v.product.regClass);
       return { i, v, price, unit: Math.max(0, price.unitCents), noPromo };
     });
-  // Volume tiers on weighed lines (flower): the order's grams set the discount off retail. An account's own list wins.
-  if (!account?.priceListId) {
+  // HQ's rule: the trade price is retail less trade.offRetailPct, on every line. An account's own list wins.
+  const off = settings.trade.offRetailPct ?? 0;
+  if (!account?.priceListId && off > 0) {
+    for (const b of base) {
+      if (b.unit <= 0 || !(b.v.priceCents > 0)) continue;
+      b.unit = tradeTierUnitCents(b.v.priceCents, off);
+      b.price = { ...b.price, unitCents: b.unit, rule: `Wholesale: retail less ${off}%` };
+    }
+  }
+  // Without that rule: volume tiers on weighed lines (flower), where the order's grams set the discount off retail.
+  else if (!account?.priceListId) {
     const grams = base.reduce((s, b) => s + (b.unit > 0 ? b.i.qty * (b.v.grams ?? 0) : 0), 0);
     const pct = tradeTierPct(grams);
     for (const b of base) {
@@ -337,6 +348,14 @@ async function tradeQuote(opts: QuoteInput): Promise<Quote> {
       b.price = { ...b.price, unitCents: b.unit, rule: `Wholesale: retail less ${pct}%` };
     }
   }
+  // A sales rep's discretion: a little more off every line of their order, never beyond HQ's limit.
+  const repBps = Math.min(Math.max(0, Math.round(opts.repDiscountBps ?? 0)), Math.round((settings.trade.repDiscretionPct ?? 0) * 100));
+  if (repBps > 0)
+    for (const b of base) {
+      if (b.unit <= 0) continue;
+      b.unit = Math.round((b.unit * (10_000 - repBps)) / 10_000);
+      b.price = { ...b.price, unitCents: b.unit, rule: `${b.price.rule ?? "Trade price"}, less ${repBps / 100}% from your rep` };
+    }
   const r = applyPromotions(
     base.map(({ i, v, unit, noPromo }) => ({ key: i.variantId, productId: v.productId, categoryId: v.product.categoryId, qty: i.qty, unitPriceCents: unit, noPromo })),
     promos as PromoInput[],
@@ -486,11 +505,14 @@ export async function tradeRange(
   const ctx = { accountListId: account.priceListId ?? null, at };
   const rows: TradeRangeRow[] = variants
     .map((v) => {
-      const price = resolveTradePrice({ variantId: v.id, wholesaleCents: v.wholesaleCents, qty: v.caseQty }, tradeLists, ctx);
+      const listed = resolveTradePrice({ variantId: v.id, wholesaleCents: v.wholesaleCents, qty: v.caseQty }, tradeLists, ctx);
+      const off = settings.trade.offRetailPct ?? 0; // as in tradeQuote: retail less HQ's percentage, unless the account has its own list
+      const ruled = !account.priceListId && off > 0 && v.priceCents > 0;
+      const price = ruled ? { ...listed, unitCents: tradeTierUnitCents(v.priceCents, off), rule: `Wholesale: retail less ${off}%` } : listed;
       const a = avail.get(availKey(storeId, v.id));
       return {
         variantId: v.id, productId: v.productId, productName: v.product.name, variantName: v.name, sku: v.sku, barcode: v.barcode, categoryId: v.product.categoryId, regClass: v.product.regClass,
-        caseQty: v.caseQty, rrpCents: v.priceCents, unitCents: price.unitCents, priceRule: price.rule, breaks: tradeBreaks({ variantId: v.id, wholesaleCents: v.wholesaleCents }, tradeLists, ctx),
+        caseQty: v.caseQty, rrpCents: v.priceCents, unitCents: price.unitCents, priceRule: price.rule, breaks: ruled ? [{ minQty: 1, unitCents: price.unitCents }] : tradeBreaks({ variantId: v.id, wholesaleCents: v.wholesaleCents }, tradeLists, ctx),
         onHand: a?.onHand ?? 0, available: Math.max(0, a?.available ?? 0),
       };
     })

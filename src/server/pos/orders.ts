@@ -104,7 +104,7 @@ async function tradeCards(storeId: string): Promise<OrderCard[]> {
       courier: null,
       trackingNo: null,
       idChecked: o.status === "COLLECTED",
-      trade: { id: o.id, number: o.number, account: { number: o.account.number, name: o.account.name }, payMethod: o.payMethod === "ACCOUNT" ? "ACCOUNT" : "EFT", handlingCents: o.handlingCents, reference: o.reference },
+      trade: { id: o.id, number: o.number, account: { number: o.account.number, name: o.account.name }, payMethod: o.payMethod === "ACCOUNT" ? "ACCOUNT" : o.payMethod === "CARD" ? "CARD" : "EFT", handlingCents: o.handlingCents, reference: o.reference },
     };
   });
 }

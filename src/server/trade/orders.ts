@@ -140,13 +140,14 @@ export type PlaceTradeOrderInput = {
   buyerId?: string | null; // null when HQ places it for the account
   actor?: Actor; // HQ's actor when there's no buyer
   lines: { variantId: string; qty: number }[];
-  payMethod: "EFT" | "ACCOUNT";
+  payMethod: "EFT" | "ACCOUNT" | "CARD"; // CARD: by card at the store's till when the order is collected (click & collect only)
   fulfilment?: "COURIER" | "COLLECT"; // default COURIER
   storeId?: string | null; // COLLECT: the chosen store
   deliver?: "BILLING" | "DELIVERY"; // COURIER: which of the account's addresses (default DELIVERY when it has one)
   reference?: string | null; // the buyer's PO number, printed on the invoice
   notes?: string | null;
   code?: string | null; // a promotion code (WHOLESALE promotions only)
+  repDiscountBps?: number; // a sales rep's discretionary discount (the quote caps it at HQ's limit)
 };
 
 /**
@@ -168,7 +169,8 @@ export async function placeTradeOrder(input: PlaceTradeOrderInput) {
   const buyer = input.buyerId ? await db.tradeBuyer.findUnique({ where: { id: input.buyerId } }) : null;
   if (input.buyerId && (!buyer || buyer.tradeAccountId !== account.id || !buyer.active)) throw new TradeOrderError("This buyer can't order for the account");
   const actor: Actor = buyer ? tradeActor(buyer) : (input.actor ?? SYSTEM);
-  if (input.payMethod !== "EFT" && input.payMethod !== "ACCOUNT") throw new TradeOrderError("Pay by EFT or on account");
+  if (input.payMethod !== "EFT" && input.payMethod !== "ACCOUNT" && input.payMethod !== "CARD") throw new TradeOrderError("Pay by EFT, on account, or by card at the store");
+  if (input.payMethod === "CARD" && input.fulfilment !== "COLLECT") throw new TradeOrderError("Paying by card at the store is for orders collected at a store");
   const settings = await getSettings();
   const s = settings.trade;
   const fulfilment = input.fulfilment ?? "COURIER";
@@ -185,7 +187,7 @@ export async function placeTradeOrder(input: PlaceTradeOrderInput) {
   }
 
   const items = input.lines.filter((l) => l.qty > 0).map((l) => ({ variantId: l.variantId, qty: Math.floor(l.qty) }));
-  const q = await quote({ channel: "WHOLESALE", storeId: store.id, tradeAccountId: account.id, items, code: input.code });
+  const q = await quote({ channel: "WHOLESALE", storeId: store.id, tradeAccountId: account.id, items, code: input.code, repDiscountBps: input.repDiscountBps });
   if (!q.lines.length) throw new TradeOrderError("The order has no items");
   if (q.lines.length !== items.length) throw new TradeOrderError("One of the items isn't in the trade range any more");
   if (q.codeError) throw new TradeOrderError(q.codeError);
@@ -216,7 +218,7 @@ export async function placeTradeOrder(input: PlaceTradeOrderInput) {
   const shortNow = q.lines.filter((l) => (avail.get(availKey(store.id, l.variantId))?.available ?? 0) < l.qty).map((l) => l.name);
   const status: TradeOrderStatus = input.payMethod === "EFT" ? "PENDING_PAYMENT" : "PLACED";
   const now = new Date();
-  const note = [input.payMethod === "EFT" ? `Pro forma sent; payment expected within ${s.eftHoldDays} days` : "Placed on account; stock reserved", shortNow.length ? `Short at ${store.name} right now: ${shortNow.join(", ")}` : null].filter(Boolean).join(" · ");
+  const note = [input.payMethod === "EFT" ? `Pro forma sent; payment expected within ${s.eftHoldDays} days` : input.payMethod === "CARD" ? "Pays by card at the store when collecting; stock reserved" : "Placed on account; stock reserved", shortNow.length ? `Short at ${store.name} right now: ${shortNow.join(", ")}` : null].filter(Boolean).join(" · ");
   const events: Event[] = [{ status, at: now.toISOString(), note }];
 
   const order = await tx(async (t) => {
@@ -320,6 +322,8 @@ export type AdvanceOpts = {
   shortShip?: { lineId: string; shippedQty: number }[];
   /** collect (required): the store checked the collector's ID (18+) and the collection code. */
   idChecked?: boolean;
+  /** collect, for an order paid by card at the store: the till took the card payment (the last 4 digits, when known). */
+  card?: { last4?: string | null } | null;
   staffId?: string | null;
   deviceId?: string | null;
   shiftId?: string | null;
@@ -360,6 +364,7 @@ export async function advanceTradeOrder(orderId: string, action: TradeOrderActio
   }
   if (posting && [...shipQty.values()].every((q) => q === 0)) throw new TradeOrderError("Nothing to supply. Cancel the order instead.");
 
+  if (action === "collect" && o.payMethod === "CARD" && !opts.card) throw new TradeOrderError(`${o.number} is paid by card at the till. Hand it over on the POS, where the card payment is taken`);
   const refundByHand = action === "cancel" && o.payMethod === "EFT" && !!o.paidAt;
   const noteParts = [opts.note?.trim() || null];
   if (refundByHand) noteParts.push(`Paid by EFT (ref ${o.paymentRef}): refund ${zar(o.totalCents)} by hand`);
@@ -382,7 +387,7 @@ export async function advanceTradeOrder(orderId: string, action: TradeOrderActio
     if (posting) {
       const invoiceNumber = tradeInvoiceNumber(await nextNumber(t, "trade-invoice"));
       saleId = randomUUID();
-      const sale = await postTradeOrderSale(t, o, shipQty, { saleId, invoiceNumber, actor, now, staffId: opts.staffId, deviceId: opts.deviceId, shiftId: opts.shiftId });
+      const sale = await postTradeOrderSale(t, o, shipQty, { saleId, invoiceNumber, actor, now, staffId: opts.staffId, deviceId: opts.deviceId, shiftId: opts.shiftId, cardLast4: opts.card?.last4 ?? null });
       const saleLines = await t.saleLine.findMany({ where: { saleId: sale.id }, select: { variantId: true, allocations: true } });
       for (const l of o.lines) {
         const qty = shipQty.get(l.id)!;
@@ -391,7 +396,9 @@ export async function advanceTradeOrder(orderId: string, action: TradeOrderActio
       }
       const total = sale.totalCents;
       const dueAt = o.payMethod === "ACCOUNT" ? addDays(now, o.account.paymentDays) : now;
-      await postLedgerEntry(t, { accountId: o.tradeAccountId, kind: "INVOICE", cents: total, reference: invoiceNumber, tradeOrderId: o.id, saleId: sale.id, dueAt, note: `${action === "ship" ? "Shipped" : "Collected"} ${o.number}`, createdAt: now, actor });
+      // Paid by card at the till: money, not credit, so nothing goes on the account (as for a till trade sale paid by card).
+      if (o.payMethod === "CARD") data.paidAt = now;
+      else await postLedgerEntry(t, { accountId: o.tradeAccountId, kind: "INVOICE", cents: total, reference: invoiceNumber, tradeOrderId: o.id, saleId: sale.id, dueAt, note: `${action === "ship" ? "Shipped" : "Collected"} ${o.number}`, createdAt: now, actor });
       data.invoiceNumber = invoiceNumber;
       data.sale = { connect: { id: sale.id } };
       if (action === "ship") {
@@ -423,7 +430,7 @@ async function postTradeOrderSale(
   t: Tx,
   o: TradeOrderFull,
   shipQty: Map<string, number>,
-  a: { saleId: string; invoiceNumber: string; actor: Actor; now: Date; staffId?: string | null; deviceId?: string | null; shiftId?: string | null },
+  a: { saleId: string; invoiceNumber: string; actor: Actor; now: Date; staffId?: string | null; deviceId?: string | null; shiftId?: string | null; cardLast4?: string | null },
 ) {
   const lines = o.lines
     .filter((l) => shipQty.get(l.id)! > 0)
@@ -439,11 +446,11 @@ async function postTradeOrderSale(
   const quote: Pick<Quote, "subtotalCents" | "discountCents" | "totalCents" | "vatCents" | "pointsMultiplier" | "promotionId"> & { lines: typeof lines } = {
     lines, subtotalCents: linesIncl, discountCents: 0, totalCents: linesIncl, vatCents: lines.reduce((s, l) => s + l.vatCents, 0), pointsMultiplier: 1, promotionId: null,
   };
-  const payments: TenderInput[] = o.payMethod === "ACCOUNT" ? [{ method: "ACCOUNT", amountCents: total }] : [{ method: "EFT", amountCents: total, reference: o.paymentRef ?? undefined, provider: "Trade EFT" }];
+  const payments: TenderInput[] = o.payMethod === "ACCOUNT" ? [{ method: "ACCOUNT", amountCents: total }] : o.payMethod === "CARD" ? [{ method: "CARD", amountCents: total, provider: "YOCO", ...(a.cardLast4 ? { cardLast4: a.cardLast4 } : {}) }] : [{ method: "EFT", amountCents: total, reference: o.paymentRef ?? undefined, provider: "Trade EFT" }];
   return postSaleTx(t, {
     id: a.saleId, number: a.invoiceNumber, storeId: o.storeId, channel: "WHOLESALE", shiftId: a.shiftId, staffId: a.staffId ?? null, deviceId: a.deviceId,
     customerId: null, tradeAccountId: o.tradeAccountId, quote, payments, pointsRedeemed: 0, redeemNow: false, extraCents, ageCheck: o.fulfilment === "COLLECT" ? "ID_SIGHTED" : "NONE",
-    offline: false, createdAt: a.now, buyer: tradeBuyerBlock(o.account), collectedByHq: true, tradeOrderRef: o.number,
+    offline: false, createdAt: a.now, buyer: tradeBuyerBlock(o.account), collectedByHq: o.payMethod !== "CARD", tradeOrderRef: o.number,
   });
 }
 

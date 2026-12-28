@@ -8,6 +8,7 @@ import { audit } from "../audit";
 import { requireStaff, type Staff } from "../auth";
 import { actorOf } from "../hq/guard";
 import { quote } from "../pricing";
+import { getSettings } from "../settings";
 import { nextNumber } from "../counters";
 import { postTradeSale, refundSale, SaleError } from "../sales";
 import { StockError } from "../inventory";
@@ -17,7 +18,7 @@ import { TRADE_CLASSES, TRADE_LIMITS, isTradeKind, normaliseEmail, normaliseTrad
 import { isEmail } from "@/lib/email";
 import { asList, inBatches } from "@/lib/json-list";
 import { dayKey } from "@/lib/format";
-import { CLAIM_KINDS, claimLines, cleanLines, isClaimKind, isDay, isInterest, NO_PLAN, repIncentive, repPerformance, repPeriods, type ClaimLine, type Fix, type RepInvoice, type RepPlan } from "@/lib/rep";
+import { repDiscountBps, CLAIM_KINDS, claimLines, cleanLines, isClaimKind, isDay, isInterest, NO_PLAN, repIncentive, repPerformance, repPeriods, type ClaimLine, type Fix, type RepInvoice, type RepPlan } from "@/lib/rep";
 
 export class VisitError extends Error {}
 
@@ -97,13 +98,14 @@ export async function markVisit(rep: Pick<Staff, "id" | "name">, id: string, wha
   return db.tradeVisit.update({ where: { id: v.id }, data: { leftAt: now, leftLat: fix?.lat ?? null, leftLng: fix?.lng ?? null } });
 }
 
-export async function setVisitLines(rep: Pick<Staff, "id">, id: string, raw: unknown) {
+export async function setVisitLines(rep: Pick<Staff, "id">, id: string, raw: unknown, discountPct?: unknown) {
   const v = await repVisit(rep, id);
   if (v.tradeOrderId || v.saleId) throw new VisitError("This visit's order is placed. Start another visit for more.");
   const lines = cleanLines(raw);
   const known = lines.length ? await db.variant.findMany({ where: { id: { in: lines.map((l) => l.variantId) }, active: true }, select: { id: true } }) : [];
   const ok = new Set(known.map((k) => k.id));
-  return db.tradeVisit.update({ where: { id: v.id }, data: { lines: lines.filter((l) => ok.has(l.variantId)) } });
+  const discountBps = discountPct === undefined ? undefined : repDiscountBps(discountPct, (await getSettings()).trade.repDiscretionPct ?? 0);
+  return db.tradeVisit.update({ where: { id: v.id }, data: { lines: lines.filter((l) => ok.has(l.variantId)), ...(discountBps === undefined ? {} : { discountBps }) } });
 }
 
 /** The warehouse a visit's prices and stock come from: the account's own, else the default one. */
@@ -116,10 +118,10 @@ export async function visitDc(account: { dcId: string | null } | null) {
 export const visitBuyer = (account: { id: string; priceListId: string | null; classes: unknown } | null) => ({ priceListId: account?.priceListId ?? null, classes: account ? asList<string>(account.classes) : (TRADE_CLASSES as string[]) });
 
 /** The visit's quantities priced at trade prices (ex VAT, VAT shown apart). Items no longer in the range fall away. */
-export async function visitQuote(v: { lines: unknown; tradeAccountId: string | null }, storeId: string) {
+export async function visitQuote(v: { lines: unknown; tradeAccountId: string | null; discountBps: number }, storeId: string) {
   const items = cleanLines(v.lines);
   if (!items.length) return null;
-  return quote({ channel: "WHOLESALE", storeId, tradeAccountId: v.tradeAccountId, items });
+  return quote({ channel: "WHOLESALE", storeId, tradeAccountId: v.tradeAccountId, items, repDiscountBps: v.discountBps });
 }
 
 /**
@@ -128,14 +130,14 @@ export async function visitQuote(v: { lines: unknown; tradeAccountId: string | n
  * decides everything (approved account, licences, whole cases, the minimum order, credit); its refusals come back as
  * the message. The order and the visit are tied to the rep.
  */
-export async function placeVisitOrder(rep: Pick<Staff, "id" | "name">, id: string, a: { payMethod: "EFT" | "ACCOUNT"; reference?: string | null; collectStoreId?: string | null }) {
+export async function placeVisitOrder(rep: Pick<Staff, "id" | "name">, id: string, a: { payMethod: "EFT" | "ACCOUNT" | "CARD"; reference?: string | null; collectStoreId?: string | null }) {
   const v = await repVisit(rep, id);
   if (v.tradeOrderId || v.saleId) throw new VisitError("This visit already has an order");
   if (!v.tradeAccountId) throw new VisitError("This shop has no trade account yet. It applies first; HQ approves it and gives it to you.");
   if (!v.arrivedAt) throw new VisitError("Check in at the shop before taking the order");
   const lines = cleanLines(v.lines);
   if (!lines.length) throw new VisitError("Add the quantities first");
-  const o = await placeTradeOrder({ accountId: v.tradeAccountId, actor: { ...actorOf(rep), name: `${rep.name} (sales rep)` }, lines, payMethod: a.payMethod, fulfilment: a.collectStoreId ? "COLLECT" : "COURIER", storeId: a.collectStoreId ?? null, reference: a.reference, notes: v.need ? `Rep visit: ${v.need}`.slice(0, 1_000) : null });
+  const o = await placeTradeOrder({ accountId: v.tradeAccountId, actor: { ...actorOf(rep), name: `${rep.name} (sales rep)` }, lines, payMethod: a.payMethod, fulfilment: a.collectStoreId ? "COLLECT" : "COURIER", storeId: a.collectStoreId ?? null, repDiscountBps: v.discountBps, reference: a.reference, notes: v.need ? `Rep visit: ${v.need}`.slice(0, 1_000) : null });
   await db.$transaction([db.tradeOrder.update({ where: { id: o.id }, data: { repId: rep.id } }), db.tradeVisit.update({ where: { id: v.id }, data: { tradeOrderId: o.id } })]);
   return o;
 }
@@ -161,12 +163,12 @@ export async function sellFromStock(rep: Pick<Staff, "id" | "name" | "storeId">,
   if (!lines.length) throw new VisitError("Add the quantities first");
   const reference = String(a.reference ?? "").trim().slice(0, 60);
   if (a.method === "EFT" && reference.length < 4) throw new VisitError("Give the EFT reference from the shop's proof of payment");
-  const q = await quote({ channel: "WHOLESALE", storeId: store.id, tradeAccountId: v.tradeAccountId, items: lines });
+  const q = await quote({ channel: "WHOLESALE", storeId: store.id, tradeAccountId: v.tradeAccountId, items: lines, repDiscountBps: v.discountBps });
   if (q.lines.length !== lines.length) throw new VisitError("One of the items isn't in the trade range any more");
   const number = tradeInvoiceNumber(await tx((t) => nextNumber(t, "trade-invoice")));
   const saleId = randomUUID();
   const { sale } = await postTradeSale(
-    { id: saleId, number, lines, payments: [{ method: a.method, amountCents: q.totalCents, ...(reference ? { reference } : {}) }], trade: { tradeAccountId: v.tradeAccountId } },
+    { id: saleId, number, lines, payments: [{ method: a.method, amountCents: q.totalCents, ...(reference ? { reference } : {}) }], trade: { tradeAccountId: v.tradeAccountId, repDiscountBps: v.discountBps } },
     { storeId: store.id, deviceId: null, staffId: rep.id, staffName: `${rep.name} (sales rep)` },
   );
   await db.tradeVisit.update({ where: { id: v.id }, data: { saleId: sale.id } });

@@ -67,7 +67,7 @@ export async function saveLinesAction(id: string, _: ActionState, fd: FormData):
     const v = await repVisit(u, id);
     const by = new Map(cleanLines(v.lines).map((l) => [l.variantId, l.qty]));
     for (const [k, val] of fd.entries()) if (k.startsWith("qty:")) by.set(k.slice(4), Math.floor(Number(val) || 0));
-    await setVisitLines(u, id, [...by].map(([variantId, qty]) => ({ variantId, qty })));
+    await setVisitLines(u, id, [...by].map(([variantId, qty]) => ({ variantId, qty })), fd.get("discount") ?? undefined);
     revalidatePath(`/rep/visits/${id}`);
     return done("Quantities saved");
   });
@@ -77,7 +77,7 @@ export async function placeOrderAction(id: string, _: ActionState, fd: FormData)
   const u = await rep();
   if (!u) return DENIED;
   return attempt(async () => {
-    const o = await placeVisitOrder(u, id, { payMethod: fd.get("payMethod") === "ACCOUNT" ? "ACCOUNT" : "EFT", reference: String(fd.get("reference") ?? "") || null, collectStoreId: fd.get("fulfilment") === "COLLECT" ? String(fd.get("storeId") ?? "") || "none" : null });
+    const o = await placeVisitOrder(u, id, { payMethod: fd.get("payMethod") === "ACCOUNT" ? "ACCOUNT" : fd.get("payMethod") === "CARD" ? "CARD" : "EFT", reference: String(fd.get("reference") ?? "") || null, collectStoreId: fd.get("fulfilment") === "COLLECT" ? String(fd.get("storeId") ?? "") || "none" : null });
     revalidatePath("/rep");
     redirect(`/rep/orders/${o.id}`);
   });
