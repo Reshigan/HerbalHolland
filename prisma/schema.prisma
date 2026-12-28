@@ -166,6 +166,7 @@ enum Role {
   MANAGER
   BUDTENDER
   ACCOUNTANT // a company's bookkeeper: its books (/books) only, with no store, POS or HQ pages
+  TRADE_REP // a wholesale sales rep: the rep app (/rep) only: their own visits, trade accounts and orders
 }
 
 model User {
@@ -194,8 +195,9 @@ model User {
   lastLoginAt        DateTime?
   createdAt          DateTime  @default(now())
 
-  sessions Session[]
-  sales    Sale[]
+  sessions    Session[]
+  sales       Sale[]
+  tradeVisits TradeVisit[]
 
   @@index([storeId])
   @@index([companyId])
@@ -2346,6 +2348,7 @@ model TradeAccount {
   approvedById       String?
   holdReason         String? // "overdue" and "licence" are the jobs' own holds; they lift themselves
   ipHash             String? // portal applications: a keyed hash of the applicant's IP, for the hourly limit
+  repId              String? // the sales rep (User, TRADE_REP) who looks after the account; null = HQ
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
 
@@ -2355,9 +2358,11 @@ model TradeAccount {
   sales    Sale[]
   licences TradeLicence[]
   cart     TradeCart?
+  visits   TradeVisit[]
 
   @@index([status])
   @@index([name])
+  @@index([repId])
 }
 
 // The account's open cart, shared by its buyers on any device: [{ variantId, qty }] in units (whole cases).
@@ -2393,6 +2398,7 @@ model TradeOrder {
   tradeAccountId String
   buyer          TradeBuyer?      @relation(fields: [buyerId], references: [id])
   buyerId        String? // null when HQ placed it for the account
+  repId          String? // the sales rep who took the order in the field (the rep app)
   store          Store            @relation("tradeStore", fields: [storeId], references: [id])
   storeId        String // the fulfilling store: the DC for courier orders, a retail store for click & collect
   fulfilment     Fulfilment       @default(COURIER) // COURIER from the DC, or COLLECT at a store (handling fee)
@@ -2428,7 +2434,9 @@ model TradeOrder {
   updatedAt      DateTime         @updatedAt
 
   lines TradeOrderLine[]
+  visit TradeVisit?
 
+  @@index([repId, createdAt])
   @@index([tradeAccountId, status])
   @@index([storeId, status])
   @@index([createdAt])
@@ -2448,6 +2456,70 @@ model TradeOrderLine {
 
   @@index([tradeOrderId])
   @@index([variantId])
+}
+
+enum TradeInterest {
+  HOT // wants to buy now
+  WARM // interested; follow up
+  COLD // not now
+  NONE // not interested
+}
+
+/// A sales rep's call on a shop (the rep app, /rep): where and when they arrived and left (the phone's GPS fix), who
+/// they saw, what the shop needs, the quantities it is interested in and the order that came of it. A shop without a
+/// trade account yet (a prospect) keeps its details on the visit.
+model TradeVisit {
+  id             String           @id @default(cuid())
+  rep            User             @relation(fields: [repId], references: [id])
+  repId          String
+  account        TradeAccount?    @relation(fields: [tradeAccountId], references: [id])
+  tradeAccountId String? // null: a prospect
+  day            String // the day it is planned for, South African date (2026-12-28)
+  storeName      String
+  kind           TradeAccountKind @default(RETAILER)
+  contactName    String?
+  phone          String?
+  email          String?
+  addressLine    String?
+  city           String?
+  arrivedAt      DateTime?
+  arrivedLat     Float?
+  arrivedLng     Float?
+  arrivedAccM    Int? // the fix's accuracy in metres; null with a time = the phone gave no location
+  leftAt         DateTime?
+  leftLat        Float?
+  leftLng        Float?
+  interest       TradeInterest?
+  need           String? // what the shop is looking for, in the rep's words
+  lines          Json             @default("[]") // quantities of interest: [{ variantId, qty }]
+  notes          String?
+  order          TradeOrder?      @relation(fields: [tradeOrderId], references: [id])
+  tradeOrderId   String?          @unique
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([repId, day])
+  @@index([tradeAccountId])
+  @@index([day])
+}
+
+/// A sales rep's targets and incentive, set by HQ. Sales are the rep's orders ex VAT (cancelled ones left out).
+enum TradeRepPay {
+  SALARY // fixed salary: no commission
+  SALARY_COMMISSION
+  COMMISSION // commission only
+}
+
+model TradeRepPlan {
+  repId            String   @id // User (TRADE_REP)
+  pay              TradeRepPay @default(SALARY)
+  salaryCents      Int      @default(0) // monthly, before deductions; HQ administrators only
+  dayTargetCents   Int      @default(0) // ex VAT; 0 = no target
+  weekTargetCents  Int      @default(0) // Monday to Sunday
+  monthTargetCents Int      @default(0)
+  commissionBps    Int      @default(0) // of the month's sales ex VAT
+  bonusCents       Int      @default(0) // once the month's target is reached
+  updatedAt        DateTime @updatedAt
 }
 
 /// The account's ledger: invoices raise what it owes, payments and credit notes lower it. Balance = sum(cents).

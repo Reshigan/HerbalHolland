@@ -1,0 +1,265 @@
+// End-to-end test of the rep app (Playwright + direct DB checks).
+//   BASE_URL=http://localhost:3000 DATABASE_FILE=<the local D1 file> node e2e/rep.mjs [outdir]   (seeded demo data, DEMO_MODE=true)
+// HQ adds a sales rep, sets their pay and targets and gives them a trade account. The rep signs in on a phone with
+// the temporary password, chooses their own, plans a visit, checks in (the phone's position is saved), records the
+// interest and need, adds quantities at trade prices, places the order (it is theirs, and counts in their sales) and
+// checks out. A shop without an account is visited with the location refused ("no location"). The rep cannot open
+// HQ, a store manager cannot open the rep app, and HQ's visit log shows where the rep was.
+// Re-runnable: the rep, their plan, visits and order are deleted at the end.
+import { chromium } from "@playwright/test";
+import { createDb } from "./_db.mjs";
+import { mkdirSync } from "node:fs";
+
+const BASE = process.env.BASE_URL ?? "http://localhost:3000";
+const out = process.argv[2] ?? "test-results/e2e-rep";
+mkdirSync(out, { recursive: true });
+const db = createDb();
+await db.connect();
+const q = async (sql, params = []) => (await db.query(sql, params)).rows;
+const one = async (sql, params = []) => (await q(sql, params))[0];
+
+const browser = await chromium.launch().catch(() => chromium.launch({ executablePath: "/opt/pw-browsers/chromium" }));
+const problems = [];
+let current = "";
+const ok = (msg) => console.log("  ✓", msg);
+const fail = (msg) => { throw new Error(msg); };
+const assert = (cond, msg) => (cond ? ok(msg) : fail(msg));
+const step = (s) => ((current = s), console.log(`\n▸ ${s}`));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let n = 0;
+const shot = (page, name) => page.screenshot({ path: `${out}/${String(++n).padStart(2, "0")}-${name}.png`, fullPage: true }).catch(() => undefined);
+async function hydrated(locator) {
+  const el = locator.first();
+  await el.waitFor();
+  for (let i = 0; i < 600; i++) {
+    if (await el.evaluate((e) => Object.keys(e).some((k) => k.startsWith("__reactProps"))).catch(() => false)) return;
+    await sleep(100);
+  }
+  throw new Error(`never hydrated: ${el}`);
+}
+async function until(fn, ms = 30_000) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const v = await fn().catch(() => null);
+    if (v) return v;
+    if (Date.now() > end) return null;
+    await sleep(200);
+  }
+}
+
+const run = Date.now().toString(36);
+const NAME = `E2E Rep ${run}`;
+const EMAIL = `e2e-rep-${run}@example.test`;
+const OWN = "Kestrel-harbour-4821-zinc";
+const PROSPECT = `E2E Corner Shop ${run}`;
+const HERE = { latitude: -29.7784, longitude: 30.8369, accuracy: 9 };
+const account = await one(`SELECT id, name, number FROM "TradeAccount" WHERE status = 'APPROVED' AND terms = 'PREPAID' ORDER BY number LIMIT 1`);
+assert(account, `seeded approved prepaid trade account: ${account?.name}`);
+const repRow = () => one(`SELECT * FROM "User" WHERE email = $1`, [EMAIL]);
+
+async function context(opts = {}) {
+  const ctx = await browser.newContext(opts);
+  await ctx.addCookies([{ name: "hh_age", value: "1", url: BASE }]);
+  ctx.on("page", (p) => p.on("pageerror", (e) => problems.push(`pageerror during “${current}”: ${e.message}`)));
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(45_000);
+  page.setDefaultNavigationTimeout(120_000);
+  return { ctx, page };
+}
+const demo = (page, email, next) => page.goto(`${BASE}/api/auth/demo?email=${encodeURIComponent(email)}&next=${next}`);
+
+try {
+  step("HQ adds a rep, sets pay and targets, and gives them an account");
+  const { page: hq } = await context({ viewport: { width: 1440, height: 1000 } });
+  await demo(hq, "hq@herbalholland.com", "/hq/trade/reps");
+  await hydrated(hq.getByRole("button", { name: "Add rep" }));
+  await hq.getByLabel("Full name").fill(NAME);
+  await hq.getByLabel("Email", { exact: true }).fill(EMAIL);
+  await hq.getByRole("button", { name: "Add rep" }).click();
+  const told = await hq.getByText(/with the temporary password/).textContent();
+  const TEMP = told.match(/temporary password\s+(\S+)\s+\(/)?.[1];
+  assert(TEMP, "the temporary password is shown once");
+  const rep = await until(repRow);
+  assert(rep?.role === "TRADE_REP" && rep.mustChangePassword, "the rep exists and must choose a password");
+  await hq.reload();
+  const card = hq.locator("div", { has: hq.getByRole("heading", { name: NAME, exact: true }) }).filter({ has: hq.getByRole("button", { name: "Save" }) }).last();
+  await hydrated(card.getByRole("button", { name: "Save" }));
+  await card.getByLabel("Paid by").selectOption("SALARY_COMMISSION");
+  await card.getByLabel("Commission (% of sales)").fill("5");
+  await card.getByLabel("Monthly target (R)", { exact: true }).fill("1000");
+  await card.getByLabel("Bonus at the monthly target (R)").fill("500");
+  await card.getByLabel("Bonus at the monthly target (R)").press("Enter");
+  await card.getByText(`Saved for ${NAME}.`).waitFor();
+  const plan = await one(`SELECT * FROM "TradeRepPlan" WHERE "repId" = $1`, [rep.id]);
+  assert(plan.pay === "SALARY_COMMISSION" && plan.commissionBps === 500 && plan.monthTargetCents === 100_000 && plan.bonusCents === 50_000, "pay, commission, target and bonus are saved");
+  await hq.goto(`${BASE}/hq/trade/accounts/${account.id}`);
+  await hydrated(hq.getByLabel("Looked after by"));
+  await hq.getByLabel("Looked after by").selectOption(rep.id);
+  await hq.locator("form", { has: hq.getByLabel("Looked after by") }).getByRole("button", { name: "Save" }).click();
+  await hq.getByText(`${NAME} now looks after this account.`).waitFor();
+  assert((await one(`SELECT "repId" FROM "TradeAccount" WHERE id = $1`, [account.id])).repId === rep.id, "the account is the rep's");
+  await shot(hq, "hq-account-rep");
+
+  step("The rep signs in on a phone and chooses a password");
+  const { ctx, page } = await context({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, geolocation: HERE, permissions: ["geolocation"] });
+  await page.goto(`${BASE}/login`);
+  await hydrated(page.locator("#email"));
+  await page.locator("#email").fill(EMAIL);
+  await page.locator("#password").fill(TEMP);
+  await page.locator("#password").press("Enter");
+  await page.waitForURL(/\/account\/password/);
+  await hydrated(page.locator("#current"));
+  await page.locator("#current").fill(TEMP);
+  await page.locator("#next").fill(OWN);
+  await page.locator("#confirm").fill(OWN);
+  await page.locator("#confirm").press("Enter");
+  await page.waitForURL(/\/rep$/);
+  assert(true, "they land on the rep app");
+  await shot(page, "rep-today-empty");
+
+  step("A visit to their customer: check in with the phone's position");
+  await page.getByRole("link", { name: "Add a visit" }).click();
+  await hydrated(page.getByRole("button", { name: "Start with this customer" }));
+  await page.getByLabel("One of your customers").selectOption(account.id);
+  await page.getByRole("button", { name: "Start with this customer" }).click();
+  await page.waitForURL(/\/rep\/visits\/c[a-z0-9]{15,}$/);
+  const visitId = page.url().split("/").pop();
+  await hydrated(page.getByRole("button", { name: "Check in here" }));
+  await page.getByRole("button", { name: "Check in here" }).click();
+  const arrived = await until(async () => { const v = await one(`SELECT * FROM "TradeVisit" WHERE id = $1`, [visitId]); return v.arrivedAt ? v : null; });
+  assert(arrived && Math.abs(arrived.arrivedLat - HERE.latitude) < 1e-4 && Math.abs(arrived.arrivedLng - HERE.longitude) < 1e-4 && arrived.arrivedAccM === 9, "the time and the phone's position are saved");
+  await page.getByText("Checked in", { exact: true }).waitFor();
+
+  step("Interest, need and quantities");
+  await page.getByLabel("Who you saw").fill("Sam the buyer");
+  await page.getByText("Wants to buy now").click();
+  await page.getByLabel("What the shop needs").fill("CBD oils for the front counter");
+  await page.locator("form", { has: page.getByLabel("Who you saw") }).getByRole("button", { name: "Save" }).click();
+  await page.getByText("Saved", { exact: true }).waitFor();
+  const saved = await one(`SELECT * FROM "TradeVisit" WHERE id = $1`, [visitId]);
+  assert(saved.interest === "HOT" && saved.need === "CBD oils for the front counter" && saved.contactName === "Sam the buyer", "interest, need and contact are saved");
+  await page.getByLabel("Find a product").fill("oil");
+  await page.getByLabel("Find a product").press("Enter");
+  await page.waitForURL(/q=oil/);
+  await hydrated(page.getByRole("button", { name: "Save quantities" }));
+  const first = page.locator('input[name^="qty:"]').first();
+  const stepBy = Number((await first.getAttribute("step")) || 1);
+  await first.fill(String(stepBy * 40));
+  await page.getByRole("button", { name: "Save quantities" }).click();
+  await page.getByText("Quantities saved").waitFor();
+  const lines = (await one(`SELECT lines FROM "TradeVisit" WHERE id = $1`, [visitId])).lines;
+  assert(lines.length === 1 && lines[0].qty === stepBy * 40, `the quantity is on the visit (${lines[0]?.qty})`);
+  await page.getByText("Goods, ex VAT").first().waitFor();
+  await shot(page, "rep-visit-quantities");
+
+  step("The order");
+  await hydrated(page.getByRole("button", { name: "Place the order" }));
+  await page.getByLabel(/order number, if it has one/).fill(`PO-${run}`);
+  await page.getByRole("button", { name: "Place the order" }).click();
+  await page.waitForURL(/\/rep\/orders\/[a-z0-9-]+$/);
+  const order = await one(`SELECT o.* FROM "TradeOrder" o JOIN "TradeVisit" v ON v."tradeOrderId" = o.id WHERE v.id = $1`, [visitId]);
+  assert(order && order.repId === rep.id && order.tradeAccountId === account.id && order.status === "PENDING_PAYMENT" && order.reference === `PO-${run}`, `order ${order?.number} is the rep's, on the account, waiting for the EFT`);
+  await page.getByText("The pro forma invoice was emailed to the shop").waitFor();
+  await shot(page, "rep-order");
+  await page.goto(`${BASE}/rep`);
+  await page.getByText("Incentive this month, so far").waitFor();
+  const commission = Math.round(order.subtotalCents * 0.05) + (order.subtotalCents >= 100_000 ? 50_000 : 0);
+  const shown = (await page.locator("section", { hasText: "Incentive this month" }).locator("p.font-display").textContent()).replace(/[^\d]/g, "");
+  assert([commission, Math.round(commission / 100)].includes(Number(shown)), `today shows the incentive (${shown} for ${commission} cents)`);
+  await shot(page, "rep-today");
+
+  step("Check out");
+  await page.goto(`${BASE}/rep/visits/${visitId}`);
+  await hydrated(page.getByRole("button", { name: "Check out" }));
+  await page.getByRole("button", { name: "Check out" }).click();
+  assert(await until(async () => (await one(`SELECT "leftAt" FROM "TradeVisit" WHERE id = $1`, [visitId])).leftAt), "the check-out time is saved");
+
+  step("A second order, picked up at a store");
+  await page.goto(`${BASE}/rep/visits/new?account=${account.id}`);
+  await hydrated(page.getByRole("button", { name: "Start with this customer" }));
+  await page.getByRole("button", { name: "Start with this customer" }).click();
+  await page.waitForURL(/\/rep\/visits\/c[a-z0-9]{15,}$/);
+  const pickupVisit = page.url().split("/").pop();
+  await hydrated(page.getByRole("button", { name: "Check in here" }));
+  await page.getByRole("button", { name: "Check in here" }).click();
+  await page.getByText("Checked in", { exact: true }).waitFor();
+  await page.goto(`${BASE}/rep/visits/${pickupVisit}?q=oil`);
+  await hydrated(page.getByRole("button", { name: "Save quantities" }));
+  await page.locator('input[name^="qty:"]').first().fill(String(stepBy * 40));
+  await page.getByRole("button", { name: "Save quantities" }).click();
+  await page.getByText("Quantities saved").waitFor();
+  await hydrated(page.getByRole("button", { name: "Place the order" }));
+  await page.getByText("The shop picks it up at one of our stores").click();
+  const storeId = await page.getByLabel("Pickup store").inputValue();
+  await page.getByRole("button", { name: "Place the order" }).click();
+  await page.waitForURL(/\/rep\/orders\/[a-z0-9-]+$/);
+  const picked = await one(`SELECT o.* FROM "TradeOrder" o JOIN "TradeVisit" v ON v."tradeOrderId" = o.id WHERE v.id = $1`, [pickupVisit]);
+  assert(picked && picked.fulfilment === "COLLECT" && picked.storeId === storeId && picked.collectionCode && picked.repId === rep.id, `order ${picked?.number} is for pickup at the chosen store, with a collection code`);
+  await page.getByText(/Pickup at /).waitFor();
+
+  step("A shop without an account, with the location refused");
+  await ctx.clearPermissions();
+  await ctx.grantPermissions([]);
+  const { page: denied } = { page: await (await browser.newContext({ viewport: { width: 390, height: 844 }, storageState: await ctx.storageState() })).newPage() };
+  denied.setDefaultTimeout(45_000);
+  await denied.goto(`${BASE}/rep/visits/new`);
+  await hydrated(denied.getByRole("button", { name: "Start with this shop" }));
+  await denied.getByLabel("Shop name").fill(PROSPECT);
+  await denied.getByLabel("Town or suburb").fill("Hillcrest");
+  await denied.getByRole("button", { name: "Start with this shop" }).click();
+  await denied.waitForURL(/\/rep\/visits\/c[a-z0-9]{15,}$/);
+  const prospectId = denied.url().split("/").pop();
+  await hydrated(denied.getByRole("button", { name: "Check in here" }));
+  await denied.getByRole("button", { name: "Check in here" }).click();
+  await denied.getByRole("button", { name: "Check in here without a location" }).click();
+  const noFix = await until(async () => { const v = await one(`SELECT * FROM "TradeVisit" WHERE id = $1`, [prospectId]); return v.arrivedAt ? v : null; });
+  assert(noFix && noFix.arrivedLat == null && noFix.tradeAccountId == null && noFix.storeName === PROSPECT, `checked in with no location, as a shop without an account (${JSON.stringify(noFix && [noFix.arrivedLat, noFix.tradeAccountId, noFix.storeName])})`);
+  await denied.getByText("An order needs an approved trade account").waitFor();
+  await shot(denied, "rep-prospect");
+
+  step("Who may open what");
+  // HQ's layout shows anyone who isn't HQ a plain "for the HQ team" page; the rep app answers other roles with "not found".
+  for (const path of ["/hq", "/hq/trade/visits", "/hq/trade/reps"]) {
+    await page.goto(`${BASE}${path}`);
+    await page.getByRole("heading", { name: "This page is for the HQ team" }).waitFor();
+    assert((await page.getByRole("link", { name: "Back to my store" }).getAttribute("href")) === "/rep", `the rep cannot open ${path}`);
+  }
+  const { page: mgr } = await context({ viewport: { width: 390, height: 844 } });
+  await demo(mgr, "manager.pta01@herbalholland.com", "/rep");
+  await mgr.goto(`${BASE}/rep`);
+  assert((await mgr.getByRole("navigation", { name: "Rep app" }).count()) === 0 && (await mgr.getByText("Today's visits").count()) === 0, "a store manager cannot open the rep app");
+
+  step("HQ sees where the rep was");
+  await hq.goto(`${BASE}/hq/trade/visits?rep=${rep.id}`);
+  await hq.getByRole("link", { name: /-29\.77840, 30\.83690/ }).first().waitFor();
+  await hq.getByText("No location", { exact: true }).waitFor();
+  await hq.getByRole("link", { name: order.number }).waitFor();
+  assert(true, "the visit log has the position, the visit without one and the order");
+  await shot(hq, "hq-visit-log");
+  await hq.goto(`${BASE}/hq/trade/reps`);
+  await hq.getByRole("link", { name: NAME }).waitFor();
+  await shot(hq, "hq-reps");
+
+  if (problems.length) fail(problems.join("\n"));
+  console.log("\nRep app journey passed.");
+} catch (e) {
+  console.error(`\n✗ ${current}: ${e.message}`);
+  for (const c of browser.contexts()) for (const p of c.pages()) { console.error("  at", p.url()); await shot(p, "failed"); }
+  process.exitCode = 1;
+} finally {
+  const rep = await repRow().catch(() => null);
+  if (rep) {
+    const orders = (await q(`SELECT id FROM "TradeOrder" WHERE "repId" = $1`, [rep.id])).map((o) => o.id);
+    await db.query(`DELETE FROM "TradeVisit" WHERE "repId" = $1`, [rep.id]);
+    for (const id of orders) {
+      await db.query(`DELETE FROM "TradeOrderLine" WHERE "tradeOrderId" = $1`, [id]);
+      await db.query(`DELETE FROM "TradeOrder" WHERE id = $1`, [id]);
+    }
+    await db.query(`UPDATE "TradeAccount" SET "repId" = NULL WHERE "repId" = $1`, [rep.id]);
+    await db.query(`DELETE FROM "TradeRepPlan" WHERE "repId" = $1`, [rep.id]);
+    await db.query(`DELETE FROM "Session" WHERE "userId" = $1`, [rep.id]);
+    await db.query(`DELETE FROM "User" WHERE id = $1`, [rep.id]);
+  }
+  await browser.close();
+  await db.end();
+}

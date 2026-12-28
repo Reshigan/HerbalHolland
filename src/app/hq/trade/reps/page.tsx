@@ -1,0 +1,158 @@
+// HQ → Trade → Sales reps: each rep's sales today, this week and this month against their targets, the incentive so
+// far, and (HQ administrators) how they are paid. Reps sign in to the rep app on their phones (/rep).
+import Link from "next/link";
+import { db } from "@/server/db";
+import { can } from "@/server/hq/guard";
+import { repSales, tradeReps } from "@/server/trade/visits";
+import { PageHeader, EmptyState } from "@/components/ui/page";
+import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { ButtonLink } from "@/components/ui/button";
+import { Field, Input, Select } from "@/components/ui/form";
+import { ActionButton, ActionForm, FieldError, SubmitButton } from "@/components/ui/action-form";
+import { Table, Th, Td, Tr } from "@/components/ui/table";
+import { centsToInput, zarWhole } from "@/lib/money";
+import { timeAgo } from "@/lib/format";
+import { REP_PAY, type Progress } from "@/lib/rep";
+import { tradeScope } from "../scope";
+import { addRep, resetRepPassword, saveRepPlan, setRepActive } from "./actions";
+
+export const metadata = { title: "Sales reps" };
+
+const cell = (p: Progress) => (
+  <>
+    <span className="tnum font-semibold text-ink-900">{zarWhole(p.salesCents)}</span>
+    {p.targetCents > 0 && <span className="tnum block text-xs text-ink-500">{p.pct}% of {zarWhole(p.targetCents)}</span>}
+  </>
+);
+
+export default async function RepsPage() {
+  const s = await tradeScope();
+  const admin = can(s.user, "admin");
+  const reps = await tradeReps();
+  const [sales, accounts] = await Promise.all([
+    Promise.all(reps.map((r) => repSales(r.id))),
+    db.tradeAccount.groupBy({ by: ["repId"], where: { repId: { in: reps.map((r) => r.id) }, status: { not: "CLOSED" } }, _count: true }),
+  ]);
+  const held = new Map(accounts.map((a) => [a.repId, a._count]));
+  return (
+    <>
+      <PageHeader
+        overline="Trade"
+        title="Sales reps"
+        description="Reps visit shops with the rep app on their phones: each visit keeps the time and the phone's location, what the shop needs and the order. Sales are the orders a rep took, ex VAT, without cancelled orders."
+        actions={<ButtonLink href="/hq/trade/visits" variant="outline">Visit log</ButtonLink>}
+      />
+      <Card>
+        <Table minWidth="54rem">
+          <thead>
+            <Tr>
+              <Th>Rep</Th>
+              <Th align="right">Today</Th>
+              <Th align="right">This week</Th>
+              <Th align="right">This month</Th>
+              <Th align="right">Incentive so far</Th>
+              <Th align="right">Accounts</Th>
+              <Th>Last sign-in</Th>
+            </Tr>
+          </thead>
+          <tbody>
+            {reps.map((r, i) => (
+              <Tr key={r.id}>
+                <Td>
+                  <Link href={`/hq/trade/visits?rep=${r.id}`} className="font-semibold text-ink-900 hover:text-brand-700">{r.name}</Link>
+                  <span className="block text-xs text-ink-500">{r.email} · {REP_PAY[sales[i].plan.pay]}{!r.active && " · switched off"}</span>
+                </Td>
+                <Td align="right">{cell(sales[i].day)}</Td>
+                <Td align="right">{cell(sales[i].week)}</Td>
+                <Td align="right">{cell(sales[i].month)}</Td>
+                <Td align="right" className="tnum">{zarWhole(sales[i].incentiveCents)}</Td>
+                <Td align="right" className="tnum">{held.get(r.id) ?? 0}</Td>
+                <Td className="text-ink-500">{r.lastLoginAt ? timeAgo(r.lastLoginAt) : "Never"}</Td>
+              </Tr>
+            ))}
+          </tbody>
+        </Table>
+        {!reps.length && <EmptyState title="No sales reps yet">{admin ? "Add the first rep below." : "An HQ administrator adds reps."}</EmptyState>}
+      </Card>
+
+      {admin && (
+        <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          {reps.map((r, i) => {
+            const p = sales[i].plan;
+            return (
+              <Card key={r.id}>
+                <CardHeader title={r.name} description="Pay, targets and incentive. Targets are sales ex VAT; leave one empty for no target." action={!r.active ? <Badge tone="neutral">Switched off</Badge> : undefined} />
+                <CardBody>
+                  <ActionForm action={saveRepPlan.bind(null, r.id)}>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <Field label="Paid by" htmlFor={`pay-${r.id}`}>
+                        <Select id={`pay-${r.id}`} name="pay" defaultValue={p.pay}>
+                          {Object.entries(REP_PAY).map(([k, label]) => (
+                            <option key={k} value={k}>{label}</option>
+                          ))}
+                        </Select>
+                        <FieldError name="pay" />
+                      </Field>
+                      <Field label="Monthly salary (R)" htmlFor={`salary-${r.id}`} hint="Not used for commission only">
+                        <Input id={`salary-${r.id}`} name="salary" inputMode="decimal" defaultValue={p.salaryCents ? centsToInput(p.salaryCents) : ""} />
+                        <FieldError name="salary" />
+                      </Field>
+                      <Field label="Commission (% of sales)" htmlFor={`commission-${r.id}`} hint="Not used for a fixed salary">
+                        <Input id={`commission-${r.id}`} name="commission" inputMode="decimal" defaultValue={p.commissionBps ? String(p.commissionBps / 100) : ""} />
+                        <FieldError name="commission" />
+                      </Field>
+                      <Field label="Bonus at the monthly target (R)" htmlFor={`bonus-${r.id}`}>
+                        <Input id={`bonus-${r.id}`} name="bonus" inputMode="decimal" defaultValue={p.bonusCents ? centsToInput(p.bonusCents) : ""} />
+                        <FieldError name="bonus" />
+                      </Field>
+                      <Field label="Daily target (R)" htmlFor={`day-${r.id}`}>
+                        <Input id={`day-${r.id}`} name="dayTarget" inputMode="decimal" defaultValue={p.dayTargetCents ? centsToInput(p.dayTargetCents) : ""} />
+                        <FieldError name="dayTarget" />
+                      </Field>
+                      <Field label="Weekly target (R)" htmlFor={`week-${r.id}`}>
+                        <Input id={`week-${r.id}`} name="weekTarget" inputMode="decimal" defaultValue={p.weekTargetCents ? centsToInput(p.weekTargetCents) : ""} />
+                        <FieldError name="weekTarget" />
+                      </Field>
+                      <Field label="Monthly target (R)" htmlFor={`month-${r.id}`}>
+                        <Input id={`month-${r.id}`} name="monthTarget" inputMode="decimal" defaultValue={p.monthTargetCents ? centsToInput(p.monthTargetCents) : ""} />
+                        <FieldError name="monthTarget" />
+                      </Field>
+                    </div>
+                    <div className="mt-4">
+                      <SubmitButton pendingLabel="Saving…">Save</SubmitButton>
+                    </div>
+                  </ActionForm>
+                  <div className="mt-5 flex flex-wrap gap-3 border-t border-ink-100 pt-4">
+                    <ActionButton action={resetRepPassword.bind(null, r.id)}>New temporary password</ActionButton>
+                    <ActionButton action={setRepActive.bind(null, r.id, !r.active)}>{r.active ? "Switch off" : "Switch back on"}</ActionButton>
+                  </div>
+                </CardBody>
+              </Card>
+            );
+          })}
+          <Card>
+            <CardHeader title="Add a rep" description="They sign in at shop.herbalholland.com/rep, or in the Herbal Holland Trade app on an Android phone, with a temporary password shown here once." />
+            <CardBody>
+              <ActionForm action={addRep} resetOnSuccess>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Full name" htmlFor="rep-name">
+                    <Input id="rep-name" name="name" autoComplete="off" />
+                    <FieldError name="name" />
+                  </Field>
+                  <Field label="Email" htmlFor="rep-email">
+                    <Input id="rep-email" name="email" type="email" autoComplete="off" />
+                    <FieldError name="email" />
+                  </Field>
+                </div>
+                <div className="mt-4">
+                  <SubmitButton pendingLabel="Adding…">Add rep</SubmitButton>
+                </div>
+              </ActionForm>
+            </CardBody>
+          </Card>
+        </div>
+      )}
+    </>
+  );
+}

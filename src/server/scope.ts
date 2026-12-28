@@ -25,6 +25,7 @@ export function scopeOf(u: Pick<Staff, "role" | "regionId" | "companyId" | "stor
     case "OWNER":
       return u.companyId ? { kind: "COMPANY", companyId: u.companyId } : { kind: "NONE" };
     case "ACCOUNTANT":
+    case "TRADE_REP": // the rep app only
       return { kind: "NONE" };
     default:
       return u.storeId ? { kind: "STORE", storeId: u.storeId } : { kind: "NONE" };
