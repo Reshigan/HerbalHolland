@@ -15,7 +15,7 @@ import { centsToInput, zarWhole } from "@/lib/money";
 import { timeAgo } from "@/lib/format";
 import { REP_PAY, type Progress } from "@/lib/rep";
 import { tradeScope } from "../scope";
-import { addRep, resetRepPassword, saveRepPlan, setRepActive } from "./actions";
+import { addRep, resetRepPassword, saveRepPlan, setRepActive, setRepStock } from "./actions";
 
 export const metadata = { title: "Sales reps" };
 
@@ -30,9 +30,11 @@ export default async function RepsPage() {
   const s = await tradeScope();
   const admin = can(s.user, "admin");
   const reps = await tradeReps();
-  const [sales, accounts] = await Promise.all([
+  const [sales, accounts, warehouses, openClaims] = await Promise.all([
     Promise.all(reps.map((r) => repSales(r.id))),
     db.tradeAccount.groupBy({ by: ["repId"], where: { repId: { in: reps.map((r) => r.id) }, status: { not: "CLOSED" } }, _count: true }),
+    db.store.findMany({ where: { kind: "WAREHOUSE", status: "ACTIVE" }, orderBy: { name: "asc" }, select: { id: true, name: true, code: true } }),
+    db.tradeClaim.count({ where: { status: "OPEN" } }),
   ]);
   const held = new Map(accounts.map((a) => [a.repId, a._count]));
   return (
@@ -40,17 +42,24 @@ export default async function RepsPage() {
       <PageHeader
         overline="Trade"
         title="Sales reps"
-        description="Reps visit shops with the rep app on their phones: each visit keeps the time and the phone's location, what the shop needs and the order. Sales are the orders a rep took, ex VAT, without cancelled orders."
-        actions={<ButtonLink href="/hq/trade/visits" variant="outline">Visit log</ButtonLink>}
+        description="Reps visit shops with the rep app on their phones: each visit keeps the time and the phone's location, what the shop needs and the order. Sales are the orders a rep took and what they sold from their own stock, ex VAT, without cancelled orders. The incentive is worked out on invoices that are paid, less credits."
+        actions={
+          <>
+            <ButtonLink href="/hq/trade/claims" variant="outline">Returns and claims{openClaims ? ` (${openClaims})` : ""}</ButtonLink>
+            <ButtonLink href="/hq/trade/visits" variant="outline">Visit log</ButtonLink>
+          </>
+        }
       />
       <Card>
-        <Table minWidth="54rem">
+        <Table minWidth="66rem">
           <thead>
             <Tr>
               <Th>Rep</Th>
               <Th align="right">Today</Th>
               <Th align="right">This week</Th>
               <Th align="right">This month</Th>
+              <Th align="right">Invoiced, month</Th>
+              <Th align="right">Paid</Th>
               <Th align="right">Incentive so far</Th>
               <Th align="right">Accounts</Th>
               <Th>Last sign-in</Th>
@@ -66,6 +75,8 @@ export default async function RepsPage() {
                 <Td align="right">{cell(sales[i].day)}</Td>
                 <Td align="right">{cell(sales[i].week)}</Td>
                 <Td align="right">{cell(sales[i].month)}</Td>
+                <Td align="right" className="tnum">{zarWhole(sales[i].invoicedCents)}</Td>
+                <Td align="right" className="tnum">{zarWhole(sales[i].paidCents)}{sales[i].cashCents > 0 && <span className="block text-xs text-ink-500">{zarWhole(sales[i].cashCents)} in cash</span>}</Td>
                 <Td align="right" className="tnum">{zarWhole(sales[i].incentiveCents)}</Td>
                 <Td align="right" className="tnum">{held.get(r.id) ?? 0}</Td>
                 <Td className="text-ink-500">{r.lastLoginAt ? timeAgo(r.lastLoginAt) : "Never"}</Td>
@@ -121,6 +132,20 @@ export default async function RepsPage() {
                     </div>
                     <div className="mt-4">
                       <SubmitButton pendingLabel="Saving…">Save</SubmitButton>
+                    </div>
+                  </ActionForm>
+                  <ActionForm action={setRepStock.bind(null, r.id)} className="mt-5 border-t border-ink-100 pt-4">
+                    <Field label="Sells on the spot from" htmlFor={`stock-${r.id}`} hint="A warehouse set up for the rep's vehicle. Move stock into it with a transfer. Empty: the rep takes orders only.">
+                      <Select id={`stock-${r.id}`} name="storeId" defaultValue={r.storeId ?? ""}>
+                        <option value="">Orders only</option>
+                        {warehouses.map((w) => (
+                          <option key={w.id} value={w.id}>{w.name} ({w.code})</option>
+                        ))}
+                      </Select>
+                      <FieldError name="storeId" />
+                    </Field>
+                    <div className="mt-3">
+                      <SubmitButton variant="outline" pendingLabel="Saving…">Save stock</SubmitButton>
                     </div>
                   </ActionForm>
                   <div className="mt-5 flex flex-wrap gap-3 border-t border-ink-100 pt-4">

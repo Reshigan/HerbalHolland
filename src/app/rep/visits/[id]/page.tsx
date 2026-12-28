@@ -2,7 +2,7 @@
 // the quantities at trade prices, the order, check out.
 import Link from "next/link";
 import { ExternalLink, MapPin, Search } from "lucide-react";
-import { collectStoresFor, requireRep, repVisit, visitBuyer, visitDc, visitQuote } from "@/server/trade/visits";
+import { collectStoresFor, requireRep, repStockStore, repVisit, visitBuyer, visitDc, visitQuote } from "@/server/trade/visits";
 import { tradeRange } from "@/server/pricing";
 import { getSettings } from "@/server/settings";
 import { OrderStatusTag, AccountStatusTag } from "@/components/trade/status";
@@ -11,7 +11,7 @@ import { fmtDay, fmtTime } from "@/lib/format";
 import { zar } from "@/lib/money";
 import { TRADE_KINDS } from "@/lib/trade";
 import { cleanLines, INTERESTS, mapUrl } from "@/lib/rep";
-import { markVisitAction, placeOrderAction, saveLinesAction, saveVisitAction } from "../../actions";
+import { markVisitAction, placeOrderAction, saveLinesAction, saveVisitAction, sellNowAction } from "../../actions";
 import { GpsForm, RepForm } from "../../ui";
 import { inputClass } from "../../styles";
 
@@ -29,13 +29,14 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
   const lines = cleanLines(v.lines);
   const [quote, found, settings] = await Promise.all([
     dc ? visitQuote(v, dc.id).catch(() => null) : null,
-    dc && q && !v.order ? tradeRange(dc.id, visitBuyer(v.account), { q, pageSize: 12 }) : null,
+    dc && q && !v.order && !v.saleId ? tradeRange(dc.id, visitBuyer(v.account), { q, pageSize: 12 }) : null,
     getSettings(),
   ]);
   const priced = new Map((quote?.lines ?? []).map((l) => [l.variantId, l]));
   const exCents = quote?.exCents ?? 0;
   // Where the shop could pick the order up: our stores with click and collect, its own province first.
-  const pickup = v.account && quote?.lines.length && !v.order ? (await collectStoresFor(quote.lines.map((l) => ({ variantId: l.variantId, qty: l.qty, regClass: l.regClass })), v.account, { pageSize: 30 })).rows : [];
+  const pickup = v.account && quote?.lines.length && !v.order && !v.saleId ? (await collectStoresFor(quote.lines.map((l) => ({ variantId: l.variantId, qty: l.qty, regClass: l.regClass })), v.account, { pageSize: 30 })).rows : [];
+  const van = await repStockStore(user);
   const rest = lines.filter((l) => !found?.rows.some((r) => r.variantId === l.variantId));
   const approved = v.account?.status === "APPROVED" || v.account?.status === "ON_HOLD";
 
@@ -153,7 +154,7 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
         <p className="mt-1 text-sm text-ink-300">Trade prices, ex VAT{dc ? `, stock at ${dc.name}` : ""}.</p>
         {!dc ? (
           <p className="mt-3 rounded-xl border border-amber-500 px-3 py-2 text-sm text-ink-50">No warehouse is set up for trade orders yet. Ask HQ.</p>
-        ) : v.order ? (
+        ) : v.order || v.saleId ? (
           <ul className="mt-3 divide-y divide-ink-800 rounded-2xl border border-ink-800 bg-ink-900">
             {lines.map((l) => (
               <li key={l.variantId} className="flex justify-between gap-3 px-4 py-3 text-sm">
@@ -220,7 +221,11 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
 
       <section className="mt-10">
         <H2>Order</H2>
-        {v.order ? (
+        {v.saleId ? (
+          <Link href={`/rep/invoices/${v.saleId}`} className="mt-3 block rounded-2xl border border-ink-800 bg-ink-900 p-4 font-semibold text-white hover:border-brand-500">
+            Sold from your stock: open the tax invoice
+          </Link>
+        ) : v.order ? (
           <Link href={`/rep/orders/${v.order.id}`} className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-ink-800 bg-ink-900 p-4 hover:border-brand-500">
             <span>
               <span className="tnum block font-semibold text-white">{v.order.number}</span>
@@ -279,6 +284,20 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
               <input id="reference" name="reference" maxLength={60} autoComplete="off" className={`${inputClass} mt-1`} />
             </div>
             <p className="mt-3 text-xs text-ink-300">The tax invoice is issued when the order ships or is picked up. For a pickup the shop gets a collection code and shows it at the store.</p>
+          </RepForm>
+        )}
+        {van && v.account && approved && lines.length > 0 && !v.order && !v.saleId && (
+          <RepForm action={sellNowAction.bind(null, v.id)} submit="Sell now from my stock" variant="outline-dark" className="mt-8 border-t border-ink-800 pt-6">
+            <h3 className="font-semibold text-white">Or hand the goods over now</h3>
+            <p className="mt-1 text-sm text-ink-300">From your stock ({van.name}). The tax invoice is issued and emailed to the shop at once.</p>
+            <label htmlFor="method" className={`${label} mt-3 block`}>How the shop pays</label>
+            <select id="method" name="method" defaultValue={v.account.terms === "ACCOUNT" && v.account.status === "APPROVED" ? "ACCOUNT" : "EFT"} className={`${inputClass} mt-1`}>
+              {v.account.terms === "ACCOUNT" && v.account.status === "APPROVED" && <option value="ACCOUNT">On account, {v.account.paymentDays} days</option>}
+              <option value="EFT">EFT, paid now (you saw the proof)</option>
+              <option value="CASH">Cash, paid to you now</option>
+            </select>
+            <label htmlFor="eftReference" className={`${label} mt-3 block`}>EFT reference, for an EFT</label>
+            <input id="eftReference" name="eftReference" maxLength={60} autoComplete="off" className={`${inputClass} mt-1`} />
           </RepForm>
         )}
       </section>

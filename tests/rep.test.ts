@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanLines, readFix, repPerformance, repPeriods } from "@/lib/rep";
+import { claimLines, cleanLines, readFix, repIncentive, repPerformance, repPeriods } from "@/lib/rep";
 
 describe("rep app rules", () => {
   it("keeps only a real GPS fix", () => {
@@ -34,9 +34,29 @@ describe("rep app rules", () => {
     expect(r.day).toEqual({ salesCents: 100_000, orders: 1, targetCents: 200_000, pct: 50 });
     expect(r.week).toEqual({ salesCents: 300_000, orders: 2, targetCents: 0, pct: null });
     expect(r.month.salesCents).toBe(700_000);
-    expect(r.commissionCents).toBe(17_500);
-    expect(r.bonusCents).toBe(50_000);
-    expect(repPerformance(orders, { pay: "SALARY", dayTargetCents: 0, weekTargetCents: 0, monthTargetCents: 700_001, commissionBps: 250, bonusCents: 50_000 }, now).incentiveCents).toBe(0);
-    expect(repPerformance(orders, undefined, now).incentiveCents).toBe(0);
+  });
+
+  it("pays the incentive on what is invoiced and paid, less credits", () => {
+    const plan = { pay: "COMMISSION" as const, dayTargetCents: 0, weekTargetCents: 0, monthTargetCents: 500_000, commissionBps: 250, bonusCents: 50_000 };
+    const invoices = [
+      { exCents: 400_000, creditedExCents: 0, paid: true },
+      { exCents: 200_000, creditedExCents: 50_000, paid: true }, // a return came off it
+      { exCents: 300_000, creditedExCents: 0, paid: false }, // not paid yet: nothing earned on it
+    ];
+    const r = repIncentive(invoices, plan);
+    expect(r).toEqual({ invoicedCents: 850_000, paidCents: 550_000, awaitingCents: 300_000, commissionCents: 13_750, bonusCents: 50_000, incentiveCents: 63_750 });
+    expect(repIncentive(invoices.slice(1), plan).bonusCents).toBe(0); // R1,500 paid: under the target
+    expect(repIncentive(invoices, { ...plan, pay: "SALARY" }).commissionCents).toBe(0);
+    expect(repIncentive([{ exCents: 100, creditedExCents: 500, paid: true }], plan).paidCents).toBe(0);
+    expect(repIncentive([]).incentiveCents).toBe(0);
+  });
+
+  it("limits a claim to what is left on each invoice line", () => {
+    const invoiced = [{ id: "a", qty: 12, taken: 4, name: "Balm" }, { id: "b", qty: 6, taken: 6, name: "Oil" }];
+    expect(claimLines([{ saleLineId: "a", qty: "8" }, { saleLineId: "b", qty: "" }], invoiced)).toEqual({ lines: [{ saleLineId: "a", qty: 8 }] });
+    expect(claimLines([{ saleLineId: "a", qty: 9 }], invoiced)).toEqual({ problem: "Only 8 of Balm can still be claimed" });
+    expect(claimLines([{ saleLineId: "b", qty: 1 }], invoiced)).toEqual({ problem: "Oil is already claimed or credited in full" });
+    expect(claimLines([{ saleLineId: "x", qty: 1 }], invoiced)).toEqual({ problem: "That item is not on this invoice" });
+    expect(claimLines([{ saleLineId: "a", qty: 0 }], invoiced)).toEqual({ problem: "Give the quantity for at least one item" });
   });
 });

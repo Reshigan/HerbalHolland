@@ -2495,12 +2495,50 @@ model TradeVisit {
   notes          String?
   order          TradeOrder?      @relation(fields: [tradeOrderId], references: [id])
   tradeOrderId   String?          @unique
+  saleId         String?          @unique // sold on the spot from the rep's own stock: the WHOLESALE sale (its tax invoice)
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
 
   @@index([repId, day])
   @@index([tradeAccountId])
   @@index([day])
+}
+
+enum TradeClaimKind {
+  RETURN // the shop sends goods back
+  DAMAGED // goods arrived damaged
+  LOST_IN_TRANSIT // goods invoiced but never arrived
+}
+
+enum TradeClaimStatus {
+  OPEN // waiting for HQ
+  APPROVED // credited: the credit note is `creditSaleId`
+  DECLINED
+}
+
+/// A trade account's claim against a tax invoice: goods returned, damaged on arrival or lost on the way. Logged by the
+/// rep (or HQ), decided by HQ. Approving posts the credit through refundSale (a credit note on the account for what
+/// was on account, money back for what was paid) and puts the goods back into stock only when HQ says they can be sold.
+model TradeClaim {
+  id             String           @id @default(cuid())
+  tradeAccountId String
+  saleId         String // the invoice claimed against
+  repId          String? // who logged it (null: HQ)
+  kind           TradeClaimKind
+  lines          Json // [{ saleLineId, qty }]
+  note           String
+  status         TradeClaimStatus @default(OPEN)
+  restocked      Boolean? // set at approval: the goods went back into stock
+  decisionNote   String?
+  decidedById    String?
+  decidedAt      DateTime?
+  creditSaleId   String?          @unique
+  createdAt      DateTime         @default(now())
+
+  @@index([status, createdAt])
+  @@index([tradeAccountId])
+  @@index([saleId])
+  @@index([repId])
 }
 
 /// A sales rep's targets and incentive, set by HQ. Sales are the rep's orders ex VAT (cancelled ones left out).
