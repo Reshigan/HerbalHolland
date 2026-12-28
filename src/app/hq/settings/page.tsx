@@ -83,6 +83,14 @@ export default async function SettingsPage() {
                   <Input id="minOrder" name="minOrder" defaultValue={centsToInput(t.minOrderCents)} inputMode="decimal" />
                   <FieldError name="minOrder" />
                 </Field>
+                <Field label="Trade price: retail less (%)" htmlFor="offRetail" hint="Every product, VAT taken off. 0 = the wholesale price on each product, and flower by order weight">
+                  <Input id="offRetail" name="offRetail" defaultValue={String(t.offRetailPct ?? 0)} inputMode="numeric" />
+                  <FieldError name="offRetail" />
+                </Field>
+                <Field label="Sales rep's discretion (%)" htmlFor="repDiscretion" hint="The most a rep may take off the trade price on their own order">
+                  <Input id="repDiscretion" name="repDiscretion" defaultValue={String(t.repDiscretionPct ?? 0)} inputMode="numeric" />
+                  <FieldError name="repDiscretion" />
+                </Field>
                 <Field label="Categories sold wholesale" htmlFor="tradeCategories" hint="Category slugs, e.g. flower; blank = all">
                   <Input id="tradeCategories" name="tradeCategories" defaultValue={(t.categories ?? []).join(", ")} />
                   <FieldError name="tradeCategories" />
@@ -91,7 +99,7 @@ export default async function SettingsPage() {
                   <Input id="tradeExclude" name="tradeExclude" defaultValue={(t.exclude ?? []).join(", ")} />
                   <FieldError name="tradeExclude" />
                 </Field>
-                <Field label="Minimum by weight (g)" htmlFor="minGrams" hint="Flower; 0 = none. Price by order weight: under 100g retail less 15%, 100–250g less 20%, over 250g less 25%">
+                <Field label="Minimum by weight (g)" htmlFor="minGrams" hint="Flower; 0 = none. With no retail-less percentage above, flower is priced by order weight: under 100g retail less 15%, 100–250g less 20%, over 250g less 25%">
                   <Input id="minGrams" name="minGrams" defaultValue={String(t.minGrams ?? 0)} inputMode="numeric" />
                   <FieldError name="minGrams" />
                 </Field>

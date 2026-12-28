@@ -466,7 +466,12 @@ try {
   );
   // The lines: the pouch (an accessory on this till) and a CBD supplement with one variant on the till, at their trade
   // price: the live TRADE list that prices them (best break for the quantity), else the wholesale price, as resolveTradePrice does.
-  const tradeUnit = async (variantId, qty, fallback) =>
+  const tradeOff = (await q(`select value from "Setting" where key = 'trade'`))[0]?.value?.offRetailPct ?? 25; // HQ's rule: retail less this, VAT taken off
+  const tradeUnit = async (variantId, qty, fallback) => {
+    const retail = (await q(`select "priceCents" from "Variant" where id = $1`, [variantId]))[0]?.priceCents ?? 0;
+    return tradeOff > 0 && retail > 0 ? Math.round((retail * (100 - tradeOff)) / 100 / 1.15) : listUnit(variantId, qty, fallback);
+  };
+  const listUnit = async (variantId, qty, fallback) =>
     (
       await q(
         `select i."priceCents" from "PriceListItem" i join "PriceList" l on l.id = i."priceListId"

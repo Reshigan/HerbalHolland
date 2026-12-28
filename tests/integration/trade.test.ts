@@ -17,7 +17,7 @@ import { recordTradePayment, issueCreditNote, adjustTradeLedger, tradeBalance, t
 import { requestTradeCode, verifyTradeCode } from "@/server/trade/auth";
 import { tradeEftExpiry, tradeLicenceExpiry, tradeOverdueHolds, tradeStatements } from "@/server/jobs";
 import { licenceOverview, licenceProblem, rejectTradeLicence, submitTradeLicence, verifyTradeLicence } from "@/server/trade/licences";
-import { saveSetting, DEFAULT_SETTINGS } from "@/server/settings";
+import { getSettings, saveSetting, DEFAULT_SETTINGS } from "@/server/settings";
 import { dayKey } from "@/lib/format";
 import { buildWorld, onHand, resetDb, type World } from "./world";
 
@@ -52,7 +52,8 @@ beforeAll(async () => {
   await db.variant.update({ where: { id: w.coffeeV.id }, data: { caseQty: 12 } });
   await db.priceList.create({ data: { name: "Trade 2026", kind: "TRADE", items: { create: [{ variantId: w.oilV.id, priceCents: 20_000, minQty: 1 }, { variantId: w.oilV.id, priceCents: 18_000, minQty: 12 }] } } });
   await tx((t) => putStock(t, { storeId: w.dc.id, variantId: w.coffeeV.id, batchId: w.coffeeNew.id, qty: 60, unitCostCents: 6_500, type: "RECEIVE" }));
-  await saveSetting("trade", { ...DEFAULT_SETTINGS.trade, bank: { bank: "FNB", accountName: "Herbal Holland (Pty) Ltd", accountNumber: "62000000000", branchCode: "250655" } });
+  // offRetailPct 0: these tests cover price lists, breaks and the wholesale price; the retail-less rule has its own test below.
+  await saveSetting("trade", { ...DEFAULT_SETTINGS.trade, offRetailPct: 0, bank: { bank: "FNB", accountName: "Herbal Holland (Pty) Ltd", accountNumber: "62000000000", branchCode: "250655" } });
 });
 afterEach(() => vi.unstubAllEnvs());
 afterAll(async () => {
@@ -358,6 +359,38 @@ describe("Click & collect at a store", () => {
     expect(await tradeBalance(accountId)).toBe(257_025);
     expect(await db.staffPushEvent.findUnique({ where: { key: `trade-order:${orderId}` } })).toBeNull(); // nobody subscribed, nothing claimed
     await recordTradePayment(accountId, { cents: 257_025, reference: "FNB HATF 2", tradeOrderId: orderId }, hq);
+  });
+
+  it("prices at retail less 25% with a rep's discretion capped at 5%, and takes a pickup's money by card at the till", async () => {
+    const trade = (await getSettings()).trade;
+    await saveSetting("trade", { ...trade, offRetailPct: 25, repDiscretionPct: 5, minOrderCents: 0 });
+    await tx((t) => putStock(t, { storeId: w.store.id, variantId: w.oilV.id, batchId: w.oilNew.id, qty: 12, unitCostCents: 9_000, type: "RECEIVE" }));
+    try {
+      const retail = (await db.variant.findUniqueOrThrow({ where: { id: w.oilV.id } })).priceCents;
+      const rule = Math.round((retail * 0.75) / 1.15); // ex VAT; the trade list and its 12+ break no longer decide
+      const q = await quote({ channel: "WHOLESALE", storeId: w.store.id, tradeAccountId: accountId, items: [{ variantId: w.oilV.id, qty: 12 }] });
+      expect(q.lines[0].unitPriceCents).toBe(rule);
+      expect(q.lines[0].vatCents).toBe(Math.round(rule * 12 * 0.15));
+      const less = Math.round(rule * 0.95);
+      await expect(placeTradeOrder({ accountId, buyerId, lines: [{ variantId: w.oilV.id, qty: 6 }], payMethod: "CARD" })).rejects.toThrow(/collected at a store/);
+      const o = await placeTradeOrder({ accountId, buyerId, lines: [{ variantId: w.oilV.id, qty: 6 }], payMethod: "CARD", fulfilment: "COLLECT", storeId: w.store.id, repDiscountBps: 900 });
+      expect(o).toMatchObject({ status: "PLACED", payMethod: "CARD", subtotalCents: less * 6 });
+      expect(o.lines[0].unitCents).toBe(less);
+      const balance = await tradeBalance(accountId);
+      await advanceTradeOrder(o.id, "ready", hq);
+      await expect(advanceTradeOrder(o.id, "collect", hq, { idChecked: true })).rejects.toThrow(/paid by card at the till/);
+      const before = await stat(w.store.id);
+      const done = await advanceTradeOrder(o.id, "collect", { type: "USER", id: w.manager.id, name: "Mia Manager" }, { idChecked: true, staffId: w.manager.id, card: { last4: "4242" } });
+      expect(done.status).toBe("COLLECTED");
+      expect(done.paidAt).toBeTruthy();
+      const sale = await db.sale.findUniqueOrThrow({ where: { id: done.saleId! }, include: { payments: true } });
+      expect(sale.payments).toEqual([expect.objectContaining({ method: "CARD", amountCents: o.totalCents, cardLast4: "4242" })]);
+      const after = await stat(w.store.id);
+      expect((after?.cardCents ?? 0) - (before?.cardCents ?? 0)).toBe(o.totalCents); // the store's till took it
+      expect(await tradeBalance(accountId)).toBe(balance); // money, not credit: nothing on the account
+    } finally {
+      await saveSetting("trade", trade);
+    }
   });
 });
 

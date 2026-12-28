@@ -2498,6 +2498,7 @@ model TradeVisit {
   saleId         String?          @unique // sold on the spot from the rep's own stock: the WHOLESALE sale (its tax invoice)
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
+  discountBps    Int              @default(0) // the rep's discretionary discount off the trade price, basis points
 
   @@index([repId, day])
   @@index([tradeAccountId])

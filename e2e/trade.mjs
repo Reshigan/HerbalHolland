@@ -100,6 +100,10 @@ try {
       [L.id],
     );
     if (listed) L.wholesaleCents = listed.priceCents;
+    // HQ's rule, when it is on (trade.offRetailPct, 25 unless HQ changed it): retail less that, VAT taken off.
+    const off = T.offRetailPct ?? 25;
+    const retail = (await one(`select "priceCents" from "Variant" where id = $1`, [L.id])).priceCents;
+    if (off > 0 && retail > 0) L.wholesaleCents = Math.round((retail * (100 - off)) / 100 / 1.15);
   }
   const store = pick;
   const dcQty = async (id) => (await one(`select coalesce(sum(sl."onHand"), 0)::int q from "StockLevel" sl join "Batch" b on b.id = sl."batchId" and b.status = 'RELEASED' where sl."storeId" = $1 and sl."variantId" = $2`, [dc.id, id])).q;

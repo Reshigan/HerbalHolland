@@ -76,6 +76,8 @@ export const DEFAULT_SETTINGS = {
   trade: {
     // The trade (wholesale) channel: businesses buying at ex-VAT prices online (courier from the DC, or click &
     // collect at a store) and at the till. Amounts are cents ex VAT; VAT is added per line.
+    offRetailPct: 25, // the trade price: retail (VAT inclusive) less this, VAT taken off. 0 = the wholesale price and the weight tiers
+    repDiscretionPct: 5, // the most a sales rep may take off the trade price on an order of theirs
     minOrderCents: 200_000, // R2,000 ex VAT, after any promotion
     categories: [] as string[], // category slugs sold wholesale (e.g. ["flower"]); empty = every category
     exclude: [] as string[], // words in a product name that keep it off wholesale (e.g. ["poison"] for the Poison range)

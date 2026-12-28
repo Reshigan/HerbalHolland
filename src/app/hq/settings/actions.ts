@@ -34,6 +34,8 @@ export async function saveTradeSettings(_: ActionState, fd: FormData): Promise<A
   const next = {
     minOrderCents: money("minOrder", 100_000_00),
     minGrams: whole("minGrams", 0, 100_000, "0 to 100,000 grams"),
+    offRetailPct: whole("offRetail", 0, 90, "0 to 90"),
+    repDiscretionPct: whole("repDiscretion", 0, 50, "0 to 50"),
     categories: [...new Set(text("tradeCategories", 200).toLowerCase().split(/[\s,]+/).filter(Boolean))],
     exclude: [...new Set(text("tradeExclude", 200).toLowerCase().split(",").map((w) => w.trim()).filter(Boolean))],
     deliveryCents: money("courierFee", 10_000_00),

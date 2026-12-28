@@ -165,7 +165,7 @@ export type TradeOrderInfo = {
   id: string;
   number: string; // TO-000123
   account: { number: string; name: string };
-  payMethod: "EFT" | "ACCOUNT";
+  payMethod: "EFT" | "ACCOUNT" | "CARD"; // CARD: taken at this till when the order is handed over
   handlingCents: number; // the store's handling fee, ex VAT (invoiced with the lines at handover)
   reference: string | null; // the buyer's own PO number
 };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { claimLines, cleanLines, readFix, repIncentive, repPerformance, repPeriods } from "@/lib/rep";
+import { repDiscountBps, claimLines, cleanLines, readFix, repIncentive, repPerformance, repPeriods } from "@/lib/rep";
 
 describe("rep app rules", () => {
   it("keeps only a real GPS fix", () => {
@@ -49,6 +49,10 @@ describe("rep app rules", () => {
     expect(repIncentive(invoices, { ...plan, pay: "SALARY" }).commissionCents).toBe(0);
     expect(repIncentive([{ exCents: 100, creditedExCents: 500, paid: true }], plan).paidCents).toBe(0);
     expect(repIncentive([]).incentiveCents).toBe(0);
+  });
+
+  it("keeps a rep's discount inside HQ's limit", () => {
+    expect([repDiscountBps("5", 5), repDiscountBps("2.5", 5), repDiscountBps("9", 5), repDiscountBps("-1", 5), repDiscountBps("x", 5), repDiscountBps(3, 0)]).toEqual([500, 250, 500, 0, 0, 0]);
   });
 
   it("limits a claim to what is left on each invoice line", () => {

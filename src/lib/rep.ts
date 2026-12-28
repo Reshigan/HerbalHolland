@@ -82,6 +82,9 @@ export function repIncentive(invoices: RepInvoice[], plan: RepPlan = NO_PLAN) {
 }
 export type RepIncentive = ReturnType<typeof repIncentive>;
 
+/** A rep's discretionary discount as basis points: what they asked for (a percentage), never above HQ's limit. */
+export const repDiscountBps = (pct: unknown, maxPct: number) => Math.round(Math.min(Math.max(0, Number(pct) || 0), Math.max(0, maxPct)) * 100);
+
 export const CLAIM_KINDS = { RETURN: "Goods returned", DAMAGED: "Damaged on arrival", LOST_IN_TRANSIT: "Lost in transit" } as const;
 export type ClaimKind = keyof typeof CLAIM_KINDS;
 export const isClaimKind = (v: unknown): v is ClaimKind => typeof v === "string" && v in CLAIM_KINDS;

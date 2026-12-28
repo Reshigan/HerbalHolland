@@ -275,7 +275,7 @@ export type PosSaleInput = {
    * account's buyer block on the full tax invoice, an ACCOUNT tender allowed within its credit terms). No member, no
    * points, no My Deals, no vouchers, never offline.
    */
-  trade?: { tradeAccountId: string } | null;
+  trade?: { tradeAccountId: string; /** A sales rep's discretionary discount on a sale from their own stock. */ repDiscountBps?: number } | null;
   /** An owner's one-time comp code: the whole basket is given away (recorded at zero, its value as discount). Online only. */
   compCode?: string | null;
 };
@@ -456,7 +456,7 @@ export async function postTradeSale(input: PosSaleInput, ctx: { storeId: string;
   if (account.status !== "APPROVED" && account.status !== "ON_HOLD") throw new SaleError(ACCOUNT_STATUS_PROBLEM[account.status as keyof typeof ACCOUNT_STATUS_PROBLEM]);
   const lp = await licenceProblem(account);
   if (lp) throw new SaleError(`We can't sell to ${account.name} until its licences are in order: ${lp}`);
-  const q = await quote({ storeId: ctx.storeId, channel: "WHOLESALE", items: input.lines, code: input.promoCode, tradeAccountId: account.id });
+  const q = await quote({ storeId: ctx.storeId, channel: "WHOLESALE", items: input.lines, code: input.promoCode, tradeAccountId: account.id, repDiscountBps: input.trade!.repDiscountBps });
   if (!q.lines.length) throw new SaleError("The sale has no items");
   if (q.codeError) throw new SaleError(q.codeError);
   const store = await db.store.findUniqueOrThrow({ where: { id: ctx.storeId }, select: { code: true, licences: true } });
