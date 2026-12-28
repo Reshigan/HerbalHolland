@@ -19,6 +19,7 @@ const ROLE: Record<string, string> = {
   MANAGER: "Store manager",
   BUDTENDER: "Member advisor",
   ACCOUNTANT: "Accountant",
+  TRADE_REP: "Sales rep",
 };
 
 export function AdminShell({

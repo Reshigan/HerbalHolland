@@ -76,6 +76,7 @@ jobs:
               node e2e/supplier-invoices.mjs test-results/e2e-supplier-invoices
               node e2e/hq-partners.mjs test-results/e2e-hq-partners
               node e2e/hq-franchise.mjs test-results/e2e-hq-franchise
+              node e2e/rep.mjs test-results/e2e-rep
           - name: shop
             run: |
               node e2e/crawl.mjs test-results/e2e-crawl shopper,member

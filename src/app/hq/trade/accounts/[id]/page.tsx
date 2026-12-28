@@ -6,6 +6,8 @@ import { tradeAccountSummary } from "@/server/trade/accounts";
 import { ledgerEntries, tradeStatementFor } from "@/server/trade/ledger";
 import { listTradeOrders } from "@/server/trade/orders";
 import { invoiceUrl } from "@/server/invoices";
+import { tradeReps } from "@/server/trade/visits";
+import { setAccountRep } from "../../reps/actions";
 
 import { TRADE_CLASSES, TRADE_KINDS, previousMonth, tradeKindPhrase } from "@/lib/trade";
 import { REG_CLASS_LABEL } from "@/lib/compliance";
@@ -64,6 +66,7 @@ export default async function TradeAccountPage({ params, searchParams }: { param
     }),
   ]);
   const dc = dcs.find((d) => d.id === a.dcId);
+  const reps = await tradeReps();
 
   return (
     <>
@@ -291,6 +294,28 @@ export default async function TradeAccountPage({ params, searchParams }: { param
           </div>
 
           <div className="min-w-0 space-y-6">
+            <Card>
+              <CardHeader title="Sales rep" description="The rep sees this account in the rep app and can take its orders." />
+              <CardBody className="pt-3">
+                {s.canEdit ? (
+                  <ActionForm action={setAccountRep.bind(null, a.id)} notices="bottom">
+                    <div className="flex items-end gap-3">
+                      <Field label="Looked after by" htmlFor="repId" className="min-w-0 flex-1">
+                        <Select id="repId" name="repId" defaultValue={a.repId ?? ""}>
+                          <option value="">HQ (no rep)</option>
+                          {reps.filter((r) => r.active || r.id === a.repId).map((r) => (
+                            <option key={r.id} value={r.id}>{r.name}</option>
+                          ))}
+                        </Select>
+                      </Field>
+                      <SubmitButton variant="outline" pendingLabel="Saving…">Save</SubmitButton>
+                    </div>
+                  </ActionForm>
+                ) : (
+                  <p className="text-sm text-ink-700">{reps.find((r) => r.id === a.repId)?.name ?? "HQ (no rep)"}</p>
+                )}
+              </CardBody>
+            </Card>
             <Card>
               <CardHeader title="Status" />
               <CardBody className="pt-3">

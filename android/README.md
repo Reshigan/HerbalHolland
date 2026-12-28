@@ -57,3 +57,19 @@ stays the installed web app (PWA) in the browser.
 
 The till and the back office install on iPads from Safari (Share → Add to Home Screen) and open full screen with
 their own icons.
+
+## Herbal Holland Trade, the rep app (`rep/`, direct download)
+
+A Trusted Web Activity like the till, for wholesale sales reps on their own Android phones, upright. It opens `/rep`:
+the day's visits, check-in and check-out with the phone's location, what each shop needs, quantities at trade prices,
+trade orders and the rep's sales against targets. Nothing of it lives here, so a web deploy updates every phone.
+
+- **Install:** download `https://shop.herbalholland.com/apps/hh-rep.apk` on the phone, allow "Install unknown apps"
+  for the browser once, open the file. Sign in with the email and temporary password from HQ → Trade → Sales reps.
+- **Location:** the app holds the Android location permission and answers Chrome when the web app asks where the
+  phone is (`DelegationService.java`, the `locationdelegation` library). The phone asks the rep to allow it at the
+  first check-in. The position is read only at check-in and check-out, never in the background.
+- **Updates:** the same self-update as the till (`UpdateActivity.java`, `/apps/hh-rep.json`). A new APK is built by
+  `.github/workflows/android-rep.yml` on a push to main that touches `android/rep/`, signed with the till's key
+  (alias `till`, the same repository secrets), so `assetlinks.json` lists `com.herbalholland.rep` with that fingerprint.
+- **Build by hand:** as the till, in `android/rep`. It is never published on Google Play.
