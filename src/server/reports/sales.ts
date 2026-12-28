@@ -206,6 +206,72 @@ export const salesByCategory: ReportDef = {
   },
 };
 
+// ── Wholesale vs retail (DailyVariantStat: trade sales inside each item's day) ──
+export const wholesaleVsRetail: ReportDef = {
+  key: "wholesale-vs-retail",
+  title: "Wholesale vs retail",
+  description: "What sold to trade and what sold to the public: units, sales and margin for each product.",
+  group: "Sales",
+  scopes: ["store", "hq"],
+  filters: ["range", "category"],
+  async run(ctx) {
+    const vids = await categoryVariantIds(ctx);
+    const query = (variantId?: { in: string[] }) =>
+      db.dailyVariantStat.groupBy({
+        by: ["variantId"],
+        where: { storeId: { in: ctx.storeIds }, date: { gte: ctx.range.fromDate, lte: ctx.range.toDate }, ...(variantId && { variantId }) },
+        _sum: { units: true, netCents: true, costCents: true, tradeUnits: true, tradeNetCents: true, tradeCostCents: true },
+      });
+    const [data, info] = await Promise.all([vids ? inBatches(vids, (part) => query({ in: part })) : query(), variantMap()]);
+    const rows: Row[] = data
+      .map((d) => {
+        const v = info.get(d.variantId);
+        const t = { units: d._sum.tradeUnits ?? 0, net: d._sum.tradeNetCents ?? 0, cost: d._sum.tradeCostCents ?? 0 };
+        const r = { units: (d._sum.units ?? 0) - t.units, net: (d._sum.netCents ?? 0) - t.net, cost: (d._sum.costCents ?? 0) - t.cost };
+        return {
+          product: v?.name ?? "Unknown item", sku: v?.sku ?? "", category: v?.category ?? "",
+          rUnits: r.units, rNet: r.net, rAvg: r.units > 0 ? Math.round(r.net / r.units) : null, rGp: r.net - r.cost, rMargin: ratio(r.net - r.cost, r.net),
+          wUnits: t.units, wNet: t.net, wAvg: t.units > 0 ? Math.round(t.net / t.units) : null, wGp: t.net - t.cost, wMargin: ratio(t.net - t.cost, t.net),
+          wShare: ratio(t.units, r.units + t.units), net: r.net + t.net,
+        };
+      })
+      .sort((a, b) => b.net - a.net);
+    const t = sumRows(rows, ["rUnits", "rNet", "rGp", "wUnits", "wNet", "wGp", "net"], { product: "Total" });
+    t.rMargin = ratio(t.rGp as number, t.rNet as number);
+    t.wMargin = ratio(t.wGp as number, t.wNet as number);
+    t.wShare = ratio(t.wUnits as number, (t.rUnits as number) + (t.wUnits as number));
+    return {
+      columns: [
+        { key: "product", label: "Product" },
+        { key: "sku", label: "SKU", csvOnly: true },
+        { key: "category", label: "Category" },
+        { key: "rUnits", label: "Retail units", format: "number" },
+        { key: "rNet", label: "Retail sales ex VAT", format: "zar" },
+        { key: "rAvg", label: "Retail avg ex VAT", format: "zar" },
+        { key: "rGp", label: "Retail gross profit", format: "zar", csvOnly: true },
+        { key: "rMargin", label: "Retail margin", format: "pct" },
+        { key: "wUnits", label: "Wholesale units", format: "number" },
+        { key: "wNet", label: "Wholesale sales ex VAT", format: "zar" },
+        { key: "wAvg", label: "Wholesale avg ex VAT", format: "zar" },
+        { key: "wGp", label: "Wholesale gross profit", format: "zar", csvOnly: true },
+        { key: "wMargin", label: "Wholesale margin", format: "pct" },
+        { key: "wShare", label: "Wholesale share of units", format: "pct" },
+      ],
+      rows,
+      totals: t,
+      summary: [
+        { label: "Retail sales ex VAT", value: t.rNet as number, format: "zar" },
+        { label: "Wholesale sales ex VAT", value: t.wNet as number, format: "zar" },
+        { label: "Retail margin", value: t.rMargin as number | null, format: "pct" },
+        { label: "Wholesale margin", value: t.wMargin as number | null, format: "pct" },
+      ],
+      emptyTitle: "No sales",
+      empty: "No products sold in this period.",
+      note: "Retail is in store and online. Wholesale is trade: orders delivered from the distribution centre, pickups at a store and sales reps' own sales. The split starts on the day it went live; trade sales before that day count as retail here. Refunds and credit notes reduce their own side.",
+    };
+  },
+};
+
 // ── Store league ────────────────────────────────────────────────────────────
 export const salesByStore: ReportDef = {
   key: "sales-by-store",

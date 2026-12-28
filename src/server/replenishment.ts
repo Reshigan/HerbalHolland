@@ -24,8 +24,8 @@ export async function replenishmentPlan(storeId: string, opts: { leadDays?: numb
       where: { storeId, variant: { active: true, product: { status: "ACTIVE" } } },
       include: { variant: { include: { product: { select: { name: true, regClass: true, category: { select: { name: true, slug: true } } } } } } },
     }),
-    db.dailyVariantStat.groupBy({ by: ["variantId"], where: { storeId, date: { gte: since } }, _sum: { units: true } }),
-    db.dailyVariantStat.findMany({ where: { storeId, date: { gte: windowFrom, lte: dateOnly(addDays(now, -1)) } }, select: { variantId: true, date: true, units: true } }),
+    db.dailyVariantStat.groupBy({ by: ["variantId"], where: { storeId, date: { gte: since } }, _sum: { units: true, tradeUnits: true } }),
+    db.dailyVariantStat.findMany({ where: { storeId, date: { gte: windowFrom, lte: dateOnly(addDays(now, -1)) } }, select: { variantId: true, date: true, units: true, tradeUnits: true } }),
     db.$queryRaw<{ variantId: string; qty: number }[]>`
       SELECT l."variantId", SUM(l.qty) AS qty FROM "StockOrderLine" l JOIN "StockOrder" o ON o.id = l."stockOrderId"
       WHERE o."buyerId" = ${storeId} AND o.status IN ('SUBMITTED', 'APPROVED', 'SHIPPED') GROUP BY 1`,
@@ -39,14 +39,21 @@ export async function replenishmentPlan(storeId: string, opts: { leadDays?: numb
   };
   const avail = await availability([storeId], ranged.map((r) => r.variantId));
   const soldBy = new Map(sold.map((s) => [s.variantId, s._sum.units ?? 0]));
+  const tradeBy = new Map(sold.map((s) => [s.variantId, s._sum.tradeUnits ?? 0]));
   const onOrder = new Map(onOrderRows.map((r) => [r.variantId, r.qty]));
   const days = new Map<string, { date: string; units: number }[]>();
-  for (const d of daily) days.set(d.variantId, [...(days.get(d.variantId) ?? []), { date: d.date.toISOString().slice(0, 10), units: d.units }]);
+  for (const d of daily) days.set(d.variantId, [...(days.get(d.variantId) ?? []), { date: d.date.toISOString().slice(0, 10), units: d.units - d.tradeUnits }]);
 
   return ranged
     .map((r) => {
       const a = avail.get(availKey(storeId, r.variantId))?.available ?? 0;
-      const avgDaily = (soldBy.get(r.variantId) ?? 0) / 28;
+      // Retail and wholesale apart. The forecast reads retail days only: a trade pickup is one big day, not a trend.
+      // Wholesale gets its own allowance, the 28-day average over the lead time and cover. Open trade orders are
+      // already out of `available` (reserved).
+      const wholesale28 = Math.max(0, tradeBy.get(r.variantId) ?? 0);
+      const retail28 = (soldBy.get(r.variantId) ?? 0) - (tradeBy.get(r.variantId) ?? 0);
+      const wholesaleAllowance = Math.ceil((wholesale28 / 28) * (leadDays + coverDays));
+      const avgDaily = retail28 / 28;
       const oo = onOrder.get(r.variantId) ?? 0;
       const series = dailySeries(days.get(r.variantId) ?? [], FORECAST_WINDOW, yesterday);
       const model = { leadDays, endDay: yesterday, history: stockedDays(r.variantId), outDays: emptyShelfDays(series, a) };
@@ -62,13 +69,16 @@ export async function replenishmentPlan(storeId: string, opts: { leadDays?: numb
         reorderPoint: r.reorderPoint,
         parLevel: r.parLevel,
         avgDaily,
+        retail28,
+        wholesale28,
+        wholesaleAllowance,
         cover: daysOfCover(a, f.perDay || avgDaily),
         forecastPerDay: f.perDay,
         forecastPerWeek: f.perWeek,
         safetyStock: f.safetyStock,
         forecastDays: f.days,
         wholesaleCents: r.variant.wholesaleCents,
-        suggested: forecastQty({ ...model, available: a, onOrder: oo, reorderPoint: r.reorderPoint, parLevel: r.parLevel, daily: series, coverDays }),
+        suggested: forecastQty({ ...model, available: a - wholesaleAllowance, onOrder: oo, reorderPoint: r.reorderPoint, parLevel: r.parLevel, daily: series, coverDays }),
       };
     })
     .sort((x, y) => y.suggested - x.suggested || x.cover - y.cover);

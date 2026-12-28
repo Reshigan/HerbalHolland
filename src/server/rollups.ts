@@ -49,18 +49,24 @@ export async function bumpVariantStats(
   storeId: string,
   date: string,
   rows: { variantId: string; units: number; netCents: number; costCents: number }[],
+  /** A trade (WHOLESALE) sale or its refund: counted in the totals and again in the trade columns. */
+  trade = false,
 ) {
   if (!rows.length) return;
-  // Six bound values a row, under D1's 100 a statement.
-  for (const part of chunk(rows, 15)) {
-    const values = Prisma.join(part.map((r) => Prisma.sql`(${storeId}, ${dateCol(date)}, ${r.variantId}, ${r.units}, ${r.netCents}, ${r.costCents})`));
+  const k = trade ? 1 : 0;
+  // Nine bound values a row, under D1's 100 a statement.
+  for (const part of chunk(rows, 10)) {
+    const values = Prisma.join(part.map((r) => Prisma.sql`(${storeId}, ${dateCol(date)}, ${r.variantId}, ${r.units}, ${r.netCents}, ${r.costCents}, ${r.units * k}, ${r.netCents * k}, ${r.costCents * k})`));
     await t.$executeRaw`
-      INSERT INTO "DailyVariantStat" ("storeId", "date", "variantId", "units", "netCents", "costCents")
+      INSERT INTO "DailyVariantStat" ("storeId", "date", "variantId", "units", "netCents", "costCents", "tradeUnits", "tradeNetCents", "tradeCostCents")
       VALUES ${values}
       ON CONFLICT ("storeId", "date", "variantId") DO UPDATE SET
         "units" = "DailyVariantStat"."units" + EXCLUDED."units",
         "netCents" = "DailyVariantStat"."netCents" + EXCLUDED."netCents",
-        "costCents" = "DailyVariantStat"."costCents" + EXCLUDED."costCents"`;
+        "costCents" = "DailyVariantStat"."costCents" + EXCLUDED."costCents",
+        "tradeUnits" = "DailyVariantStat"."tradeUnits" + EXCLUDED."tradeUnits",
+        "tradeNetCents" = "DailyVariantStat"."tradeNetCents" + EXCLUDED."tradeNetCents",
+        "tradeCostCents" = "DailyVariantStat"."tradeCostCents" + EXCLUDED."tradeCostCents"`;
   }
 }
 

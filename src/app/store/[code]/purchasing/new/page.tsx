@@ -60,6 +60,7 @@ export default async function NewOrderPage({ params }: { params: Promise<{ code:
             reorderPoint: r.reorderPoint,
             parLevel: r.parLevel,
             avgDaily: r.avgDaily,
+            wholesale28: r.wholesale28,
             cover: Number.isFinite(r.cover) ? r.cover : null,
             forecastPerWeek: r.forecastPerWeek,
             safetyStock: r.safetyStock,
