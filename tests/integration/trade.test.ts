@@ -15,7 +15,7 @@ import { applyForTradeAccount, approveTradeAccount, holdTradeAccount, releaseTra
 import { placeTradeOrder, confirmTradePayment, advanceTradeOrder, collectStoresFor, tradeOrderById, listTradeOrders, nextTradeActions } from "@/server/trade/orders";
 import { recordTradePayment, issueCreditNote, adjustTradeLedger, tradeBalance, tradeAgeing, tradeStatementFor, emailTradeStatement } from "@/server/trade/ledger";
 import { requestTradeCode, verifyTradeCode } from "@/server/trade/auth";
-import { tradeEftExpiry, tradeLicenceExpiry, tradeOverdueHolds, tradeStatements } from "@/server/jobs";
+import { tradeCardPickupExpiry, tradeEftExpiry, tradeLicenceExpiry, tradeOverdueHolds, tradeStatements } from "@/server/jobs";
 import { licenceOverview, licenceProblem, rejectTradeLicence, submitTradeLicence, verifyTradeLicence } from "@/server/trade/licences";
 import { getSettings, saveSetting, DEFAULT_SETTINGS } from "@/server/settings";
 import { dayKey } from "@/lib/format";
@@ -527,6 +527,16 @@ describe("Ledger and the daily jobs", () => {
     expect((await db.tradeOrder.findUniqueOrThrow({ where: { id: fresh.id } })).status).toBe("PENDING_PAYMENT");
     expect((await lastMailTo(BILLING)).body).toMatch(/Payment not received within 3 days/);
     await advanceTradeOrder(fresh.id, "cancel", hq);
+
+    // A card-at-the-store pickup nobody fetched: cancelled after the collection hold, its stock free again.
+    const before = (await avail(w.store.id, w.coffeeV.id)).available;
+    const card = await placeTradeOrder({ accountId, buyerId, lines: [{ variantId: w.coffeeV.id, qty: 24 }], payMethod: "CARD", fulfilment: "COLLECT", storeId: w.store.id });
+    expect((await avail(w.store.id, w.coffeeV.id)).available).toBe(before - 24);
+    expect(await tradeCardPickupExpiry()).toEqual({ done: 0, failed: 0 });
+    await db.tradeOrder.update({ where: { id: card.id }, data: { createdAt: new Date(Date.now() - 8 * 86_400_000) } });
+    expect(await tradeCardPickupExpiry()).toEqual({ done: 1, failed: 0 });
+    expect((await db.tradeOrder.findUniqueOrThrow({ where: { id: card.id } })).status).toBe("CANCELLED");
+    expect((await avail(w.store.id, w.coffeeV.id)).available).toBe(before);
   });
 
   it("puts an account with an invoice past due plus grace on hold, and lifts it when the payment clears it", async () => {
