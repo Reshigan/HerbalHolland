@@ -2,7 +2,7 @@
 // the quantities at trade prices, the order, check out.
 import Link from "next/link";
 import { ExternalLink, MapPin, Search } from "lucide-react";
-import { collectStoresFor, requireRep, repStockStore, repVisit, visitBuyer, visitDc, visitQuote } from "@/server/trade/visits";
+import { collectStoresFor, requireRep, repStoreIds, repStockStore, repVisit, visitBuyer, visitDc, visitQuote } from "@/server/trade/visits";
 import { tradeRange } from "@/server/pricing";
 import { getSettings } from "@/server/settings";
 import { OrderStatusTag, AccountStatusTag } from "@/components/trade/status";
@@ -35,7 +35,9 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
   const priced = new Map((quote?.lines ?? []).map((l) => [l.variantId, l]));
   const exCents = quote?.exCents ?? 0;
   // Where the shop could pick the order up: our stores with click and collect, its own province first.
-  const pickup = v.account && quote?.lines.length && !v.order && !v.saleId ? (await collectStoresFor(quote.lines.map((l) => ({ variantId: l.variantId, qty: l.qty, regClass: l.regClass })), v.account, { pageSize: 30 })).rows : [];
+  // Only the stores this rep sells for, when HQ has set them.
+  const mine = await repStoreIds(user.id);
+  const pickup = v.account && quote?.lines.length && !v.order && !v.saleId ? (await collectStoresFor(quote.lines.map((l) => ({ variantId: l.variantId, qty: l.qty, regClass: l.regClass })), v.account, { pageSize: 50 })).rows.filter((p) => !mine || mine.includes(p.id)) : [];
   const van = await repStockStore(user);
   const maxOff = settings.trade.repDiscretionPct ?? 0;
   const rest = lines.filter((l) => !found?.rows.some((r) => r.variantId === l.variantId));
@@ -302,8 +304,9 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
                   <div className="rounded-xl border border-ink-700 bg-ink-900 px-3 py-2 has-checked:border-brand-500">
                     <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-ink-100">
                       <input type="radio" name="fulfilment" value="COLLECT" className="accent-brand-500" />
-                      The shop picks it up at one of our stores
+                      The shop picks it up at one of your stores and pays there by card
                     </label>
+                    <p className="text-xs text-ink-400">100 g or more comes from the DC to the store first; the shop gets the collection code when it&apos;s ready.</p>
                     <label htmlFor="storeId" className="sr-only">Pickup store</label>
                     <select id="storeId" name="storeId" defaultValue={pickup[0].id} className={`${inputClass} mb-1 mt-1`}>
                       {pickup.map((p) => (

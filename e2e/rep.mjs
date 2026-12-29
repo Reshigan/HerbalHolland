@@ -217,7 +217,7 @@ try {
   assert(await until(async () => (await one(`SELECT "discountBps" FROM "TradeVisit" WHERE id = $1`, [pickupVisit])).discountBps === 500), "the rep's 5% is on the visit");
   await page.reload();
   await hydrated(page.getByRole("button", { name: "Place the order" }));
-  await page.getByText("The shop picks it up at one of our stores").click();
+  await page.getByText("The shop picks it up at one of your stores and pays there by card").click();
   await page.getByText("Card at the store, when the shop picks it up").click();
   const storeId = await page.getByLabel("Pickup store").inputValue();
   await page.getByRole("button", { name: "Place the order" }).click();

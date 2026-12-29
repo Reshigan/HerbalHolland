@@ -3,7 +3,7 @@
 // and incentive, switching a rep off, and which rep looks after an account. HQ administrators only for people and
 // pay; the HQ team may assign accounts.
 import { revalidatePath } from "next/cache";
-import { db } from "@/server/db";
+import { db, Prisma } from "@/server/db";
 import { audit } from "@/server/audit";
 import { hashSecret } from "@/server/auth";
 import { guard, DENIED, fail, done, type ActionState } from "@/server/hq/guard";
@@ -138,4 +138,18 @@ export async function decideClaimAction(id: string, _: ActionState, fd: FormData
   }
   revalidatePath("/hq/trade/claims");
   return done(approve ? "Approved and credited." : "Declined.");
+}
+
+/** The stores a rep sells for: their orders are collected at one of these. None ticked: any store. */
+export async function setRepStores(repId: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const g = await guard("admin");
+  if (!g) return DENIED;
+  const u = await repById(repId);
+  if (!u) return fail("Rep not found.");
+  const picked = fd.getAll("stores").map(String);
+  const stores = picked.length ? await db.store.findMany({ where: { id: { in: picked }, kind: "RETAIL" }, select: { id: true, code: true } }) : [];
+  await db.user.update({ where: { id: u.id }, data: { repStores: stores.length ? stores.map((s) => s.id) : Prisma.DbNull } });
+  await audit(db, g.actor, "trade.rep.stores", { entity: "User", entityId: u.id, data: { stores: stores.map((s) => s.code) } });
+  refresh();
+  return done(stores.length ? `${u.name} sells for ${stores.map((s) => s.code).join(", ")}.` : `${u.name} sells for any store.`);
 }

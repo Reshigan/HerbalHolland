@@ -292,8 +292,8 @@ export async function placeOrderForAccount(accountId: string, _: ActionState, fd
   const qtys = fd.getAll("qty").map((v) => parseInt10(String(v)) ?? 0);
   const lines = variantIds.map((variantId, i) => ({ variantId, qty: qtys[i] ?? 0 })).filter((l) => l.variantId && l.qty > 0);
   if (!lines.length) return fail("Add at least one item to the order.", { lines: "Nothing in the order" });
-  const payMethod = str(fd, "payMethod") === "ACCOUNT" ? "ACCOUNT" : "EFT";
   const fulfilment = str(fd, "fulfilment") === "COLLECT" ? "COLLECT" : "COURIER";
+  const payMethod = fulfilment === "COLLECT" ? "CARD" : str(fd, "payMethod") === "ACCOUNT" ? "ACCOUNT" : "EFT"; // collected: paid by card at the store
   const storeId = opt(fd, "storeId");
   if (fulfilment === "COLLECT" && !storeId) return fail("Choose the store the order will be collected from.", { storeId: "Choose a store" });
   return attempt(async () => {

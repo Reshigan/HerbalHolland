@@ -19,7 +19,7 @@ import { sms } from "@/lib/sms";
 import { zar } from "@/lib/money";
 import { addDays } from "@/lib/format";
 import type { RegClass } from "@/lib/compliance";
-import { ACCOUNT_STATUS_PROBLEM, addressLineOf, tradeBuyerBlock, tradeDelivery, tradeHandling, tradeInvoiceNumber, tradeLine, tradeOrderNumber, tradeTotals, validateTradeBasket, vatHalfUp } from "@/lib/trade";
+import { TRADE_DC_GRAMS, tradeGrams, ACCOUNT_STATUS_PROBLEM, addressLineOf, tradeBuyerBlock, tradeDelivery, tradeHandling, tradeInvoiceNumber, tradeLine, tradeOrderNumber, tradeTotals, validateTradeBasket, vatHalfUp } from "@/lib/trade";
 import { lockedCreditCheck, postLedgerEntry } from "./ledger";
 import { queuePosting } from "../ledger/core";
 import { licenceProblem } from "./licences";
@@ -28,6 +28,7 @@ import { asList } from "@/lib/json-list";
 import { tradeOrderEmail, tradePortalUrl, tradeProFormaEmail, tradeReadySms, type TradeOrderEmailInfo, type TradeOrderEvent } from "./emails";
 import type { TradeAccount, TradeOrder, TradeOrderStatus } from "@/generated/prisma/client";
 import { likeTerm } from "@/lib/search";
+import { createStockOrder } from "../stock-orders";
 
 export class TradeOrderError extends Error {}
 
@@ -174,6 +175,8 @@ export async function placeTradeOrder(input: PlaceTradeOrderInput) {
   const actor: Actor = buyer ? tradeActor(buyer) : (input.actor ?? SYSTEM);
   if (input.payMethod !== "EFT" && input.payMethod !== "ACCOUNT" && input.payMethod !== "CARD") throw new TradeOrderError("Pay by EFT, on account, or by card at the store");
   if (input.payMethod === "CARD" && input.fulfilment !== "COLLECT") throw new TradeOrderError("Paying by card at the store is for orders collected at a store");
+  // Pay and collect: an order collected at a store is paid there, by card, when the shop picks it up.
+  if (input.fulfilment === "COLLECT" && input.payMethod !== "CARD") throw new TradeOrderError("An order collected at a store is paid there, by card, when it is picked up");
   const settings = await getSettings();
   const s = settings.trade;
   const fulfilment = input.fulfilment ?? "COURIER";
@@ -220,9 +223,12 @@ export async function placeTradeOrder(input: PlaceTradeOrderInput) {
   const avail = await availability([store.id], q.lines.map((l) => l.variantId));
   const shortNow = q.lines.filter((l) => (avail.get(availKey(store.id, l.variantId))?.available ?? 0) < l.qty).map((l) => l.name);
   const status: TradeOrderStatus = input.payMethod === "EFT" ? "PENDING_PAYMENT" : "PLACED";
+  // 100 g or more collected at a store: the DC sends the goods to the store first (a stock order raised below).
+  const grams = tradeGrams(q.lines);
+  const viaDc = fulfilment === "COLLECT" && grams >= TRADE_DC_GRAMS;
   const now = new Date();
   const note = [input.payMethod === "EFT" ? `Pro forma sent; payment expected within ${s.eftHoldDays} days` : input.payMethod === "CARD" ? "Pays by card at the store when collecting; stock reserved" : "Placed on account; stock reserved", shortNow.length ? `Short at ${store.name} right now: ${shortNow.join(", ")}` : null].filter(Boolean).join(" · ");
-  const events: Event[] = [{ status, at: now.toISOString(), note }];
+  const events: Event[] = [{ status, at: now.toISOString(), note: viaDc ? `${note} · ${grams} g: comes from the DC to the store first; ready once the store receives it` : note }];
 
   const order = await tx(async (t) => {
     if (input.payMethod === "ACCOUNT") {
@@ -246,6 +252,17 @@ export async function placeTradeOrder(input: PlaceTradeOrderInput) {
     await audit(t, actor, "trade.order", { storeId: store.id, entity: "TradeOrder", entityId: o.id, data: { number, account: account.number, payMethod: input.payMethod, fulfilment, total: totals.totalCents, status } });
     return o;
   });
+  if (viaDc) {
+    // D1 cannot roll back: if the DC's stock order can't be raised, the trade order is cancelled so nothing waits for goods that never come.
+    try {
+      const dc = (account.dcId ? await db.store.findFirst({ where: { id: account.dcId, kind: "WAREHOUSE", status: "ACTIVE" } }) : null) ?? (await defaultDc());
+      const po = await createStockOrder({ buyerId: store.id, sellerId: dc.id, kind: "WHOLESALE", lines: q.lines.map((l) => ({ variantId: l.variantId, qty: l.qty })), notes: `For trade order ${order.number} (${account.name}), collected at ${store.name}`, actor, submit: true });
+      await db.tradeOrder.update({ where: { id: order.id }, data: { transferId: po.id } });
+    } catch (e) {
+      await db.tradeOrder.update({ where: { id: order.id }, data: { status: "CANCELLED", cancelledAt: new Date(), events: [...events, { status: "CANCELLED", at: new Date().toISOString(), note: "The DC's stock order could not be raised" }] } });
+      throw e instanceof TradeOrderError ? e : new TradeOrderError(`The order couldn't be sent to the DC: ${e instanceof Error ? e.message : String(e)}. Try again.`);
+    }
+  }
   if (status === "PENDING_PAYMENT") await mail(tradeProFormaEmail({ order: emailInfo(order), account, bank: s.bank, holdDays: s.eftHoldDays, url: tradePortalUrl(`/orders/${order.id}`) }), account.email);
   else await onConfirmed(order);
   return order;
@@ -358,6 +375,10 @@ export async function advanceTradeOrder(orderId: string, action: TradeOrderActio
     if (!undone) throw new TradeOrderError(`${o.number} was invoiced but the order was not finished. Ask HQ to check sale ${saleKey} before trying again`);
   }
   if (!FROM[action].includes(o.status) && !stranded) throw new TradeOrderError(`Can't ${action} an order that is ${o.status.toLowerCase().replace("_", " ")}`);
+  if (action === "ready" && o.transferId) {
+    const po = await db.stockOrder.findUnique({ where: { id: o.transferId }, select: { number: true, status: true } });
+    if (po && po.status !== "RECEIVED") throw new TradeOrderError(`This order comes from the DC. Receive ${po.number} at the store first, then mark it ready`);
+  }
   if (action === "collect" && !opts.idChecked) throw new TradeOrderError("Check the collector's ID (18+) and the collection code before handing over");
   if ((action === "ship" || action === "collect") && o.account.status === "CLOSED") throw new TradeOrderError(ACCOUNT_STATUS_PROBLEM.CLOSED);
   if (action === "ship" || action === "collect") {

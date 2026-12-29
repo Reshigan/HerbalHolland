@@ -5,7 +5,7 @@
 // pauses trading until the renewal is verified).
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { db, tx } from "@/server/db";
+import { Prisma, db, tx } from "@/server/db";
 import { putStock, availability, availKey } from "@/server/inventory";
 import { quote, tradeRange } from "@/server/pricing";
 import { postPosSale, refundSale } from "@/server/sales";
@@ -326,10 +326,13 @@ describe("Click & collect at a store", () => {
   });
 
   it("places a collect order at the store with the handling fee and a collection code, reserving the store's stock", async () => {
-    await expect(placeTradeOrder({ accountId, buyerId, lines: [{ variantId: w.oilV.id, qty: 12 }], payMethod: "ACCOUNT", fulfilment: "COLLECT" })).rejects.toThrow(/Choose the store/);
-    await expect(placeTradeOrder({ accountId, buyerId, lines: [{ variantId: w.oilV.id, qty: 12 }], payMethod: "ACCOUNT", fulfilment: "COLLECT", storeId: w.dc.id })).rejects.toThrow(/doesn't offer click & collect/);
+    await expect(placeTradeOrder({ accountId, buyerId, lines: [{ variantId: w.oilV.id, qty: 12 }], payMethod: "CARD", fulfilment: "COLLECT" })).rejects.toThrow(/Choose the store/);
+    await expect(placeTradeOrder({ accountId, buyerId, lines: [{ variantId: w.oilV.id, qty: 12 }], payMethod: "CARD", fulfilment: "COLLECT", storeId: w.dc.id })).rejects.toThrow(/doesn't offer click & collect/);
+    // Pay and collect: a collected order is paid at the store, never on account or by EFT up front.
+    for (const payMethod of ["ACCOUNT", "EFT"] as const)
+      await expect(placeTradeOrder({ accountId, buyerId, lines: [{ variantId: w.oilV.id, qty: 12 }], payMethod, fulfilment: "COLLECT", storeId: w.store.id })).rejects.toThrow(/paid there, by card/);
     const before = await avail(w.store.id, w.oilV.id);
-    const o = await placeTradeOrder({ accountId, buyerId, lines: [{ variantId: w.oilV.id, qty: 12 }], payMethod: "ACCOUNT", fulfilment: "COLLECT", storeId: w.store.id });
+    const o = await placeTradeOrder({ accountId, buyerId, lines: [{ variantId: w.oilV.id, qty: 12 }], payMethod: "CARD", fulfilment: "COLLECT", storeId: w.store.id });
     orderId = o.id;
     expect(o).toMatchObject({ status: "PLACED", fulfilment: "COLLECT", storeId: w.store.id, subtotalCents: 216_000, deliveryCents: 0, handlingCents: 7_500, vatCents: 32_400 + 1_125, totalCents: 216_000 + 7_500 + 33_525, addressLine: null });
     expect(o.collectionCode).toMatch(/^\d{6}$/);
@@ -351,20 +354,19 @@ describe("Click & collect at a store", () => {
     expect(nextTradeActions(ready)).toEqual(["collect", "cancel"]);
 
     const before = await stat(w.store.id);
-    const done = await advanceTradeOrder(orderId, "collect", { type: "USER", id: w.manager.id, name: "Mia Manager" }, { idChecked: true, staffId: w.manager.id });
+    const balance = await tradeBalance(accountId);
+    const done = await advanceTradeOrder(orderId, "collect", { type: "USER", id: w.manager.id, name: "Mia Manager" }, { idChecked: true, staffId: w.manager.id, card: { last4: "1111" } });
     expect(done).toMatchObject({ status: "COLLECTED", invoiceNumber: "TI-000003" });
     expect(done.collectedAt).toBeTruthy();
     const sale = await db.sale.findUniqueOrThrow({ where: { id: done.saleId! }, include: { payments: true, lines: true } });
     expect(sale).toMatchObject({ channel: "WHOLESALE", storeId: w.store.id, staffId: w.manager.id, ageCheck: "ID_SIGHTED", totalCents: 248_400 + 8_625, vatCents: 32_400 + 1_125, tradeAccountId: accountId });
-    expect(sale.payments).toEqual([expect.objectContaining({ method: "ACCOUNT", amountCents: 257_025 })]);
+    expect(sale.payments).toEqual([expect.objectContaining({ method: "CARD", amountCents: 257_025, cardLast4: "1111" })]);
     expect(await onHand(w.store.id, w.oilOld.id)).toBe(0); // FEFO at the store
     expect((await avail(w.store.id, w.oilV.id)).reserved).toBe(0);
     const after = await stat(w.store.id);
-    expect((after?.onlineCents ?? 0) - (before?.onlineCents ?? 0)).toBe(257_025); // HQ collected it: settled on the statement
-    expect((after?.accountCents ?? 0) - (before?.accountCents ?? 0)).toBe(0);
-    expect(await tradeBalance(accountId)).toBe(257_025);
+    expect((after?.cardCents ?? 0) - (before?.cardCents ?? 0)).toBe(257_025); // paid at the store's till
+    expect(await tradeBalance(accountId)).toBe(balance); // money, not credit: nothing on the account
     expect(await db.staffPushEvent.findUnique({ where: { key: `trade-order:${orderId}` } })).toBeNull(); // nobody subscribed, nothing claimed
-    await recordTradePayment(accountId, { cents: 257_025, reference: "FNB HATF 2", tradeOrderId: orderId }, hq);
   });
 
   it("prices at retail less 25% with a rep's discretion capped at 5%, and takes a pickup's money by card at the till", async () => {
@@ -454,6 +456,42 @@ describe("Trade sales at the till", () => {
     } finally {
       await saveSetting("trade", trade);
       await db.tradeAccount.update({ where: { id: accountId }, data: { repId: null } });
+    }
+  });
+
+  it("sends a collected order of 100 g or more from the DC to the store first, and keeps a rep to the stores they sell for", async () => {
+    const trade = (await getSettings()).trade;
+    await saveSetting("trade", { ...trade, minOrderCents: 0 });
+    await db.variant.update({ where: { id: w.oilV.id }, data: { grams: 10 } }); // 12 × 10 g = 120 g
+    const rep = { id: w.manager.id, name: "Mia Manager" };
+    await db.tradeAccount.update({ where: { id: accountId }, data: { repId: rep.id } });
+    try {
+      const o = await placeTradeOrder({ accountId, buyerId, lines: [{ variantId: w.oilV.id, qty: 12 }], payMethod: "CARD", fulfilment: "COLLECT", storeId: w.store.id });
+      expect(o.transferId).toBeNull(); // the object returned before the stock order was raised
+      const placed = await db.tradeOrder.findUniqueOrThrow({ where: { id: o.id } });
+      const po = await db.stockOrder.findUniqueOrThrow({ where: { id: placed.transferId! }, include: { lines: true } });
+      expect(po).toMatchObject({ kind: "WHOLESALE", status: "SUBMITTED", buyerId: w.store.id, sellerId: w.dc.id });
+      expect(po.lines.map((l) => [l.variantId, l.qty])).toEqual([[w.oilV.id, 12]]);
+      expect((placed.events as { note?: string }[])[0].note).toMatch(/120 g: comes from the DC/);
+      await expect(advanceTradeOrder(o.id, "ready", hq)).rejects.toThrow(new RegExp(`Receive ${po.number} at the store first`));
+      await db.stockOrder.update({ where: { id: po.id }, data: { status: "RECEIVED", receivedAt: new Date() } });
+      expect((await advanceTradeOrder(o.id, "ready", hq)).status).toBe("READY");
+      await advanceTradeOrder(o.id, "cancel", hq);
+
+      // Under 100 g comes from the store's own stock: no stock order.
+      const small = await placeTradeOrder({ accountId, buyerId, lines: [{ variantId: w.oilV.id, qty: 6 }], payMethod: "CARD", fulfilment: "COLLECT", storeId: w.store.id });
+      expect((await db.tradeOrder.findUniqueOrThrow({ where: { id: small.id } })).transferId).toBeNull();
+      await advanceTradeOrder(small.id, "cancel", hq);
+
+      // A rep HQ has limited to other stores can't have the order collected here.
+      await db.user.update({ where: { id: rep.id }, data: { repStores: ["some-other-store"] } });
+      const v = await db.tradeVisit.create({ data: { repId: rep.id, tradeAccountId: accountId, storeName: "The shop", day: dayKey(new Date()), arrivedAt: new Date(), lines: [{ variantId: w.oilV.id, qty: 6 }] } });
+      await expect(placeVisitOrder(rep, v.id, { payMethod: "CARD", collectStoreId: w.store.id })).rejects.toThrow(/don't sell for that store/);
+    } finally {
+      await db.variant.update({ where: { id: w.oilV.id }, data: { grams: null } });
+      await db.user.update({ where: { id: rep.id }, data: { repStores: Prisma.DbNull } });
+      await db.tradeAccount.update({ where: { id: accountId }, data: { repId: null } });
+      await saveSetting("trade", trade);
     }
   });
 
