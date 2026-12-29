@@ -7,6 +7,7 @@ export type Period = { key: "day" | "week" | "mtd" | "month"; label: string; aga
 export type Scope = {
   id: string;
   name: string;
+  first: string | null; // the first day with figures (trading began), up to the day reported on
   periods: Period[];
   daily: { day: string; cents: number; avg7: number }[]; // the last 35 days
   months: { label: string; cents: number; partial: boolean }[]; // the last 6 calendar months
@@ -48,16 +49,23 @@ function metrics(rows: StatRow[], from: string, to: string): Metrics {
   };
 }
 
-/** One store's figures (or all stores together, given all the rows) as of `day`, the day reported on. */
-export function scopeOf(id: string, name: string, rows: StatRow[], day: string): Scope {
+/** Below this many sales on either side a change is not shown as a percentage: a few sales swing it wildly. */
+export const MIN_SALES = 10;
+
+/**
+ * One store's figures (or all stores together, given all the rows) as of `day`, the day reported on. `minSales`: the
+ * fewest sales (invoices, for wholesale) each side needs before a change is given as a percentage.
+ */
+export function scopeOf(id: string, name: string, rows: StatRow[], day: string, minSales = MIN_SALES): Scope {
   const byDay = new Map<string, number>();
   for (const r of rows) byDay.set(r.day, (byDay.get(r.day) ?? 0) + r.grossCents);
   const cents = (d: string) => byDay.get(d) ?? 0;
-  const first = [...byDay.keys()].sort()[0];
+  const first = [...byDay.keys()].filter((d) => d <= day).sort()[0];
   const period = (k: Period["key"], label: string, against: string, a: [string, string], b: [string, string]): Period => {
     const cur = metrics(rows, ...a), prev = metrics(rows, ...b);
-    // No change is shown against a period the store was not yet trading for the whole of.
-    return { key: k, label, against, cur, prev, changePct: first && first <= b[0] ? changePct(cur.cents, prev.cents) : null };
+    // No change is shown against a period the store was not yet trading for the whole of, or on a handful of sales.
+    const enough = Math.min(cur.sales, prev.sales) >= minSales;
+    return { key: k, label, against, cur, prev, changePct: first && first <= b[0] && enough ? changePct(cur.cents, prev.cents) : null };
   };
   const m0 = monthStart(day), m1 = monthStart(day, 1), m2 = monthStart(day, 2);
   const dom = Number(day.slice(8));
@@ -102,7 +110,10 @@ export function scopeOf(id: string, name: string, rows: StatRow[], day: string):
     if (r.day < from28 || r.day > day) continue;
     tender.card += r.cardCents; tender.cash += r.cashCents; tender.other += r.otherCents;
   }
-  return { id, name, periods, daily, months, weekday, tender };
+  return { id, name, first: first ?? null, periods, daily, months, weekday, tender };
 }
+
+/** Days from the first day with figures to `day`, both included (0 when there are none). */
+export const tradingDays = (s: Scope, day: string) => (s.first ? Math.round((at(day).getTime() - at(s.first).getTime()) / 86_400_000) + 1 : 0);
 
 export const rand = (cents: number) => `R${Math.round(cents / 100).toLocaleString("en-US")}`;

@@ -1,48 +1,93 @@
-// The daily report's sentences: what changed and why, from stored figures only, most useful first.
+// The daily report's points: what changed and why from stored figures only, and what needs attention from the same
+// figures the report prints, most serious first. Nothing is compared without a full earlier period or on a few sales.
 import { expect, it } from "vitest";
 import { scopeOf, shiftDay, type StatRow } from "@/lib/daily-analytics";
-import { coverDays, leadInsights, movers, storeInsights, type Facts, type ProductStat } from "@/lib/daily-insights";
+import { attentionInsights, coverDays, insightLine, leadInsights, movers, storeInsights, type Facts, type ProductStat } from "@/lib/daily-insights";
 
 const day = "2026-12-05"; // a Saturday
 const row = (storeId: string, d: string, grossCents: number, sales = 10): StatRow => ({ storeId, day: d, sales, refunds: 0, units: sales * 2, grossCents, vatCents: Math.round((grossCents * 15) / 115), costCents: Math.round(grossCents * 0.4), discountCents: 0, members: sales / 2, cardCents: grossCents, cashCents: 0, otherCents: 0 });
 // Two stores trading since October: Bluff steady at R1,000 a day, Hilton R2,000 a day but R1,000 on the day reported.
 const days = Array.from({ length: 70 }, (_, i) => shiftDay(day, -i));
-const rows = [...days.map((d) => row("b", d, 100_000)), ...days.map((d) => row("h", d, d === day ? 100_000 : 200_000, d === day ? 5 : 10))];
+const rows = [...days.map((d) => row("b", d, 100_000)), ...days.map((d) => row("h", d, d === day ? 100_000 : 200_000, d === day ? 10 : 20))];
 const bluff = scopeOf("b", "Bluff", rows.filter((r) => r.storeId === "b"), day), hilton = scopeOf("h", "Hilton", rows.filter((r) => r.storeId === "h"), day);
 const all = scopeOf("all", "All stores", rows, day);
 const wholesale = scopeOf("w", "Wholesale", [], day);
 const item = (name: string, o: Partial<ProductStat>): ProductStat => ({ id: name, name, category: "CBD", units: 10, cents: 100_000, costCents: 50_000, prevUnits: 10, prevCents: 100_000, dayUnits: 2, dayCents: 20_000, lwUnits: 2, lwCents: 20_000, ...o });
-const facts: Facts = {
+const clear: Facts = {
   products: [item("Calm CBD Oil, 30ml", { cents: 300_000, prevCents: 200_000, dayCents: 10_000, lwCents: 60_000, dayUnits: 1, lwUnits: 6 }), item("Rest CBD Oil, 30ml", { cents: 90_000, prevCents: 120_000 })],
   storeProducts: {},
   categories: [],
-  stock: { retailValueCents: 0, dcValueCents: 0, lowCover: [{ storeId: "h", store: "Hilton", name: "Calm CBD Oil, 30ml", onHand: 6, sold14: 28 }], lowCoverCount: 1, out: [], outCount: 0, expiring: [], expiringCents: 50_000, expiredCents: 0, byStore: [] },
+  categoryDaily: [],
+  stock: { retailValueCents: 0, dcValueCents: 0, lowCover: [], lowCoverCount: 0, out: [], outCount: 0, expiring: [], expiringCents: 0, expiredCents: 0, byStore: [] },
   storeRisks: {},
-  online: { placed: 3, placedCents: 120_000, collected: 2, waiting: 4, late: 1, delivering: 0, byStore: {} },
+  online: { placed: 3, placedCents: 120_000, collected: 2, waiting: 4, late: 0, delivering: 0, byStore: {} },
   trade: { orders: 0, ordersCents: 0, waiting: 0, waitingCents: 0, unpaid: 0, unpaidCents: 0, owedCents: 0, overdueCents: 0, overdue60Cents: 0, overdueAccounts: 0, dueSoonCents: 0, transfersOpen: 0, transfersOpenCents: 0, inTransit: 0, inTransitCents: 0, received: 0 },
-  exceptions: [{ storeId: "h", store: "Hilton", refunds: 1, refundCents: -5_000, discountCents: 0, salesCents: 0, cashVarianceCents: -2_000, shifts: 1, shortShifts: 1, alertsNew: 0, alertsOpen: 0, alertCents: 0 }],
+  exceptions: [],
   alerts: [],
   members: { total: 100, verified: 90, newDay: 3, new7: 20, newPrev7: 14, appMembers: 0, joined: [], bySource: [] },
 };
+// The same network on a bad day for stock and money: what the busy demo showed with "Nothing needs attention" beside it.
+const troubled: Facts = {
+  ...clear,
+  stock: {
+    ...clear.stock,
+    lowCover: [{ storeId: "h", store: "Hilton", name: "Calm CBD Oil, 30ml", onHand: 6, sold14: 28 }], lowCoverCount: 400,
+    out: [{ storeId: "b", store: "Bluff", name: "Hemp Hand Cream, 75ml", onHand: 0, sold14: 36 }], outCount: 28,
+    expiring: [{ store: "Midrand DC", name: "Sunset Kush Minis", units: 10, valueCents: 24_014_700, expires: "2026-12-18", expired: false }], expiringCents: 192_325_400,
+  },
+  trade: { ...clear.trade, owedCents: 2_000_000, overdueCents: 1_636_300, overdue60Cents: 1_529_100, overdueAccounts: 1 },
+  online: { ...clear.online, late: 1 },
+  exceptions: [{ storeId: "h", store: "Hilton", refunds: 1, refundCents: -5_000, discountCents: 0, salesCents: 0, cashVarianceCents: -2_000, shifts: 2, shortShifts: 1, alertsNew: 0, alertsOpen: 0, alertCents: 0 }],
+  alerts: [{ label: "Cash", newDay: 0, open: 10, cents: 1_384_000 }, { label: "Stock", newDay: 0, open: 5, cents: 391_400 }],
+};
 
-it("leads with the day against the same weekday, the store that moved it and the item", () => {
-  const lead = leadInsights({ day, all, stores: [bluff, hilton], wholesale, facts });
-  expect(lead[0]).toBe(
-    "Retail sales on Sat 5 Dec were R2,000, down 33% on Sat 28 Nov (−R1,000). It came from fewer sales: 15 sales at R133 on average, against 20 at R150. Hilton (−R1,000) accounts for 100% of the drop; by item, Calm CBD Oil, 30ml (−R500 ex VAT, 1 sold against 6) moved most.",
-  );
-  expect(lead[1]).toBe("Dec so far stands at R14,000, down 7% on 1 Nov to 5 Nov (R15,000); the last 7 days are down 5% on the 7 before. Gross margin was 54% on the day (54% a week earlier) and 54% for the month, R6,574 gross profit ex VAT.");
-  expect(lead[2]).toBe("Best seller over 7 days: Calm CBD Oil, 30ml, 10 units for R3,000 ex VAT at 83% margin. Biggest riser Calm CBD Oil, 30ml (+R1,000, +50%); biggest faller Rest CBD Oil, 30ml (−R300, −25%).");
-  expect(lead[3]).toBe("50% of sales had a member's card; 3 members joined (20 in 7 days against 14 the week before). Click and collect: 3 placed for R1,200, 2 collected, 4 waiting, 1 past the pick-up time.");
-  expect(lead.find((l) => l.includes("under 7 days"))).toBe("1 item at stores has under 7 days of stock at the current rate, led by Calm CBD Oil, 30ml at Hilton (6 left, selling 2 a day); R500 expires within 60 days.");
-  expect(lead.at(-1)).toBe("Exceptions: 1 refund for R50; cash-ups short by R20 in total (1 shift short).");
-  expect(lead.some((l) => /wholesale/i.test(l))).toBe(false); // no wholesale trading, no sentence
-  expect(lead.length).toBeLessThanOrEqual(8);
+it("leads with a short bold point and one or two short sentences, the day first", () => {
+  const lead = leadInsights({ day, all, stores: [bluff, hilton], wholesale, facts: clear });
+  expect(lead[0]).toEqual({ head: "Sales down 33% on last Saturday", text: "R2,000 from 20 sales, against R3,000 from 30 sales. Most of the drop was at Hilton (−R1,000); Calm CBD Oil, 30ml lost most (−R500 ex VAT)." });
+  expect(lead[1].head).toBe("Dec so far: R14,000, down 7% on the same days last month");
+  expect(lead[2]).toEqual({ head: "Best seller: Calm CBD Oil, 30ml", text: "10 units for R3,000 ex VAT in 7 days, 83% margin." });
+  expect(lead[3]).toEqual({ head: "Biggest movers on the week before", text: "Calm CBD Oil, 30ml rose most (+R1,000). Rest CBD Oil, 30ml fell most (−R300)." });
+  expect(insightLine(lead[4])).toBe("50% of sales with a member's card. 3 members joined on the day, 20 in 7 days against 14 the 7 before.");
+  expect(insightLine(lead[5])).toBe("3 click and collect orders placed. 2 collected and 4 waiting.");
+  // Every point: a lead and at most two sentences.
+  for (const l of lead) expect(l.text.split(/\. (?=[A-Z0-9])/).length).toBeLessThanOrEqual(2);
+  expect(lead.some((l) => /wholesale/i.test(l.head))).toBe(false); // no wholesale trading, no point
+  for (const l of lead) expect(insightLine(l)).not.toMatch(/the other way|moved most and/);
+});
+
+it("gives no percentage on a handful of sales or without a full earlier period", () => {
+  const young = ["2026-12-24", "2026-12-26", "2026-12-28"].flatMap((d) => [row("b", d, 260_000, 6), row("h", d, 140_000, 4)]);
+  const a = scopeOf("all", "All stores", young, "2026-12-28");
+  const lead = leadInsights({ day: "2026-12-28", all: a, stores: [], wholesale, facts: { ...clear, products: [] } });
+  expect(lead[0]).toEqual({ head: "R4,000 from 10 sales on Mon 28 Dec", text: "Average basket R400." });
+  expect(lead[1].head).toBe("Dec so far: R12,000 since trading began on 24 Dec");
+  expect(lead.map(insightLine).join(" ")).not.toMatch(/(up|down) \d+%/);
+  // Three sales a day: no change for the day, even against a full earlier one; the week and months have enough.
+  const few = scopeOf("s", "Raisethorpe", days.map((d) => row("r", d, 50_000, 3)), day);
+  expect(few.periods.map((p) => p.changePct)).toEqual([null, 0, 0, -3]); // October has a day more than November
+});
+
+it("says what needs attention from the figures it prints, most serious first, and nothing only when all are clear", () => {
+  expect(attentionInsights(clear)).toEqual([]);
+  const heads = attentionInsights(troubled).map((i) => i.head);
+  expect(heads).toEqual([
+    "Cash short by R20 at cash-up",
+    "15 loss alerts open, R17,754 at risk",
+    "28 selling items out of stock",
+    "R16,363 overdue on wholesale accounts",
+    "1 click and collect order past the pick-up time",
+    "400 selling items under 7 days of stock",
+    "R1,923,254 of stock expires within 60 days",
+  ]);
+  // The tills' own points slot in by rank: a shift never cashed up comes before stock.
+  const withShift = attentionInsights(troubled, [{ rank: 3, head: "Shifts never cashed up: Bluff (opened Sun 6 Dec)", text: "" }]).map((i) => i.head);
+  expect(withShift.indexOf("Shifts never cashed up: Bluff (opened Sun 6 Dec)")).toBe(2);
 });
 
 it("gives each store its own reading against the network", () => {
-  const notes = storeInsights({ day, store: hilton, all, products: [], exceptions: facts.exceptions[0], online: { waiting: 2, late: 0 } });
-  expect(notes[0]).toBe("Sat 5 Dec: R1,000, down 50% on the same day last week (−R1,000). It came from fewer sales: 5 sales at R200 on average, against 10 at R200.");
-  expect(notes.at(-1)).toBe("On the day: 1 refund (R50); cash-ups short by R20; 2 click and collect orders waiting.");
+  const notes = storeInsights({ day, store: hilton, all, stores: 2, products: [], exceptions: troubled.exceptions[0], online: { waiting: 2, late: 0 } });
+  expect(notes[0]).toMatchObject({ figures: true, head: "Down 50% on last Saturday", text: "R1,000 from 10 sales, against R2,000 from 20 sales." });
+  expect(notes.at(-1)).toEqual({ head: "On the day", text: "1 refund (R50); cash-up short by R20; 2 click and collect waiting." });
 });
 
 it("ranks movers and works out cover", () => {

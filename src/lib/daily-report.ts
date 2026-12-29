@@ -1,6 +1,8 @@
-// The one morning email's words (pure): what needs attention after yesterday's trading, then sales, the app, stock and members.
+// The one morning email's words (pure): the tills and shifts that need attention after yesterday's trading, then sales,
+// the app, stock and members.
 import { membershipDigestText, type Digest } from "./membership-digest";
 import { zar } from "./money";
+import type { Insight } from "./daily-insights";
 
 export type StoreDay = {
   name: string;
@@ -27,25 +29,25 @@ export type DailyReport = {
 /** Names, at most six, then how many more: a list stays readable at 1,000 stores. */
 const names = (xs: string[]) => (xs.length <= 6 ? xs.join(", ") : `${xs.slice(0, 6).join(", ")} and ${xs.length - 6} more`);
 
-/** What needs someone's attention today, one line per kind of problem with the stores it applies to. */
-export function insights(r: DailyReport): string[] {
-  const out: string[] = [];
+/** What needs someone's attention at the tills and shifts today, one point per kind of problem with the stores it applies to. Ranked with the rest in attentionInsights (src/lib/daily-insights.ts). */
+export function insights(r: DailyReport): Insight[] {
+  const out: Insight[] = [];
   const where = (test: (s: StoreDay) => boolean, say: (s: StoreDay) => string = (s) => s.name) => r.stores.filter(test).map(say);
   const silent = where((s) => !s.sales && s.tillSeen);
-  if (silent.length) out.push(`Till online but no sale went through it: ${names(silent)}. If the shop traded, those sales were taken outside the system, so stock, rewards and this report are missing them.`);
+  if (silent.length) out.push({ rank: 3, head: `Till online, no sales: ${names(silent)}`, text: "If the shop traded, those sales were taken outside the system, so stock, rewards and this report miss them." });
   const dark = where((s) => !s.sales && !s.tillSeen);
-  if (dark.length) out.push(`No sales and the till was not online all day: ${names(dark)}.`);
+  if (dark.length) out.push({ rank: 3, head: `No sales and the till offline all day: ${names(dark)}`, text: "" });
   const open = where((s) => !!s.shiftOpenSince, (s) => `${s.name} (opened ${s.shiftOpenSince})`);
-  if (open.length) out.push(`Shifts never cashed up: ${names(open)}. Close each one and count the cash, then open a new shift each day.`);
-  const cards = where((s) => s.sales >= 5 && s.memberSales / s.sales < 0.5, (s) => `${s.name} (${s.memberSales} of ${s.sales})`);
-  if (cards.length) out.push(`Fewer than half the sales had a member's card at ${names(cards)}. Ask for the card at every sale.`);
+  if (open.length) out.push({ rank: 3, head: `Shifts never cashed up: ${names(open)}`, text: "Close each one and count the cash, then open a new shift each day." });
   const refunds = where((s) => !!s.sales && s.refunds / s.sales >= 0.1, (s) => `${s.name} (${s.refunds} against ${s.sales} sales)`);
-  if (refunds.length) out.push(`Refunds were one in ten sales or more at ${names(refunds)}. Have a look at why.`);
+  if (refunds.length) out.push({ rank: 4, head: `Refunds at one in ten sales or more: ${names(refunds)}`, text: "Have a look at why." });
   const empty = where((s) => !!s.ranged && s.outOfStock / s.ranged >= 0.2, (s) => `${s.name} (${s.outOfStock} of ${s.ranged})`);
-  if (empty.length) out.push(`A fifth or more of the range has no stock at ${names(empty)}, so members cannot see or order those items.`);
-  if (r.appMembers && !r.orders) out.push(`${r.appMembers} ${r.appMembers === 1 ? "member" : "members"} opened the app and nobody ordered. Tell members that click and collect is open, in store and by message.`);
+  if (empty.length) out.push({ rank: 6, head: `A fifth or more of the range has no stock: ${names(empty)}`, text: "Members cannot see or order those items." });
+  const cards = where((s) => s.sales >= 5 && s.memberSales / s.sales < 0.5, (s) => `${s.name} (${s.memberSales} of ${s.sales})`);
+  if (cards.length) out.push({ rank: 8, head: `Fewer than half the sales had a member's card: ${names(cards)}`, text: "Ask for the card at every sale." });
+  if (r.appMembers && !r.orders) out.push({ rank: 9, head: `${r.appMembers} ${r.appMembers === 1 ? "member" : "members"} opened the app and nobody ordered`, text: "Tell members that click and collect is open, in store and by message." });
   const m = r.members;
-  if (m.total && m.verified / m.total < 0.5) out.push(`${m.total - m.verified} of ${m.total} members have not shown an ID yet. Check it at their next visit.`);
+  if (m.total && m.verified / m.total < 0.5) out.push({ rank: 9, head: `${m.total - m.verified} of ${m.total} members have not shown an ID`, text: "Check it at their next visit." });
   return out;
 }
 
@@ -53,9 +55,6 @@ export function dailyReportText(r: DailyReport) {
   const points = insights(r);
   const lines = [
     `Daily report for ${r.day}`,
-    "",
-    "Needs attention:",
-    ...(points.length ? points.map((p) => `  - ${p}`) : ["  Nothing needs attention."]),
     "",
     "Sales at the till:",
     ...r.stores.map((s) => `  ${s.name}: ${zar(s.totalCents)} in ${s.sales} ${s.sales === 1 ? "sale" : "sales"}${s.sales ? `, average ${zar(Math.round(s.totalCents / s.sales))}, ${s.memberSales} with a member's card` : ""}${s.refunds ? `, ${s.refunds} refunded` : ""}`),

@@ -3,7 +3,8 @@
 //   DATABASE_URL=file:<a copy of the local D1 .sqlite> node --import tsx scripts/daily-report-preview.ts [outdir] [YYYY-MM-DD]
 // The date is the morning the report goes out (it covers the day before); by default the day after the last sale.
 // Writes report.html, report.pdf, page-01.png… (one per A4 page), email.html (the email as sent) and email.txt to outdir
-// (default test-results/daily-report), and warns about any page whose content does not fit on A4. Read-only: use a copy of the database anyway, the seed truncates the original.
+// (default test-results/daily-report), and fails naming any page whose content does not fit on A4 or any block that
+// runs over another. Read-only: use a copy of the database anyway, the seed truncates the original.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -31,9 +32,29 @@ try {
   await page.emulateMedia({ media: "print" });
   writeFileSync(join(out, "report.pdf"), await page.pdf({ format: "A4", printBackground: true, preferCSSPageSize: true }));
   const pages = await page.$$("section.page");
-  // A page whose content is taller than A4 is cut off in print: name it so it gets fixed.
-  const over = await page.$$eval("section.page", (els) => els.map((el, i) => (el.scrollHeight > el.clientHeight + 1 ? `page ${i + 1} (${el.querySelector(".ti")?.textContent}) overflows by ${el.scrollHeight - el.clientHeight}px` : "")).filter(Boolean));
-  for (const o of over) console.warn(o);
+  // A page whose content is taller than A4 is cut off in print, and a block whose content runs past its own box draws
+  // over the next one (a chart over a heading): name both so they get fixed. The script fails when there are any.
+  const problems = await page.$$eval("section.page", (els) =>
+    els.flatMap((el, i) => {
+      const name = `page ${i + 1} (${el.querySelector(".ti")?.textContent})`;
+      const out: string[] = [];
+      if (el.scrollHeight > el.clientHeight + 1) out.push(`${name} overflows by ${el.scrollHeight - el.clientHeight}px`);
+      const blocks = [...el.querySelectorAll(":scope > *, .panel > *, .two > *")].filter((b) => b.getBoundingClientRect().height > 0);
+      for (const b of blocks) {
+        const box = b.getBoundingClientRect();
+        const spill = Math.max(0, ...[...b.querySelectorAll("*")].map((c) => c.getBoundingClientRect()).filter((r) => r.height > 0).map((r) => r.bottom - box.bottom));
+        if (spill > 1) out.push(`${name}: "${(b.querySelector("h2,h3")?.textContent ?? b.className).trim()}" runs ${Math.round(spill)}px past its box`);
+      }
+      const siblings = [...el.children].filter((b) => b.getBoundingClientRect().height > 0);
+      for (let k = 1; k < siblings.length; k++) {
+        const gap = siblings[k].getBoundingClientRect().top - siblings[k - 1].getBoundingClientRect().bottom;
+        if (gap < -1) out.push(`${name}: "${(siblings[k].querySelector("h2,h3")?.textContent ?? siblings[k].className).trim()}" overlaps the block above by ${Math.round(-gap)}px`);
+      }
+      return out;
+    }),
+  );
+  for (const o of problems) console.warn(o);
+  if (problems.length) process.exitCode = 1;
   for (const [i, el] of pages.entries()) await el.screenshot({ path: join(out, `page-${String(i + 1).padStart(2, "0")}.png`) });
   const email = r.emailHtml(chart ? "charts" : null).replaceAll("cid:charts", "charts.png").replaceAll(`cid:${EMAIL_LOGO_CID}`, `data:image/png;base64,${EMAIL_LOGO_PNG}`);
   writeFileSync(join(out, "email.html"), email);

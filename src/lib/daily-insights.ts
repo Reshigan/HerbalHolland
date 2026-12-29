@@ -1,8 +1,9 @@
 // The daily report's facts beyond the sales rollups (products, stock, click & collect, wholesale, exceptions, members),
-// and what they say in plain sentences with numbers: what changed and why first, then products, members and the app,
-// wholesale, stock and exceptions. Pure: the figures are gathered in src/server/membership-digest.ts. Nothing here is a
+// and what they say: what changed and why (sales, the month, items, members, wholesale), and what needs attention
+// (cash, loss alerts, stock, money owed, late orders), most serious first. Each point is a short bold lead and one or two
+// short sentences. Pure: the figures are gathered in src/server/membership-digest.ts. Nothing here is a
 // target or a forecast; every sentence is a comparison of stored figures. Counts only for members, never a name.
-import { changePct, dayName, rand, shiftDay, type Period, type Scope } from "./daily-analytics";
+import { dayName, rand, shortDay, tradingDays, type Period, type Scope } from "./daily-analytics";
 
 /** One item's retail sales (in store and online, ex VAT): the last 7 days, the 7 before, the day and its weekday a week earlier. */
 export type ProductStat = { id: string; name: string; category: string; units: number; cents: number; costCents: number; prevUnits: number; prevCents: number; dayUnits: number; dayCents: number; lwUnits: number; lwCents: number };
@@ -48,6 +49,7 @@ export type Facts = {
   products: ProductStat[]; // every item sold in the last 14 days, the most sold (rand, 7 days) first
   storeProducts: Record<string, ProductStat[]>; // the same per store shown
   categories: CategoryStat[];
+  categoryDaily: { name: string; days: Record<string, number> }[]; // the largest categories' retail sales ex VAT each day, the last 35 days
   stock: StockFacts;
   storeRisks: Record<string, { low: StockRisk[]; out: StockRisk[] }>;
   online: OnlineFacts;
@@ -64,11 +66,17 @@ export const perDay = (sold14: number) => Math.round((sold14 / 14) * 10) / 10;
 export const marginOf = (cents: number, costCents: number) => (cents > 0 ? Math.round(((cents - costCents) / cents) * 100) : null);
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
-const signedPct = (p: number) => `${p < 0 ? "−" : "+"}${Math.abs(p)}%`;
 const signed = (cents: number) => `${cents < 0 ? "−" : "+"}${rand(Math.abs(cents))}`;
-const list = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 const period = (s: Scope, k: Period["key"]) => s.periods.find((p) => p.key === k)!;
-const upDown = (p: number | null) => (p === null ? "" : p === 0 ? "level with" : `${p > 0 ? "up" : "down"} ${Math.abs(p)}% on`);
+const WEEKDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const weekday = (day: string) => WEEKDAY[new Date(`${day}T00:00:00Z`).getUTCDay()];
+/** "up 9%" / "down 9%" / "level" */
+const move = (p: number) => (p === 0 ? "level" : `${p > 0 ? "up" : "down"} ${Math.abs(p)}%`);
+const sum = <T>(xs: T[], f: (x: T) => number) => xs.reduce((n, x) => n + f(x), 0);
+
+/** A point in the report: a short lead (printed bold) and one or two short sentences. `rank`: lower is more serious. */
+export type Insight = { head: string; text: string; rank?: number; figures?: boolean }; // figures: it restates sales a table already shows
+export const insightLine = (i: Insight) => (i.text ? `${i.head}. ${i.text}` : `${i.head}.`);
 
 /** The items that gained and lost the most against the period before (rand, ex VAT), `n` each way. */
 export function movers<T extends { cents: number; prevCents: number }>(items: T[], n = 5) {
@@ -79,133 +87,138 @@ export function movers<T extends { cents: number; prevCents: number }>(items: T[
   };
 }
 
-/** Why a day moved: the stores and the items whose change on the same weekday last week was largest, in its direction. */
-function dayWhy(stores: Scope[], products: ProductStat[], totalDelta: number) {
-  const parts: string[] = [];
-  if (stores.length > 1 && totalDelta) {
-    const dir = Math.sign(totalDelta);
-    const moved = stores.map((s) => ({ s, d: period(s, "day").cur.cents - period(s, "day").prev.cents })).filter((x) => Math.sign(x.d) === dir).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 3);
-    if (moved.length) {
-      const share = Math.round((moved.reduce((n, x) => n + x.d, 0) / totalDelta) * 100);
-      parts.push(`${list(moved.map((x) => `${x.s.name} (${signed(x.d)})`))} ${moved.length === 1 ? "accounts" : "account"} for ${Math.min(share, 100)}% of the ${dir > 0 ? "rise" : "drop"}`);
-    }
-  }
-  const byDay = products.map((p) => ({ p, d: p.dayCents - p.lwCents })).filter((x) => x.d);
-  const up = byDay.filter((x) => x.d > 0).sort((a, b) => b.d - a.d)[0];
-  const down = byDay.filter((x) => x.d < 0).sort((a, b) => a.d - b.d)[0];
-  const item = (x: { p: ProductStat; d: number }) => `${x.p.name} (${signed(x.d)} ex VAT, ${x.p.dayUnits} sold against ${x.p.lwUnits})`;
-  const lead = totalDelta >= 0 ? up : down, other = totalDelta >= 0 ? down : up;
-  if (lead) parts.push(`${parts.length ? "by" : "By"} item, ${item(lead)} moved most${other ? ` and ${item(other)} most the other way` : ""}`);
-  return parts.length ? ` ${parts.join("; ")}.` : "";
+/** Where a day's change came from: the store that gave most of it and the item that moved most, in its direction. */
+function dayWhy(stores: Scope[], products: ProductStat[], delta: number) {
+  if (!delta) return "";
+  const dir = Math.sign(delta);
+  const store = stores.length > 1 ? stores.map((s) => ({ s, d: period(s, "day").cur.cents - period(s, "day").prev.cents })).filter((x) => Math.sign(x.d) === dir).sort((a, b) => Math.abs(b.d) - Math.abs(a.d))[0] : undefined;
+  const item = products.map((p) => ({ p, d: p.dayCents - p.lwCents })).filter((x) => Math.sign(x.d) === dir).sort((a, b) => Math.abs(b.d) - Math.abs(a.d))[0];
+  const what = dir > 0 ? "rise" : "drop";
+  if (store && item) return ` Most of the ${what} was at ${store.s.name} (${signed(store.d)}); ${item.p.name} ${dir > 0 ? "gained" : "lost"} most (${signed(item.d)} ex VAT).`;
+  if (store) return ` Most of the ${what} was at ${store.s.name} (${signed(store.d)}).`;
+  if (item) return ` ${item.p.name} ${dir > 0 ? "gained" : "lost"} most (${signed(item.d)} ex VAT).`;
+  return "";
 }
 
-/** Busier or bigger baskets: which of the two moved a change between two periods. */
-function volumeOrBasket(p: Period) {
-  const n = changePct(p.cur.sales, p.prev.sales), b = changePct(p.cur.basketCents, p.prev.basketCents);
-  if (n === null || b === null || (Math.abs(n) < 3 && Math.abs(b) < 3)) return "";
-  const what = Math.abs(n) >= Math.abs(b) ? (n > 0 ? "more sales" : "fewer sales") : b > 0 ? "bigger baskets" : "smaller baskets";
-  return ` It came from ${what}: ${p.cur.sales.toLocaleString("en-US")} sales at ${rand(p.cur.basketCents)} on average, against ${p.prev.sales.toLocaleString("en-US")} at ${rand(p.prev.basketCents)}.`;
-}
+/** "R4,300 from 6 sales" */
+const took = (m: Period["cur"]) => `${rand(m.cents)} from ${plural(m.sales, "sale")}`;
+/** The member share honestly: a percentage on 10 or more sales, a count below that. */
+const memberShare = (m: Period["cur"]) => (m.sales >= 10 ? `${m.memberPct}% of sales with a member's card` : `${Math.round((m.memberPct * m.sales) / 100)} of ${plural(m.sales, "sale")} with a member's card`);
 
 export type LeadInput = { day: string; all: Scope; stores: Scope[]; wholesale: Scope; facts: Facts };
 
-/** The 5–8 sharpest sentences for the cover and the email, most useful first. Each one leaves out what the data cannot say. */
-export function leadInsights({ day, all, stores, wholesale, facts: f }: LeadInput): string[] {
-  const out: string[] = [];
-  const d = period(all, "day");
-  // 1. The day against the same weekday last week, and who moved it.
-  if (d.cur.sales || d.prev.sales) {
+/**
+ * What changed and why, for the cover and the email: the day, the month, items, members and wholesale. A comparison is
+ * only made against a full earlier period with enough sales; otherwise the figures stand on their own.
+ */
+export function leadInsights({ day, all, stores, wholesale, facts: f }: LeadInput): Insight[] {
+  const out: Insight[] = [];
+  const d = period(all, "day"), w = period(all, "week"), m = period(all, "mtd");
+  const young = tradingDays(all, day) < 7;
+  // 1. The day.
+  if (!d.cur.sales && !d.prev.sales) out.push({ head: `No retail sales on ${dayName(day)}`, text: "" });
+  else if (d.changePct !== null) {
     const delta = d.cur.cents - d.prev.cents;
-    const head = d.changePct === null
-      ? `Retail sales on ${dayName(day)} were ${rand(d.cur.cents)} from ${plural(d.cur.sales, "sale")}.`
-      : `Retail sales on ${dayName(day)} were ${rand(d.cur.cents)}, ${upDown(d.changePct)} ${dayName(shiftDay(day, -7))} (${signed(delta)}).`;
-    out.push(head + (d.changePct === null ? "" : volumeOrBasket(d) + dayWhy(stores, f.products, delta)));
-  } else out.push(`No retail sales were recorded on ${dayName(day)}.`);
-  // 2. The month so far and the week, with gross margin.
-  const m = period(all, "mtd"), w = period(all, "week");
-  if (m.cur.sales) {
-    const mm = m.changePct === null ? `${m.label} stands at ${rand(m.cur.cents)}` : `${m.label} stands at ${rand(m.cur.cents)}, ${upDown(m.changePct)} ${m.against} (${rand(m.prev.cents)})`;
-    const ww = w.changePct === null ? "" : `; the last 7 days are ${upDown(w.changePct)} the 7 before`;
-    const gm = `Gross margin was ${d.cur.marginPct}% on the day (${d.prev.marginPct}% a week earlier) and ${m.cur.marginPct}% for the month, ${rand(m.cur.profitCents)} gross profit ex VAT.`;
-    out.push(`${mm}${ww}. ${gm}`);
+    out.push({ head: `Sales ${move(d.changePct)} on last ${weekday(day)}`, text: `${took(d.cur)}, against ${took(d.prev)}.${dayWhy(stores, f.products, delta)}` });
+  } else {
+    const byStore = stores.filter((s) => period(s, "day").cur.sales).map((s) => `${s.name} ${rand(period(s, "day").cur.cents)}`);
+    const split = byStore.length > 1 ? ` ${byStore.slice(0, 4).join(", ")}.` : "";
+    const lw = d.prev.sales ? ` A week earlier: ${took(d.prev)}.` : "";
+    out.push({ head: `${took(d.cur)} on ${dayName(day)}`, text: `Average basket ${rand(d.cur.basketCents)}.${split}${lw}`.trim() });
   }
-  // 3. Products: the week's best seller, and the biggest movers.
+  // 2. The month so far, the week and gross margin.
+  if (m.cur.sales) {
+    const since = all.first && all.first > `${day.slice(0, 8)}01` ? ` since trading began on ${shortDay(all.first)}` : "";
+    out.push({
+      head: m.changePct === null ? `${m.label}: ${rand(m.cur.cents)}${since}` : `${m.label}: ${rand(m.cur.cents)}, ${move(m.changePct)} on the same days last month`,
+      text: `Gross margin ${m.cur.marginPct}%, ${rand(m.cur.profitCents)} gross profit ex VAT.${w.changePct === null ? "" : ` The last 7 days are ${move(w.changePct)} on the 7 before.`}`,
+    });
+  }
+  // 3. Items: the best seller, then the biggest riser and faller when there is a full week before to compare with.
   const top = f.products[0];
   if (top && top.cents > 0) {
-    const mv = movers(f.products, 1);
     const tm = marginOf(top.cents, top.costCents);
-    const bits = [`Best seller over 7 days: ${top.name}, ${plural(top.units, "unit")} for ${rand(top.cents)} ex VAT${tm === null ? "" : ` at ${tm}% margin`}.`];
-    if (mv.up[0]) bits.push(`Biggest riser ${mv.up[0].name} (${signed(mv.up[0].cents - mv.up[0].prevCents)}${mv.up[0].prevCents ? `, ${signedPct(changePct(mv.up[0].cents, mv.up[0].prevCents)!)}` : ", new"})`);
-    if (mv.down[0]) bits.push(`${mv.up[0] ? "biggest faller" : "Biggest faller"} ${mv.down[0].name} (${signed(mv.down[0].cents - mv.down[0].prevCents)}, ${signedPct(changePct(mv.down[0].cents, mv.down[0].prevCents)!)})`);
-    out.push(bits.length > 1 ? `${bits[0]} ${bits.slice(1).join("; ")}.` : bits[0]);
+    const span = young && all.first ? `since ${shortDay(all.first)}` : "in 7 days";
+    out.push({ head: `Best seller: ${top.name}`, text: `${plural(top.units, "unit")} for ${rand(top.cents)} ex VAT ${span}${tm === null ? "" : `, ${tm}% margin`}.` });
+    const mv = w.changePct === null ? { up: [], down: [] } : movers(f.products, 1);
+    if (mv.up[0] || mv.down[0]) out.push({ head: "Biggest movers on the week before", text: [mv.up[0] && `${mv.up[0].name} rose most (${signed(mv.up[0].cents - mv.up[0].prevCents)}).`, mv.down[0] && `${mv.down[0].name} fell most (${signed(mv.down[0].cents - mv.down[0].prevCents)}).`].filter(Boolean).join(" ") });
   }
-  // 4. Members and click & collect.
+  // 4. Members and click and collect.
   const o = f.online, mb = f.members;
-  const memberBits: string[] = [];
-  if (d.cur.sales) memberBits.push(`${d.cur.memberPct}% of sales had a member's card`);
-  memberBits.push(`${plural(mb.newDay, "member")} joined (${mb.new7.toLocaleString("en-US")} in 7 days against ${mb.newPrev7.toLocaleString("en-US")} the week before)`);
-  const cc = o.placed || o.waiting ? ` Click and collect: ${o.placed} placed for ${rand(o.placedCents)}, ${o.collected} collected, ${o.waiting} waiting${o.late ? `, ${o.late} past the pick-up time` : ""}.` : "";
-  out.push(`${memberBits.join("; ")}.`.replace(/^./, (c) => c.toUpperCase()) + cc);
-  // 5. Wholesale.
-  const wd = period(wholesale, "day"), t = f.trade;
-  if (wd.cur.cents || wd.prev.cents || t.waiting || t.owedCents) {
-    const bits = [`Wholesale invoiced ${rand(wd.cur.cents)} on the day${wd.changePct === null ? "" : ` (${upDown(wd.changePct)} a week earlier)`} and ${rand(period(wholesale, "mtd").cur.cents)} this month`];
-    if (t.waiting) bits.push(`${plural(t.waiting, "order")} worth ${rand(t.waitingCents)} waiting to ship or be collected`);
-    if (t.overdueCents > 0) bits.push(`${rand(t.overdueCents)} overdue on ${plural(t.overdueAccounts, "account")}`);
-    else if (t.dueSoonCents > 0) bits.push(`${rand(t.dueSoonCents)} falls due within 7 days`);
-    out.push(`${bits.join("; ")}.`);
+  // A young network counts members since it began trading, and compares with no week before it.
+  const sinceStart = young && all.first ? mb.joined.filter((j) => j.day >= all.first!).reduce((n, j) => n + j.n, 0) : 0;
+  const joins = young && all.first
+    ? `${plural(mb.newDay, "member")} joined on the day, ${sinceStart.toLocaleString("en-US")} since ${shortDay(all.first)}.`
+    : `${plural(mb.newDay, "member")} joined on the day, ${mb.new7.toLocaleString("en-US")} in 7 days${mb.newPrev7 ? ` against ${mb.newPrev7.toLocaleString("en-US")} the 7 before` : ""}.`;
+  out.push(d.cur.sales ? { head: memberShare(d.cur), text: joins } : { head: `${plural(mb.newDay, "new member")}`, text: `${mb.total.toLocaleString("en-US")} in all.` });
+  if (o.placed || o.waiting || o.collected) out.push({ head: `${plural(o.placed, "click and collect order")} placed`, text: `${o.collected} collected and ${o.waiting} waiting.` });
+  // 5. Wholesale, when there is any.
+  const wd = period(wholesale, "day"), wm = period(wholesale, "mtd"), t = f.trade;
+  if (wd.cur.cents || wm.cur.cents || t.waiting || t.orders) {
+    out.push({
+      head: wd.cur.cents ? `Wholesale ${rand(wd.cur.cents)} on the day${wd.changePct === null ? "" : `, ${move(wd.changePct)} on a week earlier`}` : `Wholesale ${rand(wm.cur.cents)} this month`,
+      text: [wd.cur.cents ? `${rand(wm.cur.cents)} this month.` : "", t.orders ? `${plural(t.orders, "order")} placed (${rand(t.ordersCents)}).` : "", t.waiting ? `${plural(t.waiting, "order")} waiting to ship (${rand(t.waitingCents)}).` : ""].filter(Boolean).join(" "),
+    });
   }
-  // 6. Stock.
-  const s = f.stock;
-  if (s.lowCoverCount || s.outCount || s.expiringCents || s.expiredCents) {
-    const bits: string[] = [];
-    const lo = s.lowCover[0];
-    if (lo) bits.push(`${plural(s.lowCoverCount, "item")} at stores ${s.lowCoverCount === 1 ? "has" : "have"} under ${LOW_COVER_DAYS} days of stock at the current rate, led by ${lo.name} at ${lo.store} (${lo.onHand} left, selling ${perDay(lo.sold14)} a day)`);
-    const ou = s.out[0];
-    if (ou) bits.push(`${plural(s.outCount, "item")} that sold in the last 14 days ${s.outCount === 1 ? "is" : "are"} out of stock, such as ${ou.name} at ${ou.store} (${ou.sold14} sold)`);
-    if (s.expiredCents > 0) bits.push(`${rand(s.expiredCents)} of stock (at cost) is past its expiry date`);
-    if (s.expiringCents > 0) bits.push(`${rand(s.expiringCents)} expires within 60 days`);
-    out.push(`${bits.join("; ")}.`.replace(/^./, (c) => c.toUpperCase()));
-  }
-  // 7. Exceptions: counts and rand, never who.
-  const ex = f.exceptions.reduce((a, x) => ({ refunds: a.refunds + x.refunds, refundCents: a.refundCents + x.refundCents, cash: a.cash + x.cashVarianceCents, short: a.short + x.shortShifts }), { refunds: 0, refundCents: 0, cash: 0, short: 0 });
-  const newAlerts = f.alerts.reduce((n, a) => n + a.newDay, 0), openAlerts = f.alerts.reduce((n, a) => n + a.open, 0), atRisk = f.alerts.reduce((n, a) => n + a.cents, 0);
-  if (ex.refunds || d.cur.discountCents || ex.cash || openAlerts) {
-    const bits: string[] = [];
-    if (ex.refunds) bits.push(`${plural(ex.refunds, "refund")} for ${rand(Math.abs(ex.refundCents))}`);
-    if (d.cur.discountCents) bits.push(`${rand(d.cur.discountCents)} in discounts (${d.cur.cents ? ((d.cur.discountCents / d.cur.cents) * 100).toFixed(1) : "0"}% of sales)`);
-    if (ex.cash) bits.push(`cash-ups ${ex.cash < 0 ? "short" : "over"} by ${rand(Math.abs(ex.cash))} in total${ex.short ? ` (${plural(ex.short, "shift")} short)` : ""}`);
-    if (openAlerts) bits.push(`${plural(newAlerts, "new loss alert")}, ${openAlerts} open with ${rand(atRisk)} at risk`);
-    out.push(`Exceptions: ${bits.join("; ")}.`);
-  }
-  return out.slice(0, 8);
+  return out;
 }
 
-export type StoreInput = { day: string; store: Scope; all: Scope; products: ProductStat[]; risks?: { low: StockRisk[]; out: StockRisk[] }; exceptions?: StoreExceptions; online?: { waiting: number; late: number } };
+/**
+ * What needs someone today, from the same figures the report prints, most serious first: cash short, loss alerts,
+ * expired stock, sellers out of stock, money overdue, late orders, low cover, stock expiring; `base` adds the tills and
+ * shifts (src/lib/daily-report.ts), each with its own rank. Empty only when every one of them is clear.
+ */
+export function attentionInsights(f: Facts, base: Insight[] = []): Insight[] {
+  const out: Insight[] = [...base];
+  const short = f.exceptions.filter((x) => x.cashVarianceCents < 0).sort((a, b) => a.cashVarianceCents - b.cashVarianceCents);
+  if (short.length) {
+    const shifts = sum(f.exceptions, (x) => x.shifts), shortShifts = sum(f.exceptions, (x) => x.shortShifts);
+    out.push({ rank: 1, head: `Cash short by ${rand(-sum(short, (x) => x.cashVarianceCents))} at cash-up`, text: `${shortShifts} of ${plural(shifts, "shift")} counted short; most at ${short[0].store} (${signed(short[0].cashVarianceCents)}).` });
+  }
+  const open = sum(f.alerts, (a) => a.open);
+  if (open) {
+    const g = [...f.alerts].sort((a, b) => b.open - a.open)[0];
+    const fresh = sum(f.alerts, (a) => a.newDay);
+    out.push({ rank: 2, head: `${plural(open, "loss alert")} open, ${rand(sum(f.alerts, (a) => a.cents))} at risk`, text: `${fresh ? `${fresh} new on the day; m` : "M"}ost are ${g.label.toLowerCase()} (${g.open}). Work through them in HQ.` });
+  }
+  const s = f.stock;
+  if (s.expiredCents > 0) out.push({ rank: 4, head: `${rand(s.expiredCents)} of expired stock still on hand`, text: "Take it off sale and write it off." });
+  if (s.outCount) out.push({ rank: 5, head: `${plural(s.outCount, "selling item")} out of stock`, text: `${s.out[0] ? `Most missed: ${s.out[0].name} at ${s.out[0].store} (${s.out[0].sold14} sold in 14 days). ` : ""}Order them in.` });
+  const t = f.trade;
+  if (t.overdueCents > 0) out.push({ rank: 5, head: `${rand(t.overdueCents)} overdue on wholesale accounts`, text: `${plural(t.overdueAccounts, "account")}${t.overdue60Cents ? `; ${rand(t.overdue60Cents)} is more than 30 days late` : ""}.` });
+  if (t.unpaid) out.push({ rank: 7, head: `${plural(t.unpaid, "wholesale pro forma")} unpaid`, text: `${rand(t.unpaidCents)} waiting for payment before the orders ship.` });
+  if (f.online.late) out.push({ rank: 6, head: `${plural(f.online.late, "click and collect order")} past the pick-up time`, text: `${f.online.waiting} waiting in all. Call the member or cancel.` });
+  if (s.lowCoverCount) {
+    const lo = s.lowCover[0];
+    out.push({ rank: 7, head: `${plural(s.lowCoverCount, "selling item")} under ${LOW_COVER_DAYS} days of stock`, text: lo ? `Fastest: ${lo.name} at ${lo.store}, ${lo.onHand} left at ${perDay(lo.sold14)} a day.` : "" });
+  }
+  if (s.expiringCents > 0) {
+    const e = s.expiring.find((x) => !x.expired);
+    out.push({ rank: 8, head: `${rand(s.expiringCents)} of stock expires within 60 days`, text: e ? `The most: ${e.name} at ${e.store} (${rand(e.valueCents)}, ${shortDay(e.expires)}).` : "" });
+  }
+  return out.map((x, i) => ({ x, i })).sort((a, b) => (a.x.rank ?? 5) - (b.x.rank ?? 5) || a.i - b.i).map((a) => a.x);
+}
 
-/** Three to five sentences for a store's own page: its day and why, its week, how it compares, stock and exceptions. */
-export function storeInsights({ day, store: s, all, products, risks, exceptions: x, online }: StoreInput): string[] {
-  const out: string[] = [];
+export type StoreInput = { day: string; store: Scope; all: Scope; stores: number; products: ProductStat[]; risks?: { low: StockRisk[]; out: StockRisk[] }; exceptions?: StoreExceptions; online?: { waiting: number; late: number } };
+
+/** Up to five points for a store: its day and why, its week or month, how it compares, stock and exceptions. `stores`: how many trade. */
+export function storeInsights({ day, store: s, all, stores, products, risks, exceptions: x, online }: StoreInput): Insight[] {
+  const out: Insight[] = [];
   const d = period(s, "day"), w = period(s, "week"), m = period(s, "mtd");
-  if (d.changePct !== null && (d.cur.sales || d.prev.sales)) out.push(`${dayName(day)}: ${rand(d.cur.cents)}, ${upDown(d.changePct)} the same day last week (${signed(d.cur.cents - d.prev.cents)}).${volumeOrBasket(d)}${dayWhy([], products, d.cur.cents - d.prev.cents)}`);
-  else if (d.cur.sales) out.push(`${dayName(day)}: ${rand(d.cur.cents)} from ${plural(d.cur.sales, "sale")}.`);
-  if (w.changePct !== null || m.changePct !== null) out.push(`The last 7 days took ${rand(w.cur.cents)}${w.changePct === null ? "" : `, ${upDown(w.changePct)} the 7 before`}; ${m.label.toLowerCase().replace(/^\w/, (c) => c.toUpperCase())} is ${rand(m.cur.cents)}${m.changePct === null ? "" : `, ${upDown(m.changePct)} ${m.against}`}.`);
+  if (d.changePct !== null) out.push({ figures: true, head: `${d.changePct === 0 ? "Level with" : `${d.changePct > 0 ? "Up" : "Down"} ${Math.abs(d.changePct)}% on`} last ${weekday(day)}`, text: `${took(d.cur)}, against ${took(d.prev)}.${dayWhy([], products, d.cur.cents - d.prev.cents)}` });
+  else if (d.cur.sales) out.push({ figures: true, head: `${took(d.cur)} on ${dayName(day)}`, text: d.prev.sales ? `A week earlier: ${took(d.prev)}.` : `Average basket ${rand(d.cur.basketCents)}.` });
+  else out.push({ figures: true, head: `No sales on ${dayName(day)}`, text: "" });
+  if (tradingDays(s, day) < 7 && s.first) out.push({ figures: true, head: `${rand(m.cur.cents)} since ${shortDay(s.first)}`, text: `${plural(m.cur.sales, "sale")}, average basket ${rand(m.cur.basketCents)}.` });
+  else if (w.cur.sales) out.push({ figures: true, head: `Last 7 days ${rand(w.cur.cents)}${w.changePct === null ? "" : `, ${move(w.changePct)}`}`, text: `${m.label} ${rand(m.cur.cents)}${m.changePct === null ? "" : `, ${move(m.changePct)} on the same days last month`}.` });
   const nw = period(all, "week").cur;
-  if (w.cur.sales && nw.sales) {
-    const b = changePct(w.cur.basketCents, nw.basketCents) ?? 0;
-    out.push(`Over 7 days the average basket was ${rand(w.cur.basketCents)} (${b === 0 ? "the same as" : `${Math.abs(b)}% ${b > 0 ? "above" : "below"}`} the network's ${rand(nw.basketCents)}), ${w.cur.memberPct}% of sales had a member's card (network ${nw.memberPct}%) and gross margin was ${w.cur.marginPct}% (network ${nw.marginPct}%).`);
-  }
+  if (stores > 1 && w.cur.sales >= 10 && nw.sales) out.push({ head: `Basket ${rand(w.cur.basketCents)} against ${rand(nw.basketCents)} for the network`, text: `${w.cur.memberPct}% with a member's card (network ${nw.memberPct}%); margin ${w.cur.marginPct}% (network ${nw.marginPct}%).` });
   if (risks && (risks.low.length || risks.out.length)) {
-    const bits: string[] = [];
-    if (risks.low[0]) bits.push(`${plural(risks.low.length, "selling item")} under ${LOW_COVER_DAYS} days of stock, first ${risks.low[0].name} (${risks.low[0].onHand} left, ${coverDays(risks.low[0].onHand, risks.low[0].sold14)} days)`);
-    if (risks.out[0]) bits.push(`${plural(risks.out.length, "item")} out of stock that sold in the last 14 days, first ${risks.out[0].name} (${risks.out[0].sold14} sold)`);
-    out.push(`Stock: ${bits.join("; ")}.`);
+    const lo = risks.low[0], ou = risks.out[0];
+    out.push(lo
+      ? { head: `${plural(risks.low.length, "item")} under ${LOW_COVER_DAYS} days of stock`, text: `First: ${lo.name}, ${lo.onHand} left.${ou ? ` ${risks.out.length} more out but still selling.` : ""}` }
+      : { head: `${plural(risks.out.length, "selling item")} out of stock`, text: `First: ${ou!.name} (${ou!.sold14} sold in 14 days).` });
   }
-  const ex: string[] = [];
-  if (x?.refunds) ex.push(`${plural(x.refunds, "refund")} (${rand(Math.abs(x.refundCents))})`);
-  if (x?.cashVarianceCents) ex.push(`cash-ups ${x.cashVarianceCents < 0 ? "short" : "over"} by ${rand(Math.abs(x.cashVarianceCents))}`);
-  if (x?.alertsOpen) ex.push(`${plural(x.alertsOpen, "open loss alert")} (${rand(x.alertCents)} at risk)`);
-  if (online?.waiting) ex.push(`${online.waiting} click and collect ${online.waiting === 1 ? "order" : "orders"} waiting${online.late ? `, ${online.late} late` : ""}`);
-  if (ex.length) out.push(`On the day: ${ex.join("; ")}.`);
+  const ex = [x?.refunds && `${plural(x.refunds, "refund")} (${rand(Math.abs(x.refundCents))})`, x?.cashVarianceCents && `cash-up ${x.cashVarianceCents < 0 ? "short" : "over"} by ${rand(Math.abs(x.cashVarianceCents))}`, x?.alertsOpen && `${plural(x.alertsOpen, "open loss alert")}`, online?.waiting && `${online.waiting} click and collect waiting`].filter(Boolean) as string[];
+  if (ex.length) out.push({ head: "On the day", text: `${ex.join("; ")}.`.replace(/^./, (c) => c.toUpperCase()) });
   return out.slice(0, 5);
 }

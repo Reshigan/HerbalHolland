@@ -35,8 +35,8 @@ it("sends one report with sales, stock, members and insights, once a day", async
   expect(sent).toHaveLength(2);
   expect(sent[0].subject).toMatch(/daily report, .*: retail R650 in 1 sale, /);
   // What changed and why leads, from the rollups: the day, the best seller with its margin, members and click and collect.
-  expect(sent[0].text).toMatch(/What changed and why:\n {2}- Retail sales on \w{3} \d+ \w{3} were R650 from 1 sale\./);
-  expect(sent[0].text).toMatch(/Best seller over 7 days: .*3\.5g, 1 unit for R565 ex VAT at 72% margin\./);
+  expect(sent[0].text).toMatch(/What changed and why:\n {2}- R650 from 1 sale on \w{3} \d+ \w{3}\. Average basket R650\./);
+  expect(sent[0].text).toMatch(/Best seller: .*3\.5g\. 1 unit for R565 ex VAT since \d+ \w{3}, 72% margin\./);
   expect(sent[0].text).toMatch(/Shifts never cashed up: Test Store/);
   expect(sent[0].text).toMatch(/R650\.00 in 1 sale, average R650\.00, 1 with a member's card/);
   expect(sent[0].text).toMatch(/of 3 items have no stock/);
@@ -51,9 +51,11 @@ it("sends one report with sales, stock, members and insights, once a day", async
 it("prints full pages: the day, the network, items, each store, stock, exceptions; never a member's name", async () => {
   const r = await buildDailyReport();
   const titles = [...r.reportHtml.matchAll(/<div class="ti">([^<]+)<\/div>/g)].map((m) => m[1]);
-  expect(titles).toEqual(["The day", "The network", "Items", "Test Store", "Stock", "Exceptions and members"]); // no wholesale trading: no wholesale page
-  expect(r.reportHtml).toContain("Page 6 of 6");
-  expect(r.doc.storeNotes[w.store.id][0]).toMatch(/R650 from 1 sale/);
+  // One day of trading: the store shares a page; no wholesale, so no wholesale page; little stock risk, so stock,
+  // exceptions and members share a page.
+  expect(titles).toEqual(["The day", "The network", "Items", "Stores", "Stock, exceptions and members"]);
+  expect(r.reportHtml).toContain("Page 5 of 5");
+  expect(r.doc.storeNotes[w.store.id][0].head).toMatch(/^R650 from 1 sale on /);
   const patient = await db.customer.findUniqueOrThrow({ where: { id: w.patient.id } });
   for (const out of [r.reportHtml, r.text, r.emailHtml(null)]) {
     expect(out).not.toMatch(new RegExp(`\\b${patient.firstName}\\b`));

@@ -6,7 +6,7 @@ import { db, Prisma } from "./db";
 import { emailLayout, sendEmail } from "./email";
 import { browserAvailable, withPage } from "./pdf";
 import { sastHour } from "./sql";
-import { rand, scopeOf, shiftDay, type StatRow } from "@/lib/daily-analytics";
+import { rand, scopeOf, shiftDay, tradingDays, type StatRow } from "@/lib/daily-analytics";
 import { reportEmailBody, reportHtml, type ReportDoc } from "@/lib/daily-report-html";
 import { claimEvents } from "./staff-push";
 import { addDays, dayKey, fmtDate, startOfDaySA } from "@/lib/format";
@@ -14,10 +14,11 @@ import { dailyReportText, type StoreDay } from "@/lib/daily-report";
 import { zar } from "@/lib/money";
 import { chunk } from "@/lib/json-list";
 import { ageing, openInvoices } from "@/lib/trade";
-import { LOW_COVER_DAYS, leadInsights, movers, storeInsights, type AlertGroup, type Facts, type ProductStat, type StockRisk, type StoreExceptions, type StoreStock } from "@/lib/daily-insights";
+import { LOW_COVER_DAYS, attentionInsights, insightLine, leadInsights, movers, storeInsights, type AlertGroup, type Insight, type Facts, type ProductStat, type StockRisk, type StoreExceptions, type StoreStock } from "@/lib/daily-insights";
 import { RULE_GROUPS } from "@/components/loss/rules";
 
 const STORE_PAGES = 12; // a page each for the largest stores; the rest are in the total
+const SHARED_STORES = 9; // stores with little trading yet share pages, three to a page
 const CHART_CID = "hh-daily-charts";
 
 /** `again`: send to every address even if today's already went (HQ → Bots → "Send it now"). */
@@ -44,15 +45,16 @@ export async function sendMembershipDigest(now = new Date(), { again = false } =
 
 /** The report for the SAST day before `now`: the email's subject, text and HTML, and the printable document. Sends nothing. */
 export async function buildDailyReport(now = new Date()) {
-  const since = new Date(now.getTime() - 24 * 60 * 60_000);
+  // The report covers the SAST day before `now`, members included: the same day the subject, text and pages count.
+  const dayEnd = startOfDaySA(now), dayStart = addDays(dayEnd, -1);
   const [total, verified, newCount, sources] = await Promise.all([
     db.customer.count(),
     db.customer.count({ where: { ageVerifiedAt: { not: null } } }),
-    db.customer.count({ where: { createdAt: { gte: since } } }),
+    db.customer.count({ where: { createdAt: { gte: dayStart, lt: dayEnd } } }),
     db.customer.groupBy({ by: ["joinedVia"], _count: { _all: true } }),
   ]);
   const members = {
-    day: fmtDate(now),
+    day: fmtDate(dayStart),
     total,
     verified,
     newCount,
@@ -62,26 +64,29 @@ export async function buildDailyReport(now = new Date()) {
   const day = await trading(now);
   const base = dailyReportText({ ...day, members });
   const doc = await analytics(now, { attention: base.points, members: { total, verified, appMembers: day.appMembers, bySource: members.bySource } });
-  const trend = doc.all.periods.map((p) => `  ${p.label}: ${zar(p.cur.cents)}${p.changePct === null ? "" : ` (${p.changePct >= 0 ? "+" : ""}${p.changePct}% on ${p.against})`}`);
+  const trend = doc.all.periods.filter((p) => p.key === "day" || p.cur.sales || p.prev.sales).map((p) => `  ${p.label}: ${zar(p.cur.cents)}${p.changePct === null ? "" : ` (${p.changePct >= 0 ? "+" : ""}${p.changePct}% on ${p.against})`}`);
   const text = [
     `Daily report for ${base.day}`,
     "",
     "What changed and why:",
-    ...doc.lead.map((p) => `  - ${p}`),
+    ...doc.lead.map((p) => `  - ${insightLine(p)}`),
     "",
-    base.text.slice(base.text.indexOf("Needs attention:")),
+    "Needs attention:",
+    ...(doc.attention.length ? doc.attention.map((p) => `  - ${insightLine(p)}`) : ["  Nothing needs attention today."]),
+    "",
+    base.text.slice(base.text.indexOf("Sales at the till:")),
     "",
     "Trends, all stores:",
     ...trend,
     "",
-    "The attached PDF has the full report: network trends, items, a page for each store, wholesale, stock and exceptions.",
+    "The attached PDF has the full report: the network, items, the stores, stock, exceptions and members.",
   ].join("\n");
   const d = doc.all.periods[0];
-  const subject = `Herbal Holland daily report, ${base.day}: ${d.cur.sales ? `retail ${rand(d.cur.cents)} in ${d.cur.sales.toLocaleString("en-US")} ${d.cur.sales === 1 ? "sale" : "sales"}${d.changePct === null ? "" : ` (${d.changePct >= 0 ? "+" : "−"}${Math.abs(d.changePct)}% on last week)`}` : "no retail sales recorded"}, ${members.newCount ? `+${members.newCount}` : "no new"} members`;
+  const subject = `Herbal Holland daily report, ${base.day}: ${d.cur.sales ? `retail ${rand(d.cur.cents)} in ${d.cur.sales.toLocaleString("en-US")} ${d.cur.sales === 1 ? "sale" : "sales"}${d.changePct === null ? "" : ` (${d.changePct >= 0 ? "+" : "−"}${Math.abs(d.changePct)}% on last week)`}` : "no retail sales recorded"}, ${doc.facts.members.newDay ? `+${doc.facts.members.newDay}` : "no new"} ${doc.facts.members.newDay === 1 ? "member" : "members"}`;
   return {
     subject, text, doc, members,
     reportHtml: reportHtml(doc),
-    emailHtml: (chartCid: string | null) => emailLayout({ preheader: doc.lead[0] ?? subject, eyebrow: "Shareholders' daily report", heading: subject, body: reportEmailBody(doc, chartCid), footerHtml: "The Herbal Holland shareholders' daily report. It holds the company's trading figures: please keep it to yourself." }),
+    emailHtml: (chartCid: string | null) => emailLayout({ preheader: doc.lead[0] ? insightLine(doc.lead[0]) : subject, eyebrow: "Shareholders' daily report", heading: d.cur.sales ? `${rand(d.cur.cents)} in retail sales on ${base.day}` : `No retail sales on ${base.day}`, body: reportEmailBody(doc, chartCid), footerHtml: "The Herbal Holland shareholders' daily report. It holds the company's trading figures: please keep it to yourself." }),
     filename: `herbal-holland-daily-report-${dayKey(addDays(startOfDaySA(now), -1))}.pdf`,
   };
 }
@@ -109,7 +114,7 @@ async function printReport(html: string): Promise<{ pdf: Buffer | null; chart: B
  * store and together, with busy hours, wholesale by agent, and the facts (items, stock, click and collect, wholesale
  * money, exceptions, members) with what they say. `now`'s yesterday is the day.
  */
-export async function analytics(now: Date, extra: { attention: string[]; members: { total: number; verified: number; appMembers: number; bySource: { source: string; members: number }[] } }): Promise<ReportDoc> {
+export async function analytics(now: Date, extra: { attention: Insight[]; members: { total: number; verified: number; appMembers: number; bySource: { source: string; members: number }[] } }): Promise<ReportDoc> {
   const end = startOfDaySA(now);
   const day = dayKey(addDays(end, -1));
   const date = (k: string) => new Date(`${k}T00:00:00Z`);
@@ -122,9 +127,15 @@ export async function analytics(now: Date, extra: { attention: string[]; members
   const names = new Map((await db.store.findMany({ where: { OR: [{ id: { in: ids.slice(0, 90) } }, { kind: "RETAIL", devices: { some: { active: true, kind: "TILL" } } }] }, select: { id: true, name: true } })).map((s) => [s.id, s.name]));
   const all = scopeOf("all", "All stores", rows, day);
   const stores = [...names].map(([id, name]) => scopeOf(id, name, rows.filter((r) => r.storeId === id), day)).sort((a, b) => b.periods[2].cur.cents + b.periods[3].cur.cents - a.periods[2].cur.cents - a.periods[3].cur.cents || a.name.localeCompare(b.name));
-  // A page each for the largest stores that traded in the last 35 days; a store with nothing to show gets no page.
-  const shown = stores.filter((s) => s.daily.some((d) => d.cents > 0)).slice(0, STORE_PAGES);
+  // A page each for the largest stores with two weeks of trading behind them; stores newer or quieter than that share
+  // pages; a store with no sale in 35 days is only named.
+  const trading = stores.filter((s) => s.daily.some((d) => d.cents > 0));
+  const established = (s: (typeof trading)[number]) => tradingDays(s, day) >= 14 && s.periods[1].cur.sales >= 20;
+  const own = trading.filter(established).slice(0, STORE_PAGES);
+  const shared = trading.filter((s) => !established(s)).slice(0, SHARED_STORES);
+  const shown = [...own, ...shared];
   const shownIds = shown.map((s) => s.id);
+  const idle = stores.filter((s) => !trading.includes(s)).map((s) => ({ name: s.name, ever: !!s.first }));
   const [hours, joined] = await Promise.all([
     // Raw sales, bounded: the stores shown and 28 days.
     shownIds.length
@@ -159,11 +170,11 @@ export async function analytics(now: Date, extra: { attention: string[]; members
   const wholesale = scopeOf("wholesale", "Wholesale", tradeRows, day);
   return {
     day, dayLabel: fmtDate(addDays(end, -1)),
-    all, stores: shown, moreStores: stores.length - shown.length, heat,
+    all, stores: own, shared, idle, moreStores: trading.length - shown.length, heat,
     wholesale, agents: agents.filter((a) => a.daily.some((d) => d.cents) || a.periods.some((p) => p.cur.cents || p.prev.cents)), together: scopeOf("together", "Together", [...rows, ...tradeRows], day),
     lead: leadInsights({ day, all, stores, wholesale, facts }),
-    attention: extra.attention,
-    storeNotes: Object.fromEntries(shown.map((s) => [s.id, storeInsights({ day, store: s, all, products: facts.storeProducts[s.id] ?? [], risks: facts.storeRisks[s.id], exceptions: facts.exceptions.find((x) => x.storeId === s.id), online: facts.online.byStore[s.id] })])),
+    attention: attentionInsights(facts, extra.attention),
+    storeNotes: Object.fromEntries(shown.map((s) => [s.id, storeInsights({ day, store: s, all, stores: trading.length, products: facts.storeProducts[s.id] ?? [], risks: facts.storeRisks[s.id], exceptions: facts.exceptions.find((x) => x.storeId === s.id), online: facts.online.byStore[s.id] })])),
     facts,
     fontBase: process.env.APP_URL ? `${process.env.APP_URL.replace(/\/$/, "")}/fonts/studio` : null,
   };
@@ -253,7 +264,8 @@ async function gatherFacts(end: Date, day: string, shown: string[], rows: StatRo
   const storeName = new Map(storeRows.map((s) => [s.id, s.name]));
   const retail = new Set(storeRows.filter((s) => s.kind === "RETAIL").map((s) => s.id));
   const waiting = ["PLACED", "PICKING", "READY"] as const;
-  const [prod, prodByStore, cats, risk, value, expiring, placed, collected, ccWaiting, ccLate, delivering, tOrders, tWaiting, tUnpaid, balances, transfers, received, refunds, shifts, alertsNew, alertsOpen] = await Promise.all([
+  const d35 = date(shiftDay(day, -34));
+  const [prod, prodByStore, cats, catDays, risk, value, expiring, placed, collected, ccWaiting, ccLate, delivering, tOrders, tWaiting, tUnpaid, balances, transfers, received, refunds, shifts, alertsNew, alertsOpen] = await Promise.all([
     db.$queryRaw<ProdRow[]>(prodSql(false)),
     shown.length ? db.$queryRaw<ProdRow[]>(prodSql(true)) : [],
     db.$queryRaw<{ name: string; cur: number; cost: number; prev: number }[]>`
@@ -261,6 +273,10 @@ async function gatherFacts(end: Date, day: string, shown: string[], rows: StatRo
         SUM(CASE WHEN d.date < ${d30} THEN d."netCents" - d."tradeNetCents" ELSE 0 END) AS prev
       FROM "DailyVariantStat" d JOIN "Variant" v ON v.id = d."variantId" JOIN "Product" p ON p.id = v."productId" JOIN "Category" c ON c.id = p."categoryId"
       WHERE d.date >= ${d60} AND d.date <= ${dDay} GROUP BY c.name ORDER BY cur DESC LIMIT 12`,
+    db.$queryRaw<{ name: string; day: unknown; cents: number }[]>`
+      SELECT c.name, d.date AS day, SUM(d."netCents" - d."tradeNetCents") AS cents
+      FROM "DailyVariantStat" d JOIN "Variant" v ON v.id = d."variantId" JOIN "Product" p ON p.id = v."productId" JOIN "Category" c ON c.id = p."categoryId"
+      WHERE d.date >= ${d35} AND d.date <= ${dDay} GROUP BY 1, 2`,
     // Items that sold at a store in the last 14 days and have under LOW_COVER_DAYS of stock left at that rate (none at all included).
     db.$queryRaw<{ sid: string; vid: string; oh: number; sold: number }[]>`
       WITH r AS (
@@ -357,6 +373,11 @@ async function gatherFacts(end: Date, day: string, shown: string[], rows: StatRo
   return {
     products: network.map(named),
     storeProducts: Object.fromEntries([...storePicked].map(([sid, xs]) => [sid, xs.map(named)])),
+    categoryDaily: (() => {
+      const by = new Map<string, Record<string, number>>();
+      for (const r of catDays) { const k = new Date(r.day as string).toISOString().slice(0, 10); const m = by.get(r.name) ?? by.set(r.name, {}).get(r.name)!; m[k] = (m[k] ?? 0) + num(r.cents); }
+      return [...by].map(([name, days]) => ({ name, days, t: Object.values(days).reduce((n, x) => n + x, 0) })).sort((a, b) => b.t - a.t).slice(0, 6).map(({ name, days }) => ({ name, days }));
+    })(),
     categories: cats.map((c) => ({ name: c.name, cents: num(c.cur), costCents: num(c.cost), prevCents: num(c.prev) })).filter((c) => c.cents > 0 || c.prevCents > 0),
     stock: {
       retailValueCents: value.filter((v) => retail.has(v.sid)).reduce((n, v) => n + num(v.val), 0),
