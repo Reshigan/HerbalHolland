@@ -57,7 +57,9 @@ async function each<T>(what: string, items: T[], fn: (x: T) => Promise<unknown>)
       failed++;
       return reportFailure(e, `cron ${what}`);
     });
-  return { done: items.length - failed, failed };
+  // Each failure is reported above; the step itself fails too, so the job's health shows it and it isn't marked as run clean.
+  if (failed) throw new Error(`${what}: ${failed} of ${items.length} failed`);
+  return { done: items.length, failed };
 }
 
 /** Unpaid online orders reserve stock: cancel them once the payment window lapses. */

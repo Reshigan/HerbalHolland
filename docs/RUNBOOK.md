@@ -878,8 +878,8 @@ database, a mistake found after 30 days, a copy to read offline): a GitHub Actio
 on its own, and an object the app deletes is gone, so the bucket keeps versions (see below). Target RPO: Time Travel
 is continuous; the export is a night. RTO: minutes for a Time Travel restore, about an hour for an import.
 
-- Time Travel: `npx wrangler d1 time-travel info DB --timestamp 2026-10-21T01:55:00Z` shows the bookmark for a
-  moment, `npx wrangler d1 time-travel restore DB --timestamp …` (or `--bookmark …`) restores to it, in place,
+- Time Travel: `npx wrangler d1 time-travel info herbal-holland --timestamp 2026-10-21T01:55:00Z` shows the bookmark for a
+  moment, `npx wrangler d1 time-travel restore herbal-holland --timestamp …` (or `--bookmark …`) restores to it, in place,
   for every store at once; the current state is itself bookmarked first, so a restore can be undone. Deploy nothing
   between taking the decision and restoring, and tell the tills to stay offline for the minutes it takes.
 - Nightly export: `.github/workflows/backup-d1.yml` (`cron: "30 0 * * *"`, 02:30 SAST) runs
@@ -893,10 +893,16 @@ is continuous; the export is a night. RTO: minutes for a Time Travel restore, ab
 - Files: turn on **object versioning**-style protection the way R2 offers it, a lifecycle rule that keeps deleted and
   overwritten versions 30 days, on `herbal-holland-files`; the exports job's CSVs are deleted by the app after 37 days
   and need nothing. Report exports and deposit slips are small; licence documents and product photos are the bulk.
-- Restore from an export: a new database (`wrangler d1 create herbal-holland-restore`), `gpg -d hh-….sql.gpg >
-  hh.sql`, `npx wrangler d1 execute herbal-holland-restore --remote --file hh.sql`, check it, then point
-  `wrangler.jsonc` at its id and deploy by hand ([Releases](#releases); or import into the live database the same
-  way after emptying it).
+- Restore from an export. The nightly file is `d1/YYYY-MM-DD.sql.gz.gpg` (gzipped, then encrypted):
+  1. Fetch it: `npx wrangler r2 object get herbal-holland-backups/d1/2026-10-21.sql.gz.gpg --file hh.sql.gz.gpg
+     --jurisdiction eu --remote`.
+  2. Open it: `gpg -d hh.sql.gz.gpg | gunzip > hh.sql` (the passphrase is `BACKUP_PASSPHRASE`, in the password manager).
+  3. Check it in a scratch database first: `npx wrangler d1 create herbal-holland-restore`, then
+     `npx wrangler d1 execute herbal-holland-restore --remote --file hh.sql`, and run the reconciliation checks.
+  4. Put it back into the live database, `herbal-holland`, after emptying it:
+     `npx wrangler d1 execute herbal-holland --remote --file hh.sql`. Do not point `wrangler.jsonc` at the scratch
+     database instead: the deploy and backup workflows look the database up by the name `herbal-holland` and write
+     its id over whatever the file holds, so the next merge would run migrations against the old one.
   The exports hold every member's details and patient authorisations: record the R2 copy as a cross-border transfer
   in the POPIA register, like the files. Quarterly restore drill: import the latest export into a scratch database and
   run the reconciliation checks against it. The stock ledger and loyalty ledger are append-only, so balances can be

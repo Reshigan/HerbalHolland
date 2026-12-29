@@ -327,13 +327,13 @@ async function tradeQuote(opts: QuoteInput): Promise<Quote> {
       const thc = (v.product.regClass === "THC" && !settings.compliance.tradeThc) || (!!categoryIds && !categoryIds.includes(v.product.categoryId)) || tradeExcludedName(v.product.name, settings.trade.exclude);
       const price = thc ? { unitCents: 0, rule: "Not available to trade", validUntil: null } : resolveTradePrice({ variantId: v.id, wholesaleCents: v.wholesaleCents, qty: i.qty }, lists, ctx);
       const noPromo = thc || excluded.includes(v.product.regClass);
-      return { i, v, price, unit: Math.max(0, price.unitCents), noPromo };
+      return { i, v, price, unit: Math.max(0, price.unitCents), noPromo, blocked: thc };
     });
   // HQ's rule: the trade price is retail less trade.offRetailPct, on every line. An account's own list wins.
   const off = settings.trade.offRetailPct ?? 0;
   if (!account?.priceListId && off > 0) {
     for (const b of base) {
-      if (b.unit <= 0 || !(b.v.priceCents > 0)) continue;
+      if (b.blocked || !(b.v.priceCents > 0)) continue; // an item with no store price set still follows the rule
       b.unit = tradeTierUnitCents(b.v.priceCents, off);
       b.price = { ...b.price, unitCents: b.unit, rule: `Wholesale: retail less ${off}%` };
     }
