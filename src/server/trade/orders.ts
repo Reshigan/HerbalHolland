@@ -3,14 +3,13 @@
 // stock held) for HQ to confirm the payment; on-account orders are PLACED at once within the credit limit and
 // reserve stock at their store (inventory.availability). Shipping (courier) or handover (collect) posts the WHOLESALE
 // Sale at that store through postSaleTx (FEFO lots, the TI-… tax invoice, the ledger INVOICE) and emails the buyer.
-import { randomUUID } from "node:crypto";
 import { db, tx, Prisma, type Tx } from "../db";
 import { audit, SYSTEM, type Actor } from "../audit";
 import { nextNumber, pinCode } from "../counters";
 import { getSettings } from "../settings";
 import { quote, type Quote } from "../pricing";
 import { availability, availKey } from "../inventory";
-import { postSaleTx, type TenderInput } from "../sales";
+import { postSaleTx, SaleError, undoHalfSale, type TenderInput } from "../sales";
 import { queueSaleInvoice, invoiceUrl } from "../invoices";
 import { sendEmail } from "../email";
 import { send } from "../messaging";
@@ -342,7 +341,18 @@ export async function advanceTradeOrder(orderId: string, action: TradeOrderActio
   const o = await db.tradeOrder.findUniqueOrThrow({ where: { id: orderId }, include: ORDER_INCLUDE });
   if (action === "ship" && o.fulfilment === "COLLECT") throw new TradeOrderError("A click & collect order is handed over at the store, not shipped");
   if ((action === "ready" || action === "collect") && o.fulfilment !== "COLLECT") throw new TradeOrderError("Only a click & collect order is made ready and collected");
-  if (!FROM[action].includes(o.status)) throw new TradeOrderError(`Can't ${action} an order that is ${o.status.toLowerCase().replace("_", " ")}`);
+  // D1 cannot roll back. A ship or collect that stopped after the order moved but before its sale was linked is
+  // taken up again here: the sale's id is fixed per order, so what the first try left is undone and posted afresh.
+  const saleKey = `trade-${o.id}`;
+  const stranded = (action === "ship" && o.status === "SHIPPED" && !o.saleId) || (action === "collect" && o.status === "COLLECTED" && !o.saleId);
+  if (stranded && (await db.sale.count({ where: { id: saleKey } }))) {
+    const undone = await undoHalfSale(saleKey).catch((e) => {
+      throw e instanceof SaleError ? new TradeOrderError(e.message) : e;
+    });
+    // ponytail: a sale that got as far as its payments is left alone; HQ links it by hand. Finish it here if it ever happens.
+    if (!undone) throw new TradeOrderError(`${o.number} was invoiced but the order was not finished. Ask HQ to check sale ${saleKey} before trying again`);
+  }
+  if (!FROM[action].includes(o.status) && !stranded) throw new TradeOrderError(`Can't ${action} an order that is ${o.status.toLowerCase().replace("_", " ")}`);
   if (action === "collect" && !opts.idChecked) throw new TradeOrderError("Check the collector's ID (18+) and the collection code before handing over");
   if ((action === "ship" || action === "collect") && o.account.status === "CLOSED") throw new TradeOrderError(ACCOUNT_STATUS_PROBLEM.CLOSED);
   if (action === "ship" || action === "collect") {
@@ -386,7 +396,7 @@ export async function advanceTradeOrder(orderId: string, action: TradeOrderActio
     if (refundByHand) await queuePosting(t, "trade-eft", `${o.id}:refund`); // the EFT goes back: HQ's books
     if (posting) {
       const invoiceNumber = tradeInvoiceNumber(await nextNumber(t, "trade-invoice"));
-      saleId = randomUUID();
+      saleId = saleKey;
       const sale = await postTradeOrderSale(t, o, shipQty, { saleId, invoiceNumber, actor, now, staffId: opts.staffId, deviceId: opts.deviceId, shiftId: opts.shiftId, cardLast4: opts.card?.last4 ?? null });
       const saleLines = await t.saleLine.findMany({ where: { saleId: sale.id }, select: { variantId: true, allocations: true } });
       for (const l of o.lines) {
@@ -411,6 +421,13 @@ export async function advanceTradeOrder(orderId: string, action: TradeOrderActio
     }
     await audit(t, actor, `trade.order.${to.toLowerCase()}`, { storeId: o.storeId, entity: "TradeOrder", entityId: o.id, data: { number: o.number, ...(saleId ? { saleId } : {}), ...(shortNotes.length ? { short: shortNotes } : {}), ...(refundByHand ? { refundByHand: o.totalCents } : {}) } });
     return t.tradeOrder.update({ where: { id: o.id }, data, include: ORDER_INCLUDE });
+  }).catch(async (e) => {
+    // No rollback on D1: take back what the sale wrote and put the order where it was, so the step can be tried again.
+    if (posting) {
+      await undoHalfSale(saleKey, { now: true }).catch(() => false);
+      if (!(await db.sale.count({ where: { id: saleKey } }))) await db.tradeOrder.updateMany({ where: { id: o.id, status: to, saleId: null }, data: { status: o.status } });
+    }
+    throw e;
   });
 
   const event: Partial<Record<TradeOrderAction, TradeOrderEvent>> = { ready: "ready", ship: "shipped", collect: "collected", cancel: "cancelled" };

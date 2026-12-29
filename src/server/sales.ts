@@ -292,10 +292,10 @@ export const FULL_TAX_INVOICE_OVER_CENTS = 500_000;
  * trade invoice, and answers as a duplicate, but its points, My Deals, voucher balance and daily totals can be missing.
  * A retry can finish those only once each one writes its balance and a row naming the sale in one batch.
  */
-export async function undoHalfSale(id: string): Promise<boolean> {
+export async function undoHalfSale(id: string, opts: { now?: boolean } = {}): Promise<boolean> {
   const s = await db.sale.findUnique({ where: { id }, select: { storeId: true, createdAt: true, syncedAt: true, totalCents: true, costCents: true, _count: { select: { lines: true, payments: true } } } });
   if (!s || s._count.payments || s.costCents || (s._count.lines && !s.totalCents)) return false;
-  if (Date.now() - s.syncedAt.getTime() < 60_000) throw new SaleError("This sale is still being saved. Wait a minute, then try again", "SALE_POSTING");
+  if (!opts.now && Date.now() - s.syncedAt.getTime() < 60_000) throw new SaleError("This sale is still being saved. Wait a minute, then try again", "SALE_POSTING");
   const moves = await db.stockMovement.findMany({ where: { storeId: s.storeId, createdAt: s.createdAt, saleId: id }, select: { id: true, variantId: true, batchId: true, qty: true } });
   await db.$transaction([
     ...moves.flatMap((m) => [
@@ -555,6 +555,7 @@ export async function refundSale(a: {
     });
     if (orig.kind !== "SALE") throw new SaleError("Only sales can be refunded");
     invoiceTo = orig.channel === "WHOLESALE" ? (orig.invoiceEmail ?? null) : null; // member credit notes show in the member app, not by email
+    const hqCollected = orig.channel === "WHOLESALE" && !!(await t.tradeOrder.count({ where: { saleId: orig.id, payMethod: { not: "CARD" } } }));
 
     // What earlier refunds took from each line (refund lines point back via allocations[].lineId, with negative figures),
     // so the last units of a line come back to exactly what was paid for it (lib/pos-refund.lineShare).
@@ -699,7 +700,8 @@ export async function refundSale(a: {
       costCents: -cost, memberSavingsCents: -saved, offerCents: -offer, pointsIssued: -earnedBack,
     };
     for (const p of payments) {
-      const col = paymentColumn(p.method) as "cardCents";
+      // As the sale booked it: HQ collected a trade order's EFT or account money, so it goes back in the same column.
+      const col = (hqCollected && (p.method === "EFT" || p.method === "ACCOUNT") ? "onlineCents" : paymentColumn(p.method)) as "cardCents";
       delta[col] = (delta[col] ?? 0) + p.amountCents;
     }
     await bumpStoreStat(t, delta);

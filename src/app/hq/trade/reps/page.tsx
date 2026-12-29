@@ -29,7 +29,7 @@ const cell = (p: Progress) => (
 export default async function RepsPage() {
   const s = await tradeScope();
   const admin = can(s.user, "admin");
-  const reps = await tradeReps();
+  const reps = s.networkWide ? await tradeReps() : []; // figures across the whole network: not for a region's view
   const [sales, accounts, warehouses, openClaims] = await Promise.all([
     Promise.all(reps.map((r) => repSales(r.id))),
     db.tradeAccount.groupBy({ by: ["repId"], where: { repId: { in: reps.map((r) => r.id) }, status: { not: "CLOSED" } }, _count: true }),
@@ -70,14 +70,14 @@ export default async function RepsPage() {
               <Tr key={r.id}>
                 <Td>
                   <Link href={`/hq/trade/visits?rep=${r.id}`} className="font-semibold text-ink-900 hover:text-brand-700">{r.name}</Link>
-                  <span className="block text-xs text-ink-500">{r.email} · {REP_PAY[sales[i].plan.pay]}{!r.active && " · switched off"}</span>
+                  <span className="block text-xs text-ink-500">{r.email}{admin && ` · ${REP_PAY[sales[i].plan.pay]}`}{!r.active && " · switched off"}</span>
                 </Td>
                 <Td align="right">{cell(sales[i].day)}</Td>
                 <Td align="right">{cell(sales[i].week)}</Td>
                 <Td align="right">{cell(sales[i].month)}</Td>
                 <Td align="right" className="tnum">{zarWhole(sales[i].invoicedCents)}</Td>
                 <Td align="right" className="tnum">{zarWhole(sales[i].paidCents)}{sales[i].cashCents > 0 && <span className="block text-xs text-ink-500">{zarWhole(sales[i].cashCents)} in cash</span>}</Td>
-                <Td align="right" className="tnum">{zarWhole(sales[i].incentiveCents)}</Td>
+                <Td align="right" className="tnum">{admin ? zarWhole(sales[i].incentiveCents) : "—"}</Td>
                 <Td align="right" className="tnum">{held.get(r.id) ?? 0}</Td>
                 <Td className="text-ink-500">{r.lastLoginAt ? timeAgo(r.lastLoginAt) : "Never"}</Td>
               </Tr>

@@ -340,7 +340,19 @@ function OrderSheet({
     setError(null);
     if (o.ageRestricted && !idOk) return setError("Tick the ID check (adults 18+ only)");
     if (trade && !/^\d{6}$/.test(code.replace(/\D/g, ""))) return setError("Enter the 6-digit collection code from the buyer's email or text");
-    if (trade?.payMethod === "CARD" && !cardOk) return setError(`Take ${zar(o.totalCents)} on the card machine first, then tick that it went through`);
+    if (trade?.payMethod === "CARD" && !cardOk) {
+      // Ask the server first, so a wrong code or an account that can't be supplied shows before the card is charged.
+      setBusy(true);
+      try {
+        await api(`/api/pos/trade/orders/${trade.id}/collect`, { body: { code: code.replace(/\D/g, ""), idChecked: idOk, check: true } });
+        setError(`Code checked. Take ${zar(o.totalCents)} on the card machine, then tick that it went through`);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Could not check this order");
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     if (trade?.payMethod === "CARD" && last4 && !/^\d{4}$/.test(last4)) return setError("The card's last 4 digits, or leave it empty");
     setBusy(true);
     try {

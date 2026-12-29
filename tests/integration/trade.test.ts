@@ -393,6 +393,7 @@ describe("Click & collect at a store", () => {
       expect((after?.cardCents ?? 0) - (before?.cardCents ?? 0)).toBe(o.totalCents); // the store's till took it
       expect(await tradeBalance(accountId)).toBe(balance); // money, not credit: nothing on the account
 
+
       // Wholesale apart from retail: the item's day keeps the trade part, the store's plan forecasts on retail alone
       // and allows for trade on top, and the report shows both sides.
       const day = await db.dailyVariantStat.findMany({ where: { storeId: w.store.id, variantId: w.oilV.id } });
@@ -409,6 +410,21 @@ describe("Click & collect at a store", () => {
       const out = await getReport("wholesale-vs-retail")!.run(r.ctx);
       expect(out.rows.find((x) => x.sku === row.sku)).toMatchObject({ rUnits: 0, wUnits: expect.any(Number), wShare: 1 });
       expect(out.totals).toMatchObject({ product: "Total" });
+
+      // A handover that stopped after the order moved but before its sale posted (D1 cannot roll back) is taken up
+      // again: the same call finishes it, under the order's own sale id.
+      const again = await placeTradeOrder({ accountId, buyerId, lines: [{ variantId: w.oilV.id, qty: 6 }], payMethod: "CARD", fulfilment: "COLLECT", storeId: w.store.id });
+      await advanceTradeOrder(again.id, "ready", hq);
+      await db.tradeOrder.update({ where: { id: again.id }, data: { status: "COLLECTED" } });
+      const resumed = await advanceTradeOrder(again.id, "collect", { type: "USER", id: w.manager.id, name: "Mia Manager" }, { idChecked: true, staffId: w.manager.id, card: { last4: null } });
+      expect(resumed).toMatchObject({ status: "COLLECTED", saleId: `trade-${again.id}` });
+      await expect(advanceTradeOrder(again.id, "collect", hq, { idChecked: true, card: { last4: null } })).rejects.toThrow(/Can't collect/);
+
+      // An item with no store price set still sells to trade at the rule price, never at nothing.
+      await db.variant.update({ where: { id: w.oilV.id }, data: { wholesaleCents: 0 } });
+      const q0 = await quote({ channel: "WHOLESALE", storeId: w.store.id, tradeAccountId: accountId, items: [{ variantId: w.oilV.id, qty: 12 }] });
+      await db.variant.update({ where: { id: w.oilV.id }, data: { wholesaleCents: 28_000 } });
+      expect(q0.lines[0].unitPriceCents).toBe(rule);
     } finally {
       await saveSetting("trade", trade);
     }

@@ -19,7 +19,9 @@ async function each<T>(what: string, items: T[], fn: (x: T) => Promise<unknown>)
       failed++;
       return reportFailure(e, `cron ${what}`);
     });
-  return { done: items.length - failed, failed };
+  // Each failure is reported above; the step itself fails too, so the job's health shows it and it isn't marked as run clean.
+  if (failed) throw new Error(`${what}: ${failed} of ${items.length} failed`);
+  return { done: items.length, failed };
 }
 
 /** EFT orders whose payment hasn't been confirmed within `trade.eftHoldDays` are cancelled (nothing was reserved) and the buyer told. */
@@ -36,8 +38,10 @@ export async function tradeEftExpiry(now = new Date()) {
  */
 export async function tradeCardPickupExpiry(now = new Date()) {
   const { ecommerce } = await getSettings();
+  const cutoff = addDays(now, -ecommerce.collectHoldDays);
   const due = await db.tradeOrder.findMany({
-    where: { payMethod: "CARD", fulfilment: "COLLECT", paidAt: null, status: { in: ["PLACED", "PICKING", "READY"] }, createdAt: { lt: addDays(now, -ecommerce.collectHoldDays) } },
+    // The hold runs from the day it was made ready; before that, from the day it was placed.
+    where: { payMethod: "CARD", fulfilment: "COLLECT", paidAt: null, status: { in: ["PLACED", "PICKING", "READY"] }, OR: [{ readyAt: { lt: cutoff } }, { readyAt: null, createdAt: { lt: cutoff } }] },
     select: { id: true }, take: 500,
   });
   return each("tradeCardPickupExpiry", due, (o) => advanceTradeOrder(o.id, "cancel", SYSTEM, { note: `Not collected within ${ecommerce.collectHoldDays} days` }));

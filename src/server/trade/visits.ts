@@ -10,7 +10,7 @@ import { actorOf } from "../hq/guard";
 import { quote } from "../pricing";
 import { getSettings } from "../settings";
 import { nextNumber } from "../counters";
-import { postTradeSale, refundSale, SaleError } from "../sales";
+import { postTradeSale, refundSale, SaleError, undoHalfSale } from "../sales";
 import { StockError } from "../inventory";
 import { ledgerEntries } from "./ledger";
 import { collectStoresFor, defaultDc, placeTradeOrder, TradeOrderError } from "./orders";
@@ -34,7 +34,8 @@ export const repAccounts = (repId: string) =>
 /** The rep's own visit, or a 404: never another rep's. */
 export async function repVisit(rep: Pick<Staff, "id">, id: string) {
   const v = await db.tradeVisit.findFirst({ where: { id, repId: rep.id }, include: { account: true, order: { select: { id: true, number: true, status: true, totalCents: true, saleId: true } } } });
-  if (!v) notFound();
+  // An account HQ has since given to another rep is no longer this rep's to see or sell to.
+  if (!v || (v.account && v.account.repId !== rep.id)) notFound();
   return v;
 }
 
@@ -165,8 +166,15 @@ export async function sellFromStock(rep: Pick<Staff, "id" | "name" | "storeId">,
   if (a.method === "EFT" && reference.length < 4) throw new VisitError("Give the EFT reference from the shop's proof of payment");
   const q = await quote({ channel: "WHOLESALE", storeId: store.id, tradeAccountId: v.tradeAccountId, items: lines, repDiscountBps: v.discountBps });
   if (q.lines.length !== lines.length) throw new VisitError("One of the items isn't in the trade range any more");
+  // One sale per visit, under a fixed id: a second tap, or a retry after a dropped signal, finds the first sale
+  // (or clears what a failed try left) instead of invoicing and taking stock twice.
+  const saleId = `visit-${v.id}`;
+  const posted = await db.sale.findUnique({ where: { id: saleId } });
+  if (posted && !(await undoHalfSale(saleId))) {
+    await db.tradeVisit.update({ where: { id: v.id }, data: { saleId } });
+    return posted;
+  }
   const number = tradeInvoiceNumber(await tx((t) => nextNumber(t, "trade-invoice")));
-  const saleId = randomUUID();
   const { sale } = await postTradeSale(
     { id: saleId, number, lines, payments: [{ method: a.method, amountCents: q.totalCents, ...(reference ? { reference } : {}) }], trade: { tradeAccountId: v.tradeAccountId, repDiscountBps: v.discountBps } },
     { storeId: store.id, deviceId: null, staffId: rep.id, staffName: `${rep.name} (sales rep)` },
