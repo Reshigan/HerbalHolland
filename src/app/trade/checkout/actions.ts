@@ -23,7 +23,8 @@ export async function placeOrderAction(_: CheckoutState, form: FormData): Promis
   if (!items.length) return { error: "Your cart is empty", values };
   const fulfilment = values.fulfilment === "COLLECT" ? "COLLECT" : values.fulfilment === "COURIER" ? "COURIER" : null;
   if (!fulfilment) return { error: "Choose courier or click & collect", values };
-  const payMethod = values.payMethod === "ACCOUNT" ? "ACCOUNT" : values.payMethod === "EFT" ? "EFT" : null;
+  // Pay and collect: an order collected at a store is paid there by card.
+  const payMethod = fulfilment === "COLLECT" ? "CARD" : values.payMethod === "ACCOUNT" ? "ACCOUNT" : values.payMethod === "EFT" ? "EFT" : null;
   if (!payMethod) return { error: "Choose how to pay", fields: { payMethod: "Choose EFT or on account" }, values };
   if (fulfilment === "COLLECT" && !values.storeId) return { error: "Choose the store to collect from", fields: { storeId: "Choose a store" }, values };
   let id: string;

@@ -77,7 +77,8 @@ export async function placeOrderAction(id: string, _: ActionState, fd: FormData)
   const u = await rep();
   if (!u) return DENIED;
   return attempt(async () => {
-    const o = await placeVisitOrder(u, id, { payMethod: fd.get("payMethod") === "ACCOUNT" ? "ACCOUNT" : fd.get("payMethod") === "CARD" ? "CARD" : "EFT", reference: String(fd.get("reference") ?? "") || null, collectStoreId: fd.get("fulfilment") === "COLLECT" ? String(fd.get("storeId") ?? "") || "none" : null });
+    const collect = fd.get("fulfilment") === "COLLECT"; // collected at a store: paid there by card
+    const o = await placeVisitOrder(u, id, { payMethod: collect ? "CARD" : fd.get("payMethod") === "ACCOUNT" ? "ACCOUNT" : fd.get("payMethod") === "CARD" ? "CARD" : "EFT", reference: String(fd.get("reference") ?? "") || null, collectStoreId: fd.get("fulfilment") === "COLLECT" ? String(fd.get("storeId") ?? "") || "none" : null });
     revalidatePath("/rep");
     redirect(`/rep/orders/${o.id}`);
   });

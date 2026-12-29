@@ -15,7 +15,8 @@ import { centsToInput, zarWhole } from "@/lib/money";
 import { timeAgo } from "@/lib/format";
 import { REP_PAY, type Progress } from "@/lib/rep";
 import { tradeScope } from "../scope";
-import { addRep, resetRepPassword, saveRepPlan, setRepActive, setRepStock } from "./actions";
+import { addRep, resetRepPassword, saveRepPlan, setRepActive, setRepStock, setRepStores } from "./actions";
+import { asList } from "@/lib/json-list";
 
 export const metadata = { title: "Sales reps" };
 
@@ -30,11 +31,12 @@ export default async function RepsPage() {
   const s = await tradeScope();
   const admin = can(s.user, "admin");
   const reps = s.networkWide ? await tradeReps() : []; // figures across the whole network: not for a region's view
-  const [sales, accounts, warehouses, openClaims] = await Promise.all([
+  const [sales, accounts, warehouses, openClaims, retail] = await Promise.all([
     Promise.all(reps.map((r) => repSales(r.id))),
     db.tradeAccount.groupBy({ by: ["repId"], where: { repId: { in: reps.map((r) => r.id) }, status: { not: "CLOSED" } }, _count: true }),
     db.store.findMany({ where: { kind: "WAREHOUSE", status: "ACTIVE" }, orderBy: { name: "asc" }, select: { id: true, name: true, code: true } }),
     db.tradeClaim.count({ where: { status: "OPEN" } }),
+    db.store.findMany({ where: { kind: "RETAIL", status: { not: "CLOSED" } }, orderBy: { name: "asc" }, select: { id: true, name: true, code: true } }),
   ]);
   const held = new Map(accounts.map((a) => [a.repId, a._count]));
   return (
@@ -146,6 +148,23 @@ export default async function RepsPage() {
                     </Field>
                     <div className="mt-3">
                       <SubmitButton variant="outline" pendingLabel="Saving…">Save stock</SubmitButton>
+                    </div>
+                  </ActionForm>
+                  <ActionForm action={setRepStores.bind(null, r.id)} className="mt-5 border-t border-ink-100 pt-4">
+                    <fieldset>
+                      <legend className="text-sm font-medium text-ink-900">Sells for</legend>
+                      <p className="mt-0.5 text-xs text-ink-500">The stores where this rep&apos;s orders are collected. None ticked: any store.</p>
+                      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+                        {retail.map((st) => (
+                          <label key={st.id} className="flex min-h-11 items-center gap-2 text-sm text-ink-800">
+                            <input type="checkbox" name="stores" value={st.id} defaultChecked={asList<string>(r.repStores).includes(st.id)} className="h-4 w-4 accent-brand-600" />
+                            {st.name} ({st.code})
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                    <div className="mt-3">
+                      <SubmitButton variant="outline" pendingLabel="Saving…">Save stores</SubmitButton>
                     </div>
                   </ActionForm>
                   <div className="mt-5 flex flex-wrap gap-3 border-t border-ink-100 pt-4">

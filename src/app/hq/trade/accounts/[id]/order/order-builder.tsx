@@ -63,7 +63,7 @@ export function OrderBuilder({
   const subtotal = lineTotals.reduce((s, l) => s + l.exCents, 0);
   const totals = tradeTotals(lineTotals, { deliveryCents: fulfilment === "COURIER" ? tradeDelivery(subtotal, terms) : 0, handlingCents: fulfilment === "COLLECT" ? tradeHandling(terms) : 0 });
   const problems = live.length ? validateTradeBasket(live.map((l) => ({ name: l.name, qty: l.cases * l.caseQty, unitCents: unitAt(l, l.cases * l.caseQty), caseQty: l.caseQty })), { minOrderCents: terms.minOrderCents }) : lines.length ? ["Enter at least one case on a line"] : [];
-  const overCredit = payMethod === "ACCOUNT" && totals.totalCents > account.availableCents;
+  const overCredit = fulfilment === "COURIER" && payMethod === "ACCOUNT" && totals.totalCents > account.availableCents;
 
   // Collect: the stores that can hand this basket over, looked up when the basket or the search changes.
   const basketKey = basket.map((b) => `${b.variantId}:${b.qty}`).join(",");
@@ -252,6 +252,9 @@ export function OrderBuilder({
 
         <section className="rounded-2xl border border-ink-150 bg-white shadow-card p-5">
           <h2 className="font-display text-[0.95rem] font-semibold text-ink-900">Payment</h2>
+          {fulfilment === "COLLECT" ? (
+            <p className="mt-3 rounded-xl border border-brand-500 bg-brand-50/40 p-3 text-sm text-ink-700">Paid by card at the store when the order is collected. 100 g or more comes from the DC to the store first; the store marks it ready once it has received the stock.</p>
+          ) : (
           <div className="mt-3 space-y-2" role="radiogroup" aria-label="Payment">
             <label className={cn("flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm", payMethod === "EFT" ? "border-brand-500 bg-brand-50/40" : "border-ink-200")}>
               <input type="radio" name="payMethod" value="EFT" checked={payMethod === "EFT"} onChange={() => setPayMethod("EFT")} className="mt-1 accent-brand-500" />
@@ -262,6 +265,7 @@ export function OrderBuilder({
               <span><span className="font-medium text-ink-900">On account</span><span className="block text-xs text-ink-500">{account.terms === "ACCOUNT" ? `Stock reserved now; invoiced when it ships or is collected · ${zar(account.availableCents)} available` : "This account buys prepaid"}</span></span>
             </label>
           </div>
+          )}
           <Field label="Buyer's reference (optional)" htmlFor="reference" hint="Their PO number, printed on the invoice" className="mt-4">
             <Input id="reference" name="reference" maxLength={60} />
           </Field>

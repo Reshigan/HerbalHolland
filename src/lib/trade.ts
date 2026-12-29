@@ -516,3 +516,8 @@ export function tradeTierPct(totalGrams: number) {
 
 /** The ex-VAT trade unit price: retail (VAT inclusive) less the tier discount, VAT taken off. */
 export const tradeTierUnitCents = (retailCents: number, pct: number) => Math.round((retailCents * (100 - pct)) / 100 / 1.15);
+
+/** Collected trade orders of this many grams or more come from the DC to the store first; smaller ones from the store's own stock. */
+export const TRADE_DC_GRAMS = 100;
+/** The order's total grams (lines sold by weight). */
+export const tradeGrams = (lines: { qty: number; grams?: number | null }[]) => Math.round(lines.reduce((s, l) => s + Math.max(0, l.qty) * (l.grams ?? 0), 0) * 10) / 10;

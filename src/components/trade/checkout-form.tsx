@@ -221,6 +221,15 @@ export function TradeCheckoutForm(props: {
         {/* ── Payment ────────────────────────────────────────────────── */}
         <fieldset aria-describedby={state.fields?.payMethod ? "pay-error" : undefined}>
           <legend className="font-display text-xl font-semibold text-white">How you&apos;ll pay</legend>
+          {fulfilment === "COLLECT" ? (
+            <div className="mt-4 rounded-2xl border border-brand-500 bg-brand-500/[0.06] p-4">
+              <input type="hidden" name="payMethod" value="CARD" />
+              <span className="flex items-center gap-2 font-semibold text-white">
+                <CreditCard className="h-5 w-5" aria-hidden /> Pay by card when you collect
+              </span>
+              <span className="mt-1 block text-xs text-ink-400">Pay at the store&apos;s till when your driver picks the order up. Orders of 100 g or more come from our distribution centre to the store first; we text the collection code once it&apos;s ready.</span>
+            </div>
+          ) : (
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className={cn("flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition", pay === "EFT" ? "border-brand-500 bg-brand-500/[0.06]" : "border-ink-800 bg-ink-900/60 hover:border-ink-600")}>
               <input type="radio" name="payMethod" value="EFT" checked={pay === "EFT"} onChange={() => setPay("EFT")} className="mt-1 h-4 w-4 accent-brand-500" />
@@ -239,7 +248,7 @@ export function TradeCheckoutForm(props: {
                 </span>
                 <span id="account-why" className="mt-1 block text-xs text-ink-400">
                   {onAccountOk
-                    ? `Invoiced when it ${fulfilment === "COLLECT" ? "is collected" : "ships"}, due ${props.account.paymentDays} days later. ${zar(credit.availableCents)} available of your ${zar(props.account.creditLimitCents)} limit.`
+                    ? `Invoiced when it ships, due ${props.account.paymentDays} days later. ${zar(credit.availableCents)} available of your ${zar(props.account.creditLimitCents)} limit.`
                     : props.account.terms !== "ACCOUNT"
                       ? "Your account buys prepaid (EFT). Account terms follow once we know each other. Ask the trade team."
                       : credit.reason ?? "Not available for this order."}
@@ -247,6 +256,7 @@ export function TradeCheckoutForm(props: {
               </span>
             </label>
           </div>
+          )}
           {state.fields?.payMethod && (
             <p id="pay-error" className="mt-2 text-xs font-medium text-rose-100" role="alert">
               {state.fields.payMethod}
@@ -302,7 +312,7 @@ export function TradeCheckoutForm(props: {
           </div>
         </dl>
         <button disabled={pending || !!props.ordering} className={buttonClass("primary", "xl", "mt-6 w-full")}>
-          {pending ? "Placing…" : pay === "ACCOUNT" ? `Place order on account · ${zar(t.totalCents)}` : `Place order · pay ${zar(t.totalCents)} by EFT`}
+          {pending ? "Placing…" : fulfilment === "COLLECT" ? `Place order · pay ${zar(t.totalCents)} by card on collection` : pay === "ACCOUNT" ? `Place order on account · ${zar(t.totalCents)}` : `Place order · pay ${zar(t.totalCents)} by EFT`}
         </button>
         <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-ink-400">
           <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />

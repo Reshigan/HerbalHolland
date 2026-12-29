@@ -190,6 +190,7 @@ model User {
   companyId          String?
   store              Store?    @relation(fields: [storeId], references: [id])
   storeId            String?
+  repStores          Json? // TRADE_REP: ids of the stores the rep sells for (where their orders are collected); null = any
   region             Region?   @relation(fields: [regionId], references: [id])
   regionId           String?
   active             Boolean   @default(true)
@@ -2422,6 +2423,7 @@ model TradeOrder {
   province       Province?
   postalCode     String?
   collectionCode String? // click & collect: shown at the counter with the buyer's ID
+  transferId     String? // click & collect of 100 g or more: the DC's stock order that brings the goods to the store
   readyAt        DateTime?
   collectedAt    DateTime?
   reference      String? // the buyer's own order / PO number, printed on the invoice

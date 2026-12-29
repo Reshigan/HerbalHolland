@@ -328,8 +328,8 @@ try {
   assert(!(await ctx.cookies()).some((c) => c.name === "hh_trade_cart"), "the cart lives on the account, not in the browser");
   await shot(page, "cart");
 
-  // ── 7. Checkout: click & collect, on account ────────────────────────────────────────────────────────
-  step(`Checkout 1: click & collect at ${store.name}, on account`);
+  // ── 7. Checkout: click & collect, paid by card at the store ─────────────────────────────────────────
+  step(`Checkout 1: click & collect at ${store.name}, pay by card on collection`);
   await timed("Cart → checkout", () => page.getByRole("link", { name: "Checkout" }).click(), () => page.getByRole("heading", { level: 1, name: "Checkout" }).waitFor());
   await page.getByRole("radio", { name: /Click & collect at a store/ }).check();
   await page.getByLabel("Search stores").fill(store.name);
@@ -338,17 +338,15 @@ try {
   const storeRow = page.locator('[data-testid="collect-stores"] li').filter({ has: storeRadio });
   assert((await storeRow.textContent()).includes("All lines in stock"), `${store.name} has every line in stock`);
   await storeRadio.check();
-  const onAccount = page.getByRole("radio", { name: /On account/ });
-  assert(await onAccount.isEnabled(), "on account offered (ACCOUNT terms, within the limit)");
-  await page.getByText(`${zar(2_000_000)} available of your ${zar(2_000_000)} limit`).waitFor();
-  await onAccount.check();
+  assert((await page.getByRole("radio", { name: /On account/ }).count()) === 0 && (await page.getByRole("radio", { name: /EFT/ }).count()) === 0, "a collected order offers no EFT or on account");
+  await page.getByText("Pay by card when you collect").waitFor();
   await page.getByLabel("Your reference (optional)").fill(`PO-E2E-${run}-1`);
   const total1 = subtotal + T.collectHandlingCents + vat + vatHalfUp(T.collectHandlingCents);
   assert((await page.getByTestId("fee").textContent()) === zar(T.collectHandlingCents) && (await page.getByTestId("checkout-total").textContent()) === zar(total1), `handling ${zar(T.collectHandlingCents)} ex VAT · total ${zar(total1)} incl. VAT`);
   await shot(page, "checkout-collect");
-  await timed("Checkout: place on account → order page", () => page.getByRole("button", { name: /^Place order on account/ }).click(), () => page.waitForURL(/\/trade\/orders\/[^/]+\?placed=1$/));
+  await timed("Checkout: place, pay on collection → order page", () => page.getByRole("button", { name: /^Place order · pay .* by card on collection/ }).click(), () => page.waitForURL(/\/trade\/orders\/[^/]+\?placed=1$/));
   const order1 = await one(`select * from "TradeOrder" where "tradeAccountId" = $1 order by "createdAt" desc limit 1`, [account.id]);
-  assert(order1 && order1.status === "PLACED" && order1.payMethod === "ACCOUNT" && order1.fulfilment === "COLLECT" && order1.storeId === store.storeId, `${order1?.number}: PLACED · on account · collect at ${store.name}`);
+  assert(order1 && order1.status === "PLACED" && order1.payMethod === "CARD" && order1.fulfilment === "COLLECT" && order1.storeId === store.storeId, `${order1?.number}: PLACED · card on collection · collect at ${store.name}`);
   assert(order1.subtotalCents === subtotal && order1.handlingCents === T.collectHandlingCents && order1.deliveryCents === 0 && order1.vatCents === vat + vatHalfUp(T.collectHandlingCents) && order1.totalCents === total1, "order totals match the checkout");
   assert(/^\d{6}$/.test(order1.collectionCode) && order1.reservedAt && order1.reference === `PO-E2E-${run}-1` && order1.buyerId === account.buyerId, "collection code, reservation, reference and buyer recorded");
   const lines1 = await q(`select "variantId", qty, "unitCents", "vatCents" from "TradeOrderLine" where "tradeOrderId" = $1`, [order1.id]);
@@ -418,7 +416,7 @@ try {
   step("Account: balance, available credit, buyers, details");
   await page.getByRole("navigation", { name: "Main" }).first().getByRole("link", { name: "Account" }).click();
   await page.getByRole("heading", { level: 1, name: `E2E Pharmacy ${run}` }).waitFor();
-  assert((await page.getByTestId("balance").textContent()).trim() === zar(0) && (await page.getByTestId("available").textContent()).trim() === zar(2_000_000 - total1), `balance ${zar(0)} · available ${zar(2_000_000 - total1)} (the open on-account order counts)`);
+  assert((await page.getByTestId("balance").textContent()).trim() === zar(0) && (await page.getByTestId("available").textContent()).trim() === zar(2_000_000), `balance ${zar(0)} · available ${zar(2_000_000)} (a card-on-collection order uses no credit)`);
   await page.getByText("On account").first().waitFor();
 
   const licenceList = page.getByTestId("licences");

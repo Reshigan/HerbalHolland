@@ -144,6 +144,10 @@ export async function placeVisitOrder(rep: Pick<Staff, "id" | "name">, id: strin
   const link = (oid: string) => db.tradeVisit.update({ where: { id: v.id }, data: { tradeOrderId: oid } });
   const placed = await db.tradeOrder.findUnique({ where: { id: orderId } });
   if (placed) return (await link(placed.id), placed);
+  if (a.collectStoreId) {
+    const mine = await repStoreIds(rep.id);
+    if (mine && !mine.includes(a.collectStoreId)) throw new VisitError("You don't sell for that store. Choose one of your stores");
+  }
   const o = await placeTradeOrder({ accountId: v.tradeAccountId, actor: { ...actorOf(rep), name: `${rep.name} (sales rep)` }, lines, payMethod: a.payMethod, fulfilment: a.collectStoreId ? "COLLECT" : "COURIER", storeId: a.collectStoreId ?? null, repDiscountBps: v.discountBps, reference: a.reference, notes: v.need ? `Rep visit: ${v.need}`.slice(0, 1_000) : null , id: orderId, repId: rep.id });
   await link(o.id);
   return o;
@@ -250,7 +254,7 @@ export async function repOrder(rep: Pick<Staff, "id">, id: string) {
 
 // ── HQ ───────────────────────────────────────────────────────────────────────
 
-export const tradeReps = () => db.user.findMany({ where: { role: "TRADE_REP" }, orderBy: [{ active: "desc" }, { name: "asc" }], select: { id: true, name: true, phone: true, email: true, active: true, lastLoginAt: true, storeId: true } });
+export const tradeReps = () => db.user.findMany({ where: { role: "TRADE_REP" }, orderBy: [{ active: "desc" }, { name: "asc" }], select: { id: true, name: true, phone: true, email: true, active: true, lastLoginAt: true, storeId: true, repStores: true } });
 
 export async function listVisits(f: { repId?: string | null; from: string; to: string; page?: number; pageSize?: number }) {
   const page = Math.max(1, Math.floor(f.page ?? 1));
@@ -333,4 +337,11 @@ export async function listClaims(f: { status?: "OPEN" | "APPROVED" | "DECLINED" 
   const where: Prisma.TradeClaimWhereInput = { ...(f.status ? { status: f.status } : {}), ...(f.repId ? { repId: f.repId } : {}) };
   const [total, rows] = await Promise.all([db.tradeClaim.count({ where }), db.tradeClaim.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * pageSize, take: pageSize })]);
   return { rows, total, page, pageSize };
+}
+
+/** The stores a rep sells for (their orders are collected there), or null when HQ hasn't limited them. */
+export async function repStoreIds(repId: string) {
+  const u = await db.user.findUnique({ where: { id: repId }, select: { repStores: true } });
+  const ids = asList<string>(u?.repStores);
+  return u?.repStores == null ? null : ids;
 }
