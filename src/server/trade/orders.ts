@@ -149,6 +149,8 @@ export type PlaceTradeOrderInput = {
   notes?: string | null;
   code?: string | null; // a promotion code (WHOLESALE promotions only)
   repDiscountBps?: number; // a sales rep's discretionary discount (the quote caps it at HQ's limit)
+  id?: string; // a fixed id, so the caller can find the order again if a later write of its own fails (a rep's visit)
+  repId?: string | null; // the sales rep who took it
 };
 
 /**
@@ -230,6 +232,7 @@ export async function placeTradeOrder(input: PlaceTradeOrderInput) {
     const number = tradeOrderNumber(await nextNumber(t, "trade-order"));
     const o = await t.tradeOrder.create({
       data: {
+        ...(input.id ? { id: input.id } : {}), repId: input.repId ?? null,
         number, tradeAccountId: account.id, buyerId: buyer?.id ?? null, storeId: store.id, fulfilment, status, payMethod: input.payMethod,
         subtotalCents: totals.subtotalCents, deliveryCents, handlingCents, vatCents: totals.vatCents, totalCents: totals.totalCents,
         ...address,

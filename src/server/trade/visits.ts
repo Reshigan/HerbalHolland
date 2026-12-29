@@ -138,8 +138,14 @@ export async function placeVisitOrder(rep: Pick<Staff, "id" | "name">, id: strin
   if (!v.arrivedAt) throw new VisitError("Check in at the shop before taking the order");
   const lines = cleanLines(v.lines);
   if (!lines.length) throw new VisitError("Add the quantities first");
-  const o = await placeTradeOrder({ accountId: v.tradeAccountId, actor: { ...actorOf(rep), name: `${rep.name} (sales rep)` }, lines, payMethod: a.payMethod, fulfilment: a.collectStoreId ? "COLLECT" : "COURIER", storeId: a.collectStoreId ?? null, repDiscountBps: v.discountBps, reference: a.reference, notes: v.need ? `Rep visit: ${v.need}`.slice(0, 1_000) : null });
-  await db.$transaction([db.tradeOrder.update({ where: { id: o.id }, data: { repId: rep.id } }), db.tradeVisit.update({ where: { id: v.id }, data: { tradeOrderId: o.id } })]);
+  // One order per visit, whatever happens: its id is fixed, so a second tap, or a retry after the visit's own write
+  // failed, finds the order that was placed and ties the visit to it instead of placing another.
+  const orderId = `visit-${v.id}`;
+  const link = (oid: string) => db.tradeVisit.update({ where: { id: v.id }, data: { tradeOrderId: oid } });
+  const placed = await db.tradeOrder.findUnique({ where: { id: orderId } });
+  if (placed) return (await link(placed.id), placed);
+  const o = await placeTradeOrder({ accountId: v.tradeAccountId, actor: { ...actorOf(rep), name: `${rep.name} (sales rep)` }, lines, payMethod: a.payMethod, fulfilment: a.collectStoreId ? "COLLECT" : "COURIER", storeId: a.collectStoreId ?? null, repDiscountBps: v.discountBps, reference: a.reference, notes: v.need ? `Rep visit: ${v.need}`.slice(0, 1_000) : null , id: orderId, repId: rep.id });
+  await link(o.id);
   return o;
 }
 export { TradeOrderError, collectStoresFor, SaleError, StockError };

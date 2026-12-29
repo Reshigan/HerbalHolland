@@ -17,6 +17,7 @@ import { recordTradePayment, issueCreditNote, adjustTradeLedger, tradeBalance, t
 import { requestTradeCode, verifyTradeCode } from "@/server/trade/auth";
 import { tradeCardPickupExpiry, tradeEftExpiry, tradeLicenceExpiry, tradeOverdueHolds, tradeStatements } from "@/server/jobs";
 import { purgeVisitDetails } from "@/server/trade/jobs";
+import { placeVisitOrder } from "@/server/trade/visits";
 import { licenceOverview, licenceProblem, rejectTradeLicence, submitTradeLicence, verifyTradeLicence } from "@/server/trade/licences";
 import { getSettings, saveSetting, DEFAULT_SETTINGS } from "@/server/settings";
 import { dayKey } from "@/lib/format";
@@ -435,6 +436,27 @@ describe("Click & collect at a store", () => {
 describe("Trade sales at the till", () => {
   let saleId: string;
   let saleNo: string;
+  it("places one order for a rep's visit, however often it is asked: a retry finds the order and ties the visit to it", async () => {
+    const trade = (await getSettings()).trade;
+    await saveSetting("trade", { ...trade, minOrderCents: 0 });
+    const rep = { id: w.manager.id, name: "Mia Manager" };
+    await db.tradeAccount.update({ where: { id: accountId }, data: { repId: rep.id } });
+    const v = await db.tradeVisit.create({ data: { repId: rep.id, tradeAccountId: accountId, storeName: "The shop", day: dayKey(new Date()), arrivedAt: new Date(), lines: [{ variantId: w.oilV.id, qty: 12 }] } });
+    try {
+      const o = await placeVisitOrder(rep, v.id, { payMethod: "EFT" });
+      expect(o).toMatchObject({ id: `visit-${v.id}`, repId: rep.id });
+      await expect(placeVisitOrder(rep, v.id, { payMethod: "EFT" })).rejects.toThrow(/already has an order/);
+      // The visit's own write was lost after the order was placed: asking again returns that order, not a second one.
+      await db.tradeVisit.update({ where: { id: v.id }, data: { tradeOrderId: null } });
+      expect((await placeVisitOrder(rep, v.id, { payMethod: "EFT" })).id).toBe(o.id);
+      expect((await db.tradeVisit.findUniqueOrThrow({ where: { id: v.id } })).tradeOrderId).toBe(o.id);
+      expect(await db.tradeOrder.count({ where: { repId: rep.id } })).toBe(1);
+    } finally {
+      await saveSetting("trade", trade);
+      await db.tradeAccount.update({ where: { id: accountId }, data: { repId: null } });
+    }
+  });
+
   it("posts a WHOLESALE sale part cash, part on account: trade prices, the buyer block, a ledger invoice, no points", async () => {
     const r = await postPosSale({ id: randomUUID(), number: saleNumber(), lines: [{ variantId: w.oilV.id, qty: 2 }], payments: [{ method: "CASH", amountCents: 20_000, tenderedCents: 20_000, changeCents: 0 }, { method: "ACCOUNT", amountCents: 26_000 }], trade: { tradeAccountId: accountId } }, pos());
     saleId = r.sale.id;

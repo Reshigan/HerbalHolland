@@ -231,8 +231,10 @@ export function PosApp({ deviceId }: { deviceId: string }) {
       });
       setBoot({ ...bootRef.current!, shift: r.shift });
     } catch (e) {
-      // Anything but the server's plain refusal (offline, locked, a server error): it waits and is sent again.
-      if (!(e instanceof ApiError) || e.status !== 409) return;
+      // Offline, signed out, throttled or a server error: it waits and is sent again. Any other refusal (409: another
+      // shift is open or this one is closed; 400/403/404: the server will never take it) would block every queued sale
+      // behind it for good, so the till lets go of the offline shift.
+      if (!(e instanceof ApiError) || e.status >= 500 || [401, 408, 429].includes(e.status)) return;
       // The server has another shift open on this till, or this one is closed: take the server's, sales fall to it.
       setBoot({ ...bootRef.current!, shift: null }, true);
       toast(`The shift opened offline wasn't saved: ${errorText(e)}`, "warn");
