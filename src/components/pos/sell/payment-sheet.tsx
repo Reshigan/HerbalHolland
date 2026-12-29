@@ -113,9 +113,13 @@ export function PaymentSheet({
     progressRef.current?.({ dueCents, paidCents: paid, tapping: tapping != null, method: tapping != null ? "card" : panel });
   }, [open, dueCents, paid, tapping, panel]);
 
-  // Fresh state each time the sheet opens.
+  // Fresh state each time the sheet opens, and only then. The connection dropping or coming back mid-payment must not
+  // clear what was tendered: a card already tapped has been charged.
+  const wasOpen = useRef(false);
   useEffect(() => {
-    if (!open) return;
+    const opening = open && !wasOpen.current;
+    wasOpen.current = open;
+    if (!opening) return;
     setTenders([]);
     setPts(0);
     setPanel(online ? null : "cash");
