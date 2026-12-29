@@ -27,7 +27,10 @@ export function LockScreen({
   preselect,
   onUnlock,
   onCancel,
+  app = "till",
 }: {
+  /** "team": the Team app's lock screen on a staff phone (same PINs; the phone never sells). */
+  app?: "till" | "team";
   session: SessionInfo;
   online: boolean;
   queued: number;
@@ -109,7 +112,7 @@ export function LockScreen({
         <div className="relative flex items-center gap-3 text-brand-500">
           <Mark className="h-11 w-11" />
           <div>
-            <div className="eyebrow text-[0.65rem] text-brand-500">Herbal Holland till</div>
+            <div className="eyebrow text-[0.65rem] text-brand-500">{app === "team" ? "Herbal Holland Team" : "Herbal Holland till"}</div>
             <div className="font-display text-lg font-semibold leading-tight text-white">{session.store.name}</div>
           </div>
         </div>
@@ -154,13 +157,13 @@ export function LockScreen({
         )}
         {!picked ? (
           <>
-            <h1 className="font-display text-2xl font-semibold text-white lg:text-3xl">{reason === "dispenser" ? "Switch to a dispenser" : reason === "manager" ? "Manager sign-in" : "Who's at the till?"}</h1>
+            <h1 className="font-display text-2xl font-semibold text-white lg:text-3xl">{reason === "dispenser" ? "Switch to a dispenser" : reason === "manager" ? "Manager sign-in" : app === "team" ? "Who's signing in?" : "Who's at the till?"}</h1>
             <p className="mt-1 text-ink-400">
               {reason === "dispenser"
                 ? "An authorised dispenser must complete this sale. Your basket is kept."
                 : reason === "expired"
                   ? "Your session ended. Sign in again with your PIN."
-                  : "Tap your name, then enter your PIN."}
+                  : app === "team" ? "Tap your name, then enter the PIN you use on the till." : "Tap your name, then enter your PIN."}
             </p>
             {!online && (
               <Alert tone="warn" className="mt-4">

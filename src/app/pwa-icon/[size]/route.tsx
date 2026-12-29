@@ -1,6 +1,6 @@
 // PNG icons for the installable apps (Android needs 192 and 512; "maskable" keeps the Mark inside the safe zone when
 // the launcher crops it to a circle). /pwa-icon/192 is the Rewards app; /pwa-icon/till-512 and /pwa-icon/office-512
-// are the till and the back office (see @/components/brand/app-icon for the colour pairings).
+// are the till and the back office; /pwa-icon/team-512 the store team's app (see @/components/brand/app-icon for the colour pairings).
 import { appIcon, APP_ICONS, type AppIcon } from "@/components/brand/app-icon";
 
 const SIZES: Record<string, { px: number; inset: number }> = {
@@ -10,7 +10,7 @@ const SIZES: Record<string, { px: number; inset: number }> = {
 };
 
 export async function GET(_: Request, { params }: { params: Promise<{ size: string }> }) {
-  const m = /^(?:(till|office)-)?(192|512|maskable)$/.exec((await params).size);
+  const m = /^(?:(till|office|team)-)?(192|512|maskable)$/.exec((await params).size);
   const s = m && SIZES[m[2]];
   if (!m || !s) return new Response("Not found", { status: 404 });
   const app = (m[1] ?? "rewards") as AppIcon;

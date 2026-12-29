@@ -24,6 +24,7 @@ import { runLossRules } from "./loss";
 import { purgeLeads } from "./leads";
 import { purgeMessageBodies } from "./messaging";
 import { purgePageViews } from "./analytics";
+import { TEAM_PUSH_STEPS, teamLowStock } from "./team-push";
 import { lowStockDigest, notifyAlerts, notifyAnnouncements, notifyDepositsDue, notifyExpiringBatches, notifyNewOrders, pruneStaffPushEvents } from "./staff-push";
 import { pruneExports, runDueExports } from "./exports";
 import { sendMembershipDigest } from "./membership-digest";
@@ -172,12 +173,14 @@ export const JOBS: Record<string, Steps> = {
     bank: autoMatchAll,
   },
   // Staff phones: new online orders (polled, since nothing hooks the checkout), loss alerts, HQ updates to acknowledge.
-  "staff-push": { orders: notifyNewOrders, alerts: notifyAlerts, announcements: notifyAnnouncements },
+  // The Team app's phones (/team): the store team's orders, pre-orders, stock takes, prices, new products and HQ news.
+  "staff-push": { orders: notifyNewOrders, alerts: notifyAlerts, announcements: notifyAnnouncements, ...TEAM_PUSH_STEPS },
   // Daily operations (after `daily`): expiring lots, cash due at the bank, the low-stock digest, and pruning of old push-event keys and export files.
   operations: {
     batches: notifyExpiringBatches,
     deposits: notifyDepositsDue,
     lowStock: lowStockDigest,
+    teamLowStock,
     pruned: { pushEvents: async () => (await pruneStaffPushEvents()).count, exports: pruneExports },
   },
   // 05:00 SAST: the daily report email (MEMBERSHIP_DIGEST_TO) and scheduled report exports, so they are waiting at opening.

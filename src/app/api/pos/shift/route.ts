@@ -1,7 +1,7 @@
 // Till shift: current shift with a live X-report (GET), open with a counted float, and
 // close with a denomination count → Z-report, printed at the till and emailed to the store.
 import { z } from "zod";
-import { json, PosError, readBody, withStaff } from "@/server/pos/http";
+import { json, PosError, readBody, withStaff, withTill } from "@/server/pos/http";
 import { Uuid } from "@/server/pos/schemas";
 import { currentShift } from "@/server/pos/bootstrap";
 import { blindReport, cashMovement, closeShift, openShift, referralPayout, zReport } from "@/server/pos/shift";
@@ -39,7 +39,7 @@ const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("referral_payout"), shiftId: z.string().min(1), customerId: z.string().min(1), amountCents: z.number().int().min(1).max(200_000) }),
 ]);
 
-export const POST = withStaff(async (req, pos) => {
+export const POST = withTill(async (req, pos) => {
   const b = await readBody(req, Body);
   if (b.action === "open") {
     const floatCents = b.counts ? countCash(b.counts) : (b.floatCents ?? 100_000);

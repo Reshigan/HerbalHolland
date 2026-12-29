@@ -114,6 +114,8 @@ export const HQ_ROLES: Role[] = ["HQ_ADMIN", "HQ_STAFF", "AREA_MANAGER"];
 export const isHq = (u: { role: Role }) => HQ_ROLES.includes(u.role);
 
 // ── POS device + staff PIN ───────────────────────────────────────────────────
+/** A till sells; a PHONE (the Team app) only looks things up, packs orders and counts stock. */
+export type DeviceKind = "TILL" | "PHONE";
 export const getDevice = cache(async () => {
   const token = (await cookies()).get(COOKIE.device)?.value;
   if (!token) return null;
@@ -121,11 +123,15 @@ export const getDevice = cache(async () => {
   return d?.active ? d : null;
 });
 
-export async function pairDevice(storeId: string, name: string) {
+/** Pairs this browser to a store: a till (a receipt-number letter) or a staff phone (the Team app: "PH1", "PH2"…, never on a receipt). */
+export async function pairDevice(storeId: string, name: string, kind: DeviceKind = "TILL") {
   const token = newToken();
   const used = new Set((await db.device.findMany({ where: { storeId }, select: { prefix: true } })).map((d) => d.prefix));
-  const prefix = "ABCDEFGHJKLMNPQRSTUVWXYZ".split("").find((p) => !used.has(p)) ?? `D${used.size}`;
-  const device = await db.device.create({ data: { storeId, name, prefix, tokenHash: sha256(token) } });
+  const prefix =
+    kind === "PHONE"
+      ? `PH${Array.from({ length: used.size + 1 }, (_, i) => i + 1).find((n) => !used.has(`PH${n}`))}`
+      : ("ABCDEFGHJKLMNPQRSTUVWXYZ".split("").find((p) => !used.has(p)) ?? `D${used.size}`);
+  const device = await db.device.create({ data: { storeId, name, prefix, kind, tokenHash: sha256(token) } });
   (await cookies()).set(COOKIE.device, token, cookieOpts(365 * 24 * 3600));
   return device;
 }

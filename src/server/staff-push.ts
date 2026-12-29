@@ -20,13 +20,15 @@ let configured = false;
 
 export type StaffPush = { title: string; body: string; url: string };
 export type PushSub = { endpoint: string; keys: { p256dh: string; auth: string } };
+/** Which app a phone subscribed from: the back office (manager pushes) or the Team app (/team, src/server/team-push.ts). */
+export type PushApp = "OFFICE" | "TEAM";
 
 /** Roles that get store notifications on their phone. */
 export const STAFF_PUSH_ROLES: Role[] = ["MANAGER", "OWNER", "AREA_MANAGER", "HQ_ADMIN", "HQ_STAFF"];
 
 // ── Subscriptions ────────────────────────────────────────────────────────────
-export function saveStaffSubscription(userId: string, sub: PushSub, userAgent: string | null) {
-  const data = { userId, endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth, userAgent: userAgent?.slice(0, 200) ?? null };
+export function saveStaffSubscription(userId: string, sub: PushSub, userAgent: string | null, app: PushApp = "OFFICE") {
+  const data = { userId, endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth, userAgent: userAgent?.slice(0, 200) ?? null, app };
   return db.staffPushSubscription.upsert({ where: { endpoint: sub.endpoint }, create: data, update: data });
 }
 
@@ -34,15 +36,15 @@ export function removeStaffSubscription(userId: string, endpoint: string) {
   return db.staffPushSubscription.deleteMany({ where: { userId, endpoint } });
 }
 
-export const staffDeviceCount = (userId: string) => db.staffPushSubscription.count({ where: { userId } });
+export const staffDeviceCount = (userId: string, app: PushApp = "OFFICE") => db.staffPushSubscription.count({ where: { userId, app } });
 
 // ── Sending ──────────────────────────────────────────────────────────────────
-/** Pushes to every phone the users subscribed; dead subscriptions (404/410) are pruned. Every push is logged. */
-export async function pushToStaff(userIds: string[], p: StaffPush) {
+/** Pushes to every phone the users subscribed from `app`; dead subscriptions (404/410) are pruned. Every push is logged. */
+export async function pushToStaff(userIds: string[], p: StaffPush, app: PushApp = "OFFICE") {
   const ids = [...new Set(userIds)];
   if (!ids.length) return { sent: 0, pruned: 0, users: 0 };
   const [subs, users] = await Promise.all([
-    db.staffPushSubscription.findMany({ where: { userId: { in: ids } } }),
+    db.staffPushSubscription.findMany({ where: { userId: { in: ids }, app } }),
     db.user.findMany({ where: { id: { in: ids } }, select: { id: true, email: true } }),
   ]);
   if (!subs.length) return { sent: 0, pruned: 0, users: 0 };
@@ -82,7 +84,7 @@ type StoreRef = { id: string; code: string; name: string; companyId: string; reg
 
 /** Stores that at least one subscribed manager, owner or area manager covers, with those people. */
 export async function subscribedStores() {
-  const subs = await db.staffPushSubscription.findMany({ select: { userId: true }, distinct: ["userId"] });
+  const subs = await db.staffPushSubscription.findMany({ where: { app: "OFFICE" }, select: { userId: true }, distinct: ["userId"] });
   if (!subs.length) return { stores: [] as StoreRef[], people: [] as Person[] };
   const people = await inBatches(subs.map((s) => s.userId), (part) => db.user.findMany({
     where: { id: { in: part }, active: true, role: { in: STAFF_PUSH_ROLES } },
@@ -176,8 +178,7 @@ export async function notifyAnnouncements(now = new Date()) {
   for (const a of list)
     for (const s of stores) {
       const f = formats.get(s.id);
-      const addressed = a.audience === "ALL" || a.audience === `format:${f?.format}` || a.audience === `region:${f?.region.code}`;
-      if (addressed && !a.acks.some((x) => x.storeId === s.id)) pairs.push({ a, s });
+      if (f && addressedTo(a.audience, { format: f.format, region: f.region.code }) && !a.acks.some((x) => x.storeId === s.id)) pairs.push({ a, s });
     }
   const fresh = await claimEvents(pairs.map(({ a, s }) => `announcement:${a.id}:${s.id}`));
   const sent = pairs
@@ -185,6 +186,10 @@ export async function notifyAnnouncements(now = new Date()) {
     .map(({ a, s }) => pushToStaff(peopleFor(s, people), { title: `${a.kind === "RECALL" ? "Recall" : "HQ update"} to acknowledge · ${s.name}`, body: a.title, url: `/store/${s.code}/updates?view=todo` }));
   return { pushed: await summarize(sent) };
 }
+
+/** Whether an HQ announcement's audience (ALL | format:<FORMAT> | region:<code>) takes in a store. */
+export const addressedTo = (audience: string, store: { format: string | null; region: string | null }) =>
+  audience === "ALL" || audience === `format:${store.format}` || audience === `region:${store.region}`;
 
 // ── Daily digests ────────────────────────────────────────────────────────────
 /** Lots on hand that enter the expiry window, once per lot per store. */
@@ -245,16 +250,9 @@ export async function lowStockDigest(now = new Date()) {
   const failed: string[] = [];
   for (const s of stores.filter((s) => fresh.has(`lowstock:${s.id}:${today}`))) {
     try {
-      const plan = await replenishmentPlan(s.id);
-      const low = plan.filter((r) => r.available <= r.reorderPoint);
-      if (!low.length) continue;
-      const out = low.filter((r) => r.available <= 0).length;
-      const top = low.slice(0, 3).map((r) => r.name).join(", ");
-      const r = await pushToStaff(peopleFor(s, people), {
-        title: `${low.length} SKU${low.length === 1 ? "" : "s"} low on stock · ${s.name}`,
-        body: `${out ? `${out} out of stock. ` : ""}${top}${low.length > 3 ? ` and ${low.length - 3} more` : ""}: suggested order ready.`,
-        url: `/store/${s.code}/purchasing/new`,
-      });
+      const low = await lowStock(s.id);
+      if (!low) continue;
+      const r = await pushToStaff(peopleFor(s, people), { title: `${low.title} · ${s.name}`, body: `${low.body}: suggested order ready.`, url: `/store/${s.code}/purchasing/new` });
       pushed += r.users;
     } catch (e) {
       // The other stores still get theirs, and this one is free to be tried again today.
@@ -265,6 +263,15 @@ export async function lowStockDigest(now = new Date()) {
   // A digest that failed for some stores has failed: the job must say so (as the bots do).
   if (failed.length) throw new Error(`Low-stock digest failed for ${failed.length} store${failed.length === 1 ? "" : "s"}. ${failed.join("; ")}`);
   return { pushed };
+}
+
+/** What is low at a store today (from the replenishment plan) in a push's words, or null when nothing is. */
+export async function lowStock(storeId: string) {
+  const low = (await replenishmentPlan(storeId)).filter((r) => r.available <= r.reorderPoint);
+  if (!low.length) return null;
+  const out = low.filter((r) => r.available <= 0).length;
+  const top = low.slice(0, 3).map((r) => r.name).join(", ");
+  return { title: `${low.length} SKU${low.length === 1 ? "" : "s"} low on stock`, body: `${out ? `${out} out of stock. ` : ""}${top}${low.length > 3 ? ` and ${low.length - 3} more` : ""}` };
 }
 
 /** Event keys older than 60 days are of no further use. */

@@ -6,6 +6,7 @@ import { PosApp } from "@/components/pos/pos-app";
 
 export default async function PosPage() {
   const device = await getDevice();
-  if (!device) redirect("/pos/pair");
+  // A staff phone (the Team app) is never a till: the pair page says so and can pair it as one instead.
+  if (!device || device.kind === "PHONE") redirect("/pos/pair");
   return <PosApp deviceId={device.id} />;
 }

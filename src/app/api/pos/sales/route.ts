@@ -5,7 +5,7 @@
 import { db } from "@/server/db";
 import { postPosSale, undoHalfSale, type PosSaleInput } from "@/server/sales";
 import { quote } from "@/server/pricing";
-import { actorOf, json, readBody, withStaff, PosError } from "@/server/pos/http";
+import { actorOf, json, readBody, withStaff, PosError, withTill } from "@/server/pos/http";
 import { audit } from "@/server/audit";
 import { SaleBody } from "@/server/pos/schemas";
 import { receipt, salesHistory } from "@/server/pos/receipts";
@@ -17,7 +17,7 @@ export const GET = withStaff(async (req, pos) => {
   return json(await salesHistory(pos.device.storeId, { q: sp.get("q") ?? undefined, before: sp.get("before") ?? undefined }));
 });
 
-export const POST = withStaff(async (req, pos) => {
+export const POST = withTill(async (req, pos) => {
   const b = await readBody(req, SaleBody);
   const storeId = pos.device.storeId;
 

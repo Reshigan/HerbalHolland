@@ -90,7 +90,7 @@ export async function analytics(now: Date, extra: { insights: string[]; members:
     discountCents: s.discountCents, members: s.members, cardCents: s.cardCents, cashCents: s.cashCents, otherCents: s.payshapCents + s.eftCents + s.loyaltyCents + s.onlineCents + s.accountCents,
   }));
   const ids = [...new Set(rows.map((r) => r.storeId))];
-  const names = new Map((await db.store.findMany({ where: { OR: [{ id: { in: ids.slice(0, 90) } }, { kind: "RETAIL", devices: { some: { active: true } } }] }, select: { id: true, name: true } })).map((s) => [s.id, s.name]));
+  const names = new Map((await db.store.findMany({ where: { OR: [{ id: { in: ids.slice(0, 90) } }, { kind: "RETAIL", devices: { some: { active: true, kind: "TILL" } } }] }, select: { id: true, name: true } })).map((s) => [s.id, s.name]));
   const all = scopeOf("all", "All stores", rows, day);
   const stores = [...names].map(([id, name]) => scopeOf(id, name, rows.filter((r) => r.storeId === id), day)).sort((a, b) => b.periods[2].cur.cents + b.periods[3].cur.cents - a.periods[2].cur.cents - a.periods[3].cur.cents || a.name.localeCompare(b.name));
   const shown = stores.slice(0, STORE_PAGES);
@@ -156,13 +156,13 @@ async function trading(now: Date) {
   const from = addDays(to, -1);
   const day = { gte: from, lt: to };
   const lastWeek = { gte: addDays(from, -7), lt: addDays(to, -7) };
-  const stores = await db.store.findMany({ where: { kind: "RETAIL", devices: { some: { active: true } } }, orderBy: { name: "asc" }, select: { id: true, name: true } });
+  const stores = await db.store.findMany({ where: { kind: "RETAIL", devices: { some: { active: true, kind: "TILL" } } }, orderBy: { name: "asc" }, select: { id: true, name: true } });
   const ids = stores.map((s) => s.id);
   const [sales, memberSales, before, seen, shifts, stock, lines, app, orders, ordersWaiting] = await Promise.all([
     db.sale.groupBy({ by: ["storeId", "kind"], where: { storeId: { in: ids }, createdAt: day }, _count: { _all: true }, _sum: { totalCents: true } }),
     db.sale.groupBy({ by: ["storeId"], where: { storeId: { in: ids }, createdAt: day, kind: "SALE", customerId: { not: null } }, _count: { _all: true } }),
     db.sale.groupBy({ by: ["storeId"], where: { storeId: { in: ids }, createdAt: lastWeek }, _sum: { totalCents: true } }),
-    db.device.groupBy({ by: ["storeId"], where: { storeId: { in: ids }, lastSeenAt: { gte: from } }, _count: { _all: true } }),
+    db.device.groupBy({ by: ["storeId"], where: { storeId: { in: ids }, kind: "TILL", lastSeenAt: { gte: from } }, _count: { _all: true } }),
     db.shift.findMany({ where: { storeId: { in: ids }, closedAt: null, openedAt: { lt: from } }, orderBy: { openedAt: "asc" }, select: { storeId: true, openedAt: true } }),
     db.$queryRaw<{ storeId: string; ranged: number; empty: number }[]>`
       SELECT sv."storeId", COUNT(*) AS ranged,

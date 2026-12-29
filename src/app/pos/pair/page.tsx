@@ -12,7 +12,7 @@ export default async function PairPage() {
   const [mine, demoList] = await Promise.all([staff ? pairableStores(staff) : Promise.resolve([]), demo ? demoStores() : Promise.resolve([])]);
   return (
     <PairScreen
-      paired={device ? { name: device.name, prefix: device.prefix, store: { code: device.store.code, name: device.store.name } } : null}
+      paired={device ? { name: device.name, prefix: device.prefix, kind: device.kind, store: { code: device.store.code, name: device.store.name } } : null}
       staff={staff && mine.length ? { name: staff.name, stores: mine } : null}
       demoStores={demoList}
     />

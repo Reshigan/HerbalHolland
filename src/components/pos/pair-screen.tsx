@@ -1,5 +1,6 @@
 "use client";
-// Pairing: sign in as a manager/owner/HQ → choose the store → name the till.
+// Pairing: sign in as a manager/owner/HQ → choose the store → name the till. The Team app (/team/pair) pairs a staff
+// phone the same way (app="team"): a PHONE device, which never sells, named after the person who carries it.
 import { useEffect, useState } from "react";
 import { ArrowRight, CheckCircle2, MonitorSmartphone, Store as StoreIcon } from "lucide-react";
 import { Mark, Wordmark } from "@/components/brand/logo";
@@ -16,21 +17,27 @@ export function PairScreen({
   paired,
   staff,
   demoStores,
+  app = "till",
 }: {
-  paired: { name: string; prefix: string; store: { code: string; name: string } } | null;
+  paired: { name: string; prefix: string; kind: string; store: { code: string; name: string } } | null;
   staff: { name: string; stores: PairableStore[] } | null;
   demoStores: PairableStore[];
+  app?: "till" | "team";
 }) {
+  const team = app === "team";
+  const home = team ? "/team" : "/pos";
+  // Paired as the other kind (a till opened at /team/pair, or a staff phone at /pos/pair): pairing again replaces it.
+  const otherKind = !!paired && paired.kind !== (team ? "PHONE" : "TILL");
   const [creds, setCreds] = useState({ email: "", password: "" });
   const [showPw, setShowPw] = useState(false);
   const [newPw, setNewPw] = useState<string | null>(null); // set when the manager is still on a temporary password
   const [signedIn, setSignedIn] = useState<{ name: string; stores: PairableStore[]; via: "password" | "session" } | null>(staff ? { ...staff, via: "session" } : null);
   const [storeId, setStoreId] = useState<string | null>(staff?.stores.length === 1 ? staff.stores[0].id : null);
-  const [name, setName] = useState("Counter 1");
+  const [name, setName] = useState(team ? "" : "Counter 1");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [queued, setQueued] = useState(0);
-  const [repair, setRepair] = useState(!paired);
+  const [repair, setRepair] = useState(!paired || otherKind);
 
   useEffect(() => setQueued(loadOutbox().length), []);
 
@@ -56,8 +63,8 @@ export function PairScreen({
     setBusy(id);
     setError(null);
     try {
-      await api("/api/pos/pair", { body: { action: "pair", via, storeId: id, name, ...(via === "password" ? creds : {}) } });
-      window.location.assign("/pos");
+      await api("/api/pos/pair", { body: { action: "pair", via, storeId: id, name: name.trim() || (team ? "Staff phone" : "Counter"), kind: team ? "PHONE" : "TILL", ...(via === "password" ? creds : {}) } });
+      window.location.assign(home);
     } catch (err) {
       setError(errorText(err));
       setBusy(null);
@@ -72,8 +79,17 @@ export function PairScreen({
           <Mark className="h-12 w-12" />
           <Wordmark className="text-lg" />
         </div>
-        <h1 className="mt-8 font-display text-3xl font-semibold text-white sm:text-4xl">Pair this till</h1>
-        <p className="mt-2 max-w-xl text-ink-400">Link this tablet or phone to a store once. Staff then sign in with their PIN, and the till keeps selling (cash) even when the connection drops.</p>
+        <h1 className="mt-8 font-display text-3xl font-semibold text-white sm:text-4xl">{team ? "Pair this phone" : "Pair this till"}</h1>
+        <p className="mt-2 max-w-xl text-ink-400">
+          {team
+            ? "Link this phone to a store once. Staff then sign in with the same PIN they use on the till, to see orders, check prices and stock, and count stock takes. The phone never sells."
+            : "Link this tablet or phone to a store once. Staff then sign in with their PIN, and the till keeps selling (cash) even when the connection drops."}
+        </p>
+        {otherKind && paired && (
+          <Alert tone="warn" className="mt-6">
+            This browser is paired to {paired.store.name} as {paired.kind === "PHONE" ? "a staff phone" : "a till"} ({paired.name}). Pairing it here {team ? "as a staff phone stops it working as a till" : "as a till stops it working as a staff phone"}.
+          </Alert>
+        )}
 
         {queued > 0 && (
           <Alert tone="warn" className="mt-6">
@@ -83,8 +99,8 @@ export function PairScreen({
         {error && <Alert className="mt-6">{error}</Alert>}
 
         {/* Optional first step: the till on the home screen, full-screen, with its shell cached for offline. Pairing works either way. */}
-        <InstallPrompt app="till" className="mt-6" />
-        <ServiceWorker src="/sw.js" scope="/pos" />
+        <InstallPrompt app={team ? "team" : "till"} className="mt-6" />
+        {team ? <ServiceWorker src="/team-sw.js" scope="/team" /> : <ServiceWorker src="/sw.js" scope="/pos" />}
 
         {paired && !repair ? (
           <section className="mt-8 rounded-3xl bg-ink-900 p-6 ring-1 ring-ink-800">
@@ -94,14 +110,12 @@ export function PairScreen({
                 <div className="font-semibold text-white">
                   Paired to {paired.store.name} ({paired.store.code})
                 </div>
-                <div className="text-sm text-ink-400">
-                  {paired.name} · receipts {paired.store.code}-{paired.prefix}#####
-                </div>
+                <div className="text-sm text-ink-400">{team ? paired.name : `${paired.name} · receipts ${paired.store.code}-${paired.prefix}#####`}</div>
               </div>
             </div>
             <div className="mt-5 flex flex-wrap gap-2">
-              <a href="/pos" className="inline-flex h-14 items-center gap-2 rounded-full bg-brand-500 px-6 font-semibold text-ink-950 hover:bg-brand-400">
-                Open the till <ArrowRight className="h-5 w-5" />
+              <a href={home} className="inline-flex h-14 items-center gap-2 rounded-full bg-brand-500 px-6 font-semibold text-ink-950 hover:bg-brand-400">
+                {team ? "Open the app" : "Open the till"} <ArrowRight className="h-5 w-5" />
               </a>
               <PosButton variant="outline" size="lg" onClick={() => setRepair(true)}>
                 Pair to a different store
@@ -114,7 +128,7 @@ export function PairScreen({
               <h2 id="pair-signin" className="font-display text-xl font-semibold text-white">
                 {signedIn ? `Signed in as ${signedIn.name}` : "Manager sign-in"}
               </h2>
-              <p className="mt-1 text-sm text-ink-400">{signedIn ? "Choose the store and name this till." : "A store manager, owner or HQ user pairs tills."}</p>
+              <p className="mt-1 text-sm text-ink-400">{signedIn ? (team ? "Choose the store and say whose phone this is." : "Choose the store and name this till.") : team ? "A store manager, owner or HQ user pairs staff phones." : "A store manager, owner or HQ user pairs tills."}</p>
               {!signedIn ? (
                 <form onSubmit={signIn} className="mt-5 space-y-4">
                   <Field label="Work email" htmlFor="pair-email">
@@ -153,11 +167,17 @@ export function PairScreen({
                       ))}
                     </div>
                   </fieldset>
-                  <Field label="Till name" htmlFor="till-name" hint="Shown on receipts and Z-reports, e.g. Counter 2 or Pop-up tablet">
-                    <TextInput id="till-name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
-                  </Field>
+                  {team ? (
+                    <Field label="Whose phone is this?" htmlFor="till-name" hint="The back office lists it as Phone · and this name, e.g. Phone · Thandi">
+                      <TextInput id="till-name" value={name} maxLength={40} autoComplete="off" onChange={(e) => setName(e.target.value)} placeholder="Their first name, or Shared phone" />
+                    </Field>
+                  ) : (
+                    <Field label="Till name" htmlFor="till-name" hint="Shown on receipts and Z-reports, e.g. Counter 2 or Pop-up tablet">
+                      <TextInput id="till-name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
+                    </Field>
+                  )}
                   <PosButton variant="primary" size="lg" className="w-full" disabled={!storeId || !name.trim()} busy={!!busy && busy === storeId} onClick={() => storeId && void pair(signedIn.via, storeId)} data-testid="pair-submit">
-                    <MonitorSmartphone className="h-5 w-5" /> Pair this till
+                    <MonitorSmartphone className="h-5 w-5" /> {team ? "Pair this phone" : "Pair this till"}
                   </PosButton>
                   {signedIn.via === "password" && (
                     <button type="button" onClick={() => (setSignedIn(null), setStoreId(null))} className="h-12 text-sm font-semibold text-ink-400 hover:text-white">

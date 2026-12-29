@@ -5,7 +5,7 @@ import { z } from "zod";
 import { db } from "@/server/db";
 import { advanceOrder } from "@/server/orders";
 import { getSettings } from "@/server/settings";
-import { json, readBody, withStaff, actorOf, PosError } from "@/server/pos/http";
+import { json, readBody, withStaff, actorOf, PosError, tillOnly } from "@/server/pos/http";
 import { MoneyTender } from "@/server/pos/schemas";
 import { codeMatches } from "@/server/pos/orders";
 import { memberNoFrom } from "@/components/pos/lib/rules";
@@ -26,6 +26,8 @@ const Body = z.object({
 export const POST = withStaff<Ctx>(async (req, pos, { params }) => {
   const { id } = await params;
   const b = await readBody(req, Body);
+  // A staff phone (the Team app) packs orders and marks them ready; handover, dispatch and cancelling stay on the till.
+  if (b.to !== "PICKING" && b.to !== "READY") tillOnly(pos.device);
   const order = await db.order.findUnique({ where: { id }, select: { storeId: true, code: true, collectionCode: true, fulfilment: true, status: true, paymentStatus: true, customer: { select: { memberNo: true } } } });
   if (!order || order.storeId !== pos.device.storeId) throw new PosError("Order not found at this store", 404);
 

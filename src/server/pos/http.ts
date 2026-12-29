@@ -85,6 +85,20 @@ export function withStaff<C = unknown>(handler: (req: Request, pos: PosStaff, ct
   };
 }
 
+export const PHONE_DEVICE = "This is a staff phone. Shifts, sales, refunds, payments and handovers happen on the till";
+/** Refuses a staff phone (the Team app) where only a till may act: shifts, sales, refunds, payments and handovers. */
+export function tillOnly(device: { kind: string }) {
+  if (device.kind === "PHONE") throw new PosError(PHONE_DEVICE, 403, "PHONE_DEVICE");
+}
+
+/** withStaff for a till's own work: a staff phone gets 403 PHONE_DEVICE. */
+export function withTill<C = unknown>(handler: (req: Request, pos: PosStaff, ctx: C) => Promise<Response>) {
+  return withStaff<C>(async (req, pos, ctx) => {
+    tillOnly(pos.device);
+    return handler(req, pos, ctx);
+  });
+}
+
 /** Unauthenticated handler (pairing) with the same error mapping and cross-site check (pairing sets the device cookie). */
 export function open<C = unknown>(handler: (req: Request, ctx: C) => Promise<Response>) {
   return async (req: Request, ctx: C) => {

@@ -73,3 +73,21 @@ trade orders and the rep's sales against targets. Nothing of it lives here, so a
   `.github/workflows/android-rep.yml` on a push to main that touches `android/rep/`, signed with the till's key
   (alias `till`, the same repository secrets), so `assetlinks.json` lists `com.herbalholland.rep` with that fingerprint.
 - **Build by hand:** as the till, in `android/rep`. It is never published on Google Play.
+
+## Herbal Holland Team, the store staff app (`team/`, direct download)
+
+A Trusted Web Activity like the rep app, for member advisors and managers on their own Android phones, upright. It
+opens `/team`: the store's orders to pack, pre-orders and DC deliveries, stock lookup and price checks (camera
+barcode scan), counting an open stock take, and push notifications. It never sells, takes payments or refunds: the
+server refuses a shift, a sale, a refund or a handover from a phone (`PHONE_DEVICE`).
+
+- **Install:** download `https://shop.herbalholland.com/apps/hh-team.apk` on the phone, allow "Install unknown apps"
+  for the browser once, open the file. A manager, owner or HQ user pairs the phone to the store once (`/team/pair`);
+  staff then sign in with their till PIN. iPhones add `/team` to the home screen from Safari instead.
+- **Notifications:** the app holds the Android notification permission and shows the web app's pushes as its own
+  (the `DelegationService` from androidbrowserhelper, with `NotificationPermissionRequestActivity`).
+- **Updates:** the same self-update as the till (`UpdateActivity.java`, `/apps/hh-team.json`). A new APK is built by
+  `.github/workflows/android-team.yml` on a push to main that touches `android/team/` (or run by hand), signed with
+  the till's key (alias `till`, the same repository secrets), so `assetlinks.json` lists `com.herbalholland.team`
+  with that fingerprint.
+- **Build by hand:** as the till, in `android/team`. It is never published on Google Play.

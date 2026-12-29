@@ -190,6 +190,7 @@ model User {
   companyId          String?
   store              Store?    @relation(fields: [storeId], references: [id])
   storeId            String?
+  notify             Json? // Team app: notification categories this person switched off (JSON list); null = all on
   repStores          Json? // TRADE_REP: ids of the stores the rep sells for (where their orders are collected); null = any
   region             Region?   @relation(fields: [regionId], references: [id])
   regionId           String?
@@ -233,6 +234,7 @@ model Device {
   prefix     String // receipt-number prefix, unique per store
   seq        Int       @default(0)
   tokenHash  String    @unique
+  kind       String    @default("TILL") // TILL | PHONE (the Team app: never opens a shift, sells, refunds or hands over)
   active     Boolean   @default(true)
   lastSeenAt DateTime?
   createdAt  DateTime  @default(now())
@@ -1926,6 +1928,7 @@ model StaffPushSubscription {
   p256dh     String // the subscription's keys
   auth       String
   userAgent  String?
+  app        String    @default("OFFICE") // OFFICE (back office, manager pushes) | TEAM (the Team app's pushes)
   createdAt  DateTime  @default(now())
   lastUsedAt DateTime?
 

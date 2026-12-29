@@ -13,6 +13,7 @@ const Body = z.discriminatedUnion("action", [
     storeId: z.string().min(1, "Choose a store"),
     name: z.string().trim().min(1, "Name this till").max(40, "Keep the till name under 40 characters"),
     via: z.enum(["password", "session", "demo"]),
+    kind: z.enum(["TILL", "PHONE"]).default("TILL"), // PHONE: a staff phone for the Team app (/team), never a till
     email: z.string().optional(),
     password: z.string().optional(),
   }),
@@ -36,6 +37,6 @@ export const POST = open(async (req) => {
     if (!allowed.some((s) => s.id === b.storeId)) throw new PosError("You can't pair tills for that store", 403);
     actor = { type: "USER", id: user.id, name: user.name };
   }
-  const { device, store } = await pairTill({ storeId: b.storeId, name: b.name, actor, previous: await getDevice() });
-  return json({ device: { name: device.name, prefix: device.prefix }, store: { code: store.code, name: store.name } });
+  const { device, store } = await pairTill({ storeId: b.storeId, name: b.name, actor, previous: await getDevice(), kind: b.kind });
+  return json({ device: { name: device.name, prefix: device.prefix, kind: device.kind }, store: { code: store.code, name: store.name } });
 });
