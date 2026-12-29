@@ -16,11 +16,12 @@ import { zar } from "@/lib/money";
 const STORE_PAGES = 12; // a page each for the largest stores; the rest are in the total
 const CHART_CID = "hh-daily-charts";
 
-export async function sendMembershipDigest(now = new Date()) {
+/** `again`: send to every address even if today's already went (HQ → Bots → "Send it now"). */
+export async function sendMembershipDigest(now = new Date(), { again = false } = {}) {
   const to = (process.env.MEMBERSHIP_DIGEST_TO ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   const key = (address: string) => `membership-digest:${dayKey(now)}:${address}`;
   const done = new Set((await db.staffPushEvent.findMany({ where: { key: { in: to.map(key) } }, select: { key: true } })).map((e) => e.key));
-  const owed = to.filter((a) => !done.has(key(a)));
+  const owed = again ? to : to.filter((a) => !done.has(key(a)));
   if (!owed.length) return { sent: 0 };
   const since = new Date(now.getTime() - 24 * 60 * 60_000);
   const [total, verified, newCount, sources] = await Promise.all([
@@ -54,7 +55,7 @@ export async function sendMembershipDigest(now = new Date()) {
     await sendEmail({ to: address, subject, text, html, attachments });
     await claimEvents([key(address)]);
   }
-  return { sent: owed.length, members: total, new: newCount };
+  return { sent: owed.length, members: total, new: newCount, pdf: !!printed.pdf };
 }
 
 /** The report printed to a PDF, with its chart block as a picture for the email. Without a browser the email goes as it is. */
