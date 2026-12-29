@@ -37,4 +37,5 @@ it("sends one report with sales, stock, members and insights, once a day", async
   // The trends: the four periods for all stores and each store, each against the period before.
   expect(sent[0].text).toMatch(/Trends, all stores:\n.*: R650\.00\n {2}Last 7 days: R650\.00/);
   expect(sent[0].html).toMatch(/Last 7 days[\s\S]*R650[\s\S]*All stores/);
+  expect(sent[0].html).toMatch(/Retail \(stores\)[\s\S]*Wholesale \(agents\)[\s\S]*Together/);
 });

@@ -110,6 +110,17 @@ export async function analytics(now: Date, extra: { insights: string[]; members:
       WHERE d.date >= ${d60} AND d.date <= ${date(day)} GROUP BY c.name ORDER BY cur DESC LIMIT 10`,
     db.$queryRaw<{ day: string; n: number }[]>`SELECT date("createdAt", '+2 hours') AS day, COUNT(*) AS n FROM "Customer" WHERE "createdAt" >= ${addDays(end, -35)} AND "createdAt" < ${end} GROUP BY 1`,
   ]);
+  // Wholesale: the trade channel's tax invoices and credit notes, by the agent who looks after the account.
+  // ponytail: an account moved to another agent takes its past invoices with it; store the agent on the sale if that matters.
+  const trade = await db.$queryRaw<{ rep: string; day: string; n: number; refunds: number; gross: number; vat: number; cost: number }[]>`
+    SELECT COALESCE(a."repId", '') AS rep, date(s."createdAt", '+2 hours') AS day, SUM(CASE WHEN s.kind = 'SALE' THEN 1 ELSE 0 END) AS n, SUM(CASE WHEN s.kind = 'REFUND' THEN 1 ELSE 0 END) AS refunds,
+      SUM(s."totalCents") AS gross, SUM(s."vatCents") AS vat, SUM(s."costCents") AS cost
+    FROM "Sale" s LEFT JOIN "TradeAccount" a ON a.id = s."tradeAccountId"
+    WHERE s.channel = 'WHOLESALE' AND s."createdAt" >= ${addDays(end, -215)} AND s."createdAt" < ${end} GROUP BY 1, 2`;
+  const tradeRows: StatRow[] = trade.map((t) => ({ storeId: t.rep, day: t.day, sales: Number(t.n), refunds: Number(t.refunds), units: 0, grossCents: Number(t.gross), vatCents: Number(t.vat), costCents: Number(t.cost), discountCents: 0, members: 0, cardCents: 0, cashCents: 0, otherCents: 0 }));
+  const reps = await db.user.findMany({ where: { role: "TRADE_REP", OR: [{ active: true }, { id: { in: [...new Set(tradeRows.map((r) => r.storeId))].filter(Boolean).slice(0, 90) } }] }, orderBy: { name: "asc" }, select: { id: true, name: true } });
+  const agents = reps.map((r) => scopeOf(r.id, r.name, tradeRows.filter((x) => x.storeId === r.id), day));
+  if (tradeRows.some((r) => !r.storeId)) agents.push(scopeOf("", "Direct (no agent)", tradeRows.filter((x) => !x.storeId), day));
   const heat: ReportDoc["heat"] = {};
   const grid = (id: string) => (heat[id] ??= Array.from({ length: 7 }, () => Array<number>(24).fill(0)));
   for (const h of hours) {
@@ -126,6 +137,7 @@ export async function analytics(now: Date, extra: { insights: string[]; members:
   return {
     dayLabel: fmtDate(addDays(end, -1)),
     all, stores: shown, moreStores: stores.length - shown.length, heat,
+    wholesale: scopeOf("wholesale", "Wholesale", tradeRows, day), agents, together: scopeOf("together", "Together", [...rows, ...tradeRows], day),
     insights: [...extra.insights, ...trendInsights(all, shown)],
     products: top.map((t) => {
       const v = vnames.find((x) => x.id === t.id), b = before.find((x) => x.variantId === t.id);
