@@ -89,8 +89,9 @@ export async function memberLedger(customerId: string, page: number, pageSize = 
   return { rows, total };
 }
 
-export async function memberOrders(customerId: string, page: number, pageSize = 10) {
-  const where = { customerId };
+/** The member's app orders, newest first. Cancelled ones are a list of their own, so they never mix with live orders. */
+export async function memberOrders(customerId: string, page: number, pageSize = 10, cancelled = false) {
+  const where = { customerId, status: cancelled ? ("CANCELLED" as const) : { not: "CANCELLED" as const } };
   const [rows, total] = await Promise.all([
     db.order.findMany({
       where,

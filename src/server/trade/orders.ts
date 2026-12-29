@@ -502,13 +502,13 @@ async function postTradeOrderSale(
 export const tradeOrderById = (id: string) => db.tradeOrder.findUnique({ where: { id }, include: ORDER_INCLUDE });
 
 /** Orders for HQ (all), a store (its own, by `storeId`) or the portal (`accountId`): by status, newest first, paginated. */
-export async function listTradeOrders(f: { accountId?: string | null; storeId?: string | null; status?: TradeOrderStatus | "OPEN" | "ALL" | null; page?: number; pageSize?: number } = {}) {
+export async function listTradeOrders(f: { accountId?: string | null; storeId?: string | null; status?: TradeOrderStatus | "OPEN" | "LIVE" | "ALL" | null; page?: number; pageSize?: number } = {}) {
   const page = Math.max(1, Math.floor(f.page ?? 1));
   const pageSize = Math.min(100, Math.max(1, Math.floor(f.pageSize ?? 25)));
   const where: Prisma.TradeOrderWhereInput = {
     ...(f.accountId ? { tradeAccountId: f.accountId } : {}),
     ...(f.storeId ? { storeId: f.storeId } : {}),
-    ...(f.status === "OPEN" ? { status: { in: ["PENDING_PAYMENT", "PLACED", "PICKING", "READY"] as TradeOrderStatus[] } } : f.status && f.status !== "ALL" ? { status: f.status } : {}),
+    ...(f.status === "OPEN" ? { status: { in: ["PENDING_PAYMENT", "PLACED", "PICKING", "READY"] as TradeOrderStatus[] } } : f.status === "LIVE" ? { status: { not: "CANCELLED" } } : f.status && f.status !== "ALL" ? { status: f.status } : {}),
   };
   const [total, rows] = await Promise.all([
     db.tradeOrder.count({ where }),

@@ -22,6 +22,7 @@ import { Pagination, pageParam } from "@/components/ui/pagination";
 import { FilterForm, FilterSelect, SearchField } from "@/components/hq/filter-form";
 import { ActionForm, FieldError, SubmitButton } from "@/components/ui/action-form";
 import { ViewOnly } from "@/components/hq/ui";
+import { CancelledOrders } from "@/components/admin/cancelled-orders";
 import { SavedViews } from "@/components/admin/saved-views";
 import { saveEcommerceSettings } from "./actions";
 import type { Fulfilment, OrderStatus, Prisma } from "@/generated/prisma/client";
@@ -54,10 +55,11 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const q = sp.q?.trim();
   const from = parseDay(sp.from);
   const to = parseDay(sp.to);
-  const where: Prisma.OrderWhereInput = {
+  // With no status chosen, cancelled orders sit in one closed group below the list.
+  const byStatus = STATUSES.includes(sp.status as OrderStatus) || sp.status === "OPEN";
+  const filters: Prisma.OrderWhereInput = {
     AND: [
       { storeId: { in: ids } },
-      STATUSES.includes(sp.status as OrderStatus) ? { status: sp.status as OrderStatus } : sp.status === "OPEN" ? { status: { in: OPEN } } : {},
       sp.fulfilment && sp.fulfilment in FULFIL ? { fulfilment: sp.fulfilment as Fulfilment } : {},
       sp.store ? { store: { code: sp.store } } : {},
       from ? { createdAt: { gte: from } } : {},
@@ -65,8 +67,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       q ? { OR: [{ code: { equals: q.toUpperCase() } }, { code: { startsWith: q.toUpperCase() } }, { customer: { memberNo: q.toUpperCase() } }] } : {},
     ],
   };
+  const where: Prisma.OrderWhereInput = { AND: [filters, { status: sp.status === "OPEN" ? { in: OPEN } : byStatus ? (sp.status as OrderStatus) : { not: "CANCELLED" } }] };
+  const gone: Prisma.OrderWhereInput = { AND: [filters, { status: "CANCELLED" }] };
   const r30 = resolveRange({ range: "30d" });
-  const [total, orders, queue, online, stores, settings] = await Promise.all([
+  const [total, orders, queue, online, stores, settings, cancelled, cancelledTotal] = await Promise.all([
     db.order.count({ where }),
     settingsTab
       ? []
@@ -81,6 +85,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     salesSummary(ids, r30, "ONLINE"),
     db.store.findMany({ where: { id: { in: ids } }, select: { code: true, name: true }, orderBy: { name: "asc" } }),
     getSettings(),
+    settingsTab || byStatus
+      ? []
+      : db.order.findMany({ where: gone, include: { customer: { select: { firstName: true, lastName: true } }, store: { select: { name: true } } }, orderBy: { createdAt: "desc" }, take: pageSize }),
+    settingsTab || byStatus ? 0 : db.order.count({ where: gone }),
   ]);
   const qn = (s: OrderStatus) => queue.find((x) => x.status === s)?._count ?? 0;
   const href = (p: Record<string, string | number | undefined>) => `/hq/orders${qs({ ...sp, ...p })}`;
@@ -221,6 +229,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             </tbody>
           </Table>
           <Pagination page={page} pageSize={pageSize} total={total} href={(p) => href({ page: p })} />
+          <CancelledOrders orders={cancelled} total={cancelledTotal} href={(o) => `/hq/orders/${o.code}`} allHref={href({ status: "CANCELLED", page: undefined })} open={!!q} />
         </Card>
       )}
     </>
