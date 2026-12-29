@@ -1,4 +1,4 @@
-// The one morning email's words (pure): what yesterday's trading says, then sales, the app, stock and members.
+// The one morning email's words (pure): what needs attention after yesterday's trading, then sales, the app, stock and members.
 import { membershipDigestText, type Digest } from "./membership-digest";
 import { zar } from "./money";
 
@@ -24,40 +24,37 @@ export type DailyReport = {
   members: Digest;
 };
 
-const pct = (a: number, b: number) => Math.round(((a - b) / b) * 100);
+/** Names, at most six, then how many more: a list stays readable at 1,000 stores. */
+const names = (xs: string[]) => (xs.length <= 6 ? xs.join(", ") : `${xs.slice(0, 6).join(", ")} and ${xs.length - 6} more`);
 
-/** What the numbers mean, most pressing first. Each line names the store and what to do about it. */
+/** What needs someone's attention today, one line per kind of problem with the stores it applies to. */
 export function insights(r: DailyReport): string[] {
   const out: string[] = [];
-  for (const s of r.stores) {
-    if (!s.sales && s.tillSeen) out.push(`${s.name}: the till was online but no sale went through it. If the shop traded, sales were taken outside the system, so stock, rewards and this report are all missing them.`);
-    else if (!s.sales) out.push(`${s.name}: no sales, and its till was not online all day.`);
-    if (s.shiftOpenSince) out.push(`${s.name}: the shift opened on ${s.shiftOpenSince} was never cashed up. Close it and count the cash, then open a new shift each day.`);
-    if (s.sales && s.lastWeekCents) {
-      const d = pct(s.totalCents, s.lastWeekCents);
-      if (Math.abs(d) >= 10) out.push(`${s.name}: sales were ${Math.abs(d)}% ${d > 0 ? "up" : "down"} on the same day last week (${zar(s.totalCents)} against ${zar(s.lastWeekCents)}).`);
-    }
-    if (s.sales >= 5 && s.memberSales / s.sales < 0.5) out.push(`${s.name}: only ${s.memberSales} of ${s.sales} sales had a member's card on them. Ask for the card at every sale.`);
-    if (s.sales && s.refunds / s.sales >= 0.1) out.push(`${s.name}: ${s.refunds} refunds against ${s.sales} sales. Have a look at why.`);
-    if (s.ranged && s.outOfStock / s.ranged >= 0.2) out.push(`${s.name}: ${s.outOfStock} of ${s.ranged} items on its list have no stock, so members cannot see or order them.`);
-  }
+  const where = (test: (s: StoreDay) => boolean, say: (s: StoreDay) => string = (s) => s.name) => r.stores.filter(test).map(say);
+  const silent = where((s) => !s.sales && s.tillSeen);
+  if (silent.length) out.push(`Till online but no sale went through it: ${names(silent)}. If the shop traded, those sales were taken outside the system, so stock, rewards and this report are missing them.`);
+  const dark = where((s) => !s.sales && !s.tillSeen);
+  if (dark.length) out.push(`No sales and the till was not online all day: ${names(dark)}.`);
+  const open = where((s) => !!s.shiftOpenSince, (s) => `${s.name} (opened ${s.shiftOpenSince})`);
+  if (open.length) out.push(`Shifts never cashed up: ${names(open)}. Close each one and count the cash, then open a new shift each day.`);
+  const cards = where((s) => s.sales >= 5 && s.memberSales / s.sales < 0.5, (s) => `${s.name} (${s.memberSales} of ${s.sales})`);
+  if (cards.length) out.push(`Fewer than half the sales had a member's card at ${names(cards)}. Ask for the card at every sale.`);
+  const refunds = where((s) => !!s.sales && s.refunds / s.sales >= 0.1, (s) => `${s.name} (${s.refunds} against ${s.sales} sales)`);
+  if (refunds.length) out.push(`Refunds were one in ten sales or more at ${names(refunds)}. Have a look at why.`);
+  const empty = where((s) => !!s.ranged && s.outOfStock / s.ranged >= 0.2, (s) => `${s.name} (${s.outOfStock} of ${s.ranged})`);
+  if (empty.length) out.push(`A fifth or more of the range has no stock at ${names(empty)}, so members cannot see or order those items.`);
   if (r.appMembers && !r.orders) out.push(`${r.appMembers} ${r.appMembers === 1 ? "member" : "members"} opened the app and nobody ordered. Tell members that click and collect is open, in store and by message.`);
-  if (r.ordersWaiting) out.push(`${r.ordersWaiting} click and collect ${r.ordersWaiting === 1 ? "order is" : "orders are"} waiting to be collected.`);
   const m = r.members;
   if (m.total && m.verified / m.total < 0.5) out.push(`${m.total - m.verified} of ${m.total} members have not shown an ID yet. Check it at their next visit.`);
-  if (r.top[0]) out.push(`Best seller: ${r.top[0].name}, ${r.top[0].qty} sold for ${zar(r.top[0].totalCents)}.`);
   return out;
 }
 
 export function dailyReportText(r: DailyReport) {
-  const total = r.stores.reduce((n, s) => n + s.totalCents, 0);
-  const sales = r.stores.reduce((n, s) => n + s.sales, 0);
   const points = insights(r);
-  const subject = `Herbal Holland daily report, ${r.day}: ${sales ? `${zar(total)} in ${sales} ${sales === 1 ? "sale" : "sales"}` : "no sales recorded"}, ${r.members.newCount ? `+${r.members.newCount}` : "no new"} members`;
   const lines = [
     `Daily report for ${r.day}`,
     "",
-    "What it says:",
+    "Needs attention:",
     ...(points.length ? points.map((p) => `  - ${p}`) : ["  Nothing needs attention."]),
     "",
     "Sales at the till:",
@@ -74,5 +71,5 @@ export function dailyReportText(r: DailyReport) {
     "",
     membershipDigestText(r.members).text,
   ];
-  return { subject, points, text: lines.join("\n") };
+  return { points, day: r.day, text: lines.join("\n") };
 }
