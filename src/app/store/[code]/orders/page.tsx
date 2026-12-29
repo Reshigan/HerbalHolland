@@ -17,6 +17,7 @@ import { TabLinks } from "@/components/ui/tabs";
 import { Table, Td, Th, Tr, SortableTh, sortParams } from "@/components/ui/table";
 import { Pagination, pageParam } from "@/components/ui/pagination";
 import { SearchForm } from "@/components/store/ui";
+import { CancelledOrders } from "@/components/admin/cancelled-orders";
 import { SavedViews } from "@/components/admin/saved-views";
 import type { OrderStatus, Prisma } from "@/generated/prisma/client";
 
@@ -30,7 +31,8 @@ const TABS: Record<string, { label: string; statuses: OrderStatus[] }> = {
   delivery: { label: "Out for delivery", statuses: ["OUT_FOR_DELIVERY"] },
   completed: { label: "Completed", statuses: ["COMPLETED"] },
   cancelled: { label: "Cancelled", statuses: ["CANCELLED"] },
-  all: { label: "All", statuses: ["PENDING_PAYMENT", "PLACED", "PICKING", "READY", "OUT_FOR_DELIVERY", "COMPLETED", "CANCELLED"] },
+  // Cancelled orders sit in one closed group below this list.
+  all: { label: "All", statuses: ["PENDING_PAYMENT", "PLACED", "PICKING", "READY", "OUT_FOR_DELIVERY", "COMPLETED"] },
 };
 
 const SORTS = ["pickup", "age", "member", "fulfilment", "total", "payment", "status"] as const;
@@ -58,7 +60,7 @@ export default async function OrdersPage({ params, searchParams }: { params: Pro
 
   const search: Prisma.OrderWhereInput = q ? { OR: [{ code: { contains: q } }, { customer: customerSearch(q) }] } : {};
   const where: Prisma.OrderWhereInput = { storeId: store.id, status: { in: TABS[tab].statuses }, ...search };
-  const [counts, total, orders, tradeOpen] = await Promise.all([
+  const [counts, total, orders, tradeOpen, cancelled] = await Promise.all([
     db.order.groupBy({ by: ["status"], where: { storeId: store.id, ...search }, _count: true }),
     db.order.count({ where }),
     db.order.findMany({
@@ -69,6 +71,9 @@ export default async function OrdersPage({ params, searchParams }: { params: Pro
       include: { customer: { select: { firstName: true, lastName: true, tier: true, memberNo: true } }, lines: { select: { qty: true } } },
     }),
     db.tradeOrder.count({ where: { storeId: store.id, fulfilment: "COLLECT", status: { in: ["PLACED", "PICKING", "READY"] } } }),
+    tab === "all"
+      ? db.order.findMany({ where: { storeId: store.id, status: "CANCELLED", ...search }, include: { customer: { select: { firstName: true, lastName: true } } }, orderBy: { createdAt: "desc" }, take: PAGE_SIZE })
+      : [],
   ]);
   const n = (statuses: OrderStatus[]) => counts.filter((c) => statuses.includes(c.status)).reduce((s, c) => s + c._count, 0);
   const tabHref = (t: string) => hrefWith(path, { q: q || undefined }, { tab: t === "todo" ? null : t });
@@ -162,6 +167,7 @@ export default async function OrdersPage({ params, searchParams }: { params: Pro
         <div className="border-t border-ink-100">
           <Pagination page={page} pageSize={PAGE_SIZE} total={total} href={(p) => hrefWith(path, sp, { page: p })} />
         </div>
+        {tab === "all" && <CancelledOrders orders={cancelled} total={n(["CANCELLED"])} href={(o) => `${path}/${o.id}`} allHref={tabHref("cancelled")} open={!!q} />}
       </Card>
     </>
   );

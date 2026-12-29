@@ -26,17 +26,19 @@ export const setTrainingGuard = (on: boolean) => void (trainingOn = on);
 export const trainingGuardOn = () => trainingOn;
 
 type PosEvent = "online" | "offline" | "locked" | "unpaired";
-const listeners = new Set<(e: PosEvent) => void>();
-export const onPosEvent = (fn: (e: PosEvent) => void) => {
+/** `asked`: when the request behind the event was sent. */
+const listeners = new Set<(e: PosEvent, asked: number) => void>();
+export const onPosEvent = (fn: (e: PosEvent, asked: number) => void) => {
   listeners.add(fn);
   return () => void listeners.delete(fn);
 };
-const emit = (e: PosEvent) => listeners.forEach((fn) => fn(e));
+const emit = (e: PosEvent, asked = Date.now()) => listeners.forEach((fn) => fn(e, asked));
 
 export async function api<T>(path: string, opts: { method?: string; body?: unknown; timeoutMs?: number; quiet401?: boolean; sync?: boolean } = {}): Promise<T> {
   const method = opts.method ?? (opts.body !== undefined ? "POST" : "GET");
   // `sync` marks the outbox: real sales rung up before training started still sync (they are not practice sales).
   if (trainingOn && !opts.sync && !trainingAllows(method, path)) throw new TrainingError();
+  const asked = Date.now();
   let res: Response;
   try {
     res = await fetch(path, {
@@ -57,7 +59,7 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
   emit("online");
   const data = (await res.json().catch(() => null)) as (T & { error?: string; code?: string }) | null;
   if (!res.ok) {
-    if (res.status === 401 && !opts.quiet401) emit(data?.code === "UNPAIRED" ? "unpaired" : data?.code === "LOCKED" ? "locked" : "online");
+    if (res.status === 401 && !opts.quiet401) emit(data?.code === "UNPAIRED" ? "unpaired" : data?.code === "LOCKED" ? "locked" : "online", asked);
     throw new ApiError(data?.error ?? `Request failed (${res.status})`, res.status, data?.code);
   }
   // A body cut off mid-read (e.g. by a reload) is no answer: callers get an OfflineError (a sale is queued and retried
