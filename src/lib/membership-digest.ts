@@ -1,4 +1,4 @@
-// The morning membership email's words (pure): totals, who joined in the last 24 hours, and where members came from.
+// The morning membership words (pure): totals, who joined on the day reported on (SAST), and where members came from.
 
 export type DigestMember = { memberNo: string; name: string; joinedVia: string | null; at: string };
 export type Digest = { day: string; total: number; verified: number; newCount: number; joined: DigestMember[]; bySource: { source: string; members: number }[] };
@@ -6,12 +6,12 @@ export type Digest = { day: string; total: number; verified: number; newCount: n
 const via = (s: string | null) => s || "direct";
 
 export function membershipDigestText(d: Digest) {
-  const subject = `Herbal Holland members: ${d.total} (${d.newCount ? `+${d.newCount}` : "no new"} in 24 hours)`;
+  const subject = `Herbal Holland members: ${d.total} (${d.newCount ? `+${d.newCount}` : "no new"} on the day)`;
   const lines = [
     `Membership on ${d.day}`,
     "",
     `Members: ${d.total}`,
-    `Joined in the last 24 hours: ${d.newCount}`,
+    `Joined on the day: ${d.newCount}`,
     `Age verified with an ID: ${d.verified} of ${d.total}`,
     "",
     ...(d.joined.length

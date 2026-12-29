@@ -1,6 +1,6 @@
 // The daily report's comparatives: each period against the one before it, and no change shown without a full earlier period.
 import { expect, it } from "vitest";
-import { scopeOf, shiftDay, trendInsights, type StatRow } from "@/lib/daily-analytics";
+import { scopeOf, shiftDay, type StatRow } from "@/lib/daily-analytics";
 
 const row = (day: string, grossCents: number, sales = 10): StatRow => ({ storeId: "s", day, sales, refunds: 0, units: sales * 2, grossCents, vatCents: Math.round((grossCents * 15) / 115), costCents: Math.round(grossCents * 0.4), discountCents: 0, members: sales / 2, cardCents: grossCents, cashCents: 0, otherCents: 0 });
 
@@ -19,7 +19,7 @@ it("sets the day, the week, the month so far and the last month against the peri
   expect(s.months[2]).toMatchObject({ cents: 3_500_000, partial: true });
   expect(s.daily).toHaveLength(35);
   expect(s.daily[34]).toMatchObject({ day, cents: 200_000, avg7: 200_000 });
-  expect(trendInsights(s, [s])[0]).toBe("Hillcrest: the last 7 days are up 100% on the 7 days before (R14,000 against R7,000).");
+  expect(p.day.cur.profitCents).toBe(200_000 - Math.round((200_000 * 15) / 115) - 80_000); // net of VAT less cost
 });
 
 it("shows no change against a period the store was not trading for the whole of", () => {

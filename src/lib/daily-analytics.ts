@@ -2,11 +2,12 @@
 // last full month, each against the period before it, with the series the charts draw. Built from the daily rollups.
 
 export type StatRow = { storeId: string; day: string; sales: number; refunds: number; units: number; grossCents: number; vatCents: number; costCents: number; discountCents: number; members: number; cardCents: number; cashCents: number; otherCents: number };
-export type Metrics = { cents: number; sales: number; units: number; basketCents: number; unitsPerSale: number; memberPct: number; marginPct: number; refunds: number; discountCents: number };
+export type Metrics = { cents: number; sales: number; units: number; basketCents: number; unitsPerSale: number; memberPct: number; marginPct: number; profitCents: number; refunds: number; discountCents: number }; // profitCents: net of VAT less cost
 export type Period = { key: "day" | "week" | "mtd" | "month"; label: string; against: string; cur: Metrics; prev: Metrics; changePct: number | null };
 export type Scope = {
   id: string;
   name: string;
+  first: string | null; // the first day with figures (trading began), up to the day reported on
   periods: Period[];
   daily: { day: string; cents: number; avg7: number }[]; // the last 35 days
   months: { label: string; cents: number; partial: boolean }[]; // the last 6 calendar months
@@ -27,6 +28,8 @@ const monthEnd = (first: string) => {
   return key(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)));
 };
 export const shortDay = (day: string) => `${Number(day.slice(8))} ${MON[Number(day.slice(5, 7)) - 1]}`;
+/** "Sat 5 Dec" */
+export const dayName = (day: string) => `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][at(day).getUTCDay()]} ${shortDay(day)}`;
 export const changePct = (cur: number, prev: number) => (prev > 0 ? Math.round(((cur - prev) / prev) * 100) : null);
 
 function metrics(rows: StatRow[], from: string, to: string): Metrics {
@@ -42,19 +45,27 @@ function metrics(rows: StatRow[], from: string, to: string): Metrics {
     unitsPerSale: sales ? Math.round((units / sales) * 10) / 10 : 0,
     memberPct: sales ? Math.round((Math.min(members, sales) / sales) * 100) : 0,
     marginPct: net > 0 ? Math.round(((net - cost) / net) * 100) : 0,
+    profitCents: net - cost,
   };
 }
 
-/** One store's figures (or all stores together, given all the rows) as of `day`, the day reported on. */
-export function scopeOf(id: string, name: string, rows: StatRow[], day: string): Scope {
+/** Below this many sales on either side a change is not shown as a percentage: a few sales swing it wildly. */
+export const MIN_SALES = 10;
+
+/**
+ * One store's figures (or all stores together, given all the rows) as of `day`, the day reported on. `minSales`: the
+ * fewest sales (invoices, for wholesale) each side needs before a change is given as a percentage.
+ */
+export function scopeOf(id: string, name: string, rows: StatRow[], day: string, minSales = MIN_SALES): Scope {
   const byDay = new Map<string, number>();
   for (const r of rows) byDay.set(r.day, (byDay.get(r.day) ?? 0) + r.grossCents);
   const cents = (d: string) => byDay.get(d) ?? 0;
-  const first = [...byDay.keys()].sort()[0];
+  const first = [...byDay.keys()].filter((d) => d <= day).sort()[0];
   const period = (k: Period["key"], label: string, against: string, a: [string, string], b: [string, string]): Period => {
     const cur = metrics(rows, ...a), prev = metrics(rows, ...b);
-    // No change is shown against a period the store was not yet trading for the whole of.
-    return { key: k, label, against, cur, prev, changePct: first && first <= b[0] ? changePct(cur.cents, prev.cents) : null };
+    // No change is shown against a period the store was not yet trading for the whole of, or on a handful of sales.
+    const enough = Math.min(cur.sales, prev.sales) >= minSales;
+    return { key: k, label, against, cur, prev, changePct: first && first <= b[0] && enough ? changePct(cur.cents, prev.cents) : null };
   };
   const m0 = monthStart(day), m1 = monthStart(day, 1), m2 = monthStart(day, 2);
   const dom = Number(day.slice(8));
@@ -99,38 +110,10 @@ export function scopeOf(id: string, name: string, rows: StatRow[], day: string):
     if (r.day < from28 || r.day > day) continue;
     tender.card += r.cardCents; tender.cash += r.cashCents; tender.other += r.otherCents;
   }
-  return { id, name, periods, daily, months, weekday, tender };
+  return { id, name, first: first ?? null, periods, daily, months, weekday, tender };
 }
 
-const DAYS = ["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"];
-const rand = (cents: number) => `R${Math.round(cents / 100).toLocaleString("en-US")}`;
+/** Days from the first day with figures to `day`, both included (0 when there are none). */
+export const tradingDays = (s: Scope, day: string) => (s.first ? Math.round((at(day).getTime() - at(s.first).getTime()) / 86_400_000) + 1 : 0);
 
-/** What the trends say, in sentences: one or two per scope, the largest moves first. */
-export function trendInsights(all: Scope, stores: Scope[]): string[] {
-  const out: string[] = [];
-  const p = (s: Scope, k: Period["key"]) => s.periods.find((x) => x.key === k)!;
-  const move = (s: Scope, k: Period["key"], what: string) => {
-    const x = p(s, k);
-    if (x.changePct === null || Math.abs(x.changePct) < 5) return;
-    out.push(`${s.name}: ${what} ${x.changePct > 0 ? "up" : "down"} ${Math.abs(x.changePct)}% on ${x.against} (${rand(x.cur.cents)} against ${rand(x.prev.cents)}).`);
-  };
-  move(all, "week", "the last 7 days are");
-  move(all, "mtd", "the month so far is");
-  move(all, "month", `${p(all, "month").label} closed`);
-  // The three stores that moved most, so a long list of stores does not bury the rest.
-  for (const s of [...stores].sort((a, b) => Math.abs(p(b, "week").changePct ?? 0) - Math.abs(p(a, "week").changePct ?? 0)).slice(0, 3)) move(s, "week", "the last 7 days are");
-  const wk = p(all, "week");
-  if (wk.cur.sales && wk.prev.sales) {
-    const b = changePct(wk.cur.basketCents, wk.prev.basketCents), n = changePct(wk.cur.sales, wk.prev.sales);
-    if (b !== null && n !== null && (Math.abs(b) >= 5 || Math.abs(n) >= 5))
-      out.push(`This week's change comes from ${Math.abs(n) >= Math.abs(b) ? `the number of sales (${n > 0 ? "+" : ""}${n}%)` : `the size of the basket (${b > 0 ? "+" : ""}${b}%)`}: ${wk.cur.sales} sales at an average ${rand(wk.cur.basketCents)}, against ${wk.prev.sales} at ${rand(wk.prev.basketCents)}.`);
-  }
-  const best = all.weekday.indexOf(Math.max(...all.weekday)), worst = all.weekday.indexOf(Math.min(...all.weekday));
-  if (all.weekday[best] > 0 && best !== worst) out.push(`${DAYS[best]} are the strongest day (${rand(all.weekday[best])} on average over 8 weeks) and ${DAYS[worst]} the quietest (${rand(all.weekday[worst])}).`);
-  if (stores.length > 1) {
-    const ranked = [...stores].sort((a, b) => p(b, "week").cur.cents - p(a, "week").cur.cents);
-    const total = wk.cur.cents;
-    if (total > 0) out.push(`${ranked[0].name} took ${Math.round((p(ranked[0], "week").cur.cents / total) * 100)}% of the last 7 days' sales.`);
-  }
-  return out;
-}
+export const rand = (cents: number) => `R${Math.round(cents / 100).toLocaleString("en-US")}`;
