@@ -26,6 +26,7 @@ export async function login(_: LoginState, form: FormData): Promise<LoginState> 
   // A sales agent signs in with a mobile number and a PIN: found by the number, agents only, and locked after a few
   // wrong tries from anywhere (a PIN is short, so the per-account lock does not wait for one address to repeat).
   const phone = email.includes("@") ? null : normaliseTradePhone(email);
+  if (form.get("rep") === "1" && !phone) return { error: "Enter your mobile number, like 082 123 4567.", ...again };
   const WRONG = phone ? "That mobile number and PIN don't match." : "That email and password don't match.";
   const found = phone ? await db.user.findUnique({ where: { phone } }) : await db.user.findUnique({ where: { email } });
   const user = phone && found?.role !== "TRADE_REP" ? null : found;

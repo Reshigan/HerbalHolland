@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Lockup } from "@/components/brand/logo";
 import { Scene } from "@/components/brand/scene";
 import { DEMO_PASSWORD } from "@/lib/password";
-import { LoginForm, DemoLogin } from "./login-form";
+import { LoginForm, RepLoginForm, DemoLogin } from "./login-form";
 
 export const metadata = { title: "Sign in", robots: { index: false, follow: false } };
 
@@ -17,6 +17,7 @@ const DEMO = [
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; denied?: string; reset?: string }> }) {
   const sp = await searchParams;
   const demo = process.env.DEMO_MODE === "true";
+  const rep = /^\/rep(?![\w-])/.test(sp.next ?? ""); // the sales agents' app: mobile number and PIN
   return (
     <main className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
       <section className="relative isolate hidden overflow-hidden bg-ink-950 p-12 text-ink-100 lg:flex lg:flex-col lg:justify-between">
@@ -31,15 +32,25 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       </section>
       <section className="flex items-center justify-center bg-ink-50 px-6 py-12">
         <div className="w-full max-w-sm">
-          <h1 className="font-display text-3xl font-semibold text-ink-950">Sign in</h1>
-          <p className="mb-6 mt-1 text-sm text-ink-500">Back office and HQ console. Member advisors sign in at the till with their PIN.</p>
+          <h1 className="font-display text-3xl font-semibold text-ink-950">{rep ? "Wholesale sign in" : "Sign in"}</h1>
+          <p className="mb-6 mt-1 text-sm text-ink-500">{rep ? "For sales agents: your mobile number and PIN." : "Back office and HQ console. Member advisors sign in at the till with their PIN."}</p>
           {sp.denied && <p className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-700">Your account doesn&apos;t have access to that page.</p>}
           {sp.reset && <p className="mb-4 rounded-xl bg-leaf-50 px-4 py-3 text-sm text-leaf-700">Your password is saved. Sign in with it below.</p>}
-          <LoginForm next={sp.next} />
+          {rep ? <RepLoginForm next={sp.next!} /> : <LoginForm next={sp.next} />}
+          {rep ? (
+            <div className="mt-6 space-y-1 text-sm text-ink-500">
+              <p>Forgotten your PIN, or is it locked? Ask HQ for a new one.</p>
+              <Link href="/login" className="inline-flex min-h-11 items-center font-medium text-brand-700 hover:underline">Office staff: sign in with email</Link>
+            </div>
+          ) : (
+          <>
+          <Link href="/login?next=/rep" className="mt-4 flex min-h-11 items-center justify-center rounded-full border border-ink-200 text-sm font-medium text-ink-800 hover:bg-ink-100">Sales agent? Use mobile number and PIN</Link>
           <div className="mt-6 flex justify-between text-sm">
             <Link href="/login/forgot" className="font-medium text-brand-700 hover:underline">Forgot your password?</Link>
             <Link href="/pos" className="text-ink-500 hover:text-ink-800">Open the POS →</Link>
           </div>
+          </>
+          )}
           {demo && (
             <div className="mt-10">
               <div className="eyebrow mb-2">Demo access · password “{DEMO_PASSWORD}”</div>

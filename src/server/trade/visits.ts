@@ -2,10 +2,10 @@
 // comes of a visit (placed through placeTradeOrder, so every trade rule holds) and the rep's sales against targets.
 // A rep sees and changes only their own visits, the accounts HQ gave them and the orders they took.
 import { randomUUID } from "node:crypto";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { db, tx, type Prisma } from "../db";
 import { audit } from "../audit";
-import { requireStaff, type Staff } from "../auth";
+import { getStaffChangingPassword, requireStaff, type Staff } from "../auth";
 import { actorOf } from "../hq/guard";
 import { quote } from "../pricing";
 import { getSettings } from "../settings";
@@ -23,7 +23,10 @@ import { repDiscountBps, CLAIM_KINDS, claimLines, cleanLines, isClaimKind, isDay
 export class VisitError extends Error {}
 
 /** The signed-in rep. HQ administrators may open the rep app too (to see what a rep sees, with their own visits). */
-export const requireRep = () => requireStaff(["TRADE_REP", "HQ_ADMIN"]);
+export async function requireRep() {
+  if (!(await getStaffChangingPassword())) redirect("/login?next=/rep"); // the mobile number and PIN sign-in
+  return requireStaff(["TRADE_REP", "HQ_ADMIN"]);
+}
 
 const line = (v: unknown, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 const text = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);

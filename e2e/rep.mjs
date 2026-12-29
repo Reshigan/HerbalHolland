@@ -104,7 +104,11 @@ try {
 
   step("The rep signs in on a phone and chooses a password");
   const { ctx, page } = await context({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, geolocation: HERE, permissions: ["geolocation"] });
-  await page.goto(`${BASE}/login`);
+  await page.goto(`${BASE}/rep`);
+  await page.waitForURL(/\/login\?next=/);
+  await page.getByLabel("Mobile number").waitFor();
+  assert((await page.getByLabel("Work email").count()) === 0, "the agent's sign-in asks for a mobile number, not an email");
+  await shot(page, "rep-sign-in");
   await hydrated(page.locator("#email"));
   await page.locator("#email").fill(MOBILE);
   await page.locator("#password").fill(TEMP);
