@@ -327,6 +327,12 @@ try {
   await page.getByTestId("voucher-apply").click();
   await page.getByText(/Gift voucher HH-[A-Z2-9-]+ · R0\.00 left on the voucher/).waitFor();
   ok("R50.00 taken from the voucher (nothing left on it)");
+  // The connection drops and comes back mid-payment: what was tendered stays (a card already tapped has been charged).
+  await ctx.setOffline(true);
+  await page.waitForTimeout(1500);
+  await ctx.setOffline(false);
+  await waitOnline();
+  assert(await page.getByText(/Gift voucher HH-[A-Z2-9-]+ · R0\.00 left on the voucher/).isVisible(), "the voucher tender survives the connection dropping");
   await page.getByTestId("tender-cash").click();
   await page.getByRole("button", { name: "Exact" }).click();
   await page.getByTestId("receipt").waitFor({ timeout: 30_000 });
