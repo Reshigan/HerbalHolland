@@ -55,6 +55,7 @@ describe("loss prevention rules", () => {
     const base = { cashForCard: false, otherPersonsSale: false, minutesAfterSale: 600, minutesBeforeClose: null };
     expect(refundFlags(base, DEFAULT_LOSS).severity).toBeNull();
     expect(refundFlags({ ...base, otherPersonsSale: true }, DEFAULT_LOSS).severity).toBeNull();
+    expect(refundFlags({ ...base, elsewhere: true }, DEFAULT_LOSS)).toMatchObject({ severity: "MEDIUM", reasons: [expect.stringMatching(/wasn't paid with/)] });
     expect(refundFlags({ ...base, otherPersonsSale: true, minutesAfterSale: 12 }, DEFAULT_LOSS).severity).toBe("MEDIUM");
     expect(refundFlags({ ...base, cashForCard: true }, DEFAULT_LOSS).severity).toBe("MEDIUM");
     const r = refundFlags({ ...base, cashForCard: true, minutesBeforeClose: 5 }, DEFAULT_LOSS);

@@ -91,6 +91,9 @@ export type CheckoutInput = {
 
 type Event = { status: OrderStatus; at: string; note?: string };
 
+/** Pay-in-store click & collect orders a member may have open at once. */
+export const MAX_OPEN_UNPAID = 3;
+
 export async function placeOrder(input: CheckoutInput) {
   const settings = await getSettings();
   if (!fulfilmentForPhase(settings.launch.phase).includes(input.fulfilment)) throw new OrderError(canBuyOnline(settings.launch.phase) ? "That way of getting your order isn't open yet: choose courier delivery" : PHASE_CLOSED);
@@ -107,6 +110,12 @@ export async function placeOrder(input: CheckoutInput) {
   if (input.fulfilment !== "COLLECT" && !deliveryLive()) throw new OrderError("Delivery isn't open yet: choose click & collect");
   if (input.payMethod === "ONLINE" && !onlinePaymentLive()) throw new OrderError("Online payment isn't open yet: choose click & collect and pay in store");
   if (input.payMethod === "IN_STORE" && input.fulfilment !== "COLLECT") throw new OrderError("Pay in store is only available for click & collect");
+  // Pay-in-store orders hold stock unpaid until collected (or for collectHoldDays): a member keeps a few open at most,
+  // so one account can't empty a store's shelf for a week.
+  if (input.payMethod === "IN_STORE" && input.customerId) {
+    const open = await db.order.count({ where: { customerId: input.customerId, fulfilment: "COLLECT", paymentStatus: { not: "PAID" }, status: { in: ["PLACED", "PICKING", "READY"] } } });
+    if (open >= MAX_OPEN_UNPAID) throw new OrderError(`You have ${open} orders waiting to be collected and paid for in store. Collect one first, or pay online`);
+  }
   if (input.fulfilment !== "COLLECT" && !input.address) throw new OrderError("Add a delivery address");
 
   const basket = {

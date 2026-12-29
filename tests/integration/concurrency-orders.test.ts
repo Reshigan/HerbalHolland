@@ -7,7 +7,7 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { db, tx } from "@/server/db";
 import { SYSTEM } from "@/server/audit";
-import { advanceOrder, markOrderPaid, onceForEvent, placeOrder, refundOrderAmount, yocoCheckoutFor } from "@/server/orders";
+import { advanceOrder, markOrderPaid, onceForEvent, placeOrder, refundOrderAmount, yocoCheckoutFor, MAX_OPEN_UNPAID } from "@/server/orders";
 import { OfferError, redeemOffers } from "@/server/offers";
 import { LoyaltyError } from "@/server/loyalty";
 import { decideReturn, receiveReturn, refundReturn, requestReturn } from "@/server/returns";
@@ -188,6 +188,15 @@ afterAll(async () => {
 });
 
 describe("checkouts at the same moment", () => {
+  it("lets a member keep only a few pay-in-store orders open at once", async () => {
+    const c = await member();
+    for (let i = 0; i < MAX_OPEN_UNPAID; i++) await collect(c.id, w.coffeeV.id);
+    await expect(collect(c.id, w.coffeeV.id)).rejects.toThrow(/orders waiting to be collected and paid for in store/);
+    await db.order.updateMany({ where: { customerId: c.id }, data: { status: "CANCELLED" } });
+    await expect(collect(c.id, w.coffeeV.id)).resolves.toBeTruthy(); // cancelled or collected ones don't count
+    await db.order.updateMany({ where: { customerId: c.id }, data: { status: "CANCELLED" } }); // give the stock back to the tests below
+  });
+
   it("sells the last unit once when several members check out together", async () => {
     const cat = await db.category.create({ data: { slug: "grinders", name: "Grinders", icon: "Cog" } });
     const p = await db.product.create({ data: { slug: "last-grinder", name: "Last Grinder", categoryId: cat.id, description: "x", regClass: "ACCESSORY", effects: [], flavours: [], claims: [] } });

@@ -1,6 +1,6 @@
 // Posting sales and refunds. One code path for POS and online orders so stock,
 // loyalty, rollups and finance always agree.
-import { db, tx, type Prisma, type Tx } from "./db";
+import { db, prismaCode, tx, type Prisma, type Tx } from "./db";
 import { quote, type Quote } from "./pricing";
 import { takeStock, putStock, writeAll, allocationCost } from "./inventory";
 import { madeToOrder } from "./merch";
@@ -543,6 +543,25 @@ export async function refundSale(a: {
 }) {
   const dup = await db.sale.findUnique({ where: { id: a.id } });
   if (dup) return dup;
+  // One refund of a sale at a time. D1 has no row locks, so two refunds started together (two tills, or the till and a
+  // back-office return) would each see no earlier refund and both go through. A lease row keyed by the sale stops the
+  // second; a lease left by a run that died lapses after two minutes.
+  const lease = `refund-lease:${a.saleId}`;
+  await db.staffPushEvent.deleteMany({ where: { key: lease, sentAt: { lt: new Date(Date.now() - 120_000) } } });
+  try {
+    await db.staffPushEvent.create({ data: { key: lease } });
+  } catch (e) {
+    if (prismaCode(e) === "P2002") throw new SaleError("Another refund of this sale is being saved. Try again in a moment");
+    throw e;
+  }
+  try {
+    return await refundSaleLeased(a);
+  } finally {
+    await db.staffPushEvent.deleteMany({ where: { key: lease } }).catch(() => undefined);
+  }
+}
+
+async function refundSaleLeased(a: Parameters<typeof refundSale>[0]) {
   let invoiceTo: string | null = null;
   return tx(async (t) => {
     // One refund of a sale at a time: what's left to refund (and what goes back to vouchers, points and the account) is

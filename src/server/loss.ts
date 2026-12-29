@@ -191,6 +191,8 @@ async function refunds(since: Date, s: LossSettings) {
     const { severity, reasons } = refundFlags(
       {
         cashForCard: r.payments.some((p) => p.method === "CASH") && !o.payments.some((p) => p.method === "CASH"),
+        // Money sent to a card, PayShap or EFT the sale wasn't paid with: cash taken in, paid out electronically.
+        elsewhere: r.payments.some((p) => ["CARD", "PAYSHAP", "EFT"].includes(p.method) && !o.payments.some((q) => q.method === p.method)),
         otherPersonsSale: !!o.staffId && o.staffId !== r.staffId,
         minutesAfterSale: (r.createdAt.getTime() - o.createdAt.getTime()) / 60_000,
         minutesBeforeClose: r.shift?.closedAt ? (r.shift.closedAt.getTime() - r.createdAt.getTime()) / 60_000 : null,
@@ -332,11 +334,12 @@ async function complianceExceptions(since: Date) {
 
 /** Offline sales the server would have charged more for, that were paid short or over, or that took more points than the member had. */
 async function offlineVariances(since: Date) {
-  const rows = await db.auditLog.findMany({ where: { action: { in: ["sale.offline_price", "sale.tender_variance", "sale.points_overdraw"] }, at: { gte: since }, storeId: { not: null } }, select: { id: true, action: true, storeId: true, actorId: true, at: true, data: true } });
+  const rows = await db.auditLog.findMany({ where: { action: { in: ["sale.offline_price", "sale.tender_variance", "sale.points_overdraw", "sale.after_cash_up"] }, at: { gte: since }, storeId: { not: null } }, select: { id: true, action: true, storeId: true, actorId: true, at: true, data: true } });
   return rows.map((r): NewAlert => {
-    const d = (r.data ?? {}) as { charged?: number; price?: number; paid?: number; total?: number; redeemed?: number; balance?: number };
+    const d = (r.data ?? {}) as { charged?: number; price?: number; paid?: number; total?: number; redeemed?: number; balance?: number; number?: string; totalCents?: number };
     const [title, detail, amountCents] =
       r.action === "sale.offline_price" ? ["Offline sale below price", `Charged ${zar(d.charged ?? 0)} for what costs ${zar(d.price ?? 0)} today.`, (d.price ?? 0) - (d.charged ?? 0)]
+      : r.action === "sale.after_cash_up" ? ["Offline sale arrived after its shift was cashed up", `${d.number ?? "A sale"} for ${zar(d.totalCents ?? 0)} was rung up on a shift that was already cashed up when it reached the server. It was added to the shift open now; check the cash.`, d.totalCents ?? 0]
       : r.action === "sale.points_overdraw" ? ["Offline sale took more points than the member had", `${d.redeemed} points redeemed with ${d.balance} on the card.`, ((d.redeemed ?? 0) - (d.balance ?? 0)) * 100]
       : ["Sale paid short or over", `Tendered ${zar(d.paid ?? 0)} against a total of ${zar(d.total ?? 0)}.`, Math.abs((d.total ?? 0) - (d.paid ?? 0))];
     return { key: `OFFLINE_VARIANCE:${r.id}`, rule: "OFFLINE_VARIANCE", severity: "MEDIUM", storeId: r.storeId!, userId: r.actorId, title, detail: `${fmtDateTime(r.at)}: ${detail}`, amountCents, evidence: [{ label: `Logged as ${r.action} in the HQ audit log` }] };
