@@ -105,11 +105,12 @@ describe("a phone never trades", () => {
       expect(["PHONE_DEVICE", "MANAGER_ONLY"]).toContain(b.code);
     }
     expect(await db.shift.count({ where: { deviceId: phone.id } })).toBe(0);
-    // Packing is allowed: the same order moves to PICKING from the phone.
+    // Every till endpoint refuses a phone, packing included: the Team app packs through its own action.
     const pick = await orderPOST(post(`/api/pos/orders/${order.id}`, { to: "PICKING" }), ctx);
-    expect(pick.status).toBe(200);
+    expect(pick.status).toBe(403);
+    expect(await moveOrder("online", order.id, "PICKING")).toMatchObject({ ok: expect.any(String) });
     expect((await db.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe("PICKING");
-    // And ready, through the app's own action; nothing further.
+    // And ready, through the same action; nothing further.
     expect(await moveOrder("online", order.id, "READY")).toMatchObject({ ok: expect.stringContaining("ready") });
     expect(await moveOrder("online", order.id, "COMPLETED" as never)).toMatchObject({ error: expect.any(String) });
     expect((await db.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe("READY");
