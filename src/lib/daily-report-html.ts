@@ -8,6 +8,9 @@ export type ReportDoc = {
   all: Scope;
   stores: Scope[];
   moreStores: number; // stores left out of the per-store pages (the largest are shown)
+  wholesale: Scope; // trade sales, all agents and direct orders together
+  agents: Scope[]; // per sales agent (the account's agent), then the accounts without one
+  together: Scope; // retail and wholesale
   heat: Record<string, number[][]>; // scope id → [weekday Mon..Sun][hour 0..23] sales count, the last 28 days
   insights: string[];
   products: { name: string; units: number; cents: number; prevCents: number }[]; // the last 7 days, ex VAT
@@ -76,7 +79,7 @@ function tiles(s: Scope) {
 }
 
 /** Rows of measures against the four periods, each with its change on the period before. */
-function measures(s: Scope) {
+function measures(s: Scope, trade = false) {
   // name, value, format, change as a percentage (else a difference), more is better (else the change is shown plain)
   const rows: [string, (m: Period["cur"]) => number, (v: number) => string, boolean, boolean][] = [
     ["Sales", (m) => m.sales, N, true, true],
@@ -87,11 +90,12 @@ function measures(s: Scope) {
     ["Discounts given", (m) => m.discountCents, R, true, false],
     ["Refunds", (m) => m.refunds, N, false, false],
   ];
-  return `<table class="t"><thead><tr><th></th>${s.periods.map((p) => `<th class="r">${esc(p.label)}</th>`).join("")}</tr></thead><tbody>${rows
+  const shown = trade ? rows.filter(([n]) => ["Sales", "Average basket", "Gross margin", "Refunds"].includes(n)).map((r): typeof r => (r[0] === "Sales" ? ["Invoices", r[1], r[2], r[3], r[4]] : r[0] === "Average basket" ? ["Average invoice", r[1], r[2], r[3], r[4]] : r[0] === "Refunds" ? ["Credit notes", r[1], r[2], r[3], r[4]] : r)) : rows;
+  return `<table class="t"><thead><tr><th></th>${s.periods.map((p) => `<th class="r">${esc(trade ? p.label.replace(" 2026", "") : p.label)}</th>`).join("")}</tr></thead><tbody>${shown
     .map(([name, get, fmt, rel, good]) => `<tr><td>${name}</td>${s.periods.map((p) => {
       const a = get(p.cur), b = get(p.prev);
       const ch = p.changePct === null ? null : rel ? pct(a, b) : a - b;
-      const tag = ch === null || ch === 0 ? "" : `<span class="chg" style="color:${!good ? C.muted : ch > 0 ? C.up : C.down}">${ch > 0 ? "+" : ""}${ch}${rel ? "%" : name === "Refunds" ? "" : " pts"}</span>`;
+      const tag = ch === null || ch === 0 || trade ? "" : `<span class="chg" style="color:${!good ? C.muted : ch > 0 ? C.up : C.down}">${ch > 0 ? "+" : ""}${ch}${rel ? "%" : name === "Refunds" ? "" : " pts"}</span>`;
       return `<td class="r">${fmt(a)}${tag}</td>`;
     }).join("")}</tr>`)
     .join("")}</tbody></table>`;
@@ -120,6 +124,28 @@ function storeTable(d: ReportDoc) {
   const max = Math.max(1, ...d.stores.map(wk));
   const row = (s: Scope, bold = false) => `<tr${bold ? ' class="tot"' : ""}><td>${esc(s.name)}</td>${s.periods.map((p) => `<td class="r">${R(p.cur.cents)}${!p.changePct ? "" : `<span class="chg" style="color:${p.changePct > 0 ? C.up : C.down}">${p.changePct > 0 ? "+" : ""}${p.changePct}%</span>`}</td>`).join("")}<td class="barc">${bold ? "" : `<i style="width:${((Math.max(0, wk(s)) / max) * 100).toFixed(0)}%"></i>`}</td></tr>`;
   return `<table class="t"><thead><tr><th>Store</th>${d.all.periods.map((p) => `<th class="r">${esc(p.label)}</th>`).join("")}<th>Last 7 days</th></tr></thead><tbody>${d.stores.map((s) => row(s)).join("")}${row({ ...d.all, name: "All stores" }, true)}</tbody></table>${d.moreStores ? `<p class="note">The ${d.stores.length} largest stores are listed; ${d.moreStores} more are in the total.</p>` : ""}`;
+}
+
+/** Retail against wholesale: each period's sales, its change, and wholesale's share of the two together. */
+function splitTable(d: ReportDoc) {
+  const row = (name: string, s: Scope, bold = false) => `<tr${bold ? ' class="tot"' : ""}><td>${name}</td>${s.periods.map((p, i) => {
+    const share = !bold && d.together.periods[i].cur.cents > 0 ? `<span class="chg" style="color:${C.muted}">${Math.round((p.cur.cents / d.together.periods[i].cur.cents) * 100)}% of all</span>` : "";
+    return `<td class="r">${R(p.cur.cents)}${!p.changePct ? "" : `<span class="chg" style="color:${p.changePct > 0 ? C.up : C.down}">${p.changePct > 0 ? "+" : ""}${p.changePct}%</span>`}${share}</td>`;
+  }).join("")}</tr>`;
+  return `<table class="t"><thead><tr><th></th>${d.all.periods.map((p) => `<th class="r">${esc(p.label)}</th>`).join("")}</tr></thead><tbody>${row("Retail (stores)", d.all)}${row("Wholesale (agents)", d.wholesale)}${row("Together", d.together, true)}</tbody></table>`;
+}
+
+/** The wholesale page: the trade channel's own figures and trend, then agent by agent. */
+function wholesalePage(d: ReportDoc) {
+  const s = d.wholesale;
+  const wk = (a: Scope) => a.periods[1].cur.cents;
+  const max = Math.max(1, ...d.agents.map(wk));
+  const rows = d.agents.map((a) => `<tr><td style="white-space:nowrap">${esc(a.name)}</td>${a.periods.map((p) => `<td class="r">${R(p.cur.cents)}${!p.changePct ? "" : `<span class="chg" style="color:${p.changePct > 0 ? C.up : C.down}">${p.changePct > 0 ? "+" : ""}${p.changePct}%</span>`}</td>`).join("")}<td class="barc" style="width:16%"><i style="width:${((Math.max(0, wk(a)) / max) * 100).toFixed(0)}%"></i></td></tr>`).join("");
+  return `<section class="page">${head(d, "Wholesale: agents", `Daily report · ${d.dayLabel}`)}${tiles(s)}
+<h3>Invoiced each day, last 35 days <span class="key"><b style="background:${C.ink}"></b>7-day average</span></h3>${trendChart(s)}
+<h3>Agent by agent (tax invoices, VAT included)</h3>${d.agents.length ? `<table class="t"><thead><tr><th>Agent</th>${s.periods.map((p) => `<th class="r">${esc(p.label)}</th>`).join("")}<th>Last 7 days</th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="note">No agents yet.</p>`}
+<p class="note">An invoice counts for the agent who looks after the account today. Orders an account places itself, with no agent, are under Direct.</p>
+<div class="two"><div><h3>Month on month</h3>${columns(s.months.map((m) => ({ label: m.label, cents: m.cents, note: m.partial ? " so far" : "" })), s.months.length - 1)}</div><div><h3>The measures</h3>${measures(s, true)}</div></div></section>`;
 }
 
 function rankBars(items: { name: string; cents: number; prevCents: number; right?: string }[]) {
@@ -161,13 +187,14 @@ h3{font:600 12px/1.2 Outfit,Helvetica,sans-serif;color:${C.ink};margin:6mm 0 2.5
 /** The whole report as one printable document. `#mail` is the block the email shows as a picture. */
 export function reportHtml(d: ReportDoc) {
   const overview = `<section class="page">${head(d, "All stores", `Daily report · ${d.dayLabel}`)}${tiles(d.all)}
+<h3>Retail and wholesale</h3>${splitTable(d)}
 <h3>Sales each day, last 35 days <span class="key"><b style="background:${C.ink}"></b>7-day average</span></h3>${trendChart(d.all)}
 <h3>What the numbers say</h3><ul class="ins">${(d.insights.length ? d.insights : ["Nothing needs attention."]).map((i) => `<li>${esc(i)}</li>`).join("")}</ul>
 <h3>Store by store</h3>${storeTable(d)}
 <div class="two"><div><h3>Month on month</h3>${columns(d.all.months.map((m) => ({ label: m.label, cents: m.cents, note: m.partial ? " so far" : "" })), d.all.months.length - 1)}</div><div><h3>Average by weekday, last 8 weeks</h3>${columns(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((label, i) => ({ label, cents: d.all.weekday[i] })), d.all.weekday.indexOf(Math.max(...d.all.weekday)))}</div></div></section>`;
   const allDetail = `<section class="page">${head(d, "All stores: the detail", `Daily report · ${d.dayLabel}`)}<h3>The measures</h3>${measures(d.all)}<div class="two"><div><h3>Busy hours, last 28 days</h3>${heatmap(d.heat[d.all.id])}</div><div><h3>How people paid, last 28 days</h3>${tender(d.all)}</div></div></section>`;
   const mail = `<div id="mail"><h3 style="margin-top:0">All stores: sales each day, last 35 days <span class="key"><b style="background:${C.ink}"></b>7-day average</span></h3>${trendChart(d.all, 608, 170)}<div class="two" style="gap:16px"><div><h3>Month on month</h3>${columns(d.all.months.map((m) => ({ label: m.label, cents: m.cents })), d.all.months.length - 1, 296, 140)}</div><div><h3>Average by weekday</h3>${columns(["M", "T", "W", "T", "F", "S", "S"].map((label, i) => ({ label, cents: d.all.weekday[i] })), d.all.weekday.indexOf(Math.max(...d.all.weekday)), 296, 140)}</div></div></div>`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Herbal Holland daily report, ${esc(d.dayLabel)}</title><style>${css(d)}</style></head><body>${overview}${allDetail}${d.stores.map((s) => scopePage(d, s, s.name)).join("")}${lastPage(d)}<div class="noprint">${mail}</div><style>@media print{.noprint{display:none}}</style></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Herbal Holland daily report, ${esc(d.dayLabel)}</title><style>${css(d)}</style></head><body>${overview}${allDetail}${d.stores.map((s) => scopePage(d, s, s.name)).join("")}${wholesalePage(d)}${lastPage(d)}<div class="noprint">${mail}</div><style>@media print{.noprint{display:none}}</style></body></html>`;
 }
 
 /** The email's own figures, as tables every mail client draws: the four periods for all stores, then each store. */
@@ -181,5 +208,6 @@ export function reportEmailBody(d: ReportDoc, chartCid: string | null) {
 ${chartCid ? `<img src="cid:${chartCid}" width="608" alt="All stores: daily sales for 35 days with the 7-day average, month on month, and the average by weekday" style="display:block;width:100%;max-width:608px;height:auto;margin:0 0 20px;border:0">` : ""}
 <ul style="margin:0 0 20px;padding-left:20px;font:15px/1.5 Inter,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;color:#2f2824">${(d.insights.length ? d.insights : ["Nothing needs attention."]).map((p) => `<li style="margin:0 0 8px">${esc(p)}</li>`).join("")}</ul>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px"><tr><th align="left" style="${th}">Store</th>${d.all.periods.map((p) => `<th align="right" style="${th}">${esc(p.label)}</th>`).join("")}</tr>${rows}</table>
-<p style="margin:0 0 16px;font:13px/1.5 Inter,Helvetica,Arial,sans-serif;color:#6b5f57">Each figure is set against the period before it: the same weekday last week, the 7 days before, the same days of last month, and the month before. The attached PDF has a page for every store, busy hours, how people paid, best sellers, categories and members.</p>`;
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px"><tr><th align="left" style="${th}">Retail and wholesale</th>${d.all.periods.map((p) => `<th align="right" style="${th}">${esc(p.label)}</th>`).join("")}</tr>${[["Retail (stores)", d.all] as const, ["Wholesale (agents)", d.wholesale] as const, ...d.agents.map((a) => [`\u00a0\u00a0${a.name}`, a] as const), ["Together", d.together] as const].map(([name, s], i, a) => `<tr><td style="${td}${i === a.length - 1 ? ";font-weight:600;border-top:1px solid #0c0a09" : ""}">${esc(name)}</td>${s.periods.map((p) => `<td align="right" style="${td};white-space:nowrap${i === a.length - 1 ? ";font-weight:600;border-top:1px solid #0c0a09" : ""}">${R(p.cur.cents)}${chg(p.changePct)}</td>`).join("")}</tr>`).join("")}</table>
+<p style="margin:0 0 16px;font:13px/1.5 Inter,Helvetica,Arial,sans-serif;color:#6b5f57">Each figure is set against the period before it: the same weekday last week, the 7 days before, the same days of last month, and the month before. The attached PDF has a page for every store, a page for wholesale agent by agent, busy hours, how people paid, best sellers, categories and members.</p>`;
 }
