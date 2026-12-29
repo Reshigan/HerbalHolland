@@ -18,18 +18,18 @@ export const metadata = { title: "Inbox" };
 
 /** The button says where it goes: a bare "Open" on a story that led to Help read as a broken link. */
 const linkLabel = (url: string) =>
-  url.startsWith("/club/support") ? "Send us a message" : url.startsWith("/learn") ? "Read more" : url === "/club" ? "See your card" : url.startsWith("/stores") ? "See the store" : url.startsWith("/events") ? "See the event" : /^\/(shop|p|drops|specials|dispensary)/.test(url) ? "See it in the shop" : "Open";
+  url.startsWith("/club/support") ? "Send us a message" : url.startsWith("/specials") ? "See the specials" : url.startsWith("/learn") ? "Read more" : url === "/club" ? "See your card" : url.startsWith("/stores") ? "See the store" : url.startsWith("/events") ? "See the event" : /^\/(shop|p|drops|specials|dispensary)/.test(url) ? "See it in the shop" : "Open";
 
 export default async function ClubInbox() {
   const c = await getCustomer();
   if (!c) redirect("/club/join?next=/club/inbox");
   const now = new Date();
-  const items = await memberInbox(c, now);
+  // The Play Store build is Rewards only: a story about the shop keeps its words and loses its button; specials stay out.
+  const play = (await cookies()).has("hh_play");
+  const items = await memberInbox(c, now, play);
   // Opening the inbox reads everything in it.
   const hadUnread = items.some((m) => m.unread);
   if (hadUnread) await db.customer.update({ where: { id: c.id }, data: { inboxSeenAt: now } });
-  // The Play Store build is Rewards only: a story about the shop keeps its words and loses its button.
-  const play = (await cookies()).has("hh_play");
   const muted = asList(c.inboxMuted);
   return (
     <Container className="pt-8">

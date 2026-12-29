@@ -11,12 +11,15 @@ type Who = { id: string; createdAt: Date; homeStoreId: string | null; inboxMuted
 
 const member = (c: Who): InboxMember => ({ createdAt: c.createdAt, homeStoreId: c.homeStoreId, muted: asList(c.inboxMuted) });
 
-/** The member's messages, newest first, each with when it arrived and whether it is unread. */
-export async function memberInbox(c: Who, now = new Date()) {
+/**
+ * The member's messages, newest first, each with when it arrived and whether it is unread. `play`: the Play Store build
+ * is Rewards only (Google allows no cannabis sales), so a message about specials doesn't show there at all.
+ */
+export async function memberInbox(c: Who, now = new Date(), play = false) {
   const all = await db.inboxMessage.findMany({ where: { active: true, OR: [{ publishAt: null }, { publishAt: { lte: now } }] }, orderBy: { createdAt: "desc" }, take: 200 });
   const who = member(c);
   return all
-    .filter((m) => visibleTo(m, who, now))
+    .filter((m) => visibleTo(m, who, now) && !(play && m.url?.startsWith("/specials")))
     .map((m) => {
       const at = appearsAt(m, c.createdAt) ?? m.createdAt;
       return { ...m, at, unread: !c.inboxSeenAt || at > c.inboxSeenAt };
@@ -24,8 +27,8 @@ export async function memberInbox(c: Who, now = new Date()) {
     .sort((a, b) => b.at.getTime() - a.at.getTime());
 }
 
-export async function unreadCount(c: Who, now = new Date()) {
-  return (await memberInbox(c, now)).filter((m) => m.unread).length;
+export async function unreadCount(c: Who, now = new Date(), play = false) {
+  return (await memberInbox(c, now, play)).filter((m) => m.unread).length;
 }
 
 /** Launches and store events that are out and not yet pushed: one push each, to members who may be nudged. */
