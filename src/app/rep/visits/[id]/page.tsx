@@ -182,7 +182,7 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
                         <span className="block text-ink-50">{r.productName} · {r.variantName}</span>
                         <span className="tnum text-ink-300">{zar(r.unitCents)} ex VAT ({zar(r.unitCents + vatOnExcl(r.unitCents))} incl.){r.caseQty > 1 ? `, cases of ${r.caseQty}` : ""} · {r.available} in stock</span>
                       </label>
-                      <input id={`f-${r.variantId}`} name={`qty:${r.variantId}`} type="number" inputMode="numeric" min={0} step={r.caseQty} defaultValue={lines.find((l) => l.variantId === r.variantId)?.qty ?? ""} placeholder="0" className={`${inputClass} tnum w-20 text-right`} />
+                      <input id={`f-${r.variantId}`} name={`qty:${r.variantId}`} type="number" inputMode="numeric" min={0} step={r.caseQty} defaultValue={lines.find((l) => l.variantId === r.variantId)?.qty ?? ""} placeholder="0" className={`${inputClass} tnum w-20! shrink-0 text-right`} />
                     </li>
                   ))}
                   {!found.rows.length && <li className="px-4 py-4 text-sm text-ink-300">Nothing in the trade range matches “{q}”.</li>}
@@ -200,7 +200,7 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
                             <span className="block text-ink-50">{p?.name ?? "No longer in the trade range"}</span>
                             {p && <span className="tnum text-ink-300">{zar(p.unitPriceCents)} ex VAT each · {zar(p.exCents)}</span>}
                           </label>
-                          <input id={`l-${l.variantId}`} name={`qty:${l.variantId}`} type="number" inputMode="numeric" min={0} step={p?.caseQty ?? 1} defaultValue={l.qty} className={`${inputClass} tnum w-20 text-right`} />
+                          <input id={`l-${l.variantId}`} name={`qty:${l.variantId}`} type="number" inputMode="numeric" min={0} step={p?.caseQty ?? 1} defaultValue={l.qty} className={`${inputClass} tnum w-20! shrink-0 text-right`} />
                         </li>
                       );
                     })}

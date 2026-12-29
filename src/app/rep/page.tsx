@@ -1,5 +1,6 @@
 // Today: the rep's sales against their targets (today, this week, this month), the incentive so far, and the day's
 // visits in the order they happened. Other days by the arrows.
+import { InstallPrompt } from "@/components/ui/install-prompt";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, MapPin, Plus } from "lucide-react";
 import { requireRep, repSales, visitsOn } from "@/server/trade/visits";
@@ -14,7 +15,8 @@ function Target({ label, p }: { label: string; p: Progress }) {
   return (
     <div className="rounded-2xl border border-ink-800 bg-ink-900 p-4">
       <p className="text-sm text-ink-300">{label}</p>
-      <p className="tnum mt-1 font-display text-2xl font-semibold text-white">{zarWhole(p.salesCents)}</p>
+      {/* Whole rands: three tiles share a phone's width, and cents would be cut off. */}
+      <p className="tnum mt-1 truncate font-display text-base font-semibold text-white min-[420px]:text-2xl" title={zarWhole(p.salesCents)}>{zarWhole(Math.round(p.salesCents / 100) * 100)}</p>
       {p.targetCents > 0 ? (
         <>
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-ink-800" role="progressbar" aria-valuenow={Math.min(100, p.pct ?? 0)} aria-valuemin={0} aria-valuemax={100} aria-label={`${label} against target`}>
@@ -48,6 +50,7 @@ export default async function RepToday({ searchParams }: { searchParams: Promise
         <Target label="This month" p={sales.month} />
       </section>
       <p className="mt-2 text-xs text-ink-450">Orders you took and sales from your stock, ex VAT. Cancelled orders are left out.</p>
+      <InstallPrompt app="trade" className="mt-4" />
       {(sales.plan.pay !== "SALARY" || sales.plan.bonusCents > 0) && (
         <section className="mt-4 rounded-2xl border border-ink-800 bg-ink-900 p-4">
           <div className="flex items-baseline justify-between gap-3">

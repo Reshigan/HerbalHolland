@@ -2,7 +2,7 @@
 // browser is, whether the app is already installed, and whether an install nudge should show right now. Pure: the
 // component (`@/components/ui/install-prompt`) supplies the user agent, display mode and the remembered dismissal.
 
-export type InstallApp = "rewards" | "till" | "staff";
+export type InstallApp = "rewards" | "till" | "staff" | "trade";
 export type InstallPlatform = "android" | "ios" | "desktop" | "other";
 /** How the app installs here: the browser's own prompt (Chrome, Edge, Samsung Internet), the two-step iOS Safari route, or not at all. */
 export type InstallMode = "prompt" | "ios-steps" | "none";

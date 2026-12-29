@@ -48,6 +48,13 @@ const COPY: Record<InstallApp, { name: string; title: (p: InstallPlatform) => st
     dismiss: "dismissed",
     dismissLabel: "Not now",
   },
+  trade: {
+    name: "Herbal Holland Trade",
+    title: () => "Add Trade to your home screen",
+    benefit: "Your visits, orders and targets, one tap away.",
+    dismiss: "dismissed",
+    dismissLabel: "Not now",
+  },
 };
 
 const isStandalone = () => {
