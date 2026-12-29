@@ -19,7 +19,7 @@ export type Email = {
   customerId?: string | null;
   kind?: "TRANSACTIONAL" | "MARKETING";
   headers?: Record<string, string>;
-  attachments?: { filename: string; content: Buffer }[];
+  attachments?: { filename: string; content: Buffer; cid?: string; contentType?: string }[];
 };
 
 // ── Sender identity ────────────────────────────────────────────────────────────

@@ -2,13 +2,19 @@
 // sales, app use, stock and membership, led by what the numbers say (src/lib/daily-report.ts).
 // Once a day per recipient: each address is marked sent (a push-event key) only after its email goes, so a re-run after a
 // failure sends to whoever is still owed and never twice to anyone (the cron route runs one job at a time).
-import { db } from "./db";
-import { emailLayout, esc, sendEmail } from "./email";
+import { db, Prisma } from "./db";
+import { emailLayout, sendEmail } from "./email";
+import { browserAvailable, withPage } from "./pdf";
+import { sastHour } from "./sql";
+import { scopeOf, shiftDay, trendInsights, type StatRow } from "@/lib/daily-analytics";
+import { reportEmailBody, reportHtml, type ReportDoc } from "@/lib/daily-report-html";
 import { claimEvents } from "./staff-push";
-import { addDays, dayKey, fmtDate, fmtDateTime, startOfDaySA } from "@/lib/format";
+import { addDays, dayKey, fmtDate, startOfDaySA } from "@/lib/format";
 import { dailyReportText, type StoreDay } from "@/lib/daily-report";
+import { zar } from "@/lib/money";
 
-const LIST = 50;
+const STORE_PAGES = 12; // a page each for the largest stores; the rest are in the total
+const CHART_CID = "hh-daily-charts";
 
 export async function sendMembershipDigest(now = new Date()) {
   const to = (process.env.MEMBERSHIP_DIGEST_TO ?? "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -17,11 +23,10 @@ export async function sendMembershipDigest(now = new Date()) {
   const owed = to.filter((a) => !done.has(key(a)));
   if (!owed.length) return { sent: 0 };
   const since = new Date(now.getTime() - 24 * 60 * 60_000);
-  const [total, verified, newCount, joined, sources] = await Promise.all([
+  const [total, verified, newCount, sources] = await Promise.all([
     db.customer.count(),
     db.customer.count({ where: { ageVerifiedAt: { not: null } } }),
     db.customer.count({ where: { createdAt: { gte: since } } }),
-    db.customer.findMany({ where: { createdAt: { gte: since } }, orderBy: { createdAt: "asc" }, take: LIST, select: { memberNo: true, firstName: true, lastName: true, joinedVia: true, createdAt: true } }),
     db.customer.groupBy({ by: ["joinedVia"], _count: { _all: true } }),
   ]);
   const members = {
@@ -29,17 +34,107 @@ export async function sendMembershipDigest(now = new Date()) {
     total,
     verified,
     newCount,
-    joined: joined.map((c) => ({ memberNo: c.memberNo, name: `${c.firstName} ${(c.lastName ?? "").slice(0, 1)}.`.trim(), joinedVia: c.joinedVia, at: fmtDateTime(c.createdAt) })),
+    joined: [] as { memberNo: string; name: string; joinedVia: string | null; at: string }[], // counts only: the report goes to people outside the company too, and names are in HQ → Members
     bySource: sources.map((s) => ({ source: s.joinedVia ?? "", members: s._count._all })).sort((a, b) => b.members - a.members),
   };
-  const { subject, points, text } = dailyReportText({ ...(await trading(now)), members });
-  const list = points.length ? `<ul style="margin:0 0 20px;padding-left:20px;font:15px/1.5 system-ui,sans-serif">${points.map((p) => `<li style="margin:0 0 8px">${esc(p)}</li>`).join("")}</ul>` : "";
-  const html = emailLayout({ preheader: points[0] ?? subject, eyebrow: "Daily report", heading: subject, body: `${list}<pre style="margin:0 0 16px;font:14px/1.5 ui-monospace,monospace;white-space:pre-wrap">${esc(text)}</pre>`, footerHtml: "You get this because your address is on the daily report list." });
+  const day = await trading(now);
+  const base = dailyReportText({ ...day, members });
+  const doc = await analytics(now, { insights: base.points, members: { total, verified, appMembers: day.appMembers, orders: day.orders, ordersWaiting: day.ordersWaiting } });
+  const points = [...base.points, ...doc.insights.slice(base.points.length)];
+  const trend = doc.all.periods.map((p) => `  ${p.label}: ${zar(p.cur.cents)}${p.changePct === null ? "" : ` (${p.changePct >= 0 ? "+" : ""}${p.changePct}% on ${p.against})`}`);
+  const text = `${base.text}\n\nTrends, all stores:\n${trend.join("\n")}\n\nThe attached PDF has the charts and a page for every store.`;
+  const { subject } = base;
+  const printed = await printReport(reportHtml(doc));
+  const html = emailLayout({ preheader: points[0] ?? subject, eyebrow: "Daily report", heading: subject, body: reportEmailBody(doc, printed.chart ? CHART_CID : null), footerHtml: "You get this because your address is on the Herbal Holland daily report list." });
+  const attachments = [
+    ...(printed.pdf ? [{ filename: `herbal-holland-daily-report-${dayKey(addDays(startOfDaySA(now), -1))}.pdf`, content: printed.pdf }] : []),
+    ...(printed.chart ? [{ filename: "charts.png", content: printed.chart, cid: CHART_CID, contentType: "image/png" }] : []),
+  ];
   for (const address of owed) {
-    await sendEmail({ to: address, subject, text, html });
+    await sendEmail({ to: address, subject, text, html, attachments });
     await claimEvents([key(address)]);
   }
   return { sent: owed.length, members: total, new: newCount };
+}
+
+/** The report printed to a PDF, with its chart block as a picture for the email. Without a browser the email goes as it is. */
+async function printReport(html: string): Promise<{ pdf: Buffer | null; chart: Buffer | null }> {
+  if (!browserAvailable()) return { pdf: null, chart: null };
+  try {
+    return await withPage(async (page) => {
+      await page.setViewport({ width: 900, height: 1200, deviceScaleFactor: 2 });
+      await page.setContent(html, { waitUntil: "networkidle0" });
+      const el = await page.$("#mail");
+      const chart = el ? Buffer.from(await el.screenshot({ type: "png" })) : null;
+      await page.emulateMediaType("print");
+      return { pdf: Buffer.from(await page.pdf({ format: "a4", printBackground: true, preferCSSPageSize: true })), chart };
+    });
+  } catch (e) {
+    console.error("[daily report] couldn't print; sending without the PDF", e instanceof Error ? e.message : e);
+    return { pdf: null, chart: null };
+  }
+}
+
+/**
+ * The report's figures: retail sales (till and online; trade is left out) from the daily rollups for every store, per
+ * store and together, with busy hours, best sellers, categories and members joining. `now`'s yesterday is the day.
+ */
+export async function analytics(now: Date, extra: { insights: string[]; members: { total: number; verified: number; appMembers: number; orders: number; ordersWaiting: number } }): Promise<ReportDoc> {
+  const end = startOfDaySA(now);
+  const day = dayKey(addDays(end, -1));
+  const date = (k: string) => new Date(`${k}T00:00:00Z`);
+  const stats = await db.dailyStoreStat.findMany({ where: { date: { gte: date(shiftDay(day, -215)), lte: date(day) }, channel: { not: "WHOLESALE" }, store: { kind: "RETAIL" } } });
+  const rows: StatRow[] = stats.map((s) => ({
+    storeId: s.storeId, day: s.date.toISOString().slice(0, 10), sales: s.sales, refunds: s.refunds, units: s.units, grossCents: s.grossCents, vatCents: s.vatCents, costCents: s.costCents,
+    discountCents: s.discountCents, members: s.members, cardCents: s.cardCents, cashCents: s.cashCents, otherCents: s.payshapCents + s.eftCents + s.loyaltyCents + s.onlineCents + s.accountCents,
+  }));
+  const ids = [...new Set(rows.map((r) => r.storeId))];
+  const names = new Map((await db.store.findMany({ where: { OR: [{ id: { in: ids.slice(0, 90) } }, { kind: "RETAIL", devices: { some: { active: true } } }] }, select: { id: true, name: true } })).map((s) => [s.id, s.name]));
+  const all = scopeOf("all", "All stores", rows, day);
+  const stores = [...names].map(([id, name]) => scopeOf(id, name, rows.filter((r) => r.storeId === id), day)).sort((a, b) => b.periods[2].cur.cents + b.periods[3].cur.cents - a.periods[2].cur.cents - a.periods[3].cur.cents || a.name.localeCompare(b.name));
+  const shown = stores.slice(0, STORE_PAGES);
+  const shownIds = shown.map((s) => s.id);
+  const d7 = date(shiftDay(day, -6)), d14 = date(shiftDay(day, -13)), d30 = date(shiftDay(day, -29)), d60 = date(shiftDay(day, -59));
+  const [hours, variants, cats, joined] = await Promise.all([
+    // Raw sales, bounded: the stores shown and 28 days.
+    shownIds.length
+      ? db.$queryRaw<{ storeId: string; wd: number; hr: number; n: number }[]>`
+          SELECT s."storeId", cast(strftime('%w', s."createdAt", '+2 hours') as integer) AS wd, ${sastHour('s."createdAt"')} AS hr, COUNT(*) AS n
+          FROM "Sale" s WHERE s."storeId" IN (${Prisma.join(shownIds)}) AND s."createdAt" >= ${addDays(end, -28)} AND s."createdAt" < ${end} AND s.kind = 'SALE' AND s.channel <> 'WHOLESALE'
+          GROUP BY 1, 2, 3`
+      : [],
+    db.dailyVariantStat.groupBy({ by: ["variantId"], where: { date: { gte: d7, lte: date(day) } }, _sum: { units: true, netCents: true, tradeUnits: true, tradeNetCents: true }, orderBy: { _sum: { netCents: "desc" } }, take: 12 }),
+    db.$queryRaw<{ name: string; cur: number; prev: number }[]>`
+      SELECT c.name, SUM(CASE WHEN d.date >= ${d30} THEN d."netCents" - d."tradeNetCents" ELSE 0 END) AS cur, SUM(CASE WHEN d.date < ${d30} THEN d."netCents" - d."tradeNetCents" ELSE 0 END) AS prev
+      FROM "DailyVariantStat" d JOIN "Variant" v ON v.id = d."variantId" JOIN "Product" p ON p.id = v."productId" JOIN "Category" c ON c.id = p."categoryId"
+      WHERE d.date >= ${d60} AND d.date <= ${date(day)} GROUP BY c.name ORDER BY cur DESC LIMIT 10`,
+    db.$queryRaw<{ day: string; n: number }[]>`SELECT date("createdAt", '+2 hours') AS day, COUNT(*) AS n FROM "Customer" WHERE "createdAt" >= ${addDays(end, -35)} AND "createdAt" < ${end} GROUP BY 1`,
+  ]);
+  const heat: ReportDoc["heat"] = {};
+  const grid = (id: string) => (heat[id] ??= Array.from({ length: 7 }, () => Array<number>(24).fill(0)));
+  for (const h of hours) {
+    const wd = (Number(h.wd) + 6) % 7, n = Number(h.n);
+    grid(h.storeId)[wd][Number(h.hr)] += n;
+    grid("all")[wd][Number(h.hr)] += n;
+  }
+  const top = variants.map((v) => ({ id: v.variantId, units: (v._sum.units ?? 0) - (v._sum.tradeUnits ?? 0), cents: (v._sum.netCents ?? 0) - (v._sum.tradeNetCents ?? 0) })).filter((v) => v.cents > 0).slice(0, 10);
+  const [before, vnames] = await Promise.all([
+    db.dailyVariantStat.groupBy({ by: ["variantId"], where: { variantId: { in: top.map((t) => t.id) }, date: { gte: d14, lt: d7 } }, _sum: { netCents: true, tradeNetCents: true } }),
+    db.variant.findMany({ where: { id: { in: top.map((t) => t.id) } }, select: { id: true, name: true, product: { select: { name: true } } } }),
+  ]);
+  const join = new Map(joined.map((j) => [j.day, Number(j.n)]));
+  return {
+    dayLabel: fmtDate(addDays(end, -1)),
+    all, stores: shown, moreStores: stores.length - shown.length, heat,
+    insights: [...extra.insights, ...trendInsights(all, shown)],
+    products: top.map((t) => {
+      const v = vnames.find((x) => x.id === t.id), b = before.find((x) => x.variantId === t.id);
+      return { name: v ? `${v.product.name}, ${v.name}` : "Item", units: t.units, cents: t.cents, prevCents: (b?._sum.netCents ?? 0) - (b?._sum.tradeNetCents ?? 0) };
+    }),
+    categories: cats.map((c) => ({ name: c.name, cents: Number(c.cur), prevCents: Number(c.prev) })).filter((c) => c.cents > 0 || c.prevCents > 0),
+    members: { ...extra.members, joined: Array.from({ length: 35 }, (_, i) => ({ day: shiftDay(day, i - 34), n: join.get(shiftDay(day, i - 34)) ?? 0 })) },
+    fontBase: process.env.APP_URL ? `${process.env.APP_URL.replace(/\/$/, "")}/fonts/studio` : null,
+  };
 }
 
 /** Yesterday (the SAST day before `now`) at every shop with a till: sales, the till itself, stock, and the app. */
