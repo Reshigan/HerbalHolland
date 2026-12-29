@@ -20,7 +20,7 @@ export async function SetupChecklist() {
     db.store.findMany({ where: { status: "ACTIVE" }, select: { id: true, code: true, name: true, kind: true }, orderBy: { name: "asc" } }),
     db.storeVariant.groupBy({ by: ["storeId"], where: { variant: { active: true } }, _count: { _all: true } }),
     db.stockLevel.groupBy({ by: ["storeId"], where: { onHand: { gt: 0 } } }),
-    db.device.groupBy({ by: ["storeId"], where: { active: true } }),
+    db.device.groupBy({ by: ["storeId"], where: { active: true, kind: "TILL" } }), // staff phones (the Team app) are not tills
     db.user.groupBy({ by: ["storeId"], where: { active: true, pinHash: { not: null }, pinDisabledAt: null } }),
   ]);
   const retail = stores.filter((s) => s.kind === "RETAIL");

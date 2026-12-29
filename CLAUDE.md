@@ -21,7 +21,7 @@ npm run deploy         # build and deploy to Cloudflare (docs/RUNBOOK.md → Rel
 ```
 
 User journeys (Playwright + DB checks, DEMO_MODE=true, seeded data; CI runs them against a production build):
-`BASE_URL=http://localhost:3000 node e2e/<checkout|pos|backoffice|hq|shop|trade|accounting|returns|password-reset|addresses|gift|reviews|trade-account|supplier-invoices|hq-partners|hq-franchise>.mjs`, and `node e2e/crawl.mjs` visits every
+`BASE_URL=http://localhost:3000 node e2e/<checkout|pos|backoffice|hq|shop|trade|accounting|returns|password-reset|addresses|gift|reviews|trade-account|supplier-invoices|hq-partners|hq-franchise|rep|team>.mjs`, and `node e2e/crawl.mjs` visits every
 page as every role (fails on broken links, dead links that land back where they were, server errors and crashes; prints server and paint timings),
 then `node e2e/controls.mjs` clicks every button on those pages at desktop and phone size and fails on any that does nothing.
 
@@ -38,6 +38,7 @@ Demo (DEMO_MODE=true): `/login` has one-click role logins (password `holland`), 
 |---|---|---|
 | Storefront + Herbal Holland Rewards (consumer PWA) | `/`, `/shop`, `/p/[slug]`, `/cart`, `/checkout`, `/orders/[code]`, `/stores`, `/learn`, `/club/*`, `/drops`, `/events/[slug]`, `/s/[ref]`, `/batch/[code]` | dark brand |
 | POS (offline-first, tap on glass) | `/pos`, `/api/pos/*` | dark, touch-first |
+| Team app (store staff's phone: orders to pack, pre-orders, lookup and price check, stock-take counts, push; same till PIN; a PHONE device never sells) | `/team`, `/api/team/*` | dark, mobile |
 | Store back office | `/store/[code]/*` | light content, dark sidebar |
 | HQ console | `/hq/*` | light content, dark sidebar |
 | The books (accounting per company: HQ and each franchisee) | `/books`, `/books/[companyId]/*` | light content, dark sidebar |

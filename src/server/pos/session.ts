@@ -2,7 +2,7 @@
 // on the lock screen, and PIN sign-in (rate limited, audited).
 import { db } from "@/server/db";
 import { getSettings } from "@/server/settings";
-import { endSession, pairDevice, startSession, upgradeHash, verifySecret } from "@/server/auth";
+import { endSession, pairDevice, startSession, upgradeHash, verifySecret, type DeviceKind } from "@/server/auth";
 import { hashSecret, NO_HASH } from "@/server/crypto";
 import { passwordProblem } from "@/lib/password";
 import { audit, type Actor } from "@/server/audit";
@@ -128,7 +128,7 @@ export async function verifyPairingUser(email: string, password: string, newPass
   return user;
 }
 
-export async function pairTill(opts: { storeId: string; name: string; actor: Actor; previous: PosDevice | null }) {
+export async function pairTill(opts: { storeId: string; name: string; actor: Actor; previous: PosDevice | null; kind?: DeviceKind }) {
   const store = await db.store.findFirst({ where: { id: opts.storeId, kind: "RETAIL", status: "ACTIVE" }, select: { id: true, code: true, name: true } });
   if (!store) throw new PosError("That store isn't trading", 404);
   if (opts.previous) {
@@ -136,8 +136,10 @@ export async function pairTill(opts: { storeId: string; name: string; actor: Act
     await audit(db, opts.actor, "device.unpair", { storeId: opts.previous.storeId, entity: "Device", entityId: opts.previous.id, data: { reason: "re-paired" } });
   }
   await endSession("pos");
-  const device = await pairDevice(store.id, opts.name.trim() || "Counter");
-  await audit(db, opts.actor, "device.pair", { storeId: store.id, entity: "Device", entityId: device.id, data: { name: device.name, prefix: device.prefix } });
+  const kind = opts.kind ?? "TILL";
+  const name = opts.name.trim() || (kind === "PHONE" ? "Staff phone" : "Counter");
+  const device = await pairDevice(store.id, kind === "PHONE" && !name.startsWith("Phone · ") ? `Phone · ${name}`.slice(0, 60) : name, kind);
+  await audit(db, opts.actor, "device.pair", { storeId: store.id, entity: "Device", entityId: device.id, data: { name: device.name, prefix: device.prefix, kind } });
   return { device, store };
 }
 

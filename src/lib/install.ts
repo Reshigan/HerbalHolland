@@ -2,7 +2,7 @@
 // browser is, whether the app is already installed, and whether an install nudge should show right now. Pure: the
 // component (`@/components/ui/install-prompt`) supplies the user agent, display mode and the remembered dismissal.
 
-export type InstallApp = "rewards" | "till" | "staff" | "trade";
+export type InstallApp = "rewards" | "till" | "staff" | "trade" | "team";
 export type InstallPlatform = "android" | "ios" | "desktop" | "other";
 /** How the app installs here: the browser's own prompt (Chrome, Edge, Samsung Internet), the two-step iOS Safari route, or not at all. */
 export type InstallMode = "prompt" | "ios-steps" | "none";
@@ -124,8 +124,8 @@ const OPEN_IN_BROWSER = [
   // batch certificates (printed QR codes), order pages (card payments return there in the browser), partner brands (a
   // member who joined in a browser lands there after ticking a share), shared Rewards cards, support and unsubscribe.
   "/go", "/get", "/app", "/guide", "/club/join", "/club/partners", "/legal", "/batch", "/orders", "/s", "/support", "/unsubscribe",
-  // The till, the back office and the rep app, which sign in on their own.
-  "/pos", "/rep", "/hq", "/store", "/staff", "/books", "/insights", "/account", "/login", "/logout", "/invoice", "/labels", "/media", "/social", "/menu",
+  // The till, the back office, the rep app and the store team's app, which sign in on their own.
+  "/pos", "/rep", "/team", "/hq", "/store", "/staff", "/books", "/insights", "/account", "/login", "/logout", "/invoice", "/labels", "/media", "/social", "/menu",
   // Images and icons, including the ones the install page itself shows.
   "/brand", "/pwa-icon", "/pwa-splash", "/apple-icon", "/icon",
 ];

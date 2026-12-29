@@ -6,12 +6,13 @@ import { describe, expect, it } from "vitest";
 import manifest from "@/app/manifest";
 import { GET as posManifest } from "@/app/pos/manifest.webmanifest/route";
 import { GET as staffManifest } from "@/app/staff/manifest.webmanifest/route";
+import { GET as teamManifest } from "@/app/team/manifest.webmanifest/route";
 
 const ICON_ROUTE = readFileSync("src/app/pwa-icon/[size]/route.tsx", "utf8");
 const iconServed = (src: string) => {
   if (src === "/icon.svg") return existsSync("src/app/icon.svg");
-  const m = /^\/pwa-icon\/(?:(till|office)-)?(192|512|maskable)$/.exec(src);
-  return !!m && ICON_ROUTE.includes(`"${m[2]}"`) && (!m[1] || ICON_ROUTE.includes(`(till|office)`));
+  const m = /^\/pwa-icon\/(?:(till|office|team)-)?(192|512|maskable)$/.exec(src);
+  return !!m && ICON_ROUTE.includes(`"${m[2]}"`) && (!m[1] || ICON_ROUTE.includes(`(till|office|team)`));
 };
 const pageDir = (url: string) => ["src/app", "src/app/(shop)"].some((root) => existsSync(`${root}${url}/page.tsx`));
 
@@ -44,10 +45,10 @@ describe("Rewards manifest", () => {
   });
 });
 
-describe("till and back-office manifests", () => {
+describe("till, back-office and Team manifests", () => {
   it("are distinct apps with their own served icons and the manifest content type", async () => {
     const ids = new Set<string>();
-    for (const route of [posManifest, staffManifest]) {
+    for (const route of [posManifest, staffManifest, teamManifest]) {
       const res = route();
       expect(res.headers.get("content-type")).toMatch(/^application\/manifest\+json/);
       const j = (await res.json()) as { id: string; icons: { src: string; purpose?: string; sizes: string }[] };
@@ -55,11 +56,11 @@ describe("till and back-office manifests", () => {
       expect(j.icons.some((i) => i.purpose === "maskable" && i.sizes === "512x512")).toBe(true);
       for (const i of j.icons.filter((i) => i.src.startsWith("/pwa-icon/"))) expect(iconServed(i.src), i.src).toBe(true);
     }
-    expect(ids.size).toBe(2);
+    expect(ids.size).toBe(3);
     expect(ids.has(manifest().id!)).toBe(false);
   });
   it("service workers exist and are served without a long cache", () => {
-    for (const f of ["sw.js", "rewards-sw.js", "staff-sw.js"]) {
+    for (const f of ["sw.js", "rewards-sw.js", "staff-sw.js", "team-sw.js"]) {
       expect(existsSync(`public/${f}`), f).toBe(true);
       expect(readFileSync("public/_headers", "utf8")).toMatch(new RegExp(`/${f.replace(".", "\\.")}\\n\\s+Cache-Control: no-cache`));
     }

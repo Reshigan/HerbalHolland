@@ -142,24 +142,29 @@ export default async function SettingsPage({ params }: { params: Promise<{ code:
 
           <Card>
             <CardHeader
-              title="Paired tills"
-              description="Devices that can trade as this store"
-              action={canManage && <ButtonLink href="/pos/pair" variant="ghost" size="sm">Pair a till</ButtonLink>}
+              title="Paired tills and phones"
+              description="Tills trade as this store; staff phones (the Team app) only look things up, pack orders and count"
+              action={canManage && (
+                <span className="flex gap-1">
+                  <ButtonLink href="/pos/pair" variant="ghost" size="sm">Pair a till</ButtonLink>
+                  <ButtonLink href="/team/pair" variant="ghost" size="sm">Pair a phone</ButtonLink>
+                </span>
+              )}
             />
             <CardBody className="space-y-2 pt-3">
               {devices.length === 0 && <EmptyState className="py-6" icon={<MonitorSmartphone className="h-5 w-5" />} title="No tills paired">Open Pair a till on the device while signed in as a manager or owner.</EmptyState>}
               {live.map((d) => (
                 <DeviceRow key={d.id} d={d} rename={canManage ? renameDevice.bind(null, store.code, d.id) : undefined}>
                   {canManage ? (
-                    <ConfirmAction action={revokeDevice.bind(null, store.code, d.id)} label="Revoke" title={`Revoke ${d.name}?`} confirmLabel="Revoke till" className="min-w-56">
-                      It stops trading immediately and signs out whoever is on it. Sync any offline sales on it first.
+                    <ConfirmAction action={revokeDevice.bind(null, store.code, d.id)} label="Revoke" title={`Revoke ${d.name}?`} confirmLabel={d.kind === "PHONE" ? "Revoke phone" : "Revoke till"} className="min-w-56">
+                      {d.kind === "PHONE" ? "It stops working for the store immediately and signs out whoever is on it." : "It stops trading immediately and signs out whoever is on it. Sync any offline sales on it first."}
                     </ConfirmAction>
                   ) : (
                     <Badge tone="green" dot>Active</Badge>
                   )}
                 </DeviceRow>
               ))}
-              {live.length === 0 && revoked.length > 0 && <p className="text-sm text-ink-500">No active tills. Pair one to start trading.</p>}
+              {!live.some((d) => d.kind !== "PHONE") && revoked.length > 0 && <p className="text-sm text-ink-500">No active tills. Pair one to start trading.</p>}
               {revoked.length > 0 && (
                 <details className="group pt-1">
                   <summary className="cursor-pointer list-none text-xs font-semibold text-ink-500 hover:text-ink-800">
@@ -183,15 +188,15 @@ export default async function SettingsPage({ params }: { params: Promise<{ code:
   );
 }
 
-function DeviceRow({ d, rename, children }: { d: { name: string; prefix: string; lastSeenAt: Date | null }; rename?: (s: ActionState, fd: FormData) => Promise<ActionState>; children: React.ReactNode }) {
+function DeviceRow({ d, rename, children }: { d: { name: string; prefix: string; kind: string; lastSeenAt: Date | null }; rename?: (s: ActionState, fd: FormData) => Promise<ActionState>; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-xl border border-ink-150 px-3 py-2.5">
       <div className="min-w-0">
         <div className="truncate text-sm font-medium text-ink-900">
-          {rename ? <InlineEdit action={rename} fields={[{ name: "name", label: "Till name", value: d.name, maxLength: 60, width: "w-56" }]} display={d.name} editLabel={`Name of till ${d.prefix}`} /> : d.name}
+          {rename ? <InlineEdit action={rename} fields={[{ name: "name", label: d.kind === "PHONE" ? "Phone name" : "Till name", value: d.name, maxLength: 60, width: "w-56" }]} display={d.name} editLabel={`Name of till ${d.prefix}`} /> : d.name}
         </div>
         <div className="text-xs text-ink-500">
-          Prefix {d.prefix} · {d.lastSeenAt ? `seen ${timeAgo(d.lastSeenAt)}` : "never used"}
+          {d.kind === "PHONE" ? "Staff phone (Team app)" : `Prefix ${d.prefix}`} · {d.lastSeenAt ? `seen ${timeAgo(d.lastSeenAt)}` : "never used"}
         </div>
       </div>
       {children}

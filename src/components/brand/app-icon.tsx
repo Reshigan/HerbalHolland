@@ -8,6 +8,7 @@ export const APP_ICONS = {
   rewards: { fg: "#f5913c", bg: "#0c0a09" }, // Holland orange on warm black (brand-500 on ink-950)
   till: { fg: "#0c0a09", bg: "#f5913c" }, // warm black on orange
   office: { fg: "#0c0a09", bg: "#fbf7f3" }, // warm black on cream (ink-50), like the back office itself
+  team: { fg: "#fbf7f3", bg: "#0c0a09" }, // cream on warm black: the store team's phone app, next to the orange Rewards icon
 } as const;
 export type AppIcon = keyof typeof APP_ICONS;
 

@@ -1,0 +1,46 @@
+// Herbal Holland Team (store staff) as an Android app: a Trusted Web Activity (Chrome, no address bar) opening the /team
+// web app. Everything the team app does stays in the web app, so a web deploy updates every phone; this installs it like
+// an app, keeps itself up to date and lets the web app's notifications show as this app's. The address bar stays hidden once https://<host>/.well-known/assetlinks.json lists this app's key.
+plugins { id "com.android.application" }
+
+def host = project.findProperty("host") ?: "shop.herbalholland.com"
+// CI sets these for each release (.github/workflows/android-team.yml); a local build is 1 / 1.0.0.
+def code = (project.findProperty("versionCode") ?: "1") as int
+def name = project.findProperty("versionName") ?: "1.0.0"
+
+android {
+    namespace "com.herbalholland.team"
+    compileSdk 35
+    defaultConfig {
+        applicationId "com.herbalholland.team"
+        minSdk 24
+        targetSdk 35
+        versionCode code
+        versionName name
+        manifestPlaceholders = [host: host, launchUrl: "https://" + host + "/team"]
+        resValue "string", "app_name", "HH Team"
+        resValue "string", "update_url", "https://" + host + "/apps/hh-team.json"
+        resValue "string", "asset_statements", "[{ \\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": { \\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"https://" + host + "\\\" } }]"
+    }
+    signingConfigs {
+        release {
+            // The upload/signing key is never in the repository: pass it in the environment (see android/README.md).
+            storeFile System.getenv("TILL_KEYSTORE") ? file(System.getenv("TILL_KEYSTORE")) : null
+            storePassword System.getenv("TILL_KEYSTORE_PASSWORD")
+            keyAlias "till"
+            keyPassword System.getenv("TILL_KEYSTORE_PASSWORD")
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv("TILL_KEYSTORE") ? signingConfigs.release : null
+        }
+    }
+    lint { checkReleaseBuilds false } // the web app is the code; nothing here for lint to check
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies {
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.5.0"
+}

@@ -9,7 +9,7 @@ import { db } from "@/server/db";
 import { advanceTradeOrder } from "@/server/trade/orders";
 import { licenceProblem } from "@/server/trade/licences";
 import { ACCOUNT_STATUS_PROBLEM } from "@/lib/trade";
-import { json, readBody, withStaff, actorOf, PosError } from "@/server/pos/http";
+import { json, readBody, actorOf, PosError, withTill } from "@/server/pos/http";
 import { tradeCodeMatches } from "@/components/pos/lib/rules";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -22,7 +22,7 @@ const Body = z.object({
   check: z.boolean().optional(), // only check that the handover can go ahead (the till asks before the card is charged)
 });
 
-export const POST = withStaff<Ctx>(async (req, pos, { params }) => {
+export const POST = withTill<Ctx>(async (req, pos, { params }) => {
   const { id } = await params;
   const b = await readBody(req, Body);
   const order = await db.tradeOrder.findUnique({ where: { id }, select: { storeId: true, number: true, status: true, fulfilment: true, collectionCode: true, payMethod: true, totalCents: true, saleId: true, account: true } });

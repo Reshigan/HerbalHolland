@@ -48,6 +48,13 @@ const COPY: Record<InstallApp, { name: string; title: (p: InstallPlatform) => st
     dismiss: "dismissed",
     dismissLabel: "Not now",
   },
+  team: {
+    name: "Herbal Holland Team",
+    title: () => "Add HH Team to your home screen",
+    benefit: "Orders, pre-orders, price checks and stock takes, with notifications on this phone.",
+    dismiss: "dismissed",
+    dismissLabel: "Not now",
+  },
   trade: {
     name: "Herbal Holland Trade",
     title: () => "Add Trade to your home screen",

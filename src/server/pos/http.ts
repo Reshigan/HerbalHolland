@@ -78,11 +78,28 @@ export function withStaff<C = unknown>(handler: (req: Request, pos: PosStaff, ct
       const pos = await getPosStaff(); // reads the device too, so it is only asked for again when nobody is signed in
       if (!pos && !(await getDevice())) return fail(401, "This device isn't paired to a store", "UNPAIRED");
       if (!pos || pos.user.storeId !== pos.device.storeId) return fail(401, "Enter your PIN to continue", "LOCKED");
+      // A staff phone (the Team app) works through its own pages and /api/team; every till endpoint refuses it, so
+      // a phone never reaches members, vouchers, shifts, sales or stock counts meant for the till.
+      tillOnly(pos.device);
       return await handler(req, pos, ctx);
     } catch (e) {
       return handleError(e);
     }
   };
+}
+
+export const PHONE_DEVICE = "This is a staff phone. Shifts, sales, refunds, payments and handovers happen on the till";
+/** Refuses a staff phone (the Team app) where only a till may act: shifts, sales, refunds, payments and handovers. */
+export function tillOnly(device: { kind: string }) {
+  if (device.kind === "PHONE") throw new PosError(PHONE_DEVICE, 403, "PHONE_DEVICE");
+}
+
+/** withStaff for a till's own work: a staff phone gets 403 PHONE_DEVICE. */
+export function withTill<C = unknown>(handler: (req: Request, pos: PosStaff, ctx: C) => Promise<Response>) {
+  return withStaff<C>(async (req, pos, ctx) => {
+    tillOnly(pos.device);
+    return handler(req, pos, ctx);
+  });
 }
 
 /** Unauthenticated handler (pairing) with the same error mapping and cross-site check (pairing sets the device cookie). */

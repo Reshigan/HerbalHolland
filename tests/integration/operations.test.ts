@@ -155,7 +155,8 @@ describe("Staff push", () => {
 
   it("runs from the scheduler as its own jobs", async () => {
     const r = (await runJob("staff-push")).result as { orders: { pushed: number }; alerts: { pushed: number }; announcements: { pushed: number } };
-    expect(r).toEqual({ orders: { pushed: 0 }, alerts: { pushed: 0 }, announcements: { pushed: 0 } });
+    const none = { pushed: 0 };
+    expect(r).toEqual({ orders: none, alerts: none, announcements: none, teamOrders: none, teamPreorders: none, teamStockTakes: none, teamPrices: none, teamProducts: none, teamNews: none });
     const ops = (await runJob("operations")).result as { batches: { pushed: number }; exports: { done: number; failed: number }; pruned: { pushEvents: number } };
     expect(ops.batches).toEqual({ pushed: 0 });
     expect(ops.exports).toBeUndefined(); // report exports run in the 05:00 morning job

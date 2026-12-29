@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "@/server/db";
 import { refundSale, SaleError } from "@/server/sales";
 import { shortCode } from "@/server/counters";
-import { json, readBody, withStaff, PosError } from "@/server/pos/http";
+import { json, readBody, PosError, withTill } from "@/server/pos/http";
 import { Uuid } from "@/server/pos/schemas";
 import { receipt } from "@/server/pos/receipts";
 import { canApproveAtTill, cashLeft, moneyPartsOf } from "@/lib/pos-refund";
@@ -20,7 +20,7 @@ const Body = z.object({
   reason: z.string().trim().min(3, "Give a reason for the refund").max(200),
 });
 
-export const POST = withStaff(async (req, pos) => {
+export const POST = withTill(async (req, pos) => {
   // Money going back out is a manager's call: the till signs a manager in (PIN) before it posts the refund.
   if (!canApproveAtTill(pos.user.role)) throw new PosError("A manager must approve refunds. Sign in with a manager's PIN", 403, "MANAGER_ONLY");
   const b = await readBody(req, Body);

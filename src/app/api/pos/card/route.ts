@@ -3,11 +3,11 @@
 // store's merchant ID; the simulated provider never calls this route.
 import { z } from "zod";
 import { createHaloSession, tapProvider } from "@/server/payments";
-import { json, readBody, withStaff, PosError } from "@/server/pos/http";
+import { json, readBody, PosError, withTill } from "@/server/pos/http";
 
 const Body = z.object({ amountCents: z.number().int().min(100), reference: z.string().min(3).max(40) });
 
-export const POST = withStaff(async (req, pos) => {
+export const POST = withTill(async (req, pos) => {
   const b = await readBody(req, Body);
   if (tapProvider() !== "HALO_APPLINK") throw new PosError(`Tap on glass is running in ${tapProvider()} mode on this till`, 400);
   const merchantId = process.env[`HALO_MERCHANT_ID_${pos.device.store.code}`] ?? process.env.HALO_MERCHANT_ID;
