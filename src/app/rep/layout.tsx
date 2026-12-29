@@ -27,7 +27,7 @@ export default async function RepLayout({ children }: { children: React.ReactNod
       <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-ink-850 bg-ink-950 px-4">
         <Mark className="h-8 w-8 text-brand-500" />
         <p className="min-w-0 flex-1 truncate font-display text-base font-semibold text-white">{user.name}</p>
-        <form action="/logout" method="post">
+        <form action="/logout?rep" method="post">
           <button className="flex h-11 w-11 items-center justify-center rounded-full text-ink-300 hover:bg-ink-850" aria-label="Sign out">
             <LogOut className="h-5 w-5" strokeWidth={1.9} aria-hidden />
           </button>
