@@ -244,7 +244,7 @@ export async function repOrder(rep: Pick<Staff, "id">, id: string) {
 
 // ── HQ ───────────────────────────────────────────────────────────────────────
 
-export const tradeReps = () => db.user.findMany({ where: { role: "TRADE_REP" }, orderBy: [{ active: "desc" }, { name: "asc" }], select: { id: true, name: true, email: true, active: true, lastLoginAt: true, storeId: true } });
+export const tradeReps = () => db.user.findMany({ where: { role: "TRADE_REP" }, orderBy: [{ active: "desc" }, { name: "asc" }], select: { id: true, name: true, phone: true, email: true, active: true, lastLoginAt: true, storeId: true } });
 
 export async function listVisits(f: { repId?: string | null; from: string; to: string; page?: number; pageSize?: number }) {
   const page = Math.max(1, Math.floor(f.page ?? 1));

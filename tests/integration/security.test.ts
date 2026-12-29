@@ -655,3 +655,30 @@ describe("Member passwords", () => {
     expect(await setPassword({}, form({ password: "harbour lights at night" }))).toEqual({ error: "Please sign in again" });
   });
 });
+
+describe("A sales agent's sign-in with a mobile number and a PIN", () => {
+  const pin = "482915";
+  let agent: { id: string };
+  beforeAll(async () => {
+    agent = await db.user.create({ data: { name: "Asha Agent", phone: "+27821112222", role: "TRADE_REP", passwordHash: legacyHash(pin) } });
+    await db.user.create({ data: { name: "Mo Manager", phone: "+27821113333", role: "MANAGER", storeId: w.store.id, passwordHash: legacyHash(pin) } });
+  });
+
+  it("signs the agent in by the number however it is typed, and nobody who is not an agent", async () => {
+    fromIp("203.0.113.40");
+    expect((await run(login({}, form({ email: "082 111 2222", password: pin })))).to).toBe("/rep");
+    expect((await run(login({}, form({ email: "+27821112222", password: pin })))).to).toBe("/rep");
+    expect((await run(login({}, form({ email: "0821113333", password: pin })))).state?.error).toBe("That mobile number and PIN don't match.");
+  });
+
+  it("locks the account for 15 minutes after eight wrong PINs, wherever they come from", async () => {
+    for (let i = 0; i < 8; i++) {
+      fromIp(`203.0.113.${50 + i}`);
+      expect((await run(login({}, form({ email: "0821112222", password: "000001" })))).state?.error).toBe("That mobile number and PIN don't match.");
+    }
+    fromIp("203.0.113.70");
+    expect((await run(login({}, form({ email: "0821112222", password: pin })))).state?.error).toBe("That mobile number and PIN don't match.");
+    await db.user.update({ where: { id: agent.id }, data: { passwordLockedAt: new Date(Date.now() - 16 * 60_000) } });
+    expect((await run(login({}, form({ email: "0821112222", password: pin })))).to).toBe("/rep");
+  });
+});

@@ -49,13 +49,15 @@ async function until(fn, ms = 30_000) {
 
 const run = Date.now().toString(36);
 const NAME = `E2E Rep ${run}`;
-const EMAIL = `e2e-rep-${run}@example.test`;
-const OWN = "Kestrel-harbour-4821-zinc";
+// The rep signs in with a mobile number and a 6-digit PIN.
+const MOBILE = `07${String(Date.now()).slice(-8)}`;
+const PHONE = `+27${MOBILE.slice(1)}`;
+const OWN = "482915";
 const PROSPECT = `E2E Corner Shop ${run}`;
 const HERE = { latitude: -29.7784, longitude: 30.8369, accuracy: 9 };
 const account = await one(`SELECT id, name, number FROM "TradeAccount" WHERE status = 'APPROVED' AND terms = 'PREPAID' ORDER BY number LIMIT 1`);
 assert(account, `seeded approved prepaid trade account: ${account?.name}`);
-const repRow = () => one(`SELECT * FROM "User" WHERE email = $1`, [EMAIL]);
+const repRow = () => one(`SELECT * FROM "User" WHERE phone = $1`, [PHONE]);
 
 async function context(opts = {}) {
   const ctx = await browser.newContext(opts);
@@ -74,11 +76,11 @@ try {
   await demo(hq, "hq@herbalholland.com", "/hq/trade/reps");
   await hydrated(hq.getByRole("button", { name: "Add rep" }));
   await hq.getByLabel("Full name").fill(NAME);
-  await hq.getByLabel("Email", { exact: true }).fill(EMAIL);
+  await hq.getByLabel("Mobile number").fill(MOBILE);
   await hq.getByRole("button", { name: "Add rep" }).click();
-  const told = await hq.getByText(/with the temporary password/).textContent();
-  const TEMP = told.match(/temporary password\s+(\S+)\s+\(/)?.[1];
-  assert(TEMP, "the temporary password is shown once");
+  const told = await hq.getByText(/and the temporary PIN/).textContent();
+  const TEMP = told.match(/temporary PIN\s+(\d{6})\s+\(/)?.[1];
+  assert(TEMP, "the temporary PIN is shown once");
   const rep = await until(repRow);
   assert(rep?.role === "TRADE_REP" && rep.mustChangePassword, "the rep exists and must choose a password");
   await hq.reload();
@@ -104,7 +106,7 @@ try {
   const { ctx, page } = await context({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, geolocation: HERE, permissions: ["geolocation"] });
   await page.goto(`${BASE}/login`);
   await hydrated(page.locator("#email"));
-  await page.locator("#email").fill(EMAIL);
+  await page.locator("#email").fill(MOBILE);
   await page.locator("#password").fill(TEMP);
   await page.locator("#password").press("Enter");
   await page.waitForURL(/\/account\/password/);

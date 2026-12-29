@@ -8,13 +8,15 @@ import { audit } from "@/server/audit";
 import { hashSecret } from "@/server/auth";
 import { guard, DENIED, fail, done, type ActionState } from "@/server/hq/guard";
 import { str, parseRand, parsePctToBps } from "@/server/hq/form";
-import { temporaryPassword, tempPasswordUntil, TEMP_PASSWORD_HOURS } from "@/server/passwords";
+import { temporaryPassword, temporaryPin, tempPasswordUntil, TEMP_PASSWORD_HOURS } from "@/server/passwords";
+import { normaliseTradePhone } from "@/lib/trade";
 import { isEmail } from "@/lib/email";
 import { isRepPay } from "@/lib/rep";
 import { decideClaim, SaleError, VisitError } from "@/server/trade/visits";
 
-const temporary = async () => {
-  const password = temporaryPassword();
+// An agent with a mobile number signs in with it and a 6-digit PIN; one with only an email, with a password.
+const temporary = async (pin = false) => {
+  const password = pin ? temporaryPin() : temporaryPassword();
   return { password, data: { passwordHash: await hashSecret(password), mustChangePassword: true, tempPasswordUntil: tempPasswordUntil() } };
 };
 const refresh = () => revalidatePath("/hq/trade/reps");
@@ -27,15 +29,20 @@ export async function addRep(_: ActionState, fd: FormData): Promise<ActionState>
   const name = str(fd, "name");
   const email = str(fd, "email").toLowerCase();
   if (name.length < 2) fields.name = "Full name";
-  if (!isEmail(email)) fields.email = "Their email address";
-  else if (await db.user.count({ where: { email } })) fields.email = "Someone already signs in with this email";
+  const rawPhone = str(fd, "phone");
+  const phone = rawPhone ? normaliseTradePhone(rawPhone) : null;
+  if (rawPhone && !phone) fields.phone = "A South African mobile number, like 082 123 4567";
+  else if (phone && (await db.user.count({ where: { phone } }))) fields.phone = "Someone already signs in with this number";
+  if (!rawPhone && !email) fields.phone = "Their mobile number (or an email address)";
+  if (email && !isEmail(email)) fields.email = "Their email address";
+  else if (email && (await db.user.count({ where: { email } }))) fields.email = "Someone already signs in with this email";
   if (Object.keys(fields).length) return fail("Check the highlighted fields.", fields);
   const hq = await db.company.findFirst({ where: { kind: "FRANCHISOR" }, select: { id: true } });
-  const { password, data } = await temporary();
-  const u = await db.user.create({ data: { name, email, role: "TRADE_REP", companyId: hq?.id ?? null, ...data } });
-  await audit(db, g.actor, "user.create", { entity: "User", entityId: u.id, data: { email, role: "TRADE_REP" } });
+  const { password, data } = await temporary(!!phone);
+  const u = await db.user.create({ data: { name, email: email || null, phone, role: "TRADE_REP", companyId: hq?.id ?? null, ...data } });
+  await audit(db, g.actor, "user.create", { entity: "User", entityId: u.id, data: { email: email || null, phone, role: "TRADE_REP" } });
   refresh();
-  return done(`${name} can now sign in to the rep app as ${email} with the temporary password  ${password}  (share it privately, as it isn't shown again). They choose their own password at first sign-in, within ${TEMP_PASSWORD_HOURS} hours.`);
+  return done(`${name} can now sign in to the rep app with ${phone ? `the mobile number ${rawPhone} and the temporary PIN` : `${email} and the temporary password`}  ${password}  (share it privately, as it isn't shown again). They choose their own ${phone ? "6-digit PIN" : "password"} at first sign-in, within ${TEMP_PASSWORD_HOURS} hours.`);
 }
 
 export async function resetRepPassword(repId: string, _: ActionState): Promise<ActionState> {
@@ -43,12 +50,12 @@ export async function resetRepPassword(repId: string, _: ActionState): Promise<A
   if (!g) return DENIED;
   const u = await repById(repId);
   if (!u) return fail("Rep not found.");
-  const { password, data } = await temporary();
+  const { password, data } = await temporary(!!u.phone);
   await db.user.update({ where: { id: u.id }, data: { ...data, passwordFails: 0, passwordLockedAt: null } });
   await db.session.deleteMany({ where: { userId: u.id } });
   await audit(db, g.actor, "user.password_reset", { entity: "User", entityId: u.id, data: { email: u.email } });
   refresh();
-  return done(`New temporary password for ${u.name}:  ${password}  (share it privately). They choose their own at sign-in, within ${TEMP_PASSWORD_HOURS} hours.`);
+  return done(`New temporary ${u.phone ? "PIN" : "password"} for ${u.name}:  ${password}  (share it privately). They choose their own at sign-in, within ${TEMP_PASSWORD_HOURS} hours.`);
 }
 
 export async function setRepActive(repId: string, active: boolean, _: ActionState): Promise<ActionState> {
