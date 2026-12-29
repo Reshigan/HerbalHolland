@@ -105,7 +105,8 @@ export async function collectStoresFor(
   const needLicence = [...new Set(lines.map((l) => l.regClass).filter((c) => settings.compliance.licensedOnly.includes(c)))];
   const q = likeTerm(opts.q?.trim() ?? "");
   const where: Prisma.StoreWhereInput = {
-    kind: "RETAIL", status: "ACTIVE", clickCollect: true,
+    // A trade order is priced with VAT, so it is collected only where the store's company is a VAT vendor.
+    kind: "RETAIL", status: "ACTIVE", clickCollect: true, company: { vatNumber: { not: null }, NOT: { vatNumber: "" } },
     ...(opts.province ? { province: opts.province as Prisma.StoreWhereInput["province"] } : {}),
     ...(q ? { OR: [{ name: { contains: q } }, { suburb: { contains: q } }, { city: { contains: q } }] } : {}),
   };
@@ -116,6 +117,7 @@ export async function collectStoresFor(
     db.$queryRaw<{ id: string; code: string; name: string; suburb: string; city: string; province: string }[]>`
       SELECT s.id, s.code, s.name, s.suburb, s.city, s.province AS province FROM "Store" s
       WHERE s.kind = 'RETAIL' AND s.status = 'ACTIVE' AND s."clickCollect" = 1
+        AND EXISTS (SELECT 1 FROM "Company" c WHERE c.id = s."companyId" AND COALESCE(c."vatNumber", '') <> '')
         ${needLicence.length ? Prisma.sql`AND ${Prisma.join(needLicence.map((c) => Prisma.sql`EXISTS (SELECT 1 FROM json_each(s.licences) WHERE value = ${c})`), " AND ")}` : Prisma.empty}
         ${opts.province ? Prisma.sql`AND s.province = ${opts.province}` : Prisma.empty}
         ${q ? Prisma.sql`AND (s.name LIKE ${`%${q}%`} OR s.suburb LIKE ${`%${q}%`} OR s.city LIKE ${`%${q}%`})` : Prisma.empty}

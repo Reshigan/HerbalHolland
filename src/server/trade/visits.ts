@@ -153,8 +153,9 @@ export const repStockStore = (rep: Pick<Staff, "storeId">) => (rep.storeId ? db.
  * rep's store), with the tax invoice emailed to the account at once. One tender for the whole amount: on account,
  * cash, or an EFT whose reference the rep saw.
  */
-export async function sellFromStock(rep: Pick<Staff, "id" | "name" | "storeId">, id: string, a: { method: "ACCOUNT" | "CASH" | "EFT"; reference?: string | null }) {
+export async function sellFromStock(rep: Pick<Staff, "id" | "name" | "storeId">, id: string, a: { method: "ACCOUNT" | "CASH" | "EFT"; reference?: string | null; idChecked?: boolean }) {
   const v = await repVisit(rep, id);
+  if (!a.idChecked) throw new VisitError("Check that the person taking the goods is 18 or older, and tick the ID check");
   if (v.tradeOrderId || v.saleId) throw new VisitError("This visit already has an order");
   if (!v.tradeAccountId) throw new VisitError("This shop has no trade account yet. It applies first; HQ approves it and gives it to you.");
   if (!v.arrivedAt) throw new VisitError("Check in at the shop before selling");
@@ -176,7 +177,7 @@ export async function sellFromStock(rep: Pick<Staff, "id" | "name" | "storeId">,
   }
   const number = tradeInvoiceNumber(await tx((t) => nextNumber(t, "trade-invoice")));
   const { sale } = await postTradeSale(
-    { id: saleId, number, lines, payments: [{ method: a.method, amountCents: q.totalCents, ...(reference ? { reference } : {}) }], trade: { tradeAccountId: v.tradeAccountId, repDiscountBps: v.discountBps } },
+    { id: saleId, number, lines, payments: [{ method: a.method, amountCents: q.totalCents, ...(reference ? { reference } : {}) }], ageCheck: "ID_SIGHTED", trade: { tradeAccountId: v.tradeAccountId, repDiscountBps: v.discountBps } },
     { storeId: store.id, deviceId: null, staffId: rep.id, staffName: `${rep.name} (sales rep)` },
   );
   await db.tradeVisit.update({ where: { id: v.id }, data: { saleId: sale.id } });

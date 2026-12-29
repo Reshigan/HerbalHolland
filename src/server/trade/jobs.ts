@@ -89,3 +89,19 @@ export async function tradeStatements(now = new Date()) {
   // force: so a failed send's receipt doesn't stop it going again (nothing in `due` has gone out).
   return { ...(await each("tradeStatements", due, (a) => emailTradeStatement(a.id, month, { force: true }))), month };
 }
+
+/** How long a rep's visit keeps a prospect's contact details and the places the rep checked in and out. */
+export const VISIT_KEEP_DAYS = 365;
+
+/**
+ * POPIA: a year after a visit, the contact details of a shop that never became a customer are blanked, and so are the
+ * rep's location points on every visit. The visit itself (the shop's name, the day, the outcome) stays.
+ */
+export async function purgeVisitDetails(now = new Date()) {
+  const cutoff = addDays(now, -VISIT_KEEP_DAYS).toISOString().slice(0, 10); // visits carry their day as text
+  const [contacts, points] = await db.$transaction([
+    db.tradeVisit.updateMany({ where: { day: { lt: cutoff }, tradeAccountId: null, OR: [{ contactName: { not: null } }, { phone: { not: null } }, { email: { not: null } }, { addressLine: { not: null } }] }, data: { contactName: null, phone: null, email: null, addressLine: null } }),
+    db.tradeVisit.updateMany({ where: { day: { lt: cutoff }, OR: [{ arrivedLat: { not: null } }, { leftLat: { not: null } }] }, data: { arrivedLat: null, arrivedLng: null, arrivedAccM: null, leftLat: null, leftLng: null } }),
+  ]);
+  return { contacts: contacts.count, points: points.count };
+}

@@ -333,6 +333,10 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
             </select>
             <label htmlFor="eftReference" className={`${label} mt-3 block`}>EFT reference, for an EFT</label>
             <input id="eftReference" name="eftReference" maxLength={60} autoComplete="off" className={`${inputClass} mt-1`} />
+            <label className="mt-4 flex min-h-11 items-center gap-3 text-sm text-ink-100">
+              <input type="checkbox" name="idChecked" required className="size-5 accent-brand-500" />
+              I checked the ID of the person taking the goods: 18 or older
+            </label>
           </RepForm>
         )}
       </section>
