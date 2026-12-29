@@ -360,11 +360,13 @@ export function PosApp({ deviceId }: { deviceId: string }) {
     const down = () => setOnline(false);
     window.addEventListener("online", up);
     window.addEventListener("offline", down);
-    const off = onPosEvent((e) => {
+    const off = onPosEvent((e, asked) => {
       if (e === "offline") down();
       else if (e === "online") {
         if (!onlineRef.current && navigator.onLine) up();
       } else if (e === "locked") {
+        // Sent before the last sign-in, so refused for the session that PIN replaced: not a reason to lock out who just signed in.
+        if (asked < authRef.current.at) return;
         setExpired(!!authRef.current.me);
         setAuth({ me: null, locked: true, at: Date.now() });
       } else if (e === "unpaired") window.location.assign("/pos/pair");
