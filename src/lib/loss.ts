@@ -24,13 +24,14 @@ export const cashShort = (varianceCents: number, s: LossSettings): Severity | nu
   varianceCents <= -s.cashShortHighCents ? "HIGH" : varianceCents <= -s.cashShortCents ? "MEDIUM" : null;
 
 /** A refund's red flags; one flag alone is normal retail, except a card sale paid back in cash. */
-export function refundFlags(r: { cashForCard: boolean; otherPersonsSale: boolean; minutesAfterSale: number; minutesBeforeClose: number | null }, s: LossSettings) {
+export function refundFlags(r: { cashForCard: boolean; elsewhere?: boolean; otherPersonsSale: boolean; minutesAfterSale: number; minutesBeforeClose: number | null }, s: LossSettings) {
   const reasons: string[] = [];
   if (r.cashForCard) reasons.push("a card sale refunded in cash");
+  if (r.elsewhere) reasons.push("refunded to a card or account the sale wasn't paid with");
   if (r.otherPersonsSale) reasons.push("someone else's sale");
   if (r.minutesAfterSale < s.quickRefundMinutes) reasons.push(`refunded ${Math.max(0, Math.round(r.minutesAfterSale))} min after the sale`);
   if (r.minutesBeforeClose != null && r.minutesBeforeClose < 15) reasons.push("just before the shift was closed");
-  const severity: Severity | null = r.cashForCard ? (reasons.length > 1 ? "HIGH" : "MEDIUM") : reasons.length > 1 ? "MEDIUM" : null;
+  const severity: Severity | null = r.cashForCard || r.elsewhere ? (reasons.length > 1 ? "HIGH" : "MEDIUM") : reasons.length > 1 ? "MEDIUM" : null;
   return { severity, reasons };
 }
 

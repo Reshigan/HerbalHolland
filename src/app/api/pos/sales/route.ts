@@ -38,12 +38,16 @@ export const POST = withStaff(async (req, pos) => {
   }
 
   let shiftId: string | null;
+  let lateFor: string | null = null; // the closed shift an offline sale was rung up on
   if (!b.offline) {
     if (!open) throw new PosError("Open a shift on this till before selling", 409, "NO_SHIFT");
     shiftId = open.id;
   } else {
-    const given = b.shiftId ? await db.shift.findFirst({ where: { id: b.shiftId, storeId }, select: { id: true } }) : null;
-    shiftId = given?.id ?? open?.id ?? null;
+    // A queued sale keeps the shift it was rung up on, unless that shift was cashed up meanwhile: its count is
+    // final, so the cash would be in no cash-up. It goes to the shift open on this till now, and is flagged either way.
+    const given = b.shiftId ? await db.shift.findFirst({ where: { id: b.shiftId, storeId }, select: { id: true, closedAt: true } }) : null;
+    lateFor = given?.closedAt ? given.id : null;
+    shiftId = (lateFor ? open?.id : given?.id) ?? open?.id ?? given?.id ?? null;
   }
 
   // Trade-sale mode: the account's billing address gets the tax invoice (unless another address was given).
@@ -94,6 +98,8 @@ export const POST = withStaff(async (req, pos) => {
   // The seller on an offline sale is whatever the till said: when it isn't who's signed in, record who synced it.
   if (!r.duplicate && staff.id !== pos.user.id)
     await audit(db, actorOf(pos), "sale.offline_attributed", { storeId, entity: "Sale", entityId: r.sale.id, data: { number: r.sale.number, claimedSeller: staff } });
+  if (!r.duplicate && lateFor)
+    await audit(db, actorOf(pos), "sale.after_cash_up", { storeId, entity: "Sale", entityId: r.sale.id, data: { number: r.sale.number, closedShift: lateFor, postedTo: shiftId, totalCents: r.sale.totalCents } });
   const [dto, customer] = await Promise.all([
     receipt(r.sale.id, storeId),
     customerId ? db.customer.findUnique({ where: { id: customerId }, select: { email: true } }) : null,

@@ -210,6 +210,18 @@ describe("refunds back to how they paid", () => {
     expect(await db.auditLog.findFirst({ where: { action: "sale.refund", entityId: second.id } })).toMatchObject({ data: expect.objectContaining({ to: "ORIGINAL" }) });
   });
 
+  it("refunds a sale once when two tills refund it at the same moment", async () => {
+    const { sale, line } = await cashAndCard(10_000, 1);
+    const [x, y] = await Promise.allSettled([refund(sale.id, line.id, 1, "ORIGINAL"), refund(sale.id, line.id, 1, "ORIGINAL")]);
+    expect([x.status, y.status].sort()).toEqual(["fulfilled", "rejected"]);
+    const no = [x, y].find((r) => r.status === "rejected") as PromiseRejectedResult;
+    expect(no.reason).toBeInstanceOf(SaleError);
+    expect(no.reason.message).toMatch(/Another refund of this sale|Only 0 left/);
+    expect(await db.sale.count({ where: { refundOfId: sale.id } })).toBe(1);
+    expect(await db.staffPushEvent.count({ where: { key: `refund-lease:${sale.id}` } })).toBe(0); // the lease is let go
+    await expect(refund(sale.id, line.id, 1, "ORIGINAL")).rejects.toThrow(/Only 0 left/); // and one after it is refused as before
+  });
+
   it("puts the odd cent on the largest tender", async () => {
     // One of three coffees back from R200 cash + the rest by card: the cash share is ….67c and the card's ….33c, yet the
     // odd cent goes to the card, the larger tender.
