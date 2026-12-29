@@ -143,18 +143,22 @@ export async function takeStock(
   if (short > 0) {
     if (!a.allowNegative) throw new StockError(`Only ${a.qty - short} available`);
     const byNewest = (ls: LockedLot[]) => [...ls].sort((x, y) => y.packedAt.getTime() - x.packedAt.getTime())[0];
-    const newest = byNewest(lots.filter(fresh)) ?? byNewest(lots.filter((l) => l.status === "RELEASED"));
+    // The shortfall goes on a lot in date. Never on an expired lot that still holds stock: that stock is waiting to be
+    // destroyed, and taking the shortfall off it would hide it. An expired lot already at zero or below is harmless.
+    const newest = byNewest(lots.filter(fresh)) ?? byNewest(lots.filter((l) => l.status === "RELEASED" && l.onHand <= 0));
     if (newest) {
       const existing = allocations.find((x) => x.batchId === newest.batchId);
       if (existing) existing.qty += short;
       else allocations.push({ batchId: newest.batchId, qty: short, unitCostCents: newest.unitCostCents });
     } else {
       const variant = await t.variant.findUniqueOrThrow({ where: { id: a.variantId }, select: { id: true, sku: true, wholesaleCents: true } });
-      let batch = await t.batch.findFirst({ where: { variantId: a.variantId, status: "RELEASED" }, orderBy: { packedAt: "desc" }, select: { id: true } });
+      const inDate = { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date(asOf) } }] };
+      let batch = await t.batch.findFirst({ where: { variantId: a.variantId, status: "RELEASED", ...inDate, id: { notIn: lots.filter((l) => l.onHand > 0).map((l) => l.batchId) } }, orderBy: { packedAt: "desc" }, select: { id: true } });
       if (!batch) {
-        // Nothing was ever booked in: the sale opens the item's first batch. An item whose batches are all recalled or
-        // on hold still stops here.
-        if (await t.batch.count({ where: { variantId: a.variantId } })) throw new StockError("No batch on record for this item");
+        // Nothing in date was ever booked in: the sale opens the item's opening batch (it has no expiry). An item whose
+        // batches are all recalled or on hold still stops here.
+        if (!(await t.batch.count({ where: { variantId: a.variantId, status: "RELEASED" } })) && (await t.batch.count({ where: { variantId: a.variantId } })))
+          throw new StockError("No batch on record for this item");
         const store = await t.store.findUniqueOrThrow({ where: { id: a.storeId }, select: { code: true } });
         batch = await openingBatch(t, store.code, variant);
       }
