@@ -4,6 +4,7 @@ import Link from "next/link";
 import { CircleHelp, Lock } from "lucide-react";
 import { Mark } from "@/components/brand/logo";
 import { AppTour } from "@/components/ui/app-tour";
+import { InstallSheet } from "@/components/ui/install-sheet";
 import { ServiceWorker } from "@/components/ui/service-worker";
 import { requireTeam } from "@/server/team";
 import { TEAM_TOUR } from "@/lib/team-help";
@@ -30,6 +31,7 @@ export default async function TeamLayout({ children }: { children: React.ReactNo
         </form>
       </header>
       <AppTour name="team" steps={TEAM_TOUR} />
+      <InstallSheet app="team" />
       <ServiceWorker src="/team-sw.js" scope="/team" />
       <main id="main" className="mx-auto w-full max-w-xl flex-1 px-4 pb-28 pt-5">{children}</main>
       <TeamNav />

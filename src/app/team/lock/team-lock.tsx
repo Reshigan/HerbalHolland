@@ -8,7 +8,7 @@ export function TeamLock({ session }: { session: SessionInfo }) {
   const router = useRouter();
   const unlock = async (staff: StaffTile, pin: string) => {
     try {
-      const r = await fetch("/api/pos/session", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ userId: staff.id, pin }) });
+      const r = await fetch("/api/team/session", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ userId: staff.id, pin }) });
       if (!r.ok) return ((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? "That didn't work. Try again";
       router.replace("/team");
       router.refresh();

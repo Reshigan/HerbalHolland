@@ -22,7 +22,7 @@ const failed = (e: unknown): TeamResult => {
 
 /** Locks the phone: the next person signs in with their PIN. */
 export async function lockTeam() {
-  await endSession("pos");
+  await endSession("team");
   redirect("/team/lock");
 }
 
@@ -34,8 +34,8 @@ export async function unpairPhone(): Promise<TeamResult> {
   await db.session.deleteMany({ where: { deviceId: t.device.id } });
   await audit(db, t.actor, "device.unpair", { storeId: t.store.id, entity: "Device", entityId: t.device.id, data: { name: t.device.name, kind: "PHONE", via: "team app" } });
   const jar = await cookies();
-  jar.delete(COOKIE.device);
-  jar.delete(COOKIE.pos);
+  jar.delete(COOKIE.phone);
+  jar.delete(COOKIE.team);
   redirect("/team/pair");
 }
 

@@ -96,6 +96,25 @@ try {
   const device = await until(deviceRow);
   assert(device?.kind === "PHONE" && device.storeId === store.id && device.prefix.startsWith("PH"), `paired as a staff phone (${device?.name}, ${device?.prefix})`);
 
+  step("A one-time code from the back office pairs another phone");
+  {
+    const office = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+    await office.goto(`${BASE}/api/auth/demo?email=manager.pta01@herbalholland.com&next=/store/PTA01/settings`);
+    await hydrated(office.locator("#phone-for"));
+    await office.locator("#phone-for").fill("Code phone");
+    await office.getByRole("button", { name: "Get code" }).click();
+    const code = (await office.getByText(/Code for Code phone's phone/).textContent()).match(/[A-Z2-9]{4}-[A-Z2-9]{4}/)[0];
+    await shot(office, "office-code");
+    const other = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+    await other.goto(`${BASE}/team`);
+    await hydrated(other.locator("#pair-code"));
+    await shot(other, "pair-code");
+    await other.locator("#pair-code").fill(code);
+    await other.getByRole("button", { name: "Pair this phone" }).click();
+    await other.getByText("Who's signing in?").waitFor();
+    assert(true, "the code pairs the phone, with no manager signed in on it");
+  }
+
   step("Signs in with the till PIN on the lock screen");
   await page.getByText("Who's signing in?").waitFor();
   await shot(page, "lock");
@@ -111,7 +130,7 @@ try {
   const refused = await page.evaluate(() =>
     fetch("/api/pos/shift", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "open", floatCents: 10000 }) }).then(async (r) => ({ status: r.status, ...(await r.json()) })),
   );
-  assert(refused.status === 403 && refused.code === "PHONE_DEVICE", `shift refused: ${refused.status} ${refused.code}`);
+  assert(refused.status === 401 && refused.code === "UNPAIRED", `shift refused: ${refused.status} ${refused.code}`);
   assert(!(await one(`SELECT id FROM "Shift" WHERE "deviceId" = $1`, [device.id])), "no shift was opened on the phone");
 
   step("Lookup finds a product and shows its prices and stock");

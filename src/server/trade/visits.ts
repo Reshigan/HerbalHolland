@@ -24,7 +24,9 @@ export class VisitError extends Error {}
 
 /** The signed-in rep. HQ administrators may open the rep app too (to see what a rep sees, with their own visits). */
 export async function requireRep() {
-  if (!(await getStaffChangingPassword())) redirect("/login?next=/rep"); // the mobile number and PIN sign-in
+  const user = await getStaffChangingPassword();
+  if (!user) redirect("/rep/sign-in"); // the mobile number and PIN sign-in
+  if (user.mustChangePassword) redirect("/rep/pin");
   return requireStaff(["TRADE_REP", "HQ_ADMIN"]);
 }
 

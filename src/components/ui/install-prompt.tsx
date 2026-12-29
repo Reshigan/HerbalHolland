@@ -25,9 +25,10 @@ declare global {
 /** Fired on window when one InstallPrompt used (or lost) the shared event, so its siblings update too. */
 const SYNC = "hh:installprompt";
 
-const COPY: Record<InstallApp, { name: string; title: (p: InstallPlatform) => string; benefit: string; dismiss: DismissKind; dismissLabel: string; eyebrow?: string }> = {
+const COPY: Record<InstallApp, { name: string; short: string; title: (p: InstallPlatform) => string; benefit: string; dismiss: DismissKind; dismissLabel: string; eyebrow?: string }> = {
   rewards: {
     name: "Herbal Holland",
+    short: "HH Rewards",
     title: (p) => (p === "desktop" ? "Install Herbal Holland on this computer" : "Add Herbal Holland to your home screen"),
     benefit: "Your card, points and orders, one tap away.",
     dismiss: "dismissed",
@@ -35,6 +36,7 @@ const COPY: Record<InstallApp, { name: string; title: (p: InstallPlatform) => st
   },
   till: {
     name: "Herbal Holland Till",
+    short: "HH Till",
     title: () => "Install the till app",
     benefit: "Installs full-screen and works offline.",
     dismiss: "later",
@@ -43,6 +45,7 @@ const COPY: Record<InstallApp, { name: string; title: (p: InstallPlatform) => st
   },
   staff: {
     name: "Herbal Holland Back office",
+    short: "HH Office",
     title: (p) => (p === "desktop" ? "Install the back office on this computer" : "Add the back office to your phone"),
     benefit: "Orders, stock, banking and alerts wherever you are.",
     dismiss: "dismissed",
@@ -50,14 +53,16 @@ const COPY: Record<InstallApp, { name: string; title: (p: InstallPlatform) => st
   },
   team: {
     name: "Herbal Holland Team",
+    short: "HH Team",
     title: () => "Add HH Team to your home screen",
     benefit: "Orders, pre-orders, price checks and stock takes, with notifications on this phone.",
     dismiss: "dismissed",
     dismissLabel: "Not now",
   },
   trade: {
-    name: "Herbal Holland Trade",
-    title: () => "Add Trade to your home screen",
+    name: "Herbal Holland Wholesale",
+    short: "HH Wholesale",
+    title: () => "Add HH Wholesale to your home screen",
     benefit: "Your visits, orders and targets, one tap away.",
     dismiss: "dismissed",
     dismissLabel: "Not now",
@@ -358,7 +363,7 @@ export function InstallPrompt({ app, variant = "card", once = false, priority = 
         </span>
         <div className="min-w-0 flex-1">
           <h2 className={cn("font-display font-semibold leading-snug text-white", lead ? "text-lg" : "text-base")}>{title}</h2>
-          <p className="mt-0.5 text-sm text-ink-400">{lead ? `${copy.benefit} Then switch on notifications in Settings to hear about drops and events first.` : copy.benefit}</p>
+          <p className="mt-0.5 text-sm text-ink-400">{lead && app === "rewards" ? `${copy.benefit} Then switch on notifications in Settings to hear about drops and events first.` : copy.benefit}</p>
           {ios && (
             <p className="mt-3 text-sm leading-relaxed text-ink-300">
               <IosSteps />
@@ -380,15 +385,15 @@ export function InstallPrompt({ app, variant = "card", once = false, priority = 
               <CheckCircle2 className="h-4 w-4" aria-hidden /> Installed
             </p>
           )}
-          {required && <p className="mt-3 text-sm text-ink-400">Already have it? Open HH Rewards from your home screen.</p>}
-          {(till || promptable) && (
+          {required && <p className="mt-3 text-sm text-ink-400">Already have it? Open {copy.short} from your home screen.</p>}
+          {((till && !required) || promptable) && (
             <div className="mt-3 flex flex-wrap gap-2">
               {promptable && (
                 <button type="button" onClick={install} disabled={busy} className="inline-flex h-11 items-center gap-2 rounded-full bg-brand-500 px-5 text-sm font-semibold text-ink-950 hover:bg-brand-400 disabled:opacity-60">
                   <Download className="h-4 w-4" aria-hidden /> Install
                 </button>
               )}
-              {till && (
+              {till && !required && (
                 <button type="button" onClick={() => dismiss(copy.dismiss)} className="inline-flex h-11 items-center rounded-full border border-ink-700 px-4 text-sm font-semibold text-ink-200 hover:border-ink-500 hover:text-white">
                   {copy.dismissLabel}
                 </button>

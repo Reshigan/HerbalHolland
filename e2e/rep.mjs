@@ -105,7 +105,7 @@ try {
   step("The rep signs in on a phone and chooses a password");
   const { ctx, page } = await context({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, geolocation: HERE, permissions: ["geolocation"] });
   await page.goto(`${BASE}/rep`);
-  await page.waitForURL(/\/login\?next=/);
+  await page.waitForURL(/\/rep\/sign-in/);
   await page.getByLabel("Mobile number").waitFor();
   assert((await page.getByLabel("Work email").count()) === 0, "the agent's sign-in asks for a mobile number, not an email");
   await shot(page, "rep-sign-in");
@@ -113,7 +113,7 @@ try {
   await page.locator("#email").fill(MOBILE);
   await page.locator("#password").fill(TEMP);
   await page.locator("#password").press("Enter");
-  await page.waitForURL(/\/account\/password/);
+  await page.waitForURL(/\/rep\/pin/);
   await hydrated(page.locator("#current"));
   await page.locator("#current").fill(TEMP);
   await page.locator("#next").fill(OWN);
@@ -121,6 +121,20 @@ try {
   await page.locator("#confirm").press("Enter");
   await page.waitForURL(/\/rep$/);
   assert(true, "they land on the rep app");
+
+  step("On a phone's browser each staff app asks to be installed, once a day");
+  for (const [path, app] of [["/rep", "HH Wholesale"], ["/team", "HH Team"], ["/pos", "till"]]) {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" });
+    const p = await c.newPage();
+    await p.goto(`${BASE}${path}`);
+    const sheet = p.getByTestId("install-now");
+    await sheet.getByRole("heading", { name: new RegExp(app) }).waitFor();
+    await sheet.getByRole("button", { name: "Not now" }).click();
+    await p.reload();
+    await p.waitForLoadState("networkidle");
+    assert((await sheet.count()) === 0, `${path} asks to be installed, and "Not now" rests it`);
+    await c.close();
+  }
 
   step("The tour on first use, and Help");
   const tour = page.getByRole("dialog");

@@ -4,7 +4,7 @@
 // open stock take. Writes go through the same domain code the till and the back office use.
 import { redirect } from "next/navigation";
 import { db } from "./db";
-import { getDevice, getPosStaff } from "./auth";
+import { getPhone, getTeamStaff } from "./auth";
 import { addressedTo } from "./staff-push";
 import { rrpMoved } from "./team-push";
 import { stockLookup } from "./pos/stock";
@@ -17,20 +17,19 @@ import { addDays } from "@/lib/format";
 import { isTillManager } from "@/lib/pos-refund";
 import type { Actor } from "./audit";
 
-/** The signed-in person on this staff phone, or null (not paired, paired as a till, nobody signed in, or another store's). */
+/** The signed-in person on this staff phone, or null (not paired, nobody signed in, or another store's). */
 export async function teamSession() {
-  const pos = await getPosStaff();
-  if (!pos || pos.device.kind !== "PHONE" || pos.user.storeId !== pos.device.storeId) return null;
+  const pos = await getTeamStaff();
+  if (!pos || pos.user.storeId !== pos.device.storeId) return null;
   return { user: pos.user, device: pos.device, store: pos.device.store, actor: { type: "USER", id: pos.user.id, name: pos.user.name } as Actor, manager: isTillManager(pos.user.role) };
 }
 export type TeamSession = NonNullable<Awaited<ReturnType<typeof teamSession>>>;
 
-/** Every Team page and action starts here: unpaired (or a till) → pairing, nobody signed in → the PIN lock screen. */
+/** Every Team page and action starts here: unpaired → pairing, nobody signed in → the PIN lock screen. */
 export async function requireTeam() {
   const t = await teamSession();
   if (t) return t;
-  const device = await getDevice();
-  redirect(device?.kind === "PHONE" ? "/team/lock" : "/team/pair");
+  redirect((await getPhone()) ? "/team/lock" : "/team/pair");
 }
 
 // ── Today ────────────────────────────────────────────────────────────────────

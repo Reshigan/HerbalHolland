@@ -37,7 +37,7 @@ export default async function TradeLoginPage({ searchParams }: { searchParams: P
         </p>
         <p className="mt-2 text-sm text-ink-400">
           Herbal Holland sales agent?{" "}
-          <Link href="/login?next=/rep" className="font-semibold text-brand-400 underline hover:text-brand-300">
+          <Link href="/rep/sign-in" className="font-semibold text-brand-400 underline hover:text-brand-300">
             Sign in with your mobile number and PIN
           </Link>
           .
