@@ -89,7 +89,7 @@ export async function sellNowAction(id: string, _: ActionState, fd: FormData): P
   if (!u) return DENIED;
   return attempt(async () => {
     const m = fd.get("method");
-    const sale = await sellFromStock(u, id, { method: m === "CASH" || m === "EFT" ? m : "ACCOUNT", reference: String(fd.get("eftReference") ?? "") });
+    const sale = await sellFromStock(u, id, { method: m === "CASH" || m === "EFT" ? m : "ACCOUNT", reference: String(fd.get("eftReference") ?? ""), idChecked: fd.get("idChecked") === "on" });
     revalidatePath("/rep");
     redirect(`/rep/invoices/${sale.id}`);
   });

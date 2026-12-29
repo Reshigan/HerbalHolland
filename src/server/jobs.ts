@@ -34,7 +34,7 @@ import { expireVouchers } from "./shop/vouchers";
 import { runSubscriptions } from "./shop/subscriptions";
 import { refreshWishlistStock } from "./shop/wishlist";
 import { inboxNudges } from "./inbox";
-import { tradeCardPickupExpiry, tradeEftExpiry, tradeOverdueHolds, tradeStatements } from "./trade/jobs";
+import { purgeVisitDetails, tradeCardPickupExpiry, tradeEftExpiry, tradeOverdueHolds, tradeStatements } from "./trade/jobs";
 import { tradeLicenceExpiry } from "./trade/licences";
 import { purgeAuthRecords } from "./auth";
 import { settleStatementInvoices } from "./supplier-invoices";
@@ -158,7 +158,7 @@ export const JOBS: Record<string, Steps> = {
     socialTokens: checkSocialTokens,
     // Trade: EFT orders unpaid past the hold lapse; accounts with an invoice past due + grace go on hold; last
     // month's statements go out from the statement day (once per account and month).
-    trade: { eftExpiry: tradeEftExpiry, cardPickups: tradeCardPickupExpiry, overdueHolds: tradeOverdueHolds, licences: tradeLicenceExpiry, statements: tradeStatements },
+    trade: { eftExpiry: tradeEftExpiry, cardPickups: tradeCardPickupExpiry, overdueHolds: tradeOverdueHolds, licences: tradeLicenceExpiry, statements: tradeStatements, visitDetails: purgeVisitDetails },
     // Expired sessions, day-old sign-in codes, rate-limit rows and 90-day-old payment webhook ids.
     purged: purgeAuthRecords,
     // Club subscriptions: each month billed upfront as its own order a few days before the current one ends (with one

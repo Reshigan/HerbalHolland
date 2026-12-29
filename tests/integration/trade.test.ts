@@ -16,6 +16,7 @@ import { placeTradeOrder, confirmTradePayment, advanceTradeOrder, collectStoresF
 import { recordTradePayment, issueCreditNote, adjustTradeLedger, tradeBalance, tradeAgeing, tradeStatementFor, emailTradeStatement } from "@/server/trade/ledger";
 import { requestTradeCode, verifyTradeCode } from "@/server/trade/auth";
 import { tradeCardPickupExpiry, tradeEftExpiry, tradeLicenceExpiry, tradeOverdueHolds, tradeStatements } from "@/server/jobs";
+import { purgeVisitDetails } from "@/server/trade/jobs";
 import { licenceOverview, licenceProblem, rejectTradeLicence, submitTradeLicence, verifyTradeLicence } from "@/server/trade/licences";
 import { getSettings, saveSetting, DEFAULT_SETTINGS } from "@/server/settings";
 import { dayKey } from "@/lib/format";
@@ -703,5 +704,19 @@ describe("Credit under concurrency", () => {
     for (const r of results) if (r.status === "rejected") expect(String(r.reason)).toMatch(/credit/i);
     await db.tradeOrder.deleteMany({ where: { id: { in: placed.map((o) => o.id) } } });
     await db.tradeAccount.update({ where: { id: accountId }, data: { status: a.status, terms: a.terms, creditLimitCents: a.creditLimitCents } });
+  });
+});
+
+describe("A rep's visits after a year", () => {
+  it("blanks a prospect's contact details and the location points, and keeps the visit", async () => {
+    await resetDb();
+    const w = await buildWorld();
+    const base = { repId: w.manager.id, storeName: "Corner Health", contactName: "Sam", phone: "0820000000", arrivedLat: -29.8, arrivedLng: 30.9 };
+    const old = await db.tradeVisit.create({ data: { ...base, day: "2025-01-10" } });
+    const fresh = await db.tradeVisit.create({ data: { ...base, day: dayKey(new Date()) } });
+    expect(await purgeVisitDetails()).toEqual({ contacts: 1, points: 1 });
+    expect(await db.tradeVisit.findUniqueOrThrow({ where: { id: old.id } })).toMatchObject({ storeName: "Corner Health", contactName: null, phone: null, arrivedLat: null });
+    expect(await db.tradeVisit.findUniqueOrThrow({ where: { id: fresh.id } })).toMatchObject({ contactName: "Sam", arrivedLat: -29.8 });
+    expect(await purgeVisitDetails()).toEqual({ contacts: 0, points: 0 });
   });
 });

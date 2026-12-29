@@ -251,6 +251,7 @@ try {
   await page.getByText("Quantities saved").waitFor();
   await hydrated(page.getByRole("button", { name: "Sell now from my stock" }));
   await page.getByLabel("How the shop pays").selectOption("CASH");
+  await page.getByLabel(/I checked the ID/).check();
   await page.getByRole("button", { name: "Sell now from my stock" }).click();
   await page.waitForURL(/\/rep\/invoices\/[a-z0-9-]+$/);
   const sale = await one(`SELECT s.* FROM "Sale" s JOIN "TradeVisit" v ON v."saleId" = s.id WHERE v.id = $1`, [spotVisit]);
