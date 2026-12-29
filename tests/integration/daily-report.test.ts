@@ -27,6 +27,9 @@ it("sends one report with sales, stock, members and insights, once a day", async
   expect(await sendMembershipDigest()).toMatchObject({ sent: 1 });
   expect(await sendMembershipDigest()).toEqual({ sent: 0 });
   expect(sent).toHaveLength(1);
+  // HQ → Bots → "Send it now" sends again to everyone, whatever already went today.
+  expect(await sendMembershipDigest(new Date(), { again: true })).toMatchObject({ sent: 1, pdf: false });
+  expect(sent).toHaveLength(2);
   expect(sent[0].subject).toMatch(/daily report, .*: R650\.00 in 1 sale/);
   expect(sent[0].text).toMatch(/R650\.00 in 1 sale, average R650\.00, 1 with a member's card/);
   expect(sent[0].text).toMatch(/was never cashed up/);

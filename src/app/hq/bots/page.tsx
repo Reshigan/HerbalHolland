@@ -14,6 +14,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Notice, PageHeader } from "@/components/ui/page";
 import { BotSwitch } from "./switch";
+import { ActionForm, SubmitButton } from "@/components/ui/action-form";
+import { sendDailyReportNow } from "./actions";
 
 export const metadata = { title: "Bots" };
 
@@ -33,6 +35,7 @@ export default async function BotsPage() {
   const now = new Date();
   const scope = scopeOf(user);
   const admin = can(user, "admin");
+  const digestTo = (process.env.MEMBERSHIP_DIGEST_TO ?? "").split(",").filter((x) => x.trim()).length;
   const storeIds = user.role === "AREA_MANAGER" ? await scopedStoreIds(scope) : null;
   const mine = storeIds && new Set(storeIds);
   const [settings, runs, rows] = await Promise.all([
@@ -51,6 +54,16 @@ export default async function BotsPage() {
   return (
     <div>
       <PageHeader title="Bots" description="They prepare, remind and flag every morning at 05:00. A person approves and pays; a person sends too, unless auto replenishment is on." />
+
+      {admin && (
+        <Card className="mb-5 p-5">
+          <h2 className="font-display text-base font-semibold text-ink-950">Daily report email</h2>
+          <p className="mt-1 max-w-2xl text-sm text-ink-600">Goes at 05:00 to {digestTo} {digestTo === 1 ? "address" : "addresses"}, with the charts and a PDF. Send it now to everyone on the list, for example to review a change.</p>
+          <ActionForm action={sendDailyReportNow} className="mt-3">
+            <SubmitButton pendingLabel="Sending…" variant="outline">Send it now</SubmitButton>
+          </ActionForm>
+        </Card>
+      )}
 
       {trouble.length > 0 && (
         <Notice tone="warn" title="Some scheduled work needs a look" className="mb-5">
