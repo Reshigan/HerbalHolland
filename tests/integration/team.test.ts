@@ -24,7 +24,7 @@ vi.mock("next/navigation", async (real) => ({
 
 import { db } from "@/server/db";
 import { COOKIE, hashSecret } from "@/server/auth";
-import { pairTill, pinSignIn } from "@/server/pos/session";
+import { createPhoneCode, pairTill, pairWithPhoneCode, pinSignIn } from "@/server/pos/session";
 import { placeOrder } from "@/server/orders";
 import { startStockTake } from "@/server/inventory";
 import { notifyNewOrders, saveStaffSubscription } from "@/server/staff-push";
@@ -62,7 +62,8 @@ describe("pairing and PIN sign-in", () => {
   it("pairs a staff phone as a PHONE, never a till letter", async () => {
     const d = await db.device.findUniqueOrThrow({ where: { id: phone.id } });
     expect(d).toMatchObject({ kind: "PHONE", name: "Phone · Ben", prefix: "PH1", storeId: w.store.id });
-    expect(jar.has(COOKIE.device)).toBe(true);
+    expect(jar.has(COOKIE.phone)).toBe(true);
+    expect(jar.has(COOKIE.device)).toBe(false); // a till on the same phone keeps its own pairing
     expect(await teamSession()).toBeNull(); // nobody signed in yet
   });
 
@@ -76,13 +77,12 @@ describe("pairing and PIN sign-in", () => {
     expect(t?.manager).toBe(false);
   });
 
-  it("a till is not a staff phone: the Team app sends it to pairing", async () => {
-    const tillToken = "till-cookie";
-    await db.device.update({ where: { id: w.device.id }, data: { tokenHash: (await import("@/server/crypto")).sha256(tillToken) } });
-    const saved = jar.get(COOKIE.device)!;
-    jar.set(COOKIE.device, tillToken);
+  it("a till's pairing never opens the Team app", async () => {
+    await db.device.update({ where: { id: w.device.id }, data: { tokenHash: (await import("@/server/crypto")).sha256("till-cookie") } });
+    const saved = jar.get(COOKIE.phone)!;
+    jar.set(COOKIE.phone, "till-cookie");
     expect(await teamSession()).toBeNull();
-    jar.set(COOKIE.device, saved);
+    jar.set(COOKIE.phone, saved);
   });
 });
 
@@ -90,6 +90,9 @@ describe("a phone never trades", () => {
   it("refuses a shift, a sale, a refund, a handover and a trade collection with PHONE_DEVICE", async () => {
     const order = await placeOrder({ customerId: w.walkIn.id, fulfilment: "COLLECT", storeId: w.store.id, items: [{ variantId: w.coffeeV.id, qty: 1 }], payMethod: "IN_STORE" });
     const ctx = { params: Promise.resolve({ id: order.id }) };
+    // Even with the phone's own tokens presented as a till's, the till's routes refuse it.
+    jar.set(COOKIE.device, jar.get(COOKIE.phone)!);
+    jar.set(COOKIE.pos, jar.get(COOKIE.team)!);
     const answers = await Promise.all([
       shiftPOST(post("/api/pos/shift", { action: "open", floatCents: 10_000 }), undefined),
       salesPOST(post("/api/pos/sales", {}), undefined),
@@ -201,6 +204,27 @@ describe("counting a stock take on the phone", () => {
     const other = await db.store.create({ data: { code: "TST02", slug: "tst02", name: "Other", companyId: w.owner.id, regionId: w.region.id, suburb: "x", city: "x", province: "GP", postalCode: "0001", addressLine: "x" } });
     const theirs = await db.stockTake.create({ data: { number: "ST-90002", storeId: other.id, scope: "FULL" } });
     expect(await saveTeamCounts(theirs.id, [{ lineId: line.id, qty: 1 }])).toMatchObject({ error: "Stock take not found" });
+  });
+});
+
+describe("one-time pairing codes", () => {
+  const by = () => ({ type: "USER" as const, id: w.manager.id, name: w.manager.name });
+  it("pairs one phone, once, to the manager's store, kept only as a hash", async () => {
+    const keep = [jar.get(COOKIE.phone)!, jar.get(COOKIE.team)!];
+    const code = await createPhoneCode(w.store.id, "Thandi", by());
+    expect(code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    expect(await db.staffPushEvent.count({ where: { key: { contains: code } } })).toBe(0); // kept as a hash
+    await expect(pairWithPhoneCode("AAAA-AAAA", null)).rejects.toThrow("isn't right");
+    const { device } = await pairWithPhoneCode(code.toLowerCase().replace("-", " "), null);
+    expect(device).toMatchObject({ kind: "PHONE", name: "Phone · Thandi", storeId: w.store.id });
+    await expect(pairWithPhoneCode(code, null)).rejects.toThrow("expired");
+    const old = await createPhoneCode(w.store.id, "Late", by());
+    await db.staffPushEvent.updateMany({ where: { key: { startsWith: "phone-code:" } }, data: { sentAt: new Date(Date.now() - 31 * 60_000) } });
+    await expect(pairWithPhoneCode(old, null)).rejects.toThrow("expired");
+    jar.set(COOKIE.phone, keep[0]);
+    jar.set(COOKIE.team, keep[1]);
+    // The code screen ended this phone's sign-in: sign Ben back in for what follows.
+    await pinSignIn(await db.device.findUniqueOrThrow({ where: { id: phone.id }, include: { store: true } }), w.budtender.id, "1357");
   });
 });
 

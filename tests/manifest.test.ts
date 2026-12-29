@@ -6,13 +6,14 @@ import { describe, expect, it } from "vitest";
 import manifest from "@/app/manifest";
 import { GET as posManifest } from "@/app/pos/manifest.webmanifest/route";
 import { GET as staffManifest } from "@/app/staff/manifest.webmanifest/route";
+import { GET as repManifest } from "@/app/rep/manifest.webmanifest/route";
 import { GET as teamManifest } from "@/app/team/manifest.webmanifest/route";
 
 const ICON_ROUTE = readFileSync("src/app/pwa-icon/[size]/route.tsx", "utf8");
 const iconServed = (src: string) => {
   if (src === "/icon.svg") return existsSync("src/app/icon.svg");
-  const m = /^\/pwa-icon\/(?:(till|office|team)-)?(192|512|maskable)$/.exec(src);
-  return !!m && ICON_ROUTE.includes(`"${m[2]}"`) && (!m[1] || ICON_ROUTE.includes(`(till|office|team)`));
+  const m = /^\/pwa-icon\/(?:(till|office|team|trade)-)?(192|512|maskable)$/.exec(src);
+  return !!m && ICON_ROUTE.includes(`"${m[2]}"`) && (!m[1] || ICON_ROUTE.includes(`(till|office|team|trade)`));
 };
 const pageDir = (url: string) => ["src/app", "src/app/(shop)"].some((root) => existsSync(`${root}${url}/page.tsx`));
 
@@ -48,15 +49,18 @@ describe("Rewards manifest", () => {
 describe("till, back-office and Team manifests", () => {
   it("are distinct apps with their own served icons and the manifest content type", async () => {
     const ids = new Set<string>();
-    for (const route of [posManifest, staffManifest, teamManifest]) {
+    const icons = new Set<string>();
+    for (const route of [posManifest, staffManifest, teamManifest, repManifest]) {
       const res = route();
       expect(res.headers.get("content-type")).toMatch(/^application\/manifest\+json/);
       const j = (await res.json()) as { id: string; icons: { src: string; purpose?: string; sizes: string }[] };
       ids.add(j.id);
+      icons.add(j.icons[0].src);
       expect(j.icons.some((i) => i.purpose === "maskable" && i.sizes === "512x512")).toBe(true);
       for (const i of j.icons.filter((i) => i.src.startsWith("/pwa-icon/"))) expect(iconServed(i.src), i.src).toBe(true);
     }
-    expect(ids.size).toBe(3);
+    expect(ids.size).toBe(4);
+    expect(icons.size).toBe(4); // each app has its own icon
     expect(ids.has(manifest().id!)).toBe(false);
   });
   it("service workers exist and are served without a long cache", () => {

@@ -1,13 +1,13 @@
 // Pair this phone to a store for the Team app: a manager, owner or HQ user signs in (or is already signed in to the
 // back office); DEMO_MODE adds a one-click store list. The phone is a PHONE device: it never sells.
-import { getDevice, getStaff } from "@/server/auth";
+import { getPhone, getStaff } from "@/server/auth";
 import { demoStores, pairableStores } from "@/server/pos/session";
 import { PairScreen } from "@/components/pos/pair-screen";
 
 export const metadata = { title: "Pair this phone" };
 
 export default async function TeamPairPage() {
-  const [device, staff] = await Promise.all([getDevice(), getStaff()]);
+  const [device, staff] = await Promise.all([getPhone(), getStaff()]);
   const demo = process.env.DEMO_MODE === "true";
   const [mine, demoList] = await Promise.all([staff ? pairableStores(staff) : Promise.resolve([]), demo ? demoStores() : Promise.resolve([])]);
   return (

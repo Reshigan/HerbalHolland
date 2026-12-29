@@ -10,7 +10,7 @@ const SIZES: Record<string, { px: number; inset: number }> = {
 };
 
 export async function GET(_: Request, { params }: { params: Promise<{ size: string }> }) {
-  const m = /^(?:(till|office|team)-)?(192|512|maskable)$/.exec((await params).size);
+  const m = /^(?:(till|office|team|trade)-)?(192|512|maskable)$/.exec((await params).size);
   const s = m && SIZES[m[2]];
   if (!m || !s) return new Response("Not found", { status: 404 });
   const app = (m[1] ?? "rewards") as AppIcon;

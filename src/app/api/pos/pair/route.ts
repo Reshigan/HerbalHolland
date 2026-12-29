@@ -1,12 +1,13 @@
 // Pairing a till to a store. A manager, owner or HQ user signs in with email + password
 // (or is already signed in to the back office); DEMO_MODE also allows one-click pairing.
 import { z } from "zod";
-import { getDevice, getStaff } from "@/server/auth";
+import { getDevice, getPhone, getStaff } from "@/server/auth";
 import { json, open, readBody, PosError } from "@/server/pos/http";
-import { pairableStores, pairTill, verifyPairingUser, PAIR_ROLES } from "@/server/pos/session";
+import { pairableStores, pairTill, pairWithPhoneCode, verifyPairingUser, PAIR_ROLES } from "@/server/pos/session";
 import type { Actor } from "@/server/audit";
 
 const Body = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("code"), code: z.string().trim().min(1, "Enter the code").max(20) }), // a staff phone, with a one-time code from the back office
   z.object({ action: z.literal("stores"), email: z.string().email("Enter your work email"), password: z.string().min(1, "Enter your password"), newPassword: z.string().optional() }),
   z.object({
     action: z.literal("pair"),
@@ -26,6 +27,11 @@ export const POST = open(async (req) => {
     return json({ user: { name: user.name }, stores: await pairableStores(user) });
   }
 
+  if (b.action === "code") {
+    const { device, store } = await pairWithPhoneCode(b.code, await getPhone());
+    return json({ device: { name: device.name, prefix: device.prefix, kind: device.kind }, store: { code: store.code, name: store.name } });
+  }
+
   let actor: Actor;
   if (b.via === "demo") {
     if (process.env.DEMO_MODE !== "true") throw new PosError("Demo pairing is switched off", 403);
@@ -37,6 +43,6 @@ export const POST = open(async (req) => {
     if (!allowed.some((s) => s.id === b.storeId)) throw new PosError("You can't pair tills for that store", 403);
     actor = { type: "USER", id: user.id, name: user.name };
   }
-  const { device, store } = await pairTill({ storeId: b.storeId, name: b.name, actor, previous: await getDevice(), kind: b.kind });
+  const { device, store } = await pairTill({ storeId: b.storeId, name: b.name, actor, previous: await (b.kind === "PHONE" ? getPhone() : getDevice()), kind: b.kind });
   return json({ device: { name: device.name, prefix: device.prefix, kind: device.kind }, store: { code: store.code, name: store.name } });
 });

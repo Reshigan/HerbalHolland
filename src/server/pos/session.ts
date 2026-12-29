@@ -3,7 +3,8 @@
 import { db } from "@/server/db";
 import { getSettings } from "@/server/settings";
 import { endSession, pairDevice, startSession, upgradeHash, verifySecret, type DeviceKind } from "@/server/auth";
-import { hashSecret, NO_HASH } from "@/server/crypto";
+import { randomInt } from "node:crypto";
+import { hashSecret, NO_HASH, sha256 } from "@/server/crypto";
 import { passwordProblem } from "@/lib/password";
 import { audit, type Actor } from "@/server/audit";
 import { scopeOf, storeWhere } from "@/server/scope";
@@ -65,8 +66,9 @@ async function pinAttempt(device: PosDevice, userId: string, pin: string) {
     }
     throw new PosError("That PIN isn't right", 401, "BAD_PIN");
   }
-  await Promise.all([user.pinFails ? clearFailures(user.id, "pin") : null, upgradeHash(user.id, "pinHash", user.pinHash, pin), endSession("pos")]);
-  await startSession("pos", { userId: user.id, storeId: device.storeId, deviceId: device.id }, POS_SESSION_HOURS);
+  const app = device.kind === "PHONE" ? "team" : "pos"; // the Team app and the till sign in separately
+  await Promise.all([user.pinFails ? clearFailures(user.id, "pin") : null, upgradeHash(user.id, "pinHash", user.pinHash, pin), endSession(app)]);
+  await startSession(app, { userId: user.id, storeId: device.storeId, deviceId: device.id }, POS_SESSION_HOURS);
   await Promise.all([
     db.device.update({ where: { id: device.id }, data: { lastSeenAt: new Date() } }),
     audit(db, { type: "USER", id: user.id, name: user.name }, "pos.sign_in", { storeId: device.storeId, entity: "Device", entityId: device.id }),
@@ -128,6 +130,35 @@ export async function verifyPairingUser(email: string, password: string, newPass
   return user;
 }
 
+// A one-time code that pairs a staff phone (the Team app) without the manager's password being typed on it. Made in the
+// back office by whoever may manage the store, for one named phone, and kept only as a hash. The row is a push-event
+// key (pruned with the rest); deleting it is what uses the code, so two phones can't both pair with it.
+const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I/L
+export const PHONE_CODE_MINUTES = 30;
+const phoneCodeKey = (code: string) => `phone-code:${sha256(code.toUpperCase().replace(/[^A-Z0-9]/g, ""))}:`;
+
+export async function createPhoneCode(storeId: string, name: string, actor: Actor) {
+  const raw = Array.from({ length: 8 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join("");
+  await db.staffPushEvent.create({ data: { key: `${phoneCodeKey(raw)}${storeId}:${name}` } });
+  await audit(db, actor, "device.phone_code", { storeId, entity: "Store", entityId: storeId, data: { name, minutes: PHONE_CODE_MINUTES } });
+  return `${raw.slice(0, 4)}-${raw.slice(4)}`;
+}
+
+/** Pairs this phone with a one-time code. Wrong codes count towards the connection's sign-in limit. */
+export async function pairWithPhoneCode(code: string, previous: PosDevice | null) {
+  const from = await signInKey();
+  if (await ipLocked(from)) throw new PosError(IP_LOCKED, 429);
+  const prefix = phoneCodeKey(code);
+  // A range, not startsWith: D1 refuses a LIKE pattern over 50 characters. ";" is the character after ":".
+  const row = await db.staffPushEvent.findFirst({ where: { key: { gte: prefix, lt: `${prefix.slice(0, -1)};` }, sentAt: { gte: new Date(Date.now() - PHONE_CODE_MINUTES * 60_000) } } });
+  if (!row || !(await db.staffPushEvent.deleteMany({ where: { key: row.key } })).count) {
+    await recordIpFailure(from);
+    throw new PosError("That code isn't right, or it has expired. Ask your manager for a new one", 401, "BAD_CODE");
+  }
+  const [storeId, ...name] = row.key.slice(prefix.length).split(":");
+  return pairTill({ storeId, name: name.join(":"), actor: { type: "SYSTEM", name: "Pairing code" }, previous, kind: "PHONE" });
+}
+
 export async function pairTill(opts: { storeId: string; name: string; actor: Actor; previous: PosDevice | null; kind?: DeviceKind }) {
   const store = await db.store.findFirst({ where: { id: opts.storeId, kind: "RETAIL", status: "ACTIVE" }, select: { id: true, code: true, name: true } });
   if (!store) throw new PosError("That store isn't trading", 404);
@@ -135,8 +166,8 @@ export async function pairTill(opts: { storeId: string; name: string; actor: Act
     await db.device.update({ where: { id: opts.previous.id }, data: { active: false } });
     await audit(db, opts.actor, "device.unpair", { storeId: opts.previous.storeId, entity: "Device", entityId: opts.previous.id, data: { reason: "re-paired" } });
   }
-  await endSession("pos");
   const kind = opts.kind ?? "TILL";
+  await endSession(kind === "PHONE" ? "team" : "pos");
   const name = opts.name.trim() || (kind === "PHONE" ? "Staff phone" : "Counter");
   const device = await pairDevice(store.id, kind === "PHONE" && !name.startsWith("Phone · ") ? `Phone · ${name}`.slice(0, 60) : name, kind);
   await audit(db, opts.actor, "device.pair", { storeId: store.id, entity: "Device", entityId: device.id, data: { name: device.name, prefix: device.prefix, kind } });

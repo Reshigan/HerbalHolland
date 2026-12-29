@@ -18,7 +18,7 @@ android {
         versionCode code
         versionName name
         manifestPlaceholders = [host: host, launchUrl: "https://" + host + "/rep"]
-        resValue "string", "app_name", "HH Trade"
+        resValue "string", "app_name", "HH Wholesale"
         resValue "string", "update_url", "https://" + host + "/apps/hh-rep.json"
         resValue "string", "asset_statements", "[{ \\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": { \\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"https://" + host + "\\\" } }]"
     }

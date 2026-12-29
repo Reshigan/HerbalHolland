@@ -11,6 +11,7 @@ import { storeForUser } from "@/server/scope";
 import { actorOf } from "@/server/store/context";
 import { removeStaffSubscription, saveStaffSubscription, STAFF_PUSH_ROLES, staffVapidKey } from "@/server/staff-push";
 import { isEmail } from "@/lib/email";
+import { createPhoneCode, PHONE_CODE_MINUTES } from "@/server/pos/session";
 
 export async function saveStoreDetails(code: string, _: ActionState, fd: FormData): Promise<ActionState> {
   return attempt(async () => {
@@ -76,6 +77,18 @@ export async function revokeDevice(code: string, deviceId: string, _: ActionStat
     await audit(db, actor, "device.revoke", { storeId: store.id, entity: "Device", entityId: d.id, data: { name: d.name, prefix: d.prefix } });
     revalidatePath(`/store/${store.code}/settings`);
     return done(`${d.name} can no longer trade. Pair it again from the POS if it was a mistake.`);
+  });
+}
+
+/** A one-time code that pairs one staff phone to this store (the Team app), so no manager signs in on the phone. */
+export async function newPhoneCode(code: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  return attempt(async () => {
+    const { store, actor } = await manage(code);
+    const name = str(fd, "name").slice(0, 40);
+    if (!name) return fail("Say whose phone it is", "name");
+    if (store.kind !== "RETAIL" || store.status !== "ACTIVE") return fail("Phones pair to trading stores only");
+    const pairing = await createPhoneCode(store.id, name, actor);
+    return done(`Code for ${name}'s phone: ${pairing}. It works once, for ${PHONE_CODE_MINUTES} minutes. On the phone, open shop.herbalholland.com/team and enter it.`);
   });
 }
 

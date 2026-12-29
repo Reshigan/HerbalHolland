@@ -9,7 +9,7 @@ import { hashSecret, needsRehash, sha256, newToken } from "./crypto";
 import { pruneThrottle } from "./throttle";
 
 // ── Cookies & sessions ───────────────────────────────────────────────────────
-export const COOKIE = { staff: "hh_staff", pos: "hh_pos", device: "hh_device", customer: "hh_customer", trade: "hh_trade" } as const;
+export const COOKIE = { staff: "hh_staff", pos: "hh_pos", device: "hh_device", customer: "hh_customer", trade: "hh_trade", phone: "hh_phone", team: "hh_team" } as const;
 
 const cookieOpts = (maxAgeSec: number) => ({
   httpOnly: true,
@@ -123,6 +123,14 @@ export const getDevice = cache(async () => {
   return d?.active ? d : null;
 });
 
+/** This phone's pairing for the Team app: its own cookie, so one phone can be a till and carry the Team app too. */
+export const getPhone = cache(async () => {
+  const token = (await cookies()).get(COOKIE.phone)?.value;
+  if (!token) return null;
+  const d = await db.device.findUnique({ where: { tokenHash: sha256(token) }, include: { store: true } });
+  return d?.active && d.kind === "PHONE" ? d : null;
+});
+
 /** Pairs this browser to a store: a till (a receipt-number letter) or a staff phone (the Team app: "PH1", "PH2"…, never on a receipt). */
 export async function pairDevice(storeId: string, name: string, kind: DeviceKind = "TILL") {
   const token = newToken();
@@ -132,17 +140,20 @@ export async function pairDevice(storeId: string, name: string, kind: DeviceKind
       ? `PH${Array.from({ length: used.size + 1 }, (_, i) => i + 1).find((n) => !used.has(`PH${n}`))}`
       : ("ABCDEFGHJKLMNPQRSTUVWXYZ".split("").find((p) => !used.has(p)) ?? `D${used.size}`);
   const device = await db.device.create({ data: { storeId, name, prefix, kind, tokenHash: sha256(token) } });
-  (await cookies()).set(COOKIE.device, token, cookieOpts(365 * 24 * 3600));
+  (await cookies()).set(kind === "PHONE" ? COOKIE.phone : COOKIE.device, token, cookieOpts(365 * 24 * 3600));
   return device;
 }
 
-export const getPosStaff = cache(async () => {
-  const device = await getDevice();
-  const s = await readSession("pos");
+const pinStaff = async (device: Awaited<ReturnType<typeof getDevice>>, name: "pos" | "team") => {
+  const s = await readSession(name);
   if (!device || !s?.userId || s.deviceId !== device.id) return null;
   const user = await db.user.findUnique({ where: { id: s.userId } });
   return user?.active ? { user, device } : null;
-});
+};
+/** Who is signed in on this till with their PIN. */
+export const getPosStaff = cache(async () => pinStaff(await getDevice(), "pos"));
+/** Who is signed in on this staff phone (the Team app) with the same PIN. */
+export const getTeamStaff = cache(async () => pinStaff(await getPhone(), "team"));
 
 // ── Customers (storefront, Herbal Holland Rewards) ──────────────────────────────────────
 export const getCustomer = cache(async () => {

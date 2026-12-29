@@ -7,7 +7,7 @@ import { REG_CLASS_LABEL, type RegClass } from "@/lib/compliance";
 import { bps } from "@/lib/money";
 import { displayPhone, PROVINCES } from "@/lib/sa";
 import { fmtDate, timeAgo } from "@/lib/format";
-import { disableStaffPush, enableStaffPush, renameDevice, revokeDevice, saveHours, saveStoreDetails } from "./actions";
+import { disableStaffPush, enableStaffPush, newPhoneCode, renameDevice, revokeDevice, saveHours, saveStoreDetails } from "./actions";
 import { InlineEdit } from "@/components/ui/inline-edit";
 import type { ActionState } from "@/server/store/context";
 import { StaffPushToggle } from "@/components/store/push-toggle";
@@ -147,11 +147,21 @@ export default async function SettingsPage({ params }: { params: Promise<{ code:
               action={canManage && (
                 <span className="flex gap-1">
                   <ButtonLink href="/pos/pair" variant="ghost" size="sm">Pair a till</ButtonLink>
-                  <ButtonLink href="/team/pair" variant="ghost" size="sm">Pair a phone</ButtonLink>
                 </span>
               )}
             />
             <CardBody className="space-y-2 pt-3">
+              {canManage && (
+                <ActionForm action={newPhoneCode.bind(null, store.code)} className="mb-4 border-b border-ink-100 pb-4" aria-label="Pair a staff phone">
+                  <Field label="Pair a staff phone" htmlFor="phone-for" hint="Makes a one-time code to type into the Team app on their phone.">
+                    <span className="flex gap-2">
+                      <Input id="phone-for" name="name" maxLength={40} required placeholder="Whose phone, e.g. Thandi" autoComplete="off" />
+                      <SubmitButton>Get code</SubmitButton>
+                    </span>
+                    <FieldError name="name" />
+                  </Field>
+                </ActionForm>
+              )}
               {devices.length === 0 && <EmptyState className="py-6" icon={<MonitorSmartphone className="h-5 w-5" />} title="No tills paired">Open Pair a till on the device while signed in as a manager or owner.</EmptyState>}
               {live.map((d) => (
                 <DeviceRow key={d.id} d={d} rename={canManage ? renameDevice.bind(null, store.code, d.id) : undefined}>
