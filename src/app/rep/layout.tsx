@@ -7,7 +7,10 @@ import { Mark } from "@/components/brand/logo";
 import { requireRep } from "@/server/trade/visits";
 import { Tour } from "./tour";
 
-export const metadata: Metadata = { title: { default: "Herbal Holland Trade rep", template: "%s · Trade rep" }, robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: { default: "Herbal Holland Trade rep", template: "%s · Trade rep" }, robots: { index: false, follow: false },
+  manifest: "/rep/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "HH Trade", statusBarStyle: "black-translucent" },
+};
 export const viewport: Viewport = { themeColor: "#0c0a09" };
 
 const NAV = [
