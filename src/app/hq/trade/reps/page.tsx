@@ -70,7 +70,7 @@ export default async function RepsPage() {
               <Tr key={r.id}>
                 <Td>
                   <Link href={`/hq/trade/visits?rep=${r.id}`} className="font-semibold text-ink-900 hover:text-brand-700">{r.name}</Link>
-                  <span className="block text-xs text-ink-500">{r.email}{admin && ` · ${REP_PAY[sales[i].plan.pay]}`}{!r.active && " · switched off"}</span>
+                  <span className="block text-xs text-ink-500">{r.phone ?? r.email}{admin && ` · ${REP_PAY[sales[i].plan.pay]}`}{!r.active && " · switched off"}</span>
                 </Td>
                 <Td align="right">{cell(sales[i].day)}</Td>
                 <Td align="right">{cell(sales[i].week)}</Td>
@@ -157,7 +157,7 @@ export default async function RepsPage() {
             );
           })}
           <Card>
-            <CardHeader title="Add a rep" description="They sign in at shop.herbalholland.com/rep, or in the Herbal Holland Trade app on an Android phone, with a temporary password shown here once." />
+            <CardHeader title="Add a rep" description="They sign in at shop.herbalholland.com/rep, or in the Herbal Holland Trade app on an Android phone, with their mobile number and a temporary PIN shown here once." />
             <CardBody>
               <ActionForm action={addRep} resetOnSuccess>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -165,7 +165,11 @@ export default async function RepsPage() {
                     <Input id="rep-name" name="name" autoComplete="off" />
                     <FieldError name="name" />
                   </Field>
-                  <Field label="Email" htmlFor="rep-email">
+                  <Field label="Mobile number" htmlFor="rep-phone" hint="They sign in with this number and a 6-digit PIN.">
+                    <Input id="rep-phone" name="phone" type="tel" inputMode="tel" autoComplete="off" placeholder="082 123 4567" />
+                    <FieldError name="phone" />
+                  </Field>
+                  <Field label="Email, if they have one" htmlFor="rep-email">
                     <Input id="rep-email" name="email" type="email" autoComplete="off" />
                     <FieldError name="email" />
                   </Field>

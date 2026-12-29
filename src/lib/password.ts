@@ -29,3 +29,20 @@ export function passwordProblem(pw: string, who: { email?: string | null; name?:
   if (names.some((w) => lower.includes(w))) return "Leave names out of the password.";
   return null;
 }
+
+// A sales agent signs in on a phone with a mobile number and a PIN instead of an email and a password. The PIN is
+// short, so sign-in by PIN is for agents only and is locked after a few wrong tries (src/app/login/actions.ts).
+export const PIN_LENGTH = 6;
+
+/** Why a PIN can't be used, or null when it's fine. */
+export function pinProblem(pin: string, who: { phone?: string | null } = {}): string | null {
+  if (!new RegExp(`^\\d{${PIN_LENGTH}}$`).test(pin)) return `Use ${PIN_LENGTH} digits.`;
+  if (/^(\d)\1+$/.test(pin)) return "Not the same digit six times.";
+  if ("0123456789012345".includes(pin) || "9876543210987654".includes(pin)) return "Not digits in a row, like 123456.";
+  if (who.phone?.includes(pin)) return "Not part of your mobile number.";
+  return null;
+}
+
+/** The rule for a person's sign-in secret: a PIN for an agent who signs in with a mobile number, else a password. */
+export const secretProblem = (secret: string, who: { email?: string | null; name?: string | null; phone?: string | null; role?: string }) =>
+  who.phone && who.role === "TRADE_REP" ? pinProblem(secret, who) : passwordProblem(secret, who);

@@ -12,10 +12,10 @@ export function LoginForm({ next }: { next?: string }) {
     <form action={action} className="space-y-4">
       <input type="hidden" name="next" value={next ?? ""} />
       {state.error && <Notice tone="danger">{state.error}</Notice>}
-      <Field label="Work email" htmlFor="email">
-        <Input id="email" name="email" type="email" autoComplete="username" required placeholder="you@herbalholland.com" defaultValue={state.email} />
+      <Field label="Work email" htmlFor="email" hint="Sales agents: your mobile number.">
+        <Input id="email" name="email" type="text" inputMode="email" autoCapitalize="none" autoCorrect="off" autoComplete="username" required placeholder="you@herbalholland.com or 082 123 4567" defaultValue={state.email} />
       </Field>
-      <Field label="Password" htmlFor="password">
+      <Field label="Password" htmlFor="password" hint="Sales agents: your 6-digit PIN.">
         <Input id="password" name="password" type={show ? "text" : "password"} autoComplete="current-password" required />
         <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Show password</label>
       </Field>

@@ -30,3 +30,18 @@ describe("passwordProblem", () => {
     expect(passwordProblem(DEMO_PASSWORD)).not.toBeNull();
   });
 });
+
+// A sales agent's sign-in PIN: six digits, nothing guessable.
+import { pinProblem, secretProblem } from "@/lib/password";
+import { temporaryPin } from "@/server/passwords";
+
+it("accepts a 6-digit PIN and refuses runs, repeats and the agent's own number", () => {
+  expect(pinProblem("482915")).toBeNull();
+  for (const bad of ["12345", "1234567", "48291a", "111111", "123456", "654321", "890123"]) expect(pinProblem(bad)).not.toBeNull();
+  expect(pinProblem("821234", { phone: "+27821234567" })).toMatch(/mobile number/);
+  // A PIN is for an agent with a mobile number only: everyone else still needs a password.
+  expect(secretProblem("482915", { phone: "+27821234567", role: "TRADE_REP" })).toBeNull();
+  expect(secretProblem("482915", { phone: null, role: "TRADE_REP" })).not.toBeNull();
+  expect(secretProblem("482915", { phone: "+27821234567", role: "HQ_ADMIN" })).not.toBeNull();
+  for (let i = 0; i < 50; i++) expect(pinProblem(temporaryPin())).toBeNull();
+});

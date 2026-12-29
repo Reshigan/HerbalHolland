@@ -173,6 +173,7 @@ model User {
   id                 String    @id @default(cuid())
   name               String
   email              String?   @unique
+  phone              String?   @unique // a sales agent's mobile number (+27…): they sign in with it and a 6-digit PIN
   passwordHash       String?
   mustChangePassword Boolean   @default(false) // set with a temporary password; cleared when they choose their own
   tempPasswordUntil  DateTime? // a temporary password stops working after this (HQ resets; the owner sets one for staff)
