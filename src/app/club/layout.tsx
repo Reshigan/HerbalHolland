@@ -35,7 +35,7 @@ async function MemberNav({ customer, play }: { customer: Member; play: boolean }
   const [staff, linked, unread, dispensary] = await Promise.all([
     getStaff(),
     db.user.findUnique({ where: { memberId: customer.id }, select: { role: true, active: true, mustChangePassword: true } }),
-    unreadCount(customer),
+    unreadCount(customer, new Date(), play),
     play ? false : getDispensaryAccess().then((d) => d.allowed),
   ]);
   return <ClubNav owner={(!!staff && INSIGHT_ROLES.includes(staff.role)) || cardHolderMayView(linked)} play={play} dispensary={dispensary} unread={unread} />;

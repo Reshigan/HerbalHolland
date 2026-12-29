@@ -55,6 +55,29 @@ const sameTargets = (p: PromoInput) => !(p.rewardProductIds?.length || p.rewardC
 
 type Unit = { line: number; price: number; discount: number; claimed: boolean; promoId?: string };
 
+/**
+ * How many times each named-product bundle applies per variant for the lowest total: with 4g R100, 5g R120 and 10g R220
+ * on one strain, 8g is two 4g deals (R200), not one 5g deal and three single grams. Keyed `promoId:lineKey`.
+ */
+function planBundles(deals: PromoInput[], lines: PricedLine[], units: Unit[]) {
+  const plan = new Map<string, number>();
+  const pools = new Map<string, Unit[]>();
+  for (const u of units) if (!u.claimed) pools.set(lines[u.line].key, [...(pools.get(lines[u.line].key) ?? []), u]);
+  for (const [key, pool] of pools) {
+    const own = deals.filter((p) => targets(p, lines[pool[0].line]));
+    if (!own.length) continue;
+    const best = [0]; // best[q]: the lowest total for q units; pick[q]: the bundle that ends it, null = a single unit
+    const pick: (PromoInput | null)[] = [null];
+    for (let q = 1; q <= pool.length; q++) {
+      best[q] = best[q - 1] + pool[q - 1].price;
+      pick[q] = null;
+      for (const p of own) if (p.buyQty! <= q && best[q - p.buyQty!] + p.value < best[q]) (best[q] = best[q - p.buyQty!] + p.value), (pick[q] = p);
+    }
+    for (let q = pool.length; q > 0; q -= pick[q]?.buyQty ?? 1) if (pick[q]) plan.set(`${pick[q]!.id}:${key}`, (plan.get(`${pick[q]!.id}:${key}`) ?? 0) + 1);
+  }
+  return plan;
+}
+
 export function applyPromotions(lines: PricedLine[], promos: PromoInput[], code?: string | null): PromoResult {
   const fullSubtotal = lines.reduce((s, l) => s + l.qty * l.unitPriceCents, 0);
   // Lines excluded from incentives (e.g. medicines under s18A) neither get nor unlock deals.
@@ -85,14 +108,18 @@ export function applyPromotions(lines: PricedLine[], promos: PromoInput[], code?
 
   // 1a. Multi-buys: any N qualifying items for a fixed price.
   // Cheapest per item first: with "5g for R125" and "10g for R175" on one strain, 10g must cost R175, not two 5g deals.
-  for (const p of eligible.filter((x) => x.kind === "MULTIBUY" && (x.buyQty ?? 0) > 1).sort((a, b) => a.value / a.buyQty! - b.value / b.buyQty!)) {
+  // Bundles on named products follow the cheapest combination (planBundles); category-wide ones take what is left.
+  const multi = eligible.filter((x) => x.kind === "MULTIBUY" && (x.buyQty ?? 0) > 1).sort((a, b) => a.value / a.buyQty! - b.value / b.buyQty!);
+  const plan = planBundles(multi.filter((p) => p.productIds.length), lines, units);
+  for (const p of multi) {
     const n = p.buyQty!;
     // A deal on named products is one strain, one size: units group per variant. A category-wide deal mixes freely.
     const all = free(p);
     const pools = p.productIds.length ? [...new Set(all.map((u) => lines[u.line].key))].map((k) => all.filter((u) => lines[u.line].key === k)) : [all];
     let left = 0, any = false;
     for (const pool of pools) {
-      const groups = Math.floor(pool.length / n);
+      const fit = Math.floor(pool.length / n);
+      const groups = p.productIds.length && pool.length ? Math.min(fit, plan.get(`${p.id}:${lines[pool[0].line].key}`) ?? 0) : fit;
       for (let g = 0; g < groups; g++) {
         const group = pool.slice(g * n, g * n + n);
         const total = group.reduce((s, u) => s + u.price, 0);
