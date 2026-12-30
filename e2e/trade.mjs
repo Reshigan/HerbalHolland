@@ -83,6 +83,7 @@ try {
        from avail a join "Variant" v on v.id = a."variantId" and v.active and v."podSku" is null and v."wholesaleCents" between 6000 and 80000
        join "Product" p on p.id = v."productId" and p.status = 'ACTIVE' and p."regClass" not in ('THC', 'CBD_FOOD') -- a pharmacy without a food certificate
        join "Store" s on s.id = a."storeId" and s.kind = 'RETAIL' and s.status = 'ACTIVE' and s."clickCollect"
+       join "Company" c on c.id = s."companyId" and coalesce(c."vatNumber", '') <> '' -- trade orders are collected only where the company is a VAT vendor
        where a.q >= 24 and not exists (select 1 from "PriceListItem" i join "PriceList" l on l.id = i."priceListId" and l.kind = 'TRADE' where i."variantId" = v.id and i."minQty" between 2 and 18))
      select s.id "storeId", s.code, s.name, s.suburb, s.city, s.province, s."addressLine",
             (select json_group_array(json_object('id', id, 'sku', sku, 'vname', vname, 'pname', pname, 'wholesaleCents', "wholesaleCents", 'caseQty', "caseQty", 'regClass', "regClass", 'q', q))

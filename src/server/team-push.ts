@@ -6,6 +6,7 @@
 // daily operations job (low stock). The back office's manager pushes (staff-push.ts) are separate and unchanged.
 import { db } from "./db";
 import { addressedTo, claimEvents, lowStock, pushToStaff, type StaffPush } from "./staff-push";
+import { pickupLabel } from "./shop/hours";
 import { addDays, dayKey } from "@/lib/format";
 import { inBatches } from "@/lib/json-list";
 import { count, lateToPack, wants, type TeamCategory } from "@/lib/team";
@@ -62,7 +63,7 @@ export async function teamOrders(now = new Date()) {
     const items = count(o._count.lines, "item");
     const url = `/team/orders#o-${o.id}`;
     const out: { storeId: string; key: string; push: StaffPush }[] = [];
-    if (o.status === "PLACED") out.push({ storeId: o.storeId, key: `order:${o.id}`, push: { title: "New click & collect order", body: `${o.code} · ${who} · ${items}. Pack it within two hours.`, url } });
+    if (o.status === "PLACED") out.push({ storeId: o.storeId, key: `order:${o.id}`, push: { title: "New click & collect order", body: `${o.code} · ${who} · ${items}. ${o.pickupAt ? `Pick-up ${pickupLabel(o.pickupAt)}.` : "Pack it within two hours."}`, url } });
     if (o.status === "READY") out.push({ storeId: o.storeId, key: `ready:${o.id}`, push: { title: "Ready for collection", body: `${o.code} · ${who} is packed and waiting at the counter.`, url } });
     if (lateToPack(o, now)) out.push({ storeId: o.storeId, key: `late:${o.id}`, push: { title: "Order late to pack", body: `${o.code} · ${who} · ${items} is not ready yet.`, url } });
     return out;

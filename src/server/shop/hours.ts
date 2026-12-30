@@ -115,7 +115,8 @@ export type PickupSlot = { value: string; label: string };
 const PICKUP_LEAD = 120;
 
 /**
- * Hourly click & collect times: from two hours ahead, only while the store is open, today and the next `days` days.
+ * Click & collect times while the store is open: every half hour today, from two hours ahead, then hourly for the next `days` days.
+ * The last is at closing, so a store that shuts at 19:00 takes orders for today until 17:00.
  * South Africa has no daylight saving, so a slot is a whole number of minutes from now. No published hours, no slots.
  */
 export function pickupSlots(hours: Hours, at = new Date(), days = 3, closed: string[] = []): PickupSlot[] {
@@ -128,10 +129,11 @@ export function pickupSlots(hours: Hours, at = new Date(), days = 3, closed: str
     if (!h) continue;
     // A date the stores are shut (a public holiday), whatever the weekday's hours say: `closed` holds YYYY-MM-DD.
     if (closed.includes(new Date((midnight + i * 1440 + 120) * 60_000).toISOString().slice(0, 10))) continue;
+    const step = i === 0 ? 30 : 60;
     const from = Math.max(toMin(h[0]), i === 0 ? minute + PICKUP_LEAD : 0);
-    for (let m = Math.ceil(from / 60) * 60; m + 60 <= closeMin(h); m += 60) {
+    for (let m = Math.ceil(from / step) * step; m <= closeMin(h) && m < 1440; m += step) {
       const name = i === 0 ? "Today" : i === 1 ? "Tomorrow" : DAY_NAME[k];
-      out.push({ value: new Date((midnight + i * 1440 + m) * 60_000).toISOString(), label: `${name} ${String(m / 60).padStart(2, "0")}:00` });
+      out.push({ value: new Date((midnight + i * 1440 + m) * 60_000).toISOString(), label: `${name} ${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}` });
     }
   }
   return out;

@@ -20,10 +20,16 @@ describe("collectReady", () => {
 
 describe("pickupSlots", () => {
   const labels = (iso: string) => pickupSlots(hours, at(iso)).map((s) => s.label);
-  it("starts 2 hours ahead and ends an hour before closing", () => {
-    const today = labels("2026-10-05T10:00:00").filter((l) => l.startsWith("Today"));
-    expect(today).toEqual(["Today 12:00", "Today 13:00", "Today 14:00", "Today 15:00", "Today 16:00", "Today 17:00"]);
-    expect(pickupSlots(hours, at("2026-10-05T10:00:00"))[0].value).toBe("2026-10-05T10:00:00.000Z");
+  it("starts two hours ahead and ends at closing, today", () => {
+    const today = (iso: string) => labels(iso).filter((l) => l.startsWith("Today"));
+    expect(today("2026-10-05T14:10:00")).toEqual(["Today 16:30", "Today 17:00", "Today 17:30", "Today 18:00"]);
+    expect(today("2026-10-05T16:00:00")).toEqual(["Today 18:00"]);
+    expect(today("2026-10-05T16:01:00")).toEqual([]);
+    expect(today("2026-10-05T07:00:00")[0]).toBe("Today 09:00");
+    expect(pickupSlots(hours, at("2026-10-05T14:10:00"))[0].value).toBe("2026-10-05T14:30:00.000Z");
+  });
+  it("is hourly on later days", () => {
+    expect(labels("2026-10-05T17:30:00").filter((l) => l.startsWith("Tomorrow"))).toEqual(["09", "10", "11", "12", "13", "14", "15", "16", "17", "18"].map((h) => `Tomorrow ${h}:00`));
   });
   it("moves to the next open day late in the day, and skips closed days", () => {
     expect(labels("2026-10-05T17:30:00")[0]).toBe("Tomorrow 09:00");
