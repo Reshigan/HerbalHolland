@@ -344,6 +344,17 @@ export async function listClaims(f: { status?: "OPEN" | "APPROVED" | "DECLINED" 
   return { rows, total, page, pageSize };
 }
 
+/**
+ * The shops whose shelves a rep sells from, for the price list and the product search on a visit: the stores HQ set for
+ * the rep, or every trading store when HQ set none (`own` says which). Goods leave from these stores, so what may be
+ * sold and what is in stock are read there.
+ */
+export async function repShelves(repId: string) {
+  const mine = await repStoreIds(repId);
+  const stores = await db.store.findMany({ where: { kind: "RETAIL", status: "ACTIVE", ...(mine && { id: { in: mine } }) }, orderBy: { name: "asc" }, select: { id: true, code: true, name: true } });
+  return { own: !!mine, stores };
+}
+
 /** The stores a rep sells for (their orders are collected there), or null when HQ hasn't limited them. */
 export async function repStoreIds(repId: string) {
   const u = await db.user.findUnique({ where: { id: repId }, select: { repStores: true } });

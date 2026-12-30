@@ -159,6 +159,18 @@ try {
   await page.goto(`${BASE}/rep`);
   await shot(page, "rep-today-empty");
 
+  step("The wholesale price list");
+  await page.getByRole("link", { name: "Prices" }).click();
+  await page.getByRole("heading", { name: "Wholesale prices" }).waitFor();
+  const priceRows = page.getByTestId("rep-prices").getByRole("listitem");
+  assert((await priceRows.count()) > 1 && /ex VAT/.test(await priceRows.first().textContent()), "every product shows its wholesale price");
+  await shot(page, "rep-prices");
+  await page.getByLabel("Find a product").fill("oil");
+  await page.getByLabel("Find a product").press("Enter");
+  await page.waitForURL(/q=oil/);
+  assert(/oil/i.test(await priceRows.first().textContent()), "the list can be searched");
+  await page.goto(`${BASE}/rep`);
+
   step("A visit to their customer: check in with the phone's position");
   await page.getByRole("link", { name: "Add a visit" }).click();
   await hydrated(page.getByRole("button", { name: "Start with this customer" }));

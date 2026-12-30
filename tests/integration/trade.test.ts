@@ -17,7 +17,7 @@ import { recordTradePayment, issueCreditNote, adjustTradeLedger, tradeBalance, t
 import { requestTradeCode, verifyTradeCode } from "@/server/trade/auth";
 import { tradeCardPickupExpiry, tradeEftExpiry, tradeLicenceExpiry, tradeOverdueHolds, tradeStatements } from "@/server/jobs";
 import { purgeVisitDetails } from "@/server/trade/jobs";
-import { placeVisitOrder } from "@/server/trade/visits";
+import { placeVisitOrder, repShelves } from "@/server/trade/visits";
 import { licenceOverview, licenceProblem, rejectTradeLicence, submitTradeLicence, verifyTradeLicence } from "@/server/trade/licences";
 import { getSettings, saveSetting, DEFAULT_SETTINGS } from "@/server/settings";
 import { dayKey } from "@/lib/format";
@@ -487,6 +487,12 @@ describe("Trade sales at the till", () => {
       await db.user.update({ where: { id: rep.id }, data: { repStores: ["some-other-store"] } });
       const v = await db.tradeVisit.create({ data: { repId: rep.id, tradeAccountId: accountId, storeName: "The shop", day: dayKey(new Date()), arrivedAt: new Date(), lines: [{ variantId: w.oilV.id, qty: 6 }] } });
       await expect(placeVisitOrder(rep, v.id, { payMethod: "CARD", collectStoreId: w.store.id })).rejects.toThrow(/don't sell for that store/);
+      // …and their price list reads only their own stores; with none set, every trading store.
+      expect(await repShelves(rep.id)).toEqual({ own: true, stores: [] });
+      await db.user.update({ where: { id: rep.id }, data: { repStores: [w.store.id] } });
+      expect((await repShelves(rep.id)).stores.map((s) => s.id)).toEqual([w.store.id]);
+      await db.user.update({ where: { id: rep.id }, data: { repStores: Prisma.DbNull } });
+      expect((await repShelves(rep.id)).own).toBe(false);
     } finally {
       await db.variant.update({ where: { id: w.oilV.id }, data: { grams: null } });
       await db.user.update({ where: { id: rep.id }, data: { repStores: Prisma.DbNull } });

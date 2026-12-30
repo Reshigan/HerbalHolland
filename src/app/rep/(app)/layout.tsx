@@ -1,7 +1,7 @@
 // The rep app: a sales rep's day on their phone. Visits (with the phone's location at check-in), what each shop needs,
 // trade orders and their invoices, and the rep's sales against targets. Dark, one hand, large targets.
 import Link from "next/link";
-import { CalendarCheck, CircleHelp, LogOut, ReceiptText, Store } from "lucide-react";
+import { CalendarCheck, CircleHelp, LogOut, ReceiptText, Store, Tag } from "lucide-react";
 import { Mark } from "@/components/brand/logo";
 import { InstallSheet } from "@/components/ui/install-sheet";
 import { requireRep } from "@/server/trade/visits";
@@ -11,6 +11,7 @@ const NAV = [
   { href: "/rep", label: "Today", Icon: CalendarCheck },
   { href: "/rep/customers", label: "Customers", Icon: Store },
   { href: "/rep/orders", label: "Orders", Icon: ReceiptText },
+  { href: "/rep/prices", label: "Prices", Icon: Tag },
   { href: "/rep/help", label: "Help", Icon: CircleHelp },
 ];
 
