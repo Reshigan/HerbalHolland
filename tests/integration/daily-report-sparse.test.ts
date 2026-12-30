@@ -54,3 +54,28 @@ it("counts the members who joined on the report day (SAST), the same in the subj
   expect(r.text).toContain("Joined on the day: 2");
   expect(r.reportHtml).toMatch(/Joined on the day<\/div><div class="big">2</);
 });
+
+it("sets the stores' monthly bills against what they earn, once there are any", async () => {
+  expect(r.doc.costs).toBeNull();
+  const stores = await db.store.findMany({ where: { name: { in: ["Hillcrest", "Hilton"] } }, orderBy: { name: "asc" } });
+  const bills = [["RENT", 1_000_000, 1_200_000], ["SALARIES", 800_000, 600_000], ["UTILITIES", 200_000, 200_000]] as const;
+  for (const [category, ...amounts] of bills)
+    for (const [i, s] of stores.entries()) await db.expense.create({ data: { storeId: s.id, date: new Date("2027-01-01T12:00:00+02:00"), category, description: category, amountCents: amounts[i], repeats: true } });
+  const before = await buildDailyReport(SPARSE_NOW);
+  expect(before.doc.costs).toMatchObject({ missing: ["Bluff", "Raisethorpe"], total: { monthlyCents: 4_000_000, starts: "2027-01-01", costCents: 0 } });
+  expect(before.doc.lead[2].head).toBe("Fixed costs of R40,000 a month start on 1 Jan");
+  expect(before.reportHtml).toContain('<div class="ti">Cash and fixed costs</div>');
+  expect(before.emailHtml(null)).toContain("Sales a day needed");
+  expect(before.text).toContain("Hillcrest: R20");
+  const hil = stores.find((s) => s.name === "Hillcrest")!.id;
+  await db.dailyStoreStat.create({ data: { storeId: hil, date: new Date("2027-01-02T00:00:00Z"), channel: "POS", sales: 3, units: 4, grossCents: 150_000, costCents: 60_000, cardCents: 90_000, cashCents: 50_000, loyaltyCents: 10_000 } });
+  const running = await buildDailyReport(new Date("2027-01-03T05:00:00+02:00")); // the report for 2 January
+  expect(running.doc.costs!.total).toMatchObject({ starts: null, costCents: Math.round((4_000_000 * 2) / 31) });
+  // Points are not cash: R1,400 came in, and R800 is left after the stock.
+  expect(running.doc.costs!.stores.find((s) => s.storeId === hil)!.cash).toMatchObject({ dayInCents: 140_000, inCents: 140_000, leftCents: 80_000, coveredPct: 4 });
+  expect(running.emailHtml(null)).toContain("Hillcrest: cash has covered 4%");
+  if (process.env.REPORT_OUT) {
+    const { writeFileSync } = await import("node:fs");
+    for (const [k, x] of Object.entries({ before, running })) { writeFileSync(`${process.env.REPORT_OUT}/${k}.html`, x.reportHtml); writeFileSync(`${process.env.REPORT_OUT}/${k}-mail.html`, x.emailHtml(null)); }
+  }
+});

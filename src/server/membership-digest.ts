@@ -6,7 +6,7 @@ import { db, Prisma } from "./db";
 import { emailLayout, sendEmail } from "./email";
 import { browserAvailable, withPage } from "./pdf";
 import { sastHour } from "./sql";
-import { rand, scopeOf, shiftDay, tradingDays, type StatRow } from "@/lib/daily-analytics";
+import { rand, scopeOf, shiftDay, tradingDays, type StatRow, type Scope } from "@/lib/daily-analytics";
 import { reportEmailBody, reportHtml, type ReportDoc } from "@/lib/daily-report-html";
 import { claimEvents } from "./staff-push";
 import { addDays, dayKey, fmtDate, startOfDaySA } from "@/lib/format";
@@ -15,6 +15,7 @@ import { zar } from "@/lib/money";
 import { chunk } from "@/lib/json-list";
 import { ageing, openInvoices } from "@/lib/trade";
 import { LOW_COVER_DAYS, attentionInsights, insightLine, leadInsights, movers, storeInsights, type AlertGroup, type Insight, type Facts, type ProductStat, type StockRisk, type StoreExceptions, type StoreStock } from "@/lib/daily-insights";
+import { costInsight, runningCosts, storeCostInsights, type CashRow, type CostRow } from "@/lib/running-costs";
 import { RULE_GROUPS } from "@/components/loss/rules";
 
 const STORE_PAGES = 12; // a page each for the largest stores; the rest are in the total
@@ -79,6 +80,7 @@ export async function buildDailyReport(now = new Date()) {
     "Trends, all stores:",
     ...trend,
     "",
+    ...(doc.costs ? ["Fixed costs a month (covered by cash so far; sales a day that cover them, sales a day now):", ...[...doc.costs.stores.slice(0, 12), doc.costs.total].map((s) => `  ${s.name}: ${zar(s.monthlyCents)} (${s.starts ? `from ${s.starts}` : `${s.cash.coveredPct}%`}; ${s.needCents === null ? "no margin yet" : zar(s.needCents)}, ${zar(s.dayCents)})`), ...storeCostInsights(doc.costs, doc.day).slice(0, 12).map((p) => `  - ${insightLine(p)}`), ""] : []),
     "The attached PDF has the full report: the network, items, the stores, stock, exceptions and members.",
   ].join("\n");
   const d = doc.all.periods[0];
@@ -168,16 +170,38 @@ export async function analytics(now: Date, extra: { attention: Insight[]; member
   const joinedSeries = Array.from({ length: 35 }, (_, i) => ({ day: shiftDay(day, i - 34), n: join.get(shiftDay(day, i - 34)) ?? 0 }));
   const facts = await gatherFacts(end, day, shownIds, rows, joinedSeries, extra.members);
   const wholesale = scopeOf("wholesale", "Wholesale", tradeRows, day);
+  const lead = leadInsights({ day, all, stores, wholesale, facts });
+  const costs = await storeCosts(day, end, stores, all);
+  if (costs) lead.splice(2, 0, costInsight(costs, day)); // after the day and the month
   return {
     day, dayLabel: fmtDate(addDays(end, -1)),
     all, stores: own, shared, idle, moreStores: trading.length - shown.length, heat,
     wholesale, agents: agents.filter((a) => a.daily.some((d) => d.cents) || a.periods.some((p) => p.cur.cents || p.prev.cents)), together: scopeOf("together", "Together", [...rows, ...tradeRows], day),
-    lead: leadInsights({ day, all, stores, wholesale, facts }),
+    lead, costs,
     attention: attentionInsights(facts, extra.attention),
     storeNotes: Object.fromEntries(shown.map((s) => [s.id, storeInsights({ day, store: s, all, stores: trading.length, products: facts.storeProducts[s.id] ?? [], risks: facts.storeRisks[s.id], exceptions: facts.exceptions.find((x) => x.storeId === s.id), online: facts.online.byStore[s.id] })])),
     facts,
     fontBase: process.env.APP_URL ? `${process.env.APP_URL.replace(/\/$/, "")}/fonts/studio` : null,
   };
+}
+
+/** What the open stores cost to run: their monthly bills, and the month's other expenses, against what they earn. */
+async function storeCosts(day: string, end: Date, scopes: Scope[], all: Scope) {
+  const [stores, expenses, taken] = await Promise.all([
+    db.store.findMany({ where: { kind: "RETAIL", status: { not: "CLOSED" } }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.expense.findMany({
+      where: { store: { kind: "RETAIL", status: { not: "CLOSED" } }, OR: [{ repeats: true }, { date: { gte: new Date(`${day.slice(0, 7)}-01T00:00:00+02:00`), lt: end } }] },
+      select: { id: true, storeId: true, date: true, category: true, amountCents: true, vatCents: true, repeats: true },
+    }),
+    // Money in: points redeemed and sales on account are not cash.
+    db.dailyStoreStat.findMany({
+      where: { date: { gte: new Date(`${day.slice(0, 7)}-01T00:00:00Z`), lte: new Date(`${day}T00:00:00Z`) }, channel: { not: "WHOLESALE" }, store: { kind: "RETAIL" } },
+      select: { storeId: true, date: true, cardCents: true, cashCents: true, payshapCents: true, eftCents: true, onlineCents: true, costCents: true },
+    }),
+  ]);
+  const rows: CostRow[] = expenses.map((e) => ({ id: e.id, storeId: e.storeId, day: dayKey(e.date), category: e.category, netCents: e.amountCents - e.vatCents, repeats: e.repeats }));
+  const cash: CashRow[] = taken.map((s) => ({ storeId: s.storeId, day: s.date.toISOString().slice(0, 10), inCents: s.cardCents + s.cashCents + s.payshapCents + s.eftCents + s.onlineCents, stockCents: s.costCents }));
+  return runningCosts({ day, rows, cash, stores, scopes, all });
 }
 
 /** Yesterday (the SAST day before `now`) at every shop with a till: sales, the till itself, stock, and the app. */
