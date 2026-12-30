@@ -1,12 +1,15 @@
 // The daily report as a document (pure): the printed PDF's A4 pages and the email's body, as HTML with inline SVG.
 // Every page is exactly A4: fixed blocks at their natural height and one chart that takes the rest, so no page is half
-// empty and none spills onto the next. Pages: the day, the network, items, a page per established store, shared pages
+// empty and none spills onto the next. Pages: the day, the network, cash and fixed costs, items, a page per established store, shared pages
 // for newer or quieter stores, wholesale, stock, then exceptions and members (stock, exceptions and members share a page
 // when there is little of each). Charts cover the days the network has traded, up to 35; a comparison is only printed
 // against a full earlier period. Colours are the brand's (globals.css); figures are tabular.
 import type { Period, Scope } from "./daily-analytics";
 import { shortDay, tradingDays } from "./daily-analytics";
 import { coverDays, marginOf, movers, perDay, type Facts, type Insight, type ProductStat, type StockRisk } from "./daily-insights";
+
+import { EXPENSE_LABEL } from "./expenses";
+import { storeCostInsights, type RunningCosts, type StoreCosts } from "./running-costs";
 
 export type ReportDoc = {
   day: string; // YYYY-MM-DD, the day reported on
@@ -24,6 +27,7 @@ export type ReportDoc = {
   attention: Insight[]; // what needs someone today, most serious first
   storeNotes: Record<string, Insight[]>; // store id → its own points
   facts: Facts;
+  costs: RunningCosts | null; // the stores' running costs; null when no store has a monthly bill
   fontBase: string | null; // where the brand fonts are served from
 };
 
@@ -245,6 +249,43 @@ ${charts}`,
   };
 }
 
+const COST_ROWS = 14, COST_POINTS = 6;
+/** What the stores cost to run, what they earned against it, and the sales a day that cover it. */
+function costsPage(d: ReportDoc): Page | null {
+  const c = d.costs;
+  if (!c) return null;
+  const t = c.total, n = span(d), mtd = period(d.all, "mtd").label, shown = c.stores.slice(0, COST_ROWS);
+  const need = (v: number | null) => (v === null ? "–" : R(v));
+  const cats = Object.entries(t.byCategory).sort((a, b) => b[1] - a[1]).map(([k]) => k);
+  const main = cats.slice(0, 5), rest = cats.slice(5); // the largest five, then the others together
+  const catRow = (s: StoreCosts) => [esc(s.name), ...main.map((k) => dash(s.byCategory[k] ?? 0, R)), ...(rest.length ? [dash(rest.reduce((a, k) => a + (s.byCategory[k] ?? 0), 0), R)] : []), R(s.monthlyCents)];
+  const label = (k: string) => EXPENSE_LABEL[k as keyof typeof EXPENSE_LABEL] ?? k;
+  const notes = [
+    c.stores.length > shown.length ? `${c.stores.length - shown.length} more stores are in the total.` : "",
+    c.missing.length ? `No monthly costs on record for ${esc(c.missing.slice(0, 6).join(", "))}${c.missing.length > 6 ? ` and ${c.missing.length - 6} more` : ""}, so the total leaves them out.` : "",
+    "Fixed costs are the monthly bills, spread evenly over the month. Cash in is card, cash, EFT, PayShap and online; the cost of the stock sold is set aside to buy it again. Head office costs and wholesale are not included.",
+  ].filter(Boolean).join(" ");
+  const items = dailyItems(d.all, n).map((x) => ({ ...x, line: t.needCents ?? undefined }));
+  const cashRow = (s: StoreCosts) => [esc(s.name), R(s.cash.dayInCents), R(s.cash.inCents), R(s.cash.stockCents), R(s.cash.leftCents), R(s.monthlyCents), s.starts ? `<span class="mu">from ${shortDay(s.starts)}</span>` : `${s.cash.coveredPct}%`, s.starts ? "–" : `<b style="color:${s.cash.aheadCents < 0 ? C.down : C.up}">${s.cash.aheadCents > 0 ? "+" : ""}${R(s.cash.aheadCents)}</b>`];
+  const cash = tbl(["Store", `In, ${period(d.all, "day").label}`, `In, ${mtd}`, "Stock to replace", "Left for fixed costs", "Fixed costs a month", "Covered", "Against the pace"], shown.map(cashRow), { cls: "dense", right: [1, 2, 3, 4, 5, 6, 7], total: cashRow(t) });
+  const pace = t.starts ? "" : `<section class="blk grow"><h3>Cash left for fixed costs, added up over the month <span class="key"><b></b>fixed costs to date</span></h3>${fillChart(c.cashDaily.map((x, i, a) => ({ label: shortDay(x.day), v: x.leftCents, line: x.fixedCents, mark: i === a.length - 1 })), { every: c.cashDaily.length > 14 ? 7 : 1 })}</section>`;
+  return {
+    title: "Cash and fixed costs",
+    sub: "Retail; costs less VAT where it can be claimed",
+    body: `${strip([
+      { label: "Fixed costs a month", value: R(t.monthlyCents), note: t.starts ? `from ${shortDay(t.starts)}` : `${N(c.stores.length)} ${c.stores.length === 1 ? "store" : "stores"}` },
+      { label: `Gross profit, ${mtd}`, value: R(t.profitCents), note: t.starts ? "before fixed costs" : `against ${R(t.costCents)} of costs` },
+      t.starts ? { label: "After fixed costs", value: "–", note: `counted from ${shortDay(t.starts)}` } : { label: `After fixed costs, ${mtd}`, value: R(t.resultCents), note: t.resultCents < 0 ? "costs not covered yet" : "costs covered" },
+      { label: "Sales a day to cover them", value: need(t.needCents), note: `${R(t.dayCents)} a day now, ${win(d, 7)}` },
+    ])}
+${block("Store by store", ul(storeCostInsights(c, d.day).slice(0, COST_POINTS)))}
+${block("Cash in against fixed costs", cash)}
+${block("What the fixed costs are, a month", tbl(["Store", ...main.map(label), ...(rest.length ? ["Other"] : []), "Total"], shown.map(catRow), { cls: "dense", right: Array.from({ length: main.length + 2 }, (_, i) => i + 1), total: catRow(t) }) + `<p class="note">${notes}</p>`)}
+${pace}
+<section class="blk grow"><h3>Retail sales each day, ${since(d, 35)}${t.needCents === null ? "" : ` <span class="key"><b></b>sales a day that cover the fixed costs</span>`}</h3>${fillChart(items, { every: n > 14 ? 7 : 1 })}</section>`,
+  };
+}
+
 function itemsPage(d: ReportDoc): Page | null {
   const f = d.facts, prev = hasPrevWeek(d), long = tradingDays(d.all, d.day) >= 60;
   if (!f.products.some((p) => p.cents > 0) && !f.categories.length) return null;
@@ -417,7 +458,7 @@ h3{font:600 11px/1.2 Outfit,Helvetica,sans-serif;color:${C.ink};margin:0 0 2mm}.
 export function reportHtml(d: ReportDoc) {
   const groups: Scope[][] = [];
   for (let i = 0; i < d.shared.length; i += 3) groups.push(d.shared.slice(i, i + 3));
-  const pages = [coverPage(d), networkPage(d), itemsPage(d), ...d.stores.map((s) => storePage(d, s)), ...groups.map((g, i) => sharedPage(d, g, i === 0)), wholesalePage(d), ...stockAndExceptionPages(d)].filter((p): p is Page => !!p);
+  const pages = [coverPage(d), networkPage(d), costsPage(d), itemsPage(d), ...d.stores.map((s) => storePage(d, s)), ...groups.map((g, i) => sharedPage(d, g, i === 0)), wholesalePage(d), ...stockAndExceptionPages(d)].filter((p): p is Page => !!p);
   const html = pages
     .map((p, i) => `<section class="page${p.cover ? " cover" : ""}"><header><div><div class="wm">Herbal Holland</div><div class="ti">${esc(p.title)}</div></div><div class="hs">${p.cover ? "Shareholders' daily report<br>" : ""}${esc(d.dayLabel)}${p.sub ? `<br>${esc(p.sub)}` : ""}</div></header>${p.body}<footer><span>Herbal Holland shareholders' daily report · ${esc(d.dayLabel)} · confidential</span><span>Page ${i + 1} of ${pages.length}</span></footer></section>`)
     .join("");
@@ -447,11 +488,18 @@ export function reportEmailBody(d: ReportDoc, chartCid: string | null) {
   const more = d.moreStores ? `<p style="margin:-12px 0 20px;font:13px/1.5 ${font};color:#6b5f57">${d.moreStores} smaller stores are in the total.</p>` : "";
   const idle = d.idle.length ? `<p style="margin:${more ? "0" : "-12px"} 0 20px;font:13px/1.5 ${font};color:#6b5f57">No sales ${d.idle.some((x) => x.ever) ? "in 35 days" : "yet"}: ${esc(d.idle.slice(0, 8).map((x) => x.name).join(", "))}${d.idle.length > 8 ? ` and ${d.idle.length - 8} more` : ""}.</p>` : "";
   const shown = d.stores.length + d.shared.length;
+  const c = d.costs;
+  const costRows = c ? [...c.stores.slice(0, 8), c.total].map((s, i, a) => {
+    const b = i === a.length - 1 ? ";font-weight:600;border-top:1px solid #0c0a09" : "";
+    return `<tr><td style="${td}${b}">${esc(s.name)}</td>${[R(s.monthlyCents), ...(c.total.starts ? [] : [s.starts ? "–" : `${s.cash.coveredPct}%`]), ((v) => (v === null ? "–" : R(v)))(s.starts ? s.needCents : s.cash.restNeedCents), R(s.dayCents)].map((v) => `<td align="right" style="${td};white-space:nowrap${b}">${v}</td>`).join("")}</tr>`;
+  }).join("") : "";
+  const costs = c ? `${h("Cash against fixed costs")}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px"><tr><th align="left" style="${th}">Store</th><th align="right" style="${th}">A month</th>${c.total.starts ? "" : `<th align="right" style="${th}">Covered</th>`}<th align="right" style="${th}">Sales a day needed</th><th align="right" style="${th}">Now</th></tr>${costRows}</table>${list(storeCostInsights(c, d.day).slice(0, COST_POINTS))}${c.missing.length ? `<p style="margin:-12px 0 20px;font:13px/1.5 ${font};color:#6b5f57">No costs on record yet: ${esc(c.missing.slice(0, 6).join(", "))}${c.missing.length > 6 ? ` and ${c.missing.length - 6} more` : ""}.</p>` : ""}` : "";
   const pages = [shown ? `a page for ${shown === 1 ? "the store" : d.moreStores ? `each of the ${shown} largest stores` : `each of the ${shown} stores trading`}` : "", anyWholesale(d) ? "wholesale and money owed" : "", "stock and expiry", "exceptions and members"].filter(Boolean);
   return `${figures}
 ${h("What changed and why")}${list(d.lead.slice(0, 5))}
 ${h("Needs attention")}${d.attention.length ? list(d.attention.slice(0, 4)) : `<p style="margin:0 0 20px;font:15px/1.5 ${font};color:#2f2824">Nothing needs attention today.</p>`}
 ${h("Stores")}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px"><tr><th align="left" style="${th}">Store</th><th align="right" style="${th}">${esc(day.label)}</th><th align="right" style="${th}">${esc(mtd.label)}</th></tr>${rows}</table>${more}${idle}
+${costs}
 ${chartCid ? `<img src="cid:${chartCid}" width="608" alt="Retail sales each day, ${since(d, 35)}" style="display:block;width:100%;max-width:608px;height:auto;margin:0 0 20px;border:0">` : ""}
-<p style="margin:0 0 16px;font:13px/1.5 ${font};color:#6b5f57">${[...d.stores, ...d.shared, d.all].some((s) => s.periods.some((p) => p.changePct !== null)) ? "Changes are against the same weekday last week and the same days of last month, and only where there is a full earlier period with enough sales. " : ""}The full report is attached: the network, items, ${pages.join(", ")}.</p>`;
+<p style="margin:0 0 16px;font:13px/1.5 ${font};color:#6b5f57">${[...d.stores, ...d.shared, d.all].some((s) => s.periods.some((p) => p.changePct !== null)) ? "Changes are against the same weekday last week and the same days of last month, and only where there is a full earlier period with enough sales. " : ""}The full report is attached: the network, ${c ? "cash and fixed costs, " : ""}items, ${pages.join(", ")}.</p>`;
 }
