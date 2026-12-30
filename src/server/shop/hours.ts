@@ -73,7 +73,7 @@ export function weekRows(hours: Hours, at = new Date()) {
 
 /**
  * When a click & collect order placed now will be ready: within 2 hours while the store is open for at least that
- * long, otherwise from the next opening ("Ready tomorrow from 09:00"). On a "late" day the closing time is unknown,
+ * long, before closing while a pick-up today is still offered, otherwise from the next opening ("Ready tomorrow from 09:00"). On a "late" day the closing time is unknown,
  * so once the store is open no time is promised.
  */
 export function collectReady(hours: Hours, at = new Date()): { soon: boolean; label: string } {
@@ -83,6 +83,7 @@ export function collectReady(hours: Hours, at = new Date()): { soon: boolean; la
     const o = toMin(today[0]);
     if (minute >= o && today[1] === LATE) return { soon: false, label: "We'll let you know when it's ready" };
     if (minute >= o && closeMin(today) - minute >= 120) return { soon: true, label: "Usually ready within 2 hours" };
+    if (minute >= o && firstToday(minute) + PICKUP_LAST <= closeMin(today)) return { soon: false, label: `Ready today before ${today[1]}` };
     if (minute < o) return { soon: false, label: `Ready today from ${today[0]}` };
   }
   for (let i = 1; i <= 7; i++) {
@@ -111,11 +112,14 @@ export function hoursLine(hours: Hours) {
 
 export type PickupSlot = { value: string; label: string };
 
-/** How long a store needs before the first pick-up it offers, in minutes. */
-const PICKUP_LEAD = 120;
+/** How long a store needs before the first pick-up it offers, and the last pick-up before closing, in minutes. */
+const PICKUP_LEAD = 30;
+const PICKUP_LAST = 30;
+/** The first half-hour a store that is open now can have an order ready. */
+const firstToday = (minute: number) => Math.ceil((minute + PICKUP_LEAD) / 30) * 30;
 
 /**
- * Hourly click & collect times: from two hours ahead, only while the store is open, today and the next `days` days.
+ * Click & collect times while the store is open: every half hour today, from half an hour ahead, then hourly for the next `days` days.
  * South Africa has no daylight saving, so a slot is a whole number of minutes from now. No published hours, no slots.
  */
 export function pickupSlots(hours: Hours, at = new Date(), days = 3, closed: string[] = []): PickupSlot[] {
@@ -128,10 +132,11 @@ export function pickupSlots(hours: Hours, at = new Date(), days = 3, closed: str
     if (!h) continue;
     // A date the stores are shut (a public holiday), whatever the weekday's hours say: `closed` holds YYYY-MM-DD.
     if (closed.includes(new Date((midnight + i * 1440 + 120) * 60_000).toISOString().slice(0, 10))) continue;
-    const from = Math.max(toMin(h[0]), i === 0 ? minute + PICKUP_LEAD : 0);
-    for (let m = Math.ceil(from / 60) * 60; m + 60 <= closeMin(h); m += 60) {
+    const step = i === 0 ? 30 : 60;
+    const from = Math.max(toMin(h[0]), i === 0 ? firstToday(minute) : 0);
+    for (let m = Math.ceil(from / step) * step; m + PICKUP_LAST <= closeMin(h); m += step) {
       const name = i === 0 ? "Today" : i === 1 ? "Tomorrow" : DAY_NAME[k];
-      out.push({ value: new Date((midnight + i * 1440 + m) * 60_000).toISOString(), label: `${name} ${String(m / 60).padStart(2, "0")}:00` });
+      out.push({ value: new Date((midnight + i * 1440 + m) * 60_000).toISOString(), label: `${name} ${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}` });
     }
   }
   return out;

@@ -12,7 +12,8 @@ describe("collectReady", () => {
   });
   it("is from the next opening before opening, near closing and after hours", () => {
     expect(collectReady(hours, at("2026-10-05T07:30:00")).label).toBe("Ready today from 09:00");
-    expect(collectReady(hours, at("2026-10-05T17:00:00")).label).toBe("Ready tomorrow from 09:00");
+    expect(collectReady(hours, at("2026-10-05T17:00:00")).label).toBe("Ready today before 18:00");
+    expect(collectReady(hours, at("2026-10-05T17:01:00")).label).toBe("Ready tomorrow from 09:00");
     expect(collectReady(hours, at("2026-10-06T21:00:00")).label).toBe("Ready Saturday from 09:00");
     expect(collectReady({}, at("2026-10-05T10:00:00")).label).toBe("Ready when the store reopens");
   });
@@ -20,10 +21,15 @@ describe("collectReady", () => {
 
 describe("pickupSlots", () => {
   const labels = (iso: string) => pickupSlots(hours, at(iso)).map((s) => s.label);
-  it("starts 2 hours ahead and ends an hour before closing", () => {
-    const today = labels("2026-10-05T10:00:00").filter((l) => l.startsWith("Today"));
-    expect(today).toEqual(["Today 12:00", "Today 13:00", "Today 14:00", "Today 15:00", "Today 16:00", "Today 17:00"]);
-    expect(pickupSlots(hours, at("2026-10-05T10:00:00"))[0].value).toBe("2026-10-05T10:00:00.000Z");
+  it("starts half an hour ahead and ends half an hour before closing, today", () => {
+    const today = (iso: string) => labels(iso).filter((l) => l.startsWith("Today"));
+    expect(today("2026-10-05T15:10:00")).toEqual(["Today 16:00", "Today 16:30", "Today 17:00", "Today 17:30"]);
+    expect(today("2026-10-05T17:00:00")).toEqual(["Today 17:30"]);
+    expect(today("2026-10-05T07:00:00")[0]).toBe("Today 09:00");
+    expect(pickupSlots(hours, at("2026-10-05T15:10:00"))[0].value).toBe("2026-10-05T14:00:00.000Z");
+  });
+  it("is hourly on later days", () => {
+    expect(labels("2026-10-05T17:30:00").filter((l) => l.startsWith("Tomorrow"))).toEqual(["09", "10", "11", "12", "13", "14", "15", "16", "17"].map((h) => `Tomorrow ${h}:00`));
   });
   it("moves to the next open day late in the day, and skips closed days", () => {
     expect(labels("2026-10-05T17:30:00")[0]).toBe("Tomorrow 09:00");

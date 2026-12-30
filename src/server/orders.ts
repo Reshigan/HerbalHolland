@@ -152,8 +152,9 @@ export async function placeOrder(input: CheckoutInput) {
   if (!route.ok) throw new OrderError(route.reason, route.alternatives);
 
   if (input.pickupAt) {
+    // 15 minutes of grace: a time that was on offer when checkout opened is still good when the order is placed.
     const store = await db.store.findUnique({ where: { id: route.storeId }, select: { hours: true } });
-    if (input.fulfilment !== "COLLECT" || !pickupSlots(parseHours(store?.hours), new Date(), 3, settings.ecommerce.closedDates).some((s) => s.value === input.pickupAt)) {
+    if (input.fulfilment !== "COLLECT" || !pickupSlots(parseHours(store?.hours), new Date(Date.now() - 15 * 60_000), 3, settings.ecommerce.closedDates).some((s) => s.value === input.pickupAt)) {
       throw new OrderError("That pick-up time has passed: choose another");
     }
   }
