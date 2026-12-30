@@ -2,7 +2,7 @@
 // the quantities at trade prices, the order, check out.
 import Link from "next/link";
 import { ExternalLink, MapPin, Search } from "lucide-react";
-import { collectStoresFor, requireRep, repStoreIds, repStockStore, repVisit, visitBuyer, visitDc, visitQuote } from "@/server/trade/visits";
+import { collectStoresFor, requireRep, repShelves, repStoreIds, repStockStore, repVisit, visitBuyer, visitDc, visitQuote } from "@/server/trade/visits";
 import { tradeRange } from "@/server/pricing";
 import { getSettings } from "@/server/settings";
 import { OrderStatusTag, AccountStatusTag } from "@/components/trade/status";
@@ -26,10 +26,13 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
   const v = await repVisit(user, id);
   const q = (sp.q ?? "").trim().slice(0, 60);
   const dc = await visitDc(v.account);
+  // The search reads the shelf the goods leave from: the rep's own store when HQ set one, else the warehouse.
+  const { own, stores } = await repShelves(user.id);
+  const shelf = (own && stores[0]) || dc;
   const lines = cleanLines(v.lines);
   const [quote, found, settings] = await Promise.all([
     dc ? visitQuote(v, dc.id).catch(() => null) : null,
-    dc && q && !v.order && !v.saleId ? tradeRange(dc.id, visitBuyer(v.account), { q, pageSize: 12 }) : null,
+    shelf && q && !v.order && !v.saleId ? tradeRange(shelf.id, visitBuyer(v.account), { q, pageSize: 12 }) : null,
     getSettings(),
   ]);
   const priced = new Map((quote?.lines ?? []).map((l) => [l.variantId, l]));
@@ -154,7 +157,7 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
 
       <section className="mt-10">
         <H2>Quantities</H2>
-        <p className="mt-1 text-sm text-ink-300">Trade prices, ex VAT{dc ? `, stock at ${dc.name}` : ""}.</p>
+        <p className="mt-1 text-sm text-ink-300">Trade prices, ex VAT{shelf ? `, stock at ${shelf.name}` : ""}.</p>
         {!dc ? (
           <p className="mt-3 rounded-xl border border-amber-500 px-3 py-2 text-sm text-ink-50">No warehouse is set up for trade orders yet. Ask HQ.</p>
         ) : v.order || v.saleId ? (
