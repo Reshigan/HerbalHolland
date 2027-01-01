@@ -2,7 +2,7 @@
 // Shift: open with a counted float (default R1,000); close with a denomination count, then
 // expected vs counted (finance.shiftCash), variance and a Z-report that prints at the till
 // and is emailed to the store. Also this till's device details and the signed-in person's commission.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LogOut, Printer, RefreshCw, Tablet, Wallet } from "lucide-react";
 import { InstallPrompt } from "@/components/ui/install-prompt";
 import { cn } from "@/lib/cn";
@@ -361,6 +361,7 @@ function CashMovements({ shiftId, x, onDone }: { shiftId: string; x: ZReport; on
   const cents = parseRand(amount);
   const ready = !!cents && cents > 0 && !!reason.trim() && !busy;
   const label = MOVE_KINDS.find((k) => k.value === kind)!.label;
+  const id = useRef<string | null>(null); // this movement's own id, kept until it is saved: trying again can't book it twice
 
   async function save() {
     if (!ready) return;
@@ -368,8 +369,9 @@ function CashMovements({ shiftId, x, onDone }: { shiftId: string; x: ZReport; on
     setError(null);
     try {
       const r = await api<{ report: ZReport }>("/api/pos/shift", {
-        body: { action: "movement", shiftId, kind, amountCents: cents, reason: reason.trim(), category: kind === "PAID_OUT" ? category : undefined },
+        body: { action: "movement", shiftId, kind, amountCents: cents, reason: reason.trim(), category: kind === "PAID_OUT" ? category : undefined, id: (id.current ??= crypto.randomUUID()) },
       });
+      id.current = null;
       onDone(r.report);
       setAmount("");
       setReason("");

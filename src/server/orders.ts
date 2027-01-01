@@ -13,7 +13,7 @@ import { lockCustomer, lockStock } from "./locks";
 import { evaluateBasket } from "./compliance";
 import { getSettings } from "./settings";
 import { redeemPoints, addPoints } from "./loyalty";
-import { checkVoucherTenders, normaliseVoucherTenders, postSaleTx, redeemVoucherTendersTx, SaleError, type TenderInput, type VoucherTender } from "./sales";
+import { checkVoucherTenders, normaliseVoucherTenders, postSaleTx, SaleError, takeBackSale, type TenderInput, type VoucherTender } from "./sales";
 import { notifyOrder } from "./messaging";
 import { audit, type Actor } from "./audit";
 import { shortCode, pinCode } from "./counters";
@@ -240,12 +240,13 @@ export async function placeOrder(input: CheckoutInput) {
       const after = await availability([route.storeId], [...new Set(stocked.map((l) => l.variantId))], t);
       const over = stocked.find((l) => (after.get(availKey(route.storeId, l.variantId))?.available ?? 0) < 0);
       if (over) {
-        const newest = await t.order.findFirst({
-          where: { storeId: route.storeId, status: { in: [...OPEN_ORDER_STATUSES] }, lines: { some: { variantId: over.variantId } } },
-          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-          select: { id: true },
-        });
-        if (newest?.id === o.id) throw new OrderError(`Someone just bought the last ${over.name}. Choose fewer, or another store.`);
+        // Lines written after this order's own don't count against it: theirs is the order that gives way (rowid is the
+        // order SQLite wrote them in, so of any number of orders at once exactly the first ones that fit go through).
+        const [later] = await t.$queryRaw<{ qty: number }[]>`
+          SELECT coalesce(sum(l.qty), 0) AS qty FROM "OrderLine" l JOIN "Order" x ON x.id = l."orderId"
+          WHERE x."storeId" = ${route.storeId} AND x.status IN (${Prisma.join([...OPEN_ORDER_STATUSES])}) AND l."variantId" = ${over.variantId}
+            AND l.rowid > (SELECT max(rowid) FROM "OrderLine" WHERE "orderId" = ${o.id})`;
+        if (after.get(availKey(route.storeId, over.variantId))!.available + Number(later.qty) < 0) throw new OrderError(`Someone just bought the last ${over.name}. Choose fewer, or another store.`);
       }
       const mineG = basket.items.filter((i) => settings.compliance.licensedOnly.includes(i.regClass)).reduce((g, i) => g + (i.grams ?? 0) * i.qty, 0);
       if (mineG > 0) {
@@ -638,13 +639,11 @@ export async function advanceOrder(
         offline: false,
         createdAt: new Date(),
         campaignId: o.campaignId,
+        vouchers: counterVouchers,
+        actor,
+      }).catch((e) => {
+        throw e instanceof SaleError ? new OrderError(e.message) : e;
       });
-      try {
-        await redeemVoucherTendersTx(t, counterVouchers, { saleId: postedSaleId, orderId: o.id, storeId: o.storeId, actor });
-      } catch (e) {
-        if (e instanceof SaleError) throw new OrderError(e.message);
-        throw e;
-      }
     }
     if (to === "CANCELLED") {
       if (subClaim) await onSubscriptionClaimCancelledTx(t, o.id); // the allowance is the member's again (nothing was charged)
@@ -662,6 +661,14 @@ export async function advanceOrder(
     await audit(t, actor, `order.${to.toLowerCase()}`, { storeId: o.storeId, entity: "Order", entityId: o.id, data: refund ? { refundId: refund.refundId, refundStatus: refund.status, amount: due } : undefined });
     return t.order.update({ where: { id: o.id }, data });
     }
+  }).catch(async (e) => {
+    // No rollback on D1: take back a sale that stopped half-way and what it spent, then put the order back, so the
+    // handover can be tried again. A sale that got as far as its payments stands.
+    if (postedSaleId) {
+      await takeBackSale(postedSaleId).catch((x) => console.error("[orders] take back of a failed handover", o.id, x));
+      if (!(await db.sale.count({ where: { orderId: o.id } }))) await db.order.updateMany({ where: { id: o.id, status: to, paymentStatus: o.paymentStatus }, data: { status: o.status } });
+    }
+    throw e;
   });
 
   const event: Partial<Record<OrderStatus, "ready" | "dispatched" | "delivered" | "collected" | "cancelled">> = {

@@ -11,7 +11,7 @@ import { storeForUser } from "@/server/scope";
 import { actorOf } from "@/server/store/context";
 import { removeStaffSubscription, saveStaffSubscription, STAFF_PUSH_ROLES, staffVapidKey } from "@/server/staff-push";
 import { isEmail } from "@/lib/email";
-import { createPhoneCode, PHONE_CODE_MINUTES } from "@/server/pos/session";
+import { createPairCode, PAIR_CODE_MINUTES } from "@/server/pos/session";
 
 export async function saveStoreDetails(code: string, _: ActionState, fd: FormData): Promise<ActionState> {
   return attempt(async () => {
@@ -80,15 +80,15 @@ export async function revokeDevice(code: string, deviceId: string, _: ActionStat
   });
 }
 
-/** A one-time code that pairs one staff phone to this store (the Team app), so no manager signs in on the phone. */
-export async function newPhoneCode(code: string, _: ActionState, fd: FormData): Promise<ActionState> {
+/** A one-time code that pairs one till or staff phone (the Team app) to this store, so no manager signs in on the device. */
+export async function newPairCode(code: string, kind: "TILL" | "PHONE", _: ActionState, fd: FormData): Promise<ActionState> {
   return attempt(async () => {
     const { store, actor } = await manage(code);
     const name = str(fd, "name").slice(0, 40);
-    if (!name) return fail("Say whose phone it is", "name");
-    if (store.kind !== "RETAIL" || store.status !== "ACTIVE") return fail("Phones pair to trading stores only");
-    const pairing = await createPhoneCode(store.id, name, actor);
-    return done(`Code for ${name}'s phone: ${pairing}. It works once, for ${PHONE_CODE_MINUTES} minutes. On the phone, open shop.herbalholland.com/team and enter it.`);
+    if (!name) return fail(kind === "PHONE" ? "Say whose phone it is" : "Give the till a name", "name");
+    if (store.kind !== "RETAIL" || store.status !== "ACTIVE") return fail("Tills and phones pair to trading stores only");
+    const pairing = await createPairCode(kind === "PHONE" ? "PHONE" : "TILL", store.id, name, actor);
+    return done(`Code for ${kind === "PHONE" ? `${name}'s phone` : name}: ${pairing}. It works once, for ${PAIR_CODE_MINUTES} minutes. On the ${kind === "PHONE" ? "phone" : "till tablet"}, open ${kind === "PHONE" ? "the Team app (shop.herbalholland.com/team)" : "the till app (shop.herbalholland.com/pos)"} and enter it.`);
   });
 }
 

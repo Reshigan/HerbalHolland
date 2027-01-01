@@ -3,11 +3,11 @@
 import { z } from "zod";
 import { getDevice, getPhone, getStaff } from "@/server/auth";
 import { json, open, readBody, PosError } from "@/server/pos/http";
-import { pairableStores, pairTill, pairWithPhoneCode, verifyPairingUser, PAIR_ROLES } from "@/server/pos/session";
+import { pairableStores, pairTill, pairWithCode, verifyPairingUser, PAIR_ROLES } from "@/server/pos/session";
 import type { Actor } from "@/server/audit";
 
 const Body = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("code"), code: z.string().trim().min(1, "Enter the code").max(20) }), // a staff phone, with a one-time code from the back office
+  z.object({ action: z.literal("code"), code: z.string().trim().min(1, "Enter the code").max(20), kind: z.enum(["TILL", "PHONE"]).default("PHONE") }), // a one-time code from the back office; an app from before till codes sends no kind
   z.object({ action: z.literal("stores"), email: z.string().email("Enter your work email"), password: z.string().min(1, "Enter your password"), newPassword: z.string().optional() }),
   z.object({
     action: z.literal("pair"),
@@ -28,7 +28,7 @@ export const POST = open(async (req) => {
   }
 
   if (b.action === "code") {
-    const { device, store } = await pairWithPhoneCode(b.code, await getPhone());
+    const { device, store } = await pairWithCode(b.kind, b.code, await (b.kind === "PHONE" ? getPhone() : getDevice()));
     return json({ device: { name: device.name, prefix: device.prefix, kind: device.kind }, store: { code: store.code, name: store.name } });
   }
 

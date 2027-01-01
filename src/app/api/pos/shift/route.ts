@@ -35,6 +35,7 @@ const Body = z.discriminatedUnion("action", [
     amountCents: z.number().int().min(1).max(5_000_000),
     reason: z.string().trim().min(1).max(200),
     category: z.enum(EXPENSE_CATEGORIES).optional(),
+    id: Uuid.optional(), // the till's own id for it, so a repeat isn't booked twice
   }),
   z.object({ action: z.literal("referral_payout"), shiftId: z.string().min(1), customerId: z.string().min(1), amountCents: z.number().int().min(1).max(200_000) }),
 ]);
@@ -49,7 +50,7 @@ export const POST = withTill(async (req, pos) => {
   if (b.action === "movement") {
     // Cash in or out of the drawer mid-shift is a manager's call (they sign for it), like a refund.
     if (!canApproveAtTill(pos.user.role)) throw new PosError("A manager has to sign in to move cash in or out of the drawer", 403, "MANAGER_REQUIRED");
-    await cashMovement(pos, b.shiftId, b.kind, b.amountCents, b.reason, b.category);
+    await cashMovement(pos, b.shiftId, b.kind, b.amountCents, b.reason, b.category, b.id);
     const report = await zReport(b.shiftId);
     return json({ report }, 201);
   }

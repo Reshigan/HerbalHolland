@@ -24,7 +24,7 @@ vi.mock("next/navigation", async (real) => ({
 
 import { db } from "@/server/db";
 import { COOKIE, hashSecret } from "@/server/auth";
-import { createPhoneCode, pairTill, pairWithPhoneCode, pinSignIn } from "@/server/pos/session";
+import { createPairCode, pairTill, pairWithCode, pinSignIn } from "@/server/pos/session";
 import { placeOrder } from "@/server/orders";
 import { startStockTake } from "@/server/inventory";
 import { notifyNewOrders, saveStaffSubscription } from "@/server/staff-push";
@@ -211,16 +211,26 @@ describe("one-time pairing codes", () => {
   const by = () => ({ type: "USER" as const, id: w.manager.id, name: w.manager.name });
   it("pairs one phone, once, to the manager's store, kept only as a hash", async () => {
     const keep = [jar.get(COOKIE.phone)!, jar.get(COOKIE.team)!];
-    const code = await createPhoneCode(w.store.id, "Thandi", by());
+    const code = await createPairCode("PHONE", w.store.id, "Thandi", by());
     expect(code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
     expect(await db.staffPushEvent.count({ where: { key: { contains: code } } })).toBe(0); // kept as a hash
-    await expect(pairWithPhoneCode("AAAA-AAAA", null)).rejects.toThrow("isn't right");
-    const { device } = await pairWithPhoneCode(code.toLowerCase().replace("-", " "), null);
+    await expect(pairWithCode("PHONE", "AAAA-AAAA", null)).rejects.toThrow("isn't right");
+    const { device } = await pairWithCode("PHONE", code.toLowerCase().replace("-", " "), null);
     expect(device).toMatchObject({ kind: "PHONE", name: "Phone · Thandi", storeId: w.store.id });
-    await expect(pairWithPhoneCode(code, null)).rejects.toThrow("expired");
-    const old = await createPhoneCode(w.store.id, "Late", by());
+    await expect(pairWithCode("PHONE", code, null)).rejects.toThrow("expired");
+    const old = await createPairCode("PHONE", w.store.id, "Late", by());
     await db.staffPushEvent.updateMany({ where: { key: { startsWith: "phone-code:" } }, data: { sentAt: new Date(Date.now() - 31 * 60_000) } });
-    await expect(pairWithPhoneCode(old, null)).rejects.toThrow("expired");
+    await expect(pairWithCode("PHONE", old, null)).rejects.toThrow("expired");
+    // A till's code makes a till and never a phone; a phone's never makes a till.
+    const till = await createPairCode("TILL", w.store.id, "Counter 9", by());
+    const sipho = await createPairCode("PHONE", w.store.id, "Sipho", by());
+    await expect(pairWithCode("PHONE", till, null)).rejects.toThrow("isn't right");
+    await expect(pairWithCode("TILL", sipho, null)).rejects.toThrow("isn't right");
+    const before = jar.get(COOKIE.device);
+    const counter = (await pairWithCode("TILL", till, null)).device;
+    expect(counter).toMatchObject({ kind: "TILL", name: "Counter 9", storeId: w.store.id });
+    await db.device.update({ where: { id: counter.id }, data: { active: false } });
+    if (before) jar.set(COOKIE.device, before);
     jar.set(COOKIE.phone, keep[0]);
     jar.set(COOKIE.team, keep[1]);
     // The code screen ended this phone's sign-in: sign Ben back in for what follows.

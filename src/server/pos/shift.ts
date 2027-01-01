@@ -1,7 +1,7 @@
 // Till shifts: open with a counted float, close with a denomination count (expected vs
 // counted via finance.shiftCash) and a Z-report that is printable and emailed to the store.
 import { background } from "@/server/background";
-import { db } from "@/server/db";
+import { db, prismaCode } from "@/server/db";
 import { shiftCash } from "@/server/finance";
 import { audit, type Actor } from "@/server/audit";
 import { sendEmail } from "@/server/email";
@@ -56,8 +56,16 @@ const MOVEMENT_MAX_CENTS = 5_000_000;
  *   drops back to the drawer count and expected cash doesn't change.
  * - CASH_IN: a float top-up (change from the safe). It raises the shift's opening float.
  */
-export async function cashMovement(pos: PosStaff, shiftId: string, kind: CashMovementKind, amountCents: number, reason: string, category: ExpenseCategory = "OTHER") {
+export async function cashMovement(pos: PosStaff, shiftId: string, kind: CashMovementKind, amountCents: number, reason: string, category: ExpenseCategory = "OTHER", id: string = crypto.randomUUID()) {
   const shift = await openShiftOnTill(pos, shiftId);
+  // `id` is the till's own for this movement: the same one sent again (a double tap, a slow network) is not booked twice.
+  const sent = async () => {
+    const m = await db.cashMovement.findFirst({ where: { id, shiftId: shift.id } });
+    if (m && (m.kind !== kind || m.amountCents !== amountCents)) throw new PosError(`This one is already recorded, as ${zar(m.amountCents)}. Check the list before you add another`, 409);
+    return m;
+  };
+  const dup = await sent();
+  if (dup) return dup;
   if (!Number.isInteger(amountCents) || amountCents <= 0 || amountCents > MOVEMENT_MAX_CENTS) throw new PosError("Enter an amount between R0.01 and R50,000", 422);
   const why = reason.trim();
   if (!why) throw new PosError("Give a reason for the cash movement", 422);
@@ -70,13 +78,19 @@ export async function cashMovement(pos: PosStaff, shiftId: string, kind: CashMov
   const by = pos.user.id;
   // One D1 batch, so the movement and its expense (or float top-up) land together or not at all.
   const expenseId = kind === "PAID_OUT" ? crypto.randomUUID() : null;
-  const [move] = await db.$transaction([
-    db.cashMovement.create({ data: { shiftId: shift.id, kind, amountCents, reason: why, byId: by, expenseId } }),
+  const done = await db.$transaction([
+    db.cashMovement.create({ data: { id, shiftId: shift.id, kind, amountCents, reason: why, byId: by, expenseId } }),
     ...(expenseId
       ? [db.expense.create({ data: { id: expenseId, storeId: shift.storeId, date: new Date(), category, description: `Till paid-out: ${why}`, amountCents, vatCents: 0, paidFromCash: true, createdById: by } })]
       : []),
     ...(kind === "CASH_IN" ? [db.shift.update({ where: { id: shift.id }, data: { openingFloatCents: { increment: amountCents } } })] : []),
-  ]);
+  ]).catch(async (e) => {
+    const twin = prismaCode(e) === "P2002" ? await sent() : null;
+    if (twin) return twin;
+    throw e;
+  });
+  if (!Array.isArray(done)) return done;
+  const move = done[0];
   if (move.expenseId) await queuePosting(db, "expense", move.expenseId);
   const action = { PAID_OUT: "cash.paid_out", DROP: "cash.drop", CASH_IN: "cash.cash_in" }[kind];
   await audit(db, actor(pos), action, { storeId: shift.storeId, entity: "Shift", entityId: shift.id, data: { amountCents, reason: why, movementId: move.id, ...(move.expenseId && { expenseId: move.expenseId, category }) } });

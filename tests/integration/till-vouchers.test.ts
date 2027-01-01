@@ -4,7 +4,8 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/server/db";
-import { postPosSale, refundSale, SaleError } from "@/server/sales";
+import { checkVoucherTenders, postPosSale, postSaleTx, refundSale, SaleError, takeBackSale } from "@/server/sales";
+import { quote } from "@/server/pricing";
 import { advanceOrder, placeOrder } from "@/server/orders";
 import { receipt } from "@/server/pos/receipts";
 import { zReport } from "@/server/pos/shift";
@@ -148,5 +149,39 @@ describe("a gift voucher as a tender", () => {
     expect(posted.payments.map((p) => [p.method, p.amountCents])).toEqual(expect.arrayContaining([["VOUCHER", due - 1_000], ["CASH", 1_000]]));
     expect(await db.voucherRedemption.findMany({ where: { voucherId: v.id } })).toEqual([expect.objectContaining({ orderId: o.id, saleId: posted.id, cents: due - 1_000 })]);
     expect(await balance(v.id)).toEqual({ balanceCents: 50_000 - (due - 1_000), status: "ACTIVE" });
+  });
+});
+
+describe("on a client without rollback, as on D1", () => {
+  const args = async (v: { code: string }, id = randomUUID()) => {
+    const q = await quote({ storeId: w.store.id, channel: "POS", items: [{ variantId: w.coffeeV.id, qty: 1 }], customerId: w.walkIn.id });
+    const payments = [{ method: "VOUCHER" as const, amountCents: q.totalCents, reference: v.code }];
+    return { id, number: number(), storeId: w.store.id, channel: "POS" as const, customerId: w.walkIn.id, quote: q, payments, pointsRedeemed: 0, redeemNow: true, ageCheck: "NONE" as const, offline: false, createdAt: new Date(), vouchers: await checkVoucherTenders(payments), actor: who() };
+  };
+  const moves = (saleId: string) => db.stockMovement.count({ where: { saleId } });
+
+  it("writes no sale when another till spent the voucher after it was checked", async () => {
+    const v = await issue(COFFEE);
+    const [a, b] = [await args(v), await args(v)]; // both checked while the balance was whole
+    await postSaleTx(db, a);
+    await expect(postSaleTx(db, b)).rejects.toThrow("just used somewhere else");
+    expect([await db.sale.count({ where: { id: b.id } }), await moves(b.id)]).toEqual([0, 0]);
+    await takeBackSale(b.id); // nothing of the first sale's comes back
+    expect((await balance(v.id)).balanceCents).toBe(COFFEE - a.quote.totalCents);
+    expect(await db.voucherRedemption.count({ where: { voucherId: v.id } })).toBe(1);
+  });
+
+  it("gives the voucher and the points back when the sale stops half-way, once", async () => {
+    const v = await issue(COFFEE);
+    const a = await args(v);
+    await db.customer.update({ where: { id: w.walkIn.id }, data: { points: 500 } });
+    await db.$executeRawUnsafe(`CREATE TRIGGER stop_payment BEFORE INSERT ON "Payment" BEGIN SELECT RAISE(ABORT, 'stopped'); END`);
+    await expect(postSaleTx(db, { ...a, pointsRedeemed: 200 })).rejects.toThrow().finally(() => db.$executeRawUnsafe("DROP TRIGGER stop_payment"));
+    expect((await db.customer.findUniqueOrThrow({ where: { id: w.walkIn.id } })).points).toBe(300);
+    await takeBackSale(a.id);
+    await takeBackSale(a.id);
+    expect(await balance(v.id)).toEqual({ balanceCents: COFFEE, status: "ACTIVE" });
+    expect((await db.customer.findUniqueOrThrow({ where: { id: w.walkIn.id } })).points).toBe(500);
+    expect([await db.sale.count({ where: { id: a.id } }), await moves(a.id)]).toEqual([0, 0]);
   });
 });
