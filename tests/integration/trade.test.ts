@@ -433,6 +433,39 @@ describe("Click & collect at a store", () => {
       await saveSetting("trade", trade);
     }
   });
+
+  it("charges no VAT while the company has no VAT number: the shop pays retail less the discount, by courier or collected", async () => {
+    const trade = (await getSettings()).trade;
+    const ids = [w.hq.id, w.owner.id];
+    const had = await db.company.findMany({ where: { id: { in: ids } }, select: { id: true, vatNumber: true } });
+    await saveSetting("trade", { ...trade, offRetailPct: 25, minOrderCents: 0 });
+    await tx((t) => putStock(t, { storeId: w.store.id, variantId: w.oilV.id, batchId: w.oilNew.id, qty: 6, unitCostCents: 9_000, type: "RECEIVE" }));
+    const at = { classes: ["CBD"], province: "GP" as const };
+    const lines = [{ variantId: w.oilV.id, qty: 6 }];
+    try {
+      await db.company.update({ where: { id: w.hq.id }, data: { vatNumber: null } });
+      expect((await collectStoresFor([{ ...lines[0], regClass: "CBD" }], at)).total).toBe(0); // the DC charges none, the store would
+      await db.company.update({ where: { id: w.owner.id }, data: { vatNumber: null } });
+      expect((await collectStoresFor([{ ...lines[0], regClass: "CBD" }], at)).rows.map((r) => r.id)).toContain(w.store.id);
+
+      const unit = Math.round((await db.variant.findUniqueOrThrow({ where: { id: w.oilV.id } })).priceCents * 0.75);
+      const courier = await placeTradeOrder({ accountId, buyerId, lines, payMethod: "EFT" });
+      expect(courier).toMatchObject({ subtotalCents: unit * 6, vatCents: 0, totalCents: unit * 6 + courier.deliveryCents });
+      await advanceTradeOrder(courier.id, "cancel", hq);
+
+      const o = await placeTradeOrder({ accountId, buyerId, lines, payMethod: "CARD", fulfilment: "COLLECT", storeId: w.store.id });
+      expect(o).toMatchObject({ subtotalCents: unit * 6, vatCents: 0, totalCents: unit * 6 + o.handlingCents });
+      expect((await handoverNow(o.id)).totalCents).toBe(o.totalCents);
+      await advanceTradeOrder(o.id, "ready", hq);
+      const done = await advanceTradeOrder(o.id, "collect", { type: "USER", id: w.manager.id, name: "Mia Manager" }, { idChecked: true, staffId: w.manager.id, card: { last4: "4242" } });
+      const sale = await db.sale.findUniqueOrThrow({ where: { id: done.saleId! }, include: { payments: true } });
+      expect(sale).toMatchObject({ vatCents: 0, totalCents: o.totalCents });
+      expect(sale.payments[0].amountCents).toBe(o.totalCents);
+    } finally {
+      for (const c of had) await db.company.update({ where: { id: c.id }, data: { vatNumber: c.vatNumber } });
+      await saveSetting("trade", trade);
+    }
+  });
 });
 
 describe("Trade sales at the till", () => {

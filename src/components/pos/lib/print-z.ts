@@ -56,6 +56,7 @@ export function zReportBytes(z: ZReport, o: { cols: Columns; codePage?: number; 
   if (z.blind) p.row("  Expected", "after the count");
   else {
     p.row("  Cash sales less refunds", zar(z.cash.cashNetCents));
+    if (z.cash.roundingCents) p.row("  Cash rounding", zar(-z.cash.roundingCents));
     if (z.cash.paidOutCents) p.row("  Paid out", `-${zar(z.cash.paidOutCents)}`);
     p.bold(true).row("  Expected", zar(z.cash.expectedCents)).bold(false);
   }

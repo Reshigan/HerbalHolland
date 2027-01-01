@@ -14,7 +14,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { OrderStatusTag } from "@/components/trade/status";
 import { ReorderTradeButton } from "@/components/trade/reorder-button";
 import { FULFILMENT_LABEL, PAY_LABEL, fmtCases } from "@/components/trade/format";
-import { addressLineOf, eftReference } from "@/lib/trade";
+import { addressLineOf, eftReference, vatLabel } from "@/lib/trade";
 import { CopyButton } from "@/components/trade/copy-button";
 import { addDays, fmtDate, fmtDateTime } from "@/lib/format";
 import { zar } from "@/lib/money";
@@ -324,7 +324,7 @@ export default async function TradeOrderPage({ params, searchParams }: { params:
                 </div>
               )}
               <div className="flex justify-between gap-4">
-                <dt className="text-ink-300">VAT @ 15%</dt>
+                <dt className="text-ink-300">{vatLabel(order.vatCents)}</dt>
                 <dd className="text-white">{zar(order.vatCents)}</dd>
               </div>
               <div className="flex justify-between gap-4 border-t border-ink-800 pt-3 text-base">

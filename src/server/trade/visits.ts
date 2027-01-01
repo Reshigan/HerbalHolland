@@ -351,7 +351,7 @@ export async function listClaims(f: { status?: "OPEN" | "APPROVED" | "DECLINED" 
  */
 export async function repShelves(repId: string) {
   const mine = await repStoreIds(repId);
-  const stores = await db.store.findMany({ where: { kind: "RETAIL", status: "ACTIVE", ...(mine && { id: { in: mine } }) }, orderBy: { name: "asc" }, select: { id: true, code: true, name: true } });
+  const stores = await db.store.findMany({ where: { kind: "RETAIL", status: "ACTIVE", ...(mine && { id: { in: mine } }) }, orderBy: { name: "asc" }, select: { id: true, code: true, name: true, companyId: true } });
   return { own: !!mine, stores };
 }
 

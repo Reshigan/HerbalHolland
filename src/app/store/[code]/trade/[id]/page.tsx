@@ -7,7 +7,7 @@ import { db } from "@/server/db";
 import { availability, availKey } from "@/server/inventory";
 import { dcOrdersFor, invoicedTotal, nextTradeActions, tradeOrderById } from "@/server/trade/orders";
 import { invoiceUrl } from "@/server/invoices";
-import { tradeLine } from "@/lib/trade";
+import { orderVatBps, tradeLine, vatLabel } from "@/lib/trade";
 import { zar } from "@/lib/money";
 import { fmtDateTime, timeAgo } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -142,7 +142,7 @@ export default async function StoreTradeOrderPage({ params }: { params: Promise<
                       {posted && <Td align="right" className={short ? "font-semibold text-rose-600" : ""}>{l.shippedQty ?? l.qty}</Td>}
                       {open && <Td align="right" className={cn(l.onHand < l.qty ? "font-semibold text-rose-600" : "text-ink-700")}>{l.onHand}</Td>}
                       <Td align="right" className="text-ink-600">{zar(l.unitCents)}</Td>
-                      <Td align="right">{zar(tradeLine({ unitCents: l.unitCents, qty }).inclCents)}</Td>
+                      <Td align="right">{zar(tradeLine({ unitCents: l.unitCents, qty, vatBps: orderVatBps(o) }).inclCents)}</Td>
                     </Tr>
                   );
                 })}
@@ -153,7 +153,7 @@ export default async function StoreTradeOrderPage({ params }: { params: Promise<
               <div>
                 <Line label="Items ex VAT" value={zar(o.subtotalCents)} />
                 {o.handlingCents > 0 && <Line label="Handling ex VAT" value={zar(o.handlingCents)} />}
-                <Line label="VAT @ 15%" value={zar(o.vatCents)} />
+                <Line label={vatLabel(o.vatCents)} value={zar(o.vatCents)} />
                 <Line label="Total incl. VAT" value={zar(o.totalCents)} strong />
                 {invoiced != null && invoiced !== o.totalCents && <Line label="Invoiced (short)" value={zar(invoiced)} strong />}
                 <Line label={o.payMethod === "ACCOUNT" ? "Invoiced to the account" : o.payMethod === "CARD" ? "Card at the till" : "Paid to HQ by EFT"} value={o.payMethod === "ACCOUNT" ? `due ${o.account.paymentDays} days after collection` : o.paidAt ? "paid" : o.payMethod === "CARD" ? "taken at handover, on the POS" : "awaiting"} muted />

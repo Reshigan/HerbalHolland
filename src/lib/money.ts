@@ -77,3 +77,15 @@ export function allocateProportionally(total: number, weights: number[]) {
   for (let k = 0; rest > 0; k = (k + 1) % order.length, rest--) out[order[k][1]]++;
   return out;
 }
+
+/**
+ * Cash is rounded down to the nearest 10c: no smaller coin is in use. The sale and its VAT keep the exact total, and
+ * card, EFT and vouchers pay it to the cent. A cash refund is rounded the same way, so the customer gets back what they paid.
+ */
+export const cashDue = (cents: number) => Math.floor(cents / 10) * 10;
+
+/** What a cash payment was rounded by: its amount less what stayed in the drawer (negative on a refund). 0 for every other payment. */
+export function cashRounding(p: { method: string; amountCents: number; tenderedCents?: number | null; changeCents?: number | null }) {
+  const off = p.method === "CASH" && p.tenderedCents != null ? p.amountCents - (p.tenderedCents - (p.changeCents ?? 0)) : 0;
+  return Math.abs(off) < 10 ? off : 0;
+}

@@ -430,6 +430,7 @@ describe("tradeTierPct", () => {
   it("steps 15/20/25 by order grams", async () => {
     const { tradeTierPct, tradeTierUnitCents } = await import("@/lib/trade");
     expect([50, 99, 100, 250, 251].map(tradeTierPct)).toEqual([15, 15, 20, 20, 25]);
+    expect(tradeTierUnitCents(9000, 20, false)).toBe(7200); // a seller without a VAT number: no VAT in R90 to take off
     expect(tradeTierUnitCents(9000, 20)).toBe(6261); // R90 retail incl VAT, less 20%, ex VAT
   });
 });

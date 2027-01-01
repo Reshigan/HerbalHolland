@@ -66,8 +66,9 @@ const shift: SourceHandler = async (id, t) => {
   const s = await t.shift.findUnique({ where: { id }, select: { storeId: true, closedAt: true, countedCashCents: true } });
   if (!s?.closedAt || s.countedCashCents == null) return [];
   const store = await storeRef(t, s.storeId);
-  const { varianceCents } = await shiftCash(id);
-  return posting(store, dayKey(s.closedAt), `Cash-up difference at ${store.label}`, shiftLines({ storeId: s.storeId, varianceCents: varianceCents ?? 0 }));
+  // The day's sales put the exact cash in the books: what the till rounded off comes out here with the difference.
+  const { varianceCents, roundingCents } = await shiftCash(id);
+  return posting(store, dayKey(s.closedAt), `Cash-up difference at ${store.label}`, shiftLines({ storeId: s.storeId, varianceCents: (varianceCents ?? 0) - roundingCents }));
 };
 
 const deposit: SourceHandler = async (id, t) => {

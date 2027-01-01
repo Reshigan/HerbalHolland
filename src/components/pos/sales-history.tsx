@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Building2, ChevronRight, CloudOff, History, Mail, Printer, RotateCcw, Search, Undo2 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { zar } from "@/lib/money";
+import { cashDue, zar } from "@/lib/money";
 import { fmtDate, fmtDateTime, fmtTime, fmtDay } from "@/lib/format";
 import { fmtPoints, POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 import { allocateRefund, allocateRefundAcross } from "@/lib/vouchers";
@@ -410,7 +410,7 @@ function RefundSheet({ sale, onClose, onDone }: { sale: ReceiptDTO; onClose: () 
           ? `Only ${zar(cash)} of the cash paid on this sale is left to give back. Refund it the way they paid`
           : "No cash was paid on this sale. Refund it the way they paid"
         : null;
-  const moneyLine = method === "ORIGINAL" ? `the rest back how they paid: ${moneyText}` : `${zar(toTender)} refunded by ${TENDER_LABEL[method]}`;
+  const moneyLine = method === "ORIGINAL" ? `the rest back how they paid: ${moneyText}` : `${zar(method === "CASH" ? cashDue(toTender) : toTender)} refunded by ${TENDER_LABEL[method]}`;
   const cashPaid = parts.some((p) => p.method === "CASH");
   const refundId = useRef(uuid());
   const attempt = useRef<{ seq: number; number: string } | null>(null);
@@ -565,7 +565,7 @@ function RefundSheet({ sale, onClose, onDone }: { sale: ReceiptDTO; onClose: () 
                 {toTender > 0 && (
                   <>
                     {" "}
-                    and <b>{method === "ORIGINAL" ? moneyText : `${zar(toTender)} by ${TENDER_LABEL[method]}`}</b>
+                    and <b>{method === "ORIGINAL" ? moneyText : `${zar(method === "CASH" ? cashDue(toTender) : toTender)} by ${TENDER_LABEL[method]}`}</b>
                   </>
                 )}
               </>

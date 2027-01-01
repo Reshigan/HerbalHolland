@@ -10,7 +10,7 @@ import { collectStoresAction, placeOrderAction, type CheckoutState, type StoreLi
 import { buttonClass } from "@/components/ui/button";
 import { FieldRow, Tag, TextInput, inputClass } from "@/components/shop/ui";
 import { fmtCases } from "./format";
-import type { TradeTotals, CreditDecision } from "@/lib/trade";
+import { vatLabel, type TradeTotals, type CreditDecision } from "@/lib/trade";
 import { zar } from "@/lib/money";
 import { cn } from "@/lib/cn";
 
@@ -319,11 +319,11 @@ export function TradeCheckoutForm(props: {
             <dd className="text-white" data-testid="fee">{fulfilment === "COLLECT" ? zar(t.handlingCents) : t.deliveryCents ? zar(t.deliveryCents) : "Free"}</dd>
           </div>
           <div className="flex justify-between gap-4">
-            <dt className="text-ink-300">VAT @ 15%</dt>
+            <dt className="text-ink-300">{vatLabel(t.vatCents)}</dt>
             <dd className="text-white">{zar(t.vatCents)}</dd>
           </div>
           <div className="flex justify-between gap-4 border-t border-ink-800 pt-3 text-base">
-            <dt className="font-semibold text-white">Total incl. VAT</dt>
+            <dt className="font-semibold text-white">{t.vatCents ? "Total incl. VAT" : "Total"}</dt>
             <dd className="font-display text-xl font-semibold text-white" data-testid="checkout-total">{zar(t.totalCents)}</dd>
           </div>
         </dl>

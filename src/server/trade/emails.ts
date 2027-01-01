@@ -6,7 +6,7 @@ import { zar } from "@/lib/money";
 import { asList } from "@/lib/json-list";
 import { fmtDate, fmtDateTime, fmtMonth } from "@/lib/format";
 import { REG_CLASS_LABEL, type RegClass } from "@/lib/compliance";
-import { TRADE_KINDS, addressLineOf, eftReference, type StatementLine, type Ageing } from "@/lib/trade";
+import { TRADE_KINDS, addressLineOf, eftReference, vatLabel, type StatementLine, type Ageing } from "@/lib/trade";
 
 const SUBJECT = "Herbal Holland Trade";
 const FOOTER = (legalName: string) => `You received this because ${esc(legalName)} holds, or has applied for, a Herbal Holland trade account.`;
@@ -175,8 +175,8 @@ const orderTotals = (o: TradeOrderEmailInfo): TotalRow[] => [
   { label: "Subtotal ex VAT", cents: o.subtotalCents, muted: true },
   ...(o.deliveryCents ? [{ label: "Courier ex VAT", cents: o.deliveryCents, muted: true }] : []),
   ...(o.handlingCents ? [{ label: "Handling ex VAT", cents: o.handlingCents, muted: true }] : []),
-  { label: "VAT @ 15%", cents: o.vatCents, muted: true },
-  { label: "Total incl. VAT", cents: o.totalCents, strong: true },
+  { label: vatLabel(o.vatCents), cents: o.vatCents, muted: true },
+  { label: o.vatCents ? "Total incl. VAT" : "Total", cents: o.totalCents, strong: true },
 ];
 const storeLine = (s: TradeOrderEmailInfo["store"]) => `Herbal Holland ${s.name}, ${[s.addressLine, s.suburb, s.city].filter(Boolean).join(", ")}${s.phone ? ` · ${s.phone}` : ""}`;
 const textLines = (rows: LineRow[]) => rows.map((r) => `${r.qty} x ${r.title}${r.sub ? ` (${r.sub})` : ""} @ ${zar(r.unit!)}  ${zar(r.amountCents)}`);

@@ -64,7 +64,7 @@ export default async function TradeTermsPage() {
 
         <H2>3. Prices and VAT</H2>
         <P>
-          Trade prices are quoted ex VAT; VAT at the standard rate is added per line and shown on every quote, pro forma and tax invoice. Prices are those shown in the portal when you place the order. Quantity breaks apply by themselves. No points, member prices, vouchers or consumer promotions apply to trade orders.
+          Trade prices are quoted ex VAT; where the company supplying you is VAT-registered, VAT at the standard rate is added per line and shown on every quote, pro forma and tax invoice. Prices are those shown in the portal when you place the order. Quantity breaks apply by themselves. No points, member prices, vouchers or consumer promotions apply to trade orders.
         </P>
 
         <H2>4. Orders, case packs and the minimum order</H2>

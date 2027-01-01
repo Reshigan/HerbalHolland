@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { db } from "@/server/db";
 import { tradeAccountSummary } from "@/server/trade/accounts";
-import { defaultDc } from "@/server/trade/orders";
+import { defaultDc, storeVatBps } from "@/server/trade/orders";
 import { tradeRange } from "@/server/pricing";
 import { getSettings } from "@/server/settings";
 import { addressLineOf } from "@/lib/trade";
@@ -49,7 +49,7 @@ export default async function PlaceTradeOrderPage({ params }: { params: Promise<
         <OrderBuilder
           accountId={a.id}
           account={{ name: a.name, terms: a.terms, availableCents, billingAddress: addressLineOf(a), deliveryAddress: a.deliveryLine ? addressLineOf({ addressLine: a.deliveryLine, suburb: a.deliverySuburb, city: a.deliveryCity, postalCode: a.deliveryPostalCode }) : null }}
-          terms={{ minOrderCents: t.minOrderCents, deliveryCents: t.deliveryCents, freeDeliveryOverCents: t.freeDeliveryOverCents, collectHandlingCents: t.collectHandlingCents, eftHoldDays: t.eftHoldDays }}
+          terms={{ minOrderCents: t.minOrderCents, deliveryCents: t.deliveryCents, freeDeliveryOverCents: t.freeDeliveryOverCents, collectHandlingCents: t.collectHandlingCents, eftHoldDays: t.eftHoldDays, vatBps: await storeVatBps(dc) }}
           dcName={dc.name}
           initial={(initial?.rows ?? []).map((x) => ({ variantId: x.variantId, name: `${x.productName} · ${x.variantName}`, sku: x.sku, regClass: x.regClass, caseQty: x.caseQty, unitCents: x.unitCents, breaks: x.breaks, available: x.available, rrpCents: x.rrpCents }))}
           placeAction={placeOrderForAccount.bind(null, a.id)}

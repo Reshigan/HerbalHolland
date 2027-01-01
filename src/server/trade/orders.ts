@@ -19,7 +19,7 @@ import { sms } from "@/lib/sms";
 import { zar } from "@/lib/money";
 import { addDays } from "@/lib/format";
 import type { RegClass } from "@/lib/compliance";
-import { TRADE_DC_GRAMS, tradeGrams, ACCOUNT_STATUS_PROBLEM, addressLineOf, tradeBuyerBlock, tradeDelivery, tradeHandling, tradeInvoiceNumber, tradeLine, tradeOrderNumber, tradeTotals, validateTradeBasket, vatHalfUp } from "@/lib/trade";
+import { orderVatBps, vatBpsOf, TRADE_DC_GRAMS, tradeGrams, ACCOUNT_STATUS_PROBLEM, addressLineOf, tradeBuyerBlock, tradeDelivery, tradeHandling, tradeInvoiceNumber, tradeLine, tradeOrderNumber, tradeTotals, validateTradeBasket, vatHalfUp } from "@/lib/trade";
 import { lockedCreditCheck, postLedgerEntry } from "./ledger";
 import { queuePosting } from "../ledger/core";
 import { licenceProblem } from "./licences";
@@ -50,6 +50,15 @@ export async function defaultDc() {
   return dc;
 }
 
+/** The DC an account's courier orders come from: its own while that warehouse is open, else the default one. */
+async function fulfillingDc(dcId?: string | null) {
+  const own = dcId ? await db.store.findUnique({ where: { id: dcId } }) : null;
+  return own && own.kind === "WAREHOUSE" && own.status !== "CLOSED" ? own : defaultDc();
+}
+
+/** The VAT rate a store's company charges: 0 until it has a VAT number. */
+export const storeVatBps = async (s: { companyId: string }) => vatBpsOf(!!(await db.company.findUniqueOrThrow({ where: { id: s.companyId }, select: { vatNumber: true } })).vatNumber);
+
 const mail = async (r: { subject: string; html: string; text: string }, to: string) => sendEmail({ ...r, to }).catch((e) => console.error("[trade] email failed", r.subject, e));
 
 const emailInfo = (o: TradeOrderFull, shipped = false): TradeOrderEmailInfo => ({
@@ -60,7 +69,7 @@ const emailInfo = (o: TradeOrderFull, shipped = false): TradeOrderEmailInfo => (
   subtotalCents: shipped ? o.lines.reduce((s, l) => s + (l.shippedQty ?? l.qty) * l.unitCents, 0) : o.subtotalCents,
   deliveryCents: o.deliveryCents,
   handlingCents: o.handlingCents,
-  vatCents: shipped ? o.lines.reduce((s, l) => s + vatHalfUp((l.shippedQty ?? l.qty) * l.unitCents), 0) + vatHalfUp(o.deliveryCents) + vatHalfUp(o.handlingCents) : o.vatCents,
+  vatCents: shipped ? o.lines.reduce((s, l) => s + vatHalfUp((l.shippedQty ?? l.qty) * l.unitCents, orderVatBps(o)), 0) + vatHalfUp(o.deliveryCents, orderVatBps(o)) + vatHalfUp(o.handlingCents, orderVatBps(o)) : o.vatCents,
   totalCents: shipped ? invoicedTotal(o) : o.totalCents,
   address: o.fulfilment === "COLLECT" ? null : addressLineOf(o),
   reference: o.reference,
@@ -73,8 +82,9 @@ const emailInfo = (o: TradeOrderFull, shipped = false): TradeOrderEmailInfo => (
 });
 
 /** What an order is invoiced for: the shipped (or collected) quantities plus courier or handling, incl. VAT. */
-export function invoicedTotal(o: { lines: { qty: number; shippedQty: number | null; unitCents: number }[]; deliveryCents: number; handlingCents: number }) {
-  return tradeTotals(o.lines.map((l) => tradeLine({ unitCents: l.unitCents, qty: l.shippedQty ?? l.qty })), { deliveryCents: o.deliveryCents, handlingCents: o.handlingCents }).totalCents;
+export function invoicedTotal(o: { lines: { qty: number; shippedQty: number | null; unitCents: number }[]; deliveryCents: number; handlingCents: number; vatCents: number }) {
+  const vatBps = orderVatBps(o);
+  return tradeTotals(o.lines.map((l) => tradeLine({ unitCents: l.unitCents, qty: l.shippedQty ?? l.qty, vatBps })), { deliveryCents: o.deliveryCents, handlingCents: o.handlingCents, vatBps }).totalCents;
 }
 
 // ── Click & collect: where the basket can be collected ───────────────────────
@@ -97,7 +107,7 @@ export type CollectStore = {
  */
 export async function collectStoresFor(
   lines: { variantId: string; qty: number; regClass: RegClass }[],
-  account: Pick<TradeAccount, "classes" | "province">,
+  account: Pick<TradeAccount, "classes" | "province"> & { dcId?: string | null },
   opts: { page?: number; pageSize?: number; province?: string | null; q?: string | null } = {},
 ) {
   const page = Math.max(1, Math.floor(opts.page ?? 1));
@@ -105,9 +115,10 @@ export async function collectStoresFor(
   const settings = await getSettings();
   const needLicence = [...new Set(lines.map((l) => l.regClass).filter((c) => settings.compliance.licensedOnly.includes(c)))];
   const q = likeTerm(opts.q?.trim() ?? "");
+  // The basket is priced at the account's DC, so it is collected only from stores that charge VAT (or don't) as the DC does.
+  const vendor = (await storeVatBps(await fulfillingDc(account.dcId))) > 0;
   const where: Prisma.StoreWhereInput = {
-    // A trade order is priced with VAT, so it is collected only where the store's company is a VAT vendor.
-    kind: "RETAIL", status: "ACTIVE", clickCollect: true, company: { vatNumber: { not: null }, NOT: { vatNumber: "" } },
+    kind: "RETAIL", status: "ACTIVE", clickCollect: true, company: vendor ? { vatNumber: { not: null }, NOT: { vatNumber: "" } } : { OR: [{ vatNumber: null }, { vatNumber: "" }] },
     ...(opts.province ? { province: opts.province as Prisma.StoreWhereInput["province"] } : {}),
     ...(q ? { OR: [{ name: { contains: q } }, { suburb: { contains: q } }, { city: { contains: q } }] } : {}),
   };
@@ -118,7 +129,7 @@ export async function collectStoresFor(
     db.$queryRaw<{ id: string; code: string; name: string; suburb: string; city: string; province: string }[]>`
       SELECT s.id, s.code, s.name, s.suburb, s.city, s.province AS province FROM "Store" s
       WHERE s.kind = 'RETAIL' AND s.status = 'ACTIVE' AND s."clickCollect" = 1
-        AND EXISTS (SELECT 1 FROM "Company" c WHERE c.id = s."companyId" AND COALESCE(c."vatNumber", '') <> '')
+        AND EXISTS (SELECT 1 FROM "Company" c WHERE c.id = s."companyId" AND (COALESCE(c."vatNumber", '') <> '') = ${vendor ? 1 : 0})
         ${needLicence.length ? Prisma.sql`AND ${Prisma.join(needLicence.map((c) => Prisma.sql`EXISTS (SELECT 1 FROM json_each(s.licences) WHERE value = ${c})`), " AND ")}` : Prisma.empty}
         ${opts.province ? Prisma.sql`AND s.province = ${opts.province}` : Prisma.empty}
         ${q ? Prisma.sql`AND (s.name LIKE ${`%${q}%`} OR s.suburb LIKE ${`%${q}%`} OR s.city LIKE ${`%${q}%`})` : Prisma.empty}
@@ -189,8 +200,7 @@ export async function placeTradeOrder(input: PlaceTradeOrderInput) {
     store = await db.store.findUnique({ where: { id: input.storeId } });
     if (!store || store.kind !== "RETAIL" || store.status !== "ACTIVE" || !store.clickCollect) throw new TradeOrderError("That store doesn't offer click & collect");
   } else {
-    store = account.dcId ? await db.store.findUnique({ where: { id: account.dcId } }) : null;
-    if (!store || store.kind !== "WAREHOUSE" || store.status === "CLOSED") store = await defaultDc();
+    store = await fulfillingDc(account.dcId);
   }
 
   const items = input.lines.filter((l) => l.qty > 0).map((l) => ({ variantId: l.variantId, qty: Math.floor(l.qty) }));
@@ -211,9 +221,10 @@ export async function placeTradeOrder(input: PlaceTradeOrderInput) {
 
   const deliveryCents = fulfilment === "COURIER" ? tradeDelivery(q.exCents ?? 0, s) : 0;
   const handlingCents = fulfilment === "COLLECT" ? tradeHandling(s) : 0;
-  const lineTotals = q.lines.map((l) => ({ unitCents: l.exCents / l.qty, qty: l.qty, ...tradeLine({ unitCents: l.exCents / l.qty, qty: l.qty }) }));
-  const totals = tradeTotals(lineTotals, { deliveryCents, handlingCents });
-  if (totals.vatCents !== q.vatCents + vatHalfUp(deliveryCents) + vatHalfUp(handlingCents)) throw new TradeOrderError("Pricing changed while the order was being placed. Please try again.");
+  const vatBps = vatBpsOf(q.vatRegistered);
+  const lineTotals = q.lines.map((l) => ({ unitCents: l.exCents / l.qty, qty: l.qty, ...tradeLine({ unitCents: l.exCents / l.qty, qty: l.qty, vatBps }) }));
+  const totals = tradeTotals(lineTotals, { deliveryCents, handlingCents, vatBps });
+  if (totals.vatCents !== q.vatCents + vatHalfUp(deliveryCents, vatBps) + vatHalfUp(handlingCents, vatBps)) throw new TradeOrderError("Pricing changed while the order was being placed. Please try again.");
 
   if (input.expectCents != null && input.expectCents !== totals.totalCents) throw new TradeOrderError(`Your cart or its prices changed: the total is now ${zar(totals.totalCents)}. Check it, then place the order again`);
 
@@ -496,11 +507,11 @@ async function postTradeOrderSale(
     .filter((l) => shipQty.get(l.id)! > 0)
     .map((l) => {
       const qty = shipQty.get(l.id)!;
-      const { exCents, vatCents, inclCents } = tradeLine({ unitCents: l.unitCents, qty });
+      const { exCents, vatCents, inclCents } = tradeLine({ unitCents: l.unitCents, qty, vatBps: orderVatBps(o) });
       return { variantId: l.variantId, qty, unitPriceCents: l.unitCents, discountCents: 0, totalCents: inclCents, vatCents, exCents, noEarn: true, memberSavingsCents: 0, offerCents: 0 };
     });
   const extraEx = o.deliveryCents + o.handlingCents;
-  const extraCents = extraEx + vatHalfUp(extraEx);
+  const extraCents = extraEx + vatHalfUp(extraEx, orderVatBps(o));
   const linesIncl = lines.reduce((s, l) => s + l.totalCents, 0);
   const total = linesIncl + extraCents;
   const quote: Pick<Quote, "subtotalCents" | "discountCents" | "totalCents" | "vatCents" | "pointsMultiplier" | "promotionId"> & { lines: typeof lines } = {
@@ -528,7 +539,7 @@ export async function handoverNow(orderId: string) {
   const lines = o.lines.map((l) => ({ lineId: l.id, name: `${l.variant.product.name} · ${l.variant.name}`, unitCents: l.unitCents, qty: l.qty, have: Math.min(l.qty, Math.max(0, avail.get(availKey(o.storeId, l.variantId))?.onHand ?? 0)) }));
   const short = lines.filter((l) => l.have < l.qty);
   const fees = o.deliveryCents + o.handlingCents;
-  const totalCents = short.length ? lines.reduce((t, l) => t + (l.have ? tradeLine({ unitCents: l.unitCents, qty: l.have }).inclCents : 0), fees + vatHalfUp(fees)) : o.totalCents;
+  const totalCents = short.length ? lines.reduce((t, l) => t + (l.have ? tradeLine({ unitCents: l.unitCents, qty: l.have, vatBps: orderVatBps(o) }).inclCents : 0), fees + vatHalfUp(fees, orderVatBps(o))) : o.totalCents;
   return { short: short.map(({ lineId, name, qty, have }) => ({ lineId, name, qty, have })), nothing: lines.every((l) => !l.have), totalCents };
 }
 

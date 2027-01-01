@@ -4,7 +4,7 @@ import { ExternalLink, MapPin, Store } from "lucide-react";
 import { db } from "@/server/db";
 import { invoicedTotal, nextTradeActions, tradeOrderById } from "@/server/trade/orders";
 import { invoiceUrl } from "@/server/invoices";
-import { eftReference, tradeLine } from "@/lib/trade";
+import { eftReference, orderVatBps, tradeLine, vatLabel } from "@/lib/trade";
 import { PROVINCES } from "@/lib/sa";
 import { zar } from "@/lib/money";
 import { fmtDate, fmtDateTime, num } from "@/lib/format";
@@ -124,7 +124,7 @@ export default async function TradeOrderPage({ params, searchParams }: { params:
               <tbody>
                 {o.lines.map((l) => {
                   const qty = posted ? (l.shippedQty ?? l.qty) : l.qty;
-                  const t = tradeLine({ unitCents: l.unitCents, qty });
+                  const t = tradeLine({ unitCents: l.unitCents, qty, vatBps: orderVatBps(o) });
                   const short = posted && l.shippedQty != null && l.shippedQty < l.qty;
                   return (
                     <Tr key={l.id}>
@@ -149,7 +149,7 @@ export default async function TradeOrderPage({ params, searchParams }: { params:
                 {o.deliveryCents > 0 && <Detail label="Courier ex VAT">{zar(o.deliveryCents)}</Detail>}
                 {o.fulfilment === "COURIER" && o.deliveryCents === 0 && <Detail label="Courier">Free</Detail>}
                 {o.handlingCents > 0 && <Detail label="Handling ex VAT">{zar(o.handlingCents)}</Detail>}
-                <Detail label="VAT @ 15%">{zar(o.vatCents)}</Detail>
+                <Detail label={vatLabel(o.vatCents)}>{zar(o.vatCents)}</Detail>
                 <Detail label="Total incl. VAT"><span className="font-display text-base">{zar(o.totalCents)}</span></Detail>
                 {invoiced != null && invoiced !== o.totalCents && (
                   <Detail label="Invoiced (short supplied)"><span className="font-display text-base">{zar(invoiced)}</span></Detail>

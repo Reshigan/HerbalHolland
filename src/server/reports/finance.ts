@@ -208,8 +208,9 @@ export const cashUps: ReportDef = {
     const ids = shifts.map((s) => s.id);
     const [cash, users, paidOut] = await Promise.all([
       ids.length
-        ? db.$queryRaw<{ shiftId: string; cash: number }[]>`
-            SELECT s."shiftId", cast(COALESCE(SUM(p."amountCents"), 0) AS real) AS cash
+        ? db.$queryRaw<{ shiftId: string; cash: number; rounding: number }[]>`
+            SELECT s."shiftId", cast(COALESCE(SUM(p."amountCents"), 0) AS real) AS cash,
+              cast(COALESCE(SUM(CASE WHEN p."amountCents" - p."tenderedCents" + COALESCE(p."changeCents", 0) BETWEEN -9 AND 9 THEN p."amountCents" - p."tenderedCents" + COALESCE(p."changeCents", 0) ELSE 0 END), 0) AS real) AS rounding
             FROM "Payment" p JOIN "Sale" s ON s.id = p."saleId"
             WHERE s."shiftId" IN (${inList(ids)}) AND p.method = 'CASH'
             GROUP BY 1`
@@ -219,9 +220,10 @@ export const cashUps: ReportDef = {
     ]);
     const outBy = new Map(paidOut.map((p) => [p.shiftId, p.cents]));
     const cashBy = new Map(cash.map((c) => [c.shiftId, c.cash]));
+    const roundedBy = new Map(cash.map((c) => [c.shiftId, c.rounding]));
     const rows: Row[] = shifts.map((s) => {
       const cashSales = cashBy.get(s.id) ?? 0;
-      const expected = s.expectedCashCents ?? s.openingFloatCents + cashSales - (outBy.get(s.id) ?? 0);
+      const expected = s.expectedCashCents ?? s.openingFloatCents + cashSales - (roundedBy.get(s.id) ?? 0) - (outBy.get(s.id) ?? 0);
       const variance = s.closedAt && s.countedCashCents != null ? s.countedCashCents - expected : null;
       return {
         day: dayKey(s.openedAt), ...storeVals(ctx, s.storeId), opened: s.openedAt, closed: s.closedAt, by: users.get(s.closedById ?? s.openedById)?.name ?? "",

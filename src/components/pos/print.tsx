@@ -1,6 +1,6 @@
 "use client";
 // 80 mm thermal layouts for receipts / credit notes and Z-reports (print CSS only).
-import { zar } from "@/lib/money";
+import { cashRounding, zar } from "@/lib/money";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import { fmtPoints } from "@/lib/loyalty-rules";
 import { maskMemberNo, tenderLine } from "./lib/rules";
@@ -121,7 +121,8 @@ function ReceiptPrint({ r, boot }: { r: ReceiptDTO; boot: BootData }) {
       {r.payments.map((p, i) => (
         <div key={i}>
           {isTrade ? tradeTenderRows(p, trade, "••••").map(([left, right], j) => <Row key={j} l={left.replace(/^  Due /, "  · due ")} r={right} />) : <Row l={tenderLine(p)} r={zar(p.amountCents)} />}
-          {p.tenderedCents != null && p.tenderedCents !== p.amountCents && <Row l="  Tendered" r={zar(p.tenderedCents)} />}
+          {cashRounding(p) !== 0 && <Row l="  Cash rounding" r={zar(-cashRounding(p))} />}
+          {p.tenderedCents != null && p.tenderedCents > 0 && p.tenderedCents !== p.amountCents && <Row l="  Tendered" r={zar(p.tenderedCents)} />}
           {p.method === "VOUCHER" && p.balanceCents != null && <Row l="  Left on the voucher" r={zar(p.balanceCents)} />}
         </div>
       ))}

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { cashRounding } from "@/lib/money";
 import { priceBasket, redeemableCents, livePromotions, type PricingData } from "@/components/pos/lib/pricing";
 import {
   classifyBlock, countCash, DENOMINATIONS, denomLabel, dropIndex, maskPhone, maxRedeemable, memberNoFrom, orderSla, parseOrderQr, pickupSla, parseRands, quickCash, receiptNumber,
@@ -184,6 +185,14 @@ describe("till rules", () => {
     expect(quickCash(38500)).toEqual([38500, 39000, 40000, 50000]);
     expect(quickCash(10000)).toEqual([10000, 20000, 50000]);
     expect(quickCash(0)).toEqual([]);
+    // No coin under 10c is in use: R113.93 is paid in cash as R113.90, and the 3c shows as rounding.
+    expect(quickCash(11_393).slice(0, 2)).toEqual([11_390, 12_000]);
+    expect(cashRounding({ method: "CASH", amountCents: 11_393, tenderedCents: 12_000, changeCents: 610 })).toBe(3);
+    expect(cashRounding({ method: "CASH", amountCents: 11_393, tenderedCents: 11_390, changeCents: 0 })).toBe(3);
+    expect(cashRounding({ method: "CASH", amountCents: 11_393, tenderedCents: 10_000, changeCents: 0 })).toBe(0);
+    expect(cashRounding({ method: "CASH", amountCents: -11_393, tenderedCents: -11_390, changeCents: null })).toBe(-3);
+    expect(quickCash(5)[0]).toBe(0);
+    expect(cashRounding({ method: "CARD", amountCents: 11_393, tenderedCents: null, changeCents: null })).toBe(0);
   });
 
   it("classifies every compliance block the engine produces", () => {

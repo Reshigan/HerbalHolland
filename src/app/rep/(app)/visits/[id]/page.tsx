@@ -2,6 +2,7 @@
 // the quantities at trade prices, the order, check out.
 import Link from "next/link";
 import { ExternalLink, MapPin, Search } from "lucide-react";
+import { storeVatBps } from "@/server/trade/orders";
 import { collectStoresFor, requireRep, repShelves, repStoreIds, repStockStore, repVisit, visitBuyer, visitDc, visitQuote } from "@/server/trade/visits";
 import { tradeRange } from "@/server/pricing";
 import { getSettings } from "@/server/settings";
@@ -9,7 +10,7 @@ import { OrderStatusTag, AccountStatusTag } from "@/components/trade/status";
 import { buttonClass } from "@/components/ui/button";
 import { fmtDay, fmtTime } from "@/lib/format";
 import { zar, vatOnExcl } from "@/lib/money";
-import { TRADE_KINDS, tradeDelivery, tradeHandling, vatHalfUp } from "@/lib/trade";
+import { TRADE_KINDS, tradeDelivery, tradeHandling, vatBpsOf, vatHalfUp, vatLabel } from "@/lib/trade";
 import { cleanLines, INTERESTS, mapUrl } from "@/lib/rep";
 import { markVisitAction, placeOrderAction, saveLinesAction, saveVisitAction, sellNowAction } from "../../actions";
 import { GpsForm, RepForm } from "../../ui";
@@ -35,10 +36,11 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
     shelf && q && !v.order && !v.saleId ? tradeRange(shelf.id, visitBuyer(v.account), { q, pageSize: 12 }) : null,
     getSettings(),
   ]);
+  const shelfVat = shelf ? (await storeVatBps(shelf)) > 0 : false;
   const priced = new Map((quote?.lines ?? []).map((l) => [l.variantId, l]));
   const exCents = quote?.exCents ?? 0;
   const deliveryFee = tradeDelivery(exCents, settings.trade);
-  const withFee = (ex: number) => (quote?.totalCents ?? 0) + ex + vatHalfUp(ex); // the order's whole total, as placeTradeOrder adds it up
+  const withFee = (ex: number) => (quote?.totalCents ?? 0) + ex + vatHalfUp(ex, vatBpsOf(!!quote?.vatRegistered)); // the order's whole total, as placeTradeOrder adds it up
   // Where the shop could pick the order up: our stores with click and collect, its own province first.
   // Only the stores this rep sells for, when HQ has set them.
   const mine = await repStoreIds(user.id);
@@ -193,7 +195,7 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
                     <li key={r.variantId} className="flex items-center gap-3 px-4 py-3">
                       <label htmlFor={`f-${r.variantId}`} className="min-w-0 flex-1 text-sm">
                         <span className="block text-ink-50">{r.productName} · {r.variantName}</span>
-                        <span className="tnum text-ink-300">{zar(r.unitCents)} ex VAT ({zar(r.unitCents + vatOnExcl(r.unitCents))} incl.){r.caseQty > 1 ? `, cases of ${r.caseQty}` : ""} · {r.available} in stock</span>
+                        <span className="tnum text-ink-300">{zar(r.unitCents)} {shelfVat ? `ex VAT (${zar(r.unitCents + vatOnExcl(r.unitCents))} incl.)` : "each, no VAT"}{r.caseQty > 1 ? `, cases of ${r.caseQty}` : ""} · {r.available} in stock</span>
                       </label>
                       <input id={`f-${r.variantId}`} name={`qty:${r.variantId}`} type="number" inputMode="numeric" min={0} step={r.caseQty} defaultValue={lines.find((l) => l.variantId === r.variantId)?.qty ?? ""} placeholder="0" className={`${inputClass} tnum w-20! shrink-0 text-right`} />
                     </li>
@@ -232,7 +234,7 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
         {quote && (
           <dl className="tnum mt-4 space-y-1 rounded-2xl border border-ink-800 bg-ink-900 p-4 text-sm">
             <div className="flex justify-between"><dt className="text-ink-300">Goods, ex VAT{v.discountBps > 0 ? `, after your ${v.discountBps / 100}%` : ""}</dt><dd className="text-white">{zar(exCents)}</dd></div>
-            <div className="flex justify-between"><dt className="text-ink-300">VAT, 15%</dt><dd className="text-white">{zar(quote.vatCents)}</dd></div>
+            <div className="flex justify-between"><dt className="text-ink-300">{vatLabel(quote.vatCents)}</dt><dd className="text-white">{zar(quote.vatCents)}</dd></div>
             <div className="flex justify-between font-semibold"><dt className="text-ink-100">Goods, incl. VAT</dt><dd className="text-white">{zar(quote.totalCents)}</dd></div>
             {exCents < settings.trade.minOrderCents && <p className="pt-2 text-xs text-ink-300">Minimum order {zar(settings.trade.minOrderCents)} ex VAT.</p>}
           </dl>

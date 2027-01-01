@@ -23,7 +23,7 @@ import { clawbackAffiliateTx } from "./affiliate";
 import { promotionProblem } from "./pricing";
 import { queuePosting, queueStoreDay } from "./ledger/core";
 import { addDays, dayKey, fmtDate } from "@/lib/format";
-import { vatOf, zar } from "@/lib/money";
+import { cashDue, vatOf, zar } from "@/lib/money";
 import { ACCOUNT_STATUS_PROBLEM, tradeBuyerBlock, tradeGramsProblem } from "@/lib/trade";
 import { allocateRefundAcross, maskVoucherCode, normaliseVoucherCode, referralCreditProblem, voucherProblem } from "@/lib/vouchers";
 import { backHowTheyPaid, cashLeft, lineShare, moneyPartsOf, pointsBack } from "@/lib/pos-refund";
@@ -741,7 +741,7 @@ async function refundSaleLeased(a: Parameters<typeof refundSale>[0]) {
     const payments: PaymentRow[] = [];
     for (const v of split.parts) payments.push({ method: "VOUCHER", amountCents: -v.cents, reference: v.code });
     if (toAccount) payments.push({ method: "ACCOUNT", amountCents: -toAccount, reference: refund.number });
-    for (const m of money) payments.push({ method: m.method, amountCents: -m.cents, ...(m.cardLast4 && { cardLast4: m.cardLast4 }) });
+    for (const m of money) payments.push({ method: m.method, amountCents: -m.cents, ...(m.method === "CASH" && { tenderedCents: -cashDue(m.cents) }), ...(m.cardLast4 && { cardLast4: m.cardLast4 }) });
     if (loyaltyBack) payments.push({ method: "LOYALTY", amountCents: -loyaltyBack });
     await t.payment.createMany({ data: payments.map((p) => ({ saleId: refund.id, ...p })) });
     await t.sale.update({ where: { id: refund.id }, data: { costCents: -cost } });
