@@ -1,7 +1,7 @@
 "use client";
 // The rep app's forms: a server-action form with its message underneath, and the check-in / check-out button that
 // asks the phone where it is first.
-import { useActionState, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Loader2, MapPin } from "lucide-react";
 import { buttonClass } from "@/components/ui/button";
 import { useServerForm } from "@/components/ui/use-server-form";
@@ -50,7 +50,7 @@ export function RepForm({ action, children, submit, className, variant = "primar
  * no signal indoors), it says so and offers to go on without one; HQ then sees the visit as "no location".
  */
 export function GpsForm({ action, label }: { action: Action; label: string }) {
-  const [state, run, pending] = useActionState(action, {});
+  const { state, submit, formAction, pending } = useServerForm<ActionState>(action);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -73,7 +73,7 @@ export function GpsForm({ action, label }: { action: Action; label: string }) {
   };
   const working = busy || pending;
   return (
-    <form ref={form} action={run}>
+    <form ref={form} action={formAction} onSubmit={(e) => { e.preventDefault(); submit(new FormData(e.currentTarget)); }}>
       <input type="hidden" name="lat" />
       <input type="hidden" name="lng" />
       <input type="hidden" name="acc" />
