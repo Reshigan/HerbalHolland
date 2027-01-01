@@ -1,7 +1,8 @@
 "use client";
 // The phone's count sheet: find a line by name, SKU, barcode or batch, type the count, and save what changed. Only the
 // first 40 matches render, so a full-store count with hundreds of lines stays quick on a phone.
-import { useMemo, useState, useTransition } from "react";
+import { typedQty } from "@/lib/cn";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Search } from "lucide-react";
 import { buttonClass } from "@/components/ui/button";
@@ -13,7 +14,20 @@ const SHOWN = 40;
 export function CountSheet({ takeId, lines }: { takeId: string; lines: Line[] }) {
   const router = useRouter();
   const [q, setQ] = useState("");
-  const [typed, setTyped] = useState<Record<string, string>>({});
+  const [typed, setTypedState] = useState<Record<string, string>>({});
+  // Counts typed but not saved stay on the phone: another tab, a call or a reload must not mean counting again.
+  const kept = `hh-team-count-${takeId}`;
+  useEffect(() => {
+    try {
+      setTypedState(JSON.parse(sessionStorage.getItem(kept) ?? "{}"));
+    } catch {}
+  }, [kept]);
+  const setTyped = (t: Record<string, string>) => {
+    setTypedState(t);
+    try {
+      sessionStorage.setItem(kept, JSON.stringify(t));
+    } catch {}
+  };
   const [state, setState] = useState<TeamResult>({});
   const [pending, start] = useTransition();
   const term = q.trim().toLowerCase();
@@ -31,6 +45,7 @@ export function CountSheet({ takeId, lines }: { takeId: string; lines: Line[] })
     start(async () => {
       const r = await saveTeamCounts(takeId, changed.map(([lineId, v]) => ({ lineId, qty: v.trim() === "" ? null : Number(v) })));
       setState(r);
+      if (r.ok) sessionStorage.removeItem(kept);
       if (r.ok) router.refresh(); // what was typed stays shown; once refreshed it matches what is saved
     });
   return (
@@ -49,15 +64,16 @@ export function CountSheet({ takeId, lines }: { takeId: string; lines: Line[] })
               <label htmlFor={`c-${l.id}`} className="min-w-0 flex-1">
                 <span className="block truncate font-semibold text-white">{l.name}</span>
                 <span className="block truncate text-xs text-ink-300">
-                  {l.variant} · {l.sku}{l.batch ? ` · ${l.batch}` : ""}{l.expected != null ? ` · system ${l.expected}` : ""}
+                  {l.variant} · {l.sku}{l.expected != null ? ` · system ${l.expected}` : ""}
                 </span>
+                {l.batch && <span className="block break-all text-xs text-ink-300">Batch {l.batch}</span>}
               </label>
               <input
                 id={`c-${l.id}`}
                 inputMode="numeric"
                 pattern="[0-9]*"
                 value={v}
-                onChange={(e) => setTyped({ ...typed, [l.id]: e.target.value.replace(/[^\d]/g, "").slice(0, 6) })}
+                onChange={(e) => setTyped({ ...typed, [l.id]: typedQty(e.target.value, 6) })}
                 placeholder="–"
                 aria-label={`Count for ${l.name} ${l.variant}`}
                 className="tnum h-12 w-20 shrink-0 rounded-xl border border-ink-700 bg-ink-950 text-center text-lg text-white focus:border-brand-500 focus:outline-none"

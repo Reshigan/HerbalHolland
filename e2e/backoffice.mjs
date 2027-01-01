@@ -1002,7 +1002,7 @@ try {
     await g.locator("#bulk-cat").selectOption(priceCat.slug);
     if (mode === "reset") await g.getByLabel(/Clear my prices/).check();
     else await g.getByLabel("Percentage versus RRP").fill("-5");
-    await act(page, label, () => g.getByRole("button", { name: "Apply to category" }).click(), done);
+    await act(page, label, () => g.getByRole("button", { name: "Change these prices" }).click(), done);
   };
   await bulk("bulkPrices · −5%", "pct", () => status(page, `Set ${priceCat.items} items to -5% vs RRP`).waitFor());
   const cut = await q(`select sv."priceCents", v."priceCents" as rrp from "StoreVariant" sv join "Variant" v on v.id = sv."variantId" where sv."storeId" = $1 and sv."variantId" = any($2::text[])`, [store.id, priced.map((p) => p.variantId)]);

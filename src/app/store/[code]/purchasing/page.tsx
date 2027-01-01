@@ -39,7 +39,7 @@ export default async function PurchasingPage({ params, searchParams }: { params:
     stockOrderList({ buyerId: store.id, status: { in: PO_TABS[tab].statuses } }, page, PAGE_SIZE),
     stockAlerts([store.id]),
     db.stockOrder.aggregate({ where: { buyerId: store.id, status: { in: ["SUBMITTED", "APPROVED", "SHIPPED"] } }, _sum: { totalCents: true } }),
-    db.stockOrder.findMany({ where: { buyerId: store.id, status: "RECEIVED", receivedAt: { gte: monthStart } }, select: { lines: { select: { receivedQty: true, unitCostCents: true } } } }),
+    db.stockOrder.findMany({ where: { buyerId: store.id, status: "RECEIVED", receivedAt: { gte: monthStart } }, select: { vatCents: true, lines: { select: { receivedQty: true, unitCostCents: true } } } }),
   ]);
   const n = (statuses: string[]) => counts.filter((c) => statuses.includes(c.status)).reduce((s, c) => s + c._count, 0);
   const inTransit = n(["SHIPPED"]);
@@ -65,9 +65,9 @@ export default async function PurchasingPage({ params, searchParams }: { params:
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="On order" value={zarCompact(openValue._sum.totalCents ?? 0)} sub={`${n(["SUBMITTED", "APPROVED", "SHIPPED"])} open order${n(["SUBMITTED", "APPROVED", "SHIPPED"]) === 1 ? "" : "s"}, incl. VAT`} />
+        <Stat label="On order" value={zarCompact(openValue._sum.totalCents ?? 0)} sub={`${n(["SUBMITTED", "APPROVED", "SHIPPED"])} open order${n(["SUBMITTED", "APPROVED", "SHIPPED"]) === 1 ? "" : "s"}, incl. any VAT`} />
         <Stat label="Deliveries to receive" value={inTransit.toLocaleString()} sub={inTransit ? "in transit · receive on arrival" : "nothing in transit"} />
-        <Stat label="Received this month" value={zarCompact(receivedMonth.reduce((s, o) => s + receivedValue(o), 0))} sub={`${plural(receivedMonth.length, "delivery", "deliveries")}, incl. VAT`} />
+        <Stat label="Received this month" value={zarCompact(receivedMonth.reduce((s, o) => s + receivedValue(o), 0))} sub={`${plural(receivedMonth.length, "delivery", "deliveries")}, incl. any VAT`} />
         <Stat
           label="Below reorder point"
           value={alerts.low.toLocaleString()}

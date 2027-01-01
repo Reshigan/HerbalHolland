@@ -121,7 +121,7 @@ export default async function StoreDashboard({ params, searchParams }: { params:
       {manager && (
         // Orders, counts, cash and alerts already sit in the Today list above; these tiles add only what it doesn't.
         <section aria-label="Right now" className="mb-6 grid grid-cols-2 gap-3">
-          <Stat label="Takings today" value={zar(takings.cur.grossCents)} delta={takingsDelta} deltaLabel="vs same day last week" sub={[takingsDelta == null ? `${takings.cur.sales} sale${takings.cur.sales === 1 ? "" : "s"} so far` : null, takings.onlineCents ? `of which online orders ${zar(takings.onlineCents)}` : null, takings.tradeCents ? `of which trade ${zar(takings.tradeCents)}` : null].filter(Boolean).join(" · ") || undefined} />
+          <Stat label="Takings today" value={zar(takings.cur.grossCents)} delta={takingsDelta} deltaLabel="vs last week by this time" sub={[takingsDelta == null ? `${takings.cur.sales} sale${takings.cur.sales === 1 ? "" : "s"} so far` : null, takings.onlineCents ? `of which online orders ${zar(takings.onlineCents)}` : null, takings.tradeCents ? `of which trade ${zar(takings.tradeCents)}` : null].filter(Boolean).join(" · ") || undefined} />
           <Stat
             label="On shift"
             value={(shifts?.length ?? 0).toLocaleString()}
@@ -133,7 +133,7 @@ export default async function StoreDashboard({ params, searchParams }: { params:
       {/* Owners, area managers and HQ: the money first. */}
       {!manager && cash && open && (
         <section aria-label="Today" className={`mb-6 hh-tiles grid grid-cols-2 gap-3 ${company ? "lg:grid-cols-5" : ""}`}>
-          <Stat label={company ? "Takings today · all stores" : "Takings today"} value={zar(takings.cur.grossCents)} delta={takingsDelta} deltaLabel="vs same day last week" sub={[takingsDelta == null ? `${takings.cur.sales} sale${takings.cur.sales === 1 ? "" : "s"} so far` : null, takings.onlineCents ? `of which online orders ${zar(takings.onlineCents)}` : null, takings.tradeCents ? `of which trade ${zar(takings.tradeCents)}` : null].filter(Boolean).join(" · ") || undefined} />
+          <Stat label={company ? "Takings today · all stores" : "Takings today"} value={zar(takings.cur.grossCents)} delta={takingsDelta} deltaLabel="vs last week by this time" sub={[takingsDelta == null ? `${takings.cur.sales} sale${takings.cur.sales === 1 ? "" : "s"} so far` : null, takings.onlineCents ? `of which online orders ${zar(takings.onlineCents)}` : null, takings.tradeCents ? `of which trade ${zar(takings.tradeCents)}` : null].filter(Boolean).join(" · ") || undefined} />
           <Stat
             label="Gross margin"
             value={pct(c.marginPct)}

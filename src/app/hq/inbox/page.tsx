@@ -56,7 +56,7 @@ export default async function HqInbox() {
             {!network ? (
               <ViewOnly>Member messages are written by the HQ team.</ViewOnly>
             ) : (
-              <ActionForm action={createInboxMessage} className="space-y-4">
+              <ActionForm action={createInboxMessage} resetOnSuccess className="space-y-4">
                 <Field label="Type" htmlFor="kind">
                   <Select id="kind" name="kind" defaultValue="LAUNCH">
                     <option value="LAUNCH">New in store (a launch)</option>

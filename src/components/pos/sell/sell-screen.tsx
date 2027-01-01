@@ -368,6 +368,9 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
         pos.toast("Trade sales need a connection. Wait for the till to come back online, or leave trade mode.", "warn");
         return;
       }
+      // What is being priced: the basket changed while the server answers (a slow line) must be asked about again, not charged.
+      const sold = (x: Cart) => JSON.stringify([x.lines, x.code, x.customer?.id, x.trade?.id]);
+      const began = sold(cartRef.current);
       checkingRef.current = true;
       setChecking(true);
       setCompError(null);
@@ -399,6 +402,12 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
           return;
         }
         const result = check ? await check : tradeCompliance(c, q);
+        const now = sold(cartRef.current);
+        if (now !== sold(c) && now !== began) {
+          setStage(null);
+          pos.toast("The basket changed while it was being checked. Tap Charge again", "warn");
+          return;
+        }
         setPayQuote(q);
         payLocalRef.current = local;
         setComp(result);

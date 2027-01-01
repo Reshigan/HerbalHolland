@@ -37,7 +37,7 @@ export async function monthCommission(storeId: string, month: string, onlyUserId
     LEFT JOIN "Sale" o ON o.id = s."refundOfId"
     JOIN "User" u ON u.id = COALESCE(o."soldById", o."staffId", s."soldById", s."staffId")
     WHERE s."storeId" = ${storeId} AND s.channel = 'POS' AND s."createdAt" >= ${start} AND s."createdAt" < ${end}
-      AND COALESCE(o."customerId", s."customerId") IS NOT u."memberId"
+      AND (u."memberId" IS NULL OR COALESCE(o."customerId", s."customerId") IS NOT u."memberId")
       ${onlyUserId ? Prisma.sql`AND u.id = ${onlyUserId}` : Prisma.empty}
     GROUP BY 1, 2`;
   const rows = raw.map((r) => ({ ...r, sold: Number(r.sold), refunded: Number(r.refunded) }));

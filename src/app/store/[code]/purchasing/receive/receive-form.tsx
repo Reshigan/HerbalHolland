@@ -1,7 +1,7 @@
 "use client";
 import { useId, useMemo, useState } from "react";
 import { Minus, Plus, Search, Trash2 } from "lucide-react";
-import { cn } from "@/lib/cn";
+import { cn, typedQty } from "@/lib/cn";
 import { parseRand, zar } from "@/lib/money";
 import { Field, Input, Label } from "@/components/ui/form";
 import { ActionForm, FieldError, SubmitButton, type FormAction } from "@/components/ui/action-form";
@@ -137,7 +137,7 @@ export function ReceiveForm({ items, action }: { items: AdjustItem[]; action: Fo
                       <button type="button" onClick={() => set(idx, { qty: String(Math.max(1, (Number(l.qty) || 0) - 1)) })} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-ink-150 text-ink-700 hover:bg-ink-50" aria-label="One less">
                         <Minus className="h-4 w-4" aria-hidden />
                       </button>
-                      <Input id={`${uid}-q${idx}`} inputMode="numeric" value={l.qty} onFocus={(e) => e.target.select()} onChange={(e) => set(idx, { qty: e.target.value.replace(/[^\d]/g, "").slice(0, 6) })} className="tnum min-w-0 text-center" />
+                      <Input id={`${uid}-q${idx}`} inputMode="numeric" value={l.qty} onFocus={(e) => e.target.select()} onChange={(e) => set(idx, { qty: typedQty(e.target.value, 6) })} className="tnum min-w-0 text-center" />
                       <button type="button" onClick={() => set(idx, { qty: String((Number(l.qty) || 0) + 1) })} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-ink-150 text-ink-700 hover:bg-ink-50" aria-label="One more">
                         <Plus className="h-4 w-4" aria-hidden />
                       </button>

@@ -1,3 +1,4 @@
+import { getSettings } from "@/server/settings";
 import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -106,7 +107,7 @@ export default async function StorePage({
     upcomingEvents({ storeId: s.id, take: 6 }),
   ]);
   const hours = parseHours(s.hours);
-  const o = openState(hours);
+  const o = openState(hours, undefined, (await getSettings()).ecommerce.closedDates);
   const total = memberMenu.reduce((n, c) => n + c.items.length, 0);
   const province = PROVINCES[s.province as ProvinceCode];
   const base = siteUrl();

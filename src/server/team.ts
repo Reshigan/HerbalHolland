@@ -2,6 +2,7 @@
 // till routes refuse it, see tillOnly in pos/http.ts) and staff sign in on it with their till PIN (pos/session.ts).
 // This module is who is signed in, and what the screens read: today's feed, lookup and price check, orders and the
 // open stock take. Writes go through the same domain code the till and the back office use.
+import { onMultiDeal } from "@/lib/promotions";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 import { getPhone, getTeamStaff } from "./auth";
@@ -142,7 +143,7 @@ export async function teamItem(storeId: string, variantId: string, now = new Dat
   const member: PriceContext = { ...walkIn, member: true, tier: "SEED", tierPct: settings.loyalty.tierSavingsPct.SEED };
   const item = { variantId: v.id, rrpCents: v.priceCents, storeShelfCents: v.storeVariants[0]?.priceCents ?? null, qty: 1, incentives };
   const price = resolvePrice(item, lists, walkIn);
-  const mine = incentives ? resolvePrice(item, lists, member) : null;
+  const mine = incentives && !(settings.loyalty.noStackOnSpecials && onMultiDeal(promos, { productId: p.id, categoryId: p.categoryId })) ? resolvePrice(item, lists, member) : null;
   // Deals that name this product or its category (voucher-code deals are the member's to bring, so not listed).
   const deals = incentives ? promos.filter((d) => !d.code && (d.productIds.includes(p.id) || d.categoryIds.includes(p.categoryId))).map((d) => ({ name: d.name, description: d.description, endsAt: d.endsAt })) : [];
   const hit = hits.find((h) => h.variantId === v.id);

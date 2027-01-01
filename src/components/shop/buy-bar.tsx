@@ -2,14 +2,15 @@
 // The sticky buy bar on phones: slides up once the buy box has scrolled off the top, and adds the chosen variant
 // (quantity one) to the bag. Hidden and inert until then, so it never doubles the page's own "Add to bag".
 import Link from "next/link";
-import { useActionState, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { addToBag, type BagState } from "@/server/shop/actions";
 import { zar } from "@/lib/money";
+import { useServerForm } from "@/components/ui/use-server-form";
 import { cn } from "@/lib/cn";
 
 export function BuyBar({ variantId, name, priceCents, wasCents, note, anchor = "buy-box" }: { variantId: string; name: string; priceCents: number; wasCents?: number | null; note?: string | null; anchor?: string }) {
   const [show, setShow] = useState(false);
-  const [state, action, pending] = useActionState<BagState, FormData>(addToBag, {});
+  const { state, submit, formAction, pending } = useServerForm<BagState>(addToBag);
   useEffect(() => {
     const el = document.getElementById(anchor);
     if (!el || typeof IntersectionObserver === "undefined") return;
@@ -22,7 +23,7 @@ export function BuyBar({ variantId, name, priceCents, wasCents, note, anchor = "
     {/* In the installed app the bar sits on the tab bar, so the page ends one bar-height lower. */}
     <div aria-hidden className="hidden h-[4.5rem] app:block lg:hidden" />
     <form
-      action={action}
+      action={formAction} onSubmit={(e) => (e.preventDefault(), submit(new FormData(e.currentTarget)))}
       aria-hidden={!show}
       inert={!show}
       className={cn(
@@ -49,7 +50,7 @@ export function BuyBar({ variantId, name, priceCents, wasCents, note, anchor = "
           {pending ? "Adding…" : "Add"}
         </button>
       )}
-      {state.error && <span className="sr-only" role="alert">{state.error}</span>}
+      {state.error && <span className="absolute inset-x-0 bottom-full bg-ink-800 px-4 py-2 text-sm text-rose-100" role="alert">{state.error}</span>}
     </form>
     </>
   );

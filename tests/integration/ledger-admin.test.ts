@@ -57,6 +57,8 @@ describe("Chart of accounts", () => {
     await expect(renameAccount(owner, fr, added.id, { type: "ASSET" })).rejects.toThrow("has postings");
     await expect(setAccountActive(owner, fr, rent, false)).rejects.toThrow("system account");
     await expect(setAccountActive(owner, fr, added.id, false)).rejects.toThrow("still has a balance of R500.00");
+    for (const date of ["0202-01-01", "2099-01-01", "2026-02-30"])
+      await expect(saveJournal(owner, fr, { date, memo: "Wrong year", post: true, lines: pay(added.id, bank, 100) })).rejects.toMatchObject({ field: "date" });
     await saveJournal(owner, fr, { date: today, memo: "Cleaners refunded", post: true, lines: pay(bank, added.id, 50_000) });
     expect((await setAccountActive(owner, fr, added.id, false)).active).toBe(false);
     await expect(saveJournal(owner, fr, { date: today, memo: "Cleaners again", post: true, lines: pay(added.id, bank, 100) })).rejects.toThrow("switched off");

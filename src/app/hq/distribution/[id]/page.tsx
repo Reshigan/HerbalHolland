@@ -69,7 +69,7 @@ export default async function DcOrderPage({ params, searchParams }: { params: Pr
             <StatusBadge status={order.status} />
           </span>
         }
-        description={`${order.lines.length} lines · ${num(units)} units · ${zar(order.totalCents)} incl. VAT`}
+        description={`${order.lines.length} lines · ${num(units)} units · ${zar(order.totalCents)}${order.vatCents ? " incl. VAT" : ""}`}
       />
       <Flash message={sp.m} />
       {order.notes && <Notice className="mb-6" title="Notes">{order.notes.split("\n").map((n, i) => <span key={i} className="block">{n}</span>)}</Notice>}

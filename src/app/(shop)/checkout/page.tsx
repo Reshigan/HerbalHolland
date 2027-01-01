@@ -141,8 +141,8 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
       const s = byId.get(c.id)!;
       const missing = q.lines.filter((l) => (c.available[l.variantId] ?? 0) < l.qty).length;
       const hours = parseHours(s.hours);
-      const o = openState(hours, now);
-      return { id: c.id, slots: pickupSlots(hours, now, 3, settings.ecommerce.closedDates), name: s.name, suburb: s.suburb, city: s.city, hasAll: missing === 0, missing, km: origin && c.lat != null && c.lng != null ? distanceKm(origin, { lat: c.lat, lng: c.lng }) : null, openLabel: o.label, open: o.open, ready: collectReady(hours, now).label };
+      const o = openState(hours, now, settings.ecommerce.closedDates);
+      return { id: c.id, slots: pickupSlots(hours, now, 3, settings.ecommerce.closedDates), name: s.name, suburb: s.suburb, city: s.city, hasAll: missing === 0, missing, km: origin && c.lat != null && c.lng != null ? distanceKm(origin, { lat: c.lat, lng: c.lng }) : null, openLabel: o.label, open: o.open, ready: collectReady(hours, now, settings.ecommerce.closedDates).label };
     })
     // The shopper's own store first (even if it's short, so they see why), then stores that have everything, nearest first.
     .sort((a, b) => Number(b.id === store?.id) - Number(a.id === store?.id) || Number(b.hasAll) - Number(a.hasAll) || (a.km ?? 1e9) - (b.km ?? 1e9) || a.city.localeCompare(b.city));
@@ -198,7 +198,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
         onlineNote={onlineGateway() === "PEACH" ? "Card and more, secured by Peach Payments" : onlineGateway() === "YOCO" ? "Card or Instant EFT, secured by Yoco" : "Card, Instant EFT or PayShap"}
         stores={collect}
         defaultStoreId={defaultStore?.id ?? null}
-        lines={q.lines.map((l) => ({ variantId: l.variantId, name: l.productName, variant: l.variantName, qty: l.qty, totalCents: l.totalCents }))}
+        lines={q.lines.map((l) => ({ variantId: l.variantId, name: l.productName, variant: l.variantName, qty: l.qty, grossCents: l.grossCents }))}
         subtotalCents={q.subtotalCents}
         discounts={q.applied.filter((a) => a.discountCents > 0).map((a) => ({ name: isOffer(a.id) ? `My Deal: ${a.name}` : a.name, cents: a.discountCents }))}
         totalCents={q.totalCents}

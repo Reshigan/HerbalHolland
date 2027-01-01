@@ -178,6 +178,7 @@ export async function createCustomer(a: NewCustomer, actor: Actor) {
     if (await db.customer.findUnique({ where: { idHash: hash } })) throw new CollisionError("That ID number is already linked to a member");
   }
   if (dob && isNaN(+dob)) throw new CustomerError("Enter a valid date of birth");
+  if (dob && ageOn(dob) > 120) throw new CustomerError("Check the year of birth");
   if (dob && ageOn(dob) < settings.compliance.minAge) throw new CustomerError(`Herbal Holland Rewards is for adults ${settings.compliance.minAge}+`);
 
   const referrer = a.referralCode ? await db.customer.findUnique({ where: { referralCode: a.referralCode.trim().toUpperCase() } }) : null;

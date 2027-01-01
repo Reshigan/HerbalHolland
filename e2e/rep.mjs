@@ -185,6 +185,7 @@ try {
   await page.getByText("Checked in", { exact: true }).waitFor();
 
   step("Interest, need and quantities");
+  await page.getByText("The shop and what it needs").click();
   await page.getByLabel("Who you saw").fill("Sam the buyer");
   await page.getByText("Wants to buy now").click();
   await page.getByLabel("What the shop needs").fill("CBD oils for the front counter");
@@ -247,8 +248,7 @@ try {
   assert(await until(async () => (await one(`SELECT "discountBps" FROM "TradeVisit" WHERE id = $1`, [pickupVisit])).discountBps === 500), "the rep's 5% is on the visit");
   await page.reload();
   await hydrated(page.getByRole("button", { name: "Place the order" }));
-  await page.getByText("The shop picks it up at one of your stores and pays there by card").click();
-  await page.getByText("Card at the store, when the shop picks it up").click();
+  await page.getByText("Picked up at one of your stores, paid there by card").click();
   const storeId = await page.getByLabel("Pickup store").inputValue();
   await page.getByRole("button", { name: "Place the order" }).click();
   await page.waitForURL(/\/rep\/orders\/[a-z0-9-]+$/);

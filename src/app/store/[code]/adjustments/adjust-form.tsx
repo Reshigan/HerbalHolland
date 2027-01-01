@@ -2,7 +2,7 @@
 import { useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { Search, X } from "lucide-react";
-import { cn } from "@/lib/cn";
+import { cn, typedQty } from "@/lib/cn";
 import { zar } from "@/lib/money";
 import { Field, Input, Label, Select } from "@/components/ui/form";
 import { Badge } from "@/components/ui/badge";
@@ -181,7 +181,7 @@ export function AdjustForm({ storeCode, items, action, initialVariant, initialBa
               </span>
             )}
             <div className="w-24">
-              <Input id={`${uid}-qty`} name="qty" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/[^\d]/g, "").slice(0, 5))} className="tnum text-center" aria-describedby={`${uid}-dirnote`} />
+              <Input id={`${uid}-qty`} name="qty" inputMode="numeric" value={qty} onChange={(e) => setQty(typedQty(e.target.value, 5))} className="tnum text-center" aria-describedby={`${uid}-dirnote`} />
             </div>
             <span id={`${uid}-dirnote`} className="sr-only">{dir === "OUT" ? "units removed from stock" : "units added to stock"}</span>
           </div>

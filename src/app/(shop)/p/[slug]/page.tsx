@@ -19,7 +19,7 @@ import { quote } from "@/server/pricing";
 import { availability, availKey } from "@/server/inventory";
 import { getClasses, getDispensaryAccess } from "@/server/shop/access";
 import { deliveryLive, onlinePaymentLive } from "@/server/payments";
-import { cardsWhere, currentBatch, dealsFor, directDeal, getNetwork, getPricing, getProductBySlug, productReviews, rewardsPrice, storesWithStock, withDeal } from "@/server/shop/catalogue";
+import { cardsWhere, comboDeal, currentBatch, dealsFor, directDeal, getNetwork, getPricing, getProductBySlug, productReviews, rewardsPrice, storesWithStock, withDeal } from "@/server/shop/catalogue";
 import { getPreferredStore } from "@/server/shop/context";
 import { tierMeta } from "@/server/shop/club";
 import { collectReady, openState, parseHours } from "@/server/shop/hours";
@@ -160,7 +160,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   const priceNote = noteParts.join(" · ");
   const guestRewards = customer ? null : rewardsPrice(variant, product.regClass, pricing);
   const direct = directDeal(product, pricing);
-  const rewardsCents = guestRewards == null || (direct && pricing.noStack) ? null : withDeal(guestRewards, direct);
+  const rewardsCents = guestRewards == null || (direct && pricing.noStack) || comboDeal(product, pricing) ? null : withDeal(guestRewards, direct);
   const channels = settings.compliance.channels;
   const inStoreOnly = settings.compliance.tobaccoBillMode && product.tobaccoRelated;
   // Made-to-order merch is printed by our partner for each order: always available, courier only.
@@ -181,8 +181,8 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
 
   // "Ready within 2 hours" only while the store is open long enough; otherwise when it opens.
   const collectLine = (hours: unknown) => {
-    const state = openState(parseHours(hours));
-    const ready = collectReady(parseHours(hours));
+    const state = openState(parseHours(hours), undefined, eco.closedDates);
+    const ready = collectReady(parseHours(hours), undefined, eco.closedDates);
     return ready.soon ? `Click & collect, usually ready within 2 hours. ${state.label}.` : `Click & collect. ${ready.label}.`;
   };
   // Below lg, the nearest stores with stock sit right under the Collect row: `lead` of them in view, the rest folded
@@ -231,7 +231,10 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
     );
   }
 
-  const deals = licensed ? [] : dealsFor(product, pricing);
+  // Nothing for classes that may carry no incentives (dealsFor); medicines show none at all.
+  const deals = licensed && medical ? [] : dealsFor(product, pricing);
+  // "4 for R100, 5 for R120" on this product: one tap each, beside the quantity.
+  const bundles = deals.filter((d) => d.kind === "MULTIBUY" && d.productIds.includes(product.id) && (d.buyQty ?? 0) > 1 && d.value < walkIn * d.buyQty!).map((d) => ({ qty: d.buyQty!, cents: d.value })).sort((a, b) => a.qty - b.qty);
   // Deal nudges for this product only: never on medicines, and a multi-buy is only suggested when this product counts towards it.
   const suggestions = licensed
     ? []
@@ -450,7 +453,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                 incl. VAT
                 {variant.grams && licensed ? ` · ${variant.grams} g dried-flower equivalent` : ""}
               </p>
-              {deals.map((d) => (
+              {deals.filter((d) => !(buyable && bundles.some((b) => d.kind === "MULTIBUY" && b.qty === d.buyQty && b.cents === d.value))).map((d) => (
                 <p key={d.id} className="mt-2 text-sm text-ink-300">
                   <span className="font-semibold text-ink-100">{d.name}</span> · {describePromo(d)}
                   {d.description && ` · ${d.description}`}
@@ -506,7 +509,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
                 <WatchDrop action={watchDropAction.bind(null, drop.id)} signedIn={!!customer} next={`/p/${product.slug}?v=${variant.id}`} already={watching} reach={devices ? "push" : customer?.consentSms ? "sms" : "none"} />
               ) : buyable ? (
                 <>
-                  <ProductAdd variantId={variant.id} what={product.variants.length > 1 ? variant.name : null} dest={licensed && medical ? "dispensary order" : "bag"} price={zar(line.totalCents)} />
+                  <ProductAdd variantId={variant.id} what={product.variants.length > 1 ? variant.name : null} dest={licensed && medical ? "dispensary order" : "bag"} price={zar(line.totalCents)} bundles={bundles} unitGrams={variant.grams} />
                   {drop && drop.phase !== "ended" && <p className="mt-2 text-center text-xs text-ink-400">Limit {drop.perMemberLimit} per member from this drop, checked at checkout.</p>}
                 </>
               ) : (

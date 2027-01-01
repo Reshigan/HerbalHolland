@@ -22,6 +22,7 @@ export type ProductInput = {
   heritage: boolean; featured: boolean; regClass: string; legalBasis: string | null; cbdMgPerPack: number | null; cbdMgPerDay: number | null;
   claims: string[]; tobaccoRelated: boolean;
   netContent: number | null; netUnit: string | null; ingredients: string | null; allergens: string[]; naturalCbd: boolean;
+  version: string; // updatedAt when the page loaded, so a save can't undo someone else's
 };
 
 // What a class carries on the form beyond the basics.
@@ -123,6 +124,7 @@ export function ProductForm({
 
   return (
     <ActionForm action={action} className="grid grid-cols-1 gap-6 xl:grid-cols-3" noticeClassName="xl:col-span-3">
+      {product && <input type="hidden" name="v" value={product.version} />}
       <fieldset
         disabled={readOnly}
         className="min-w-0 contents"

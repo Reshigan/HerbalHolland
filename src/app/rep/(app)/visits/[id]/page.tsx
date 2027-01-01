@@ -9,7 +9,7 @@ import { OrderStatusTag, AccountStatusTag } from "@/components/trade/status";
 import { buttonClass } from "@/components/ui/button";
 import { fmtDay, fmtTime } from "@/lib/format";
 import { zar, vatOnExcl } from "@/lib/money";
-import { TRADE_KINDS } from "@/lib/trade";
+import { TRADE_KINDS, tradeDelivery, tradeHandling, vatHalfUp } from "@/lib/trade";
 import { cleanLines, INTERESTS, mapUrl } from "@/lib/rep";
 import { markVisitAction, placeOrderAction, saveLinesAction, saveVisitAction, sellNowAction } from "../../actions";
 import { GpsForm, RepForm } from "../../ui";
@@ -37,6 +37,8 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
   ]);
   const priced = new Map((quote?.lines ?? []).map((l) => [l.variantId, l]));
   const exCents = quote?.exCents ?? 0;
+  const deliveryFee = tradeDelivery(exCents, settings.trade);
+  const withFee = (ex: number) => (quote?.totalCents ?? 0) + ex + vatHalfUp(ex); // the order's whole total, as placeTradeOrder adds it up
   // Where the shop could pick the order up: our stores with click and collect, its own province first.
   // Only the stores this rep sells for, when HQ has set them.
   const mine = await repStoreIds(user.id);
@@ -45,6 +47,66 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
   const maxOff = settings.trade.repDiscretionPct ?? 0;
   const rest = lines.filter((l) => !found?.rows.some((r) => r.variantId === l.variantId));
   const approved = v.account?.status === "APPROVED" || v.account?.status === "ON_HOLD";
+
+  const shop = (
+    <section className="mt-8">
+      <details open={!v.account || undefined} className="rounded-2xl border border-ink-800 px-4 py-2">
+        <summary className="flex min-h-11 cursor-pointer items-center font-display text-lg font-semibold text-white">The shop and what it needs</summary>
+        <RepForm action={saveVisitAction.bind(null, v.id)} submit="Save" variant="outline-dark" className="mt-3">
+          <div className="space-y-3">
+            {!v.account && (
+              <div>
+                <label htmlFor="storeName" className={label}>Shop name</label>
+                <input id="storeName" name="storeName" defaultValue={v.storeName} required minLength={2} maxLength={120} className={`${inputClass} mt-1`} />
+                <input type="hidden" name="kind" value={v.kind} />
+              </div>
+            )}
+            <div>
+              <label htmlFor="contactName" className={label}>Who you saw</label>
+              <input id="contactName" name="contactName" defaultValue={v.contactName ?? ""} maxLength={120} autoComplete="off" className={`${inputClass} mt-1`} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="phone" className={label}>Phone</label>
+                <input id="phone" name="phone" type="tel" defaultValue={v.phone ?? ""} maxLength={30} autoComplete="off" className={`${inputClass} mt-1`} />
+              </div>
+              <div>
+                <label htmlFor="city" className={label}>Town or suburb</label>
+                <input id="city" name="city" defaultValue={v.city ?? ""} maxLength={80} className={`${inputClass} mt-1`} />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="email" className={label}>Email</label>
+              <input id="email" name="email" type="email" defaultValue={v.email ?? ""} maxLength={254} autoComplete="off" className={`${inputClass} mt-1`} />
+            </div>
+            <div>
+              <label htmlFor="addressLine" className={label}>Street address</label>
+              <input id="addressLine" name="addressLine" defaultValue={v.addressLine ?? ""} maxLength={160} className={`${inputClass} mt-1`} />
+            </div>
+            <fieldset>
+              <legend className={label}>Interest</legend>
+              <div className="mt-1 grid grid-cols-2 gap-2">
+                {Object.entries(INTERESTS).map(([k, text]) => (
+                  <label key={k} className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-ink-700 bg-ink-900 px-3 text-sm text-ink-100 has-checked:border-brand-500 has-checked:text-white">
+                    <input type="radio" name="interest" value={k} defaultChecked={v.interest === k} className="accent-brand-500" />
+                    {text}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <div>
+              <label htmlFor="need" className={label}>What the shop needs</label>
+              <textarea id="need" name="need" defaultValue={v.need ?? ""} maxLength={1000} rows={3} className={`${inputClass} mt-1 h-auto py-2`} />
+            </div>
+            <div>
+              <label htmlFor="notes" className={label}>Your notes</label>
+              <textarea id="notes" name="notes" defaultValue={v.notes ?? ""} maxLength={1000} rows={2} className={`${inputClass} mt-1 h-auto py-2`} />
+            </div>
+          </div>
+        </RepForm>
+      </details>
+    </section>
+  );
 
   return (
     <>
@@ -99,61 +161,7 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
         )}
       </section>
 
-      <section className="mt-8">
-        <H2>The shop and what it needs</H2>
-        <RepForm action={saveVisitAction.bind(null, v.id)} submit="Save" variant="outline-dark" className="mt-3">
-          <div className="space-y-3">
-            {!v.account && (
-              <div>
-                <label htmlFor="storeName" className={label}>Shop name</label>
-                <input id="storeName" name="storeName" defaultValue={v.storeName} required minLength={2} maxLength={120} className={`${inputClass} mt-1`} />
-                <input type="hidden" name="kind" value={v.kind} />
-              </div>
-            )}
-            <div>
-              <label htmlFor="contactName" className={label}>Who you saw</label>
-              <input id="contactName" name="contactName" defaultValue={v.contactName ?? ""} maxLength={120} autoComplete="off" className={`${inputClass} mt-1`} />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="phone" className={label}>Phone</label>
-                <input id="phone" name="phone" type="tel" defaultValue={v.phone ?? ""} maxLength={30} autoComplete="off" className={`${inputClass} mt-1`} />
-              </div>
-              <div>
-                <label htmlFor="city" className={label}>Town or suburb</label>
-                <input id="city" name="city" defaultValue={v.city ?? ""} maxLength={80} className={`${inputClass} mt-1`} />
-              </div>
-            </div>
-            <div>
-              <label htmlFor="email" className={label}>Email</label>
-              <input id="email" name="email" type="email" defaultValue={v.email ?? ""} maxLength={254} autoComplete="off" className={`${inputClass} mt-1`} />
-            </div>
-            <div>
-              <label htmlFor="addressLine" className={label}>Street address</label>
-              <input id="addressLine" name="addressLine" defaultValue={v.addressLine ?? ""} maxLength={160} className={`${inputClass} mt-1`} />
-            </div>
-            <fieldset>
-              <legend className={label}>Interest</legend>
-              <div className="mt-1 grid grid-cols-2 gap-2">
-                {Object.entries(INTERESTS).map(([k, text]) => (
-                  <label key={k} className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-ink-700 bg-ink-900 px-3 text-sm text-ink-100 has-checked:border-brand-500 has-checked:text-white">
-                    <input type="radio" name="interest" value={k} defaultChecked={v.interest === k} className="accent-brand-500" />
-                    {text}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <div>
-              <label htmlFor="need" className={label}>What the shop needs</label>
-              <textarea id="need" name="need" defaultValue={v.need ?? ""} maxLength={1000} rows={3} className={`${inputClass} mt-1 h-auto py-2`} />
-            </div>
-            <div>
-              <label htmlFor="notes" className={label}>Your notes</label>
-              <textarea id="notes" name="notes" defaultValue={v.notes ?? ""} maxLength={1000} rows={2} className={`${inputClass} mt-1 h-auto py-2`} />
-            </div>
-          </div>
-        </RepForm>
-      </section>
+      {!v.account && shop}
 
       <section className="mt-10">
         <H2>Quantities</H2>
@@ -178,7 +186,7 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
                 <Search className="h-5 w-5" aria-hidden />
               </button>
             </form>
-            <RepForm action={saveLinesAction.bind(null, v.id)} submit="Save quantities" variant="outline-dark">
+            <RepForm id="visit-lines" action={saveLinesAction.bind(null, v.id)} submit="Save quantities" variant="outline-dark">
               {found && (
                 <ul className="mt-3 divide-y divide-ink-800 rounded-2xl border border-ink-800 bg-ink-900">
                   {found.rows.map((r) => (
@@ -226,7 +234,7 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
             <div className="flex justify-between"><dt className="text-ink-300">Goods, ex VAT{v.discountBps > 0 ? `, after your ${v.discountBps / 100}%` : ""}</dt><dd className="text-white">{zar(exCents)}</dd></div>
             <div className="flex justify-between"><dt className="text-ink-300">VAT, 15%</dt><dd className="text-white">{zar(quote.vatCents)}</dd></div>
             <div className="flex justify-between font-semibold"><dt className="text-ink-100">Goods, incl. VAT</dt><dd className="text-white">{zar(quote.totalCents)}</dd></div>
-            {exCents < settings.trade.minOrderCents && <p className="pt-2 text-xs text-ink-300">Minimum order {zar(settings.trade.minOrderCents)} ex VAT. Delivery is added to the order.</p>}
+            {exCents < settings.trade.minOrderCents && <p className="pt-2 text-xs text-ink-300">Minimum order {zar(settings.trade.minOrderCents)} ex VAT.</p>}
           </dl>
         )}
       </section>
@@ -274,40 +282,26 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
         ) : !lines.length ? (
           <p className="mt-2 text-sm text-ink-300">Add quantities above to take an order.</p>
         ) : (
-          <RepForm action={placeOrderAction.bind(null, v.id)} submit="Place the order" className="mt-3">
+          <RepForm withForm="visit-lines" action={placeOrderAction.bind(null, v.id)} submit="Place the order" className="mt-3">
             <fieldset>
-              <legend className={label}>Payment</legend>
+              <legend className={label}>How the shop pays and gets it</legend>
               <div className="mt-1 grid gap-2">
-                <label className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-ink-700 bg-ink-900 px-3 text-sm text-ink-100 has-checked:border-brand-500">
-                  <input type="radio" name="payMethod" value="EFT" defaultChecked={v.account.terms !== "ACCOUNT"} className="accent-brand-500" />
-                  EFT: the pro forma invoice is emailed to the shop now
-                </label>
-                {v.account.terms === "ACCOUNT" && v.account.status === "APPROVED" && (
-                  <label className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-ink-700 bg-ink-900 px-3 text-sm text-ink-100 has-checked:border-brand-500">
-                    <input type="radio" name="payMethod" value="ACCOUNT" defaultChecked className="accent-brand-500" />
-                    On account, {v.account.paymentDays} days
+                {[
+                  ...(v.account.terms === "ACCOUNT" && v.account.status === "APPROVED" ? [["ACCOUNT", `Delivered, on account: ${v.account.paymentDays} days`] as const] : []),
+                  ["EFT", "Delivered, paid by EFT first: the pro forma invoice is emailed now"] as const,
+                ].map(([k, text], i) => (
+                  <label key={k} className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-ink-700 bg-ink-900 px-3 py-2 text-sm text-ink-100 has-checked:border-brand-500">
+                    <input type="radio" name="how" value={k} defaultChecked={i === 0} className="accent-brand-500" />
+                    <span className="flex-1">{text}</span>
+                    <span className="tnum font-semibold text-white">{zar(withFee(deliveryFee))}</span>
                   </label>
-                )}
-                {pickup.length > 0 && (
-                  <label className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-ink-700 bg-ink-900 px-3 text-sm text-ink-100 has-checked:border-brand-500">
-                    <input type="radio" name="payMethod" value="CARD" className="accent-brand-500" />
-                    Card at the store, when the shop picks it up
-                  </label>
-                )}
-              </div>
-            </fieldset>
-            <fieldset className="mt-4">
-              <legend className={label}>How the shop gets it</legend>
-              <div className="mt-1 grid gap-2">
-                <label className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-ink-700 bg-ink-900 px-3 text-sm text-ink-100 has-checked:border-brand-500">
-                  <input type="radio" name="fulfilment" value="COURIER" defaultChecked className="accent-brand-500" />
-                  Delivered from {dc?.name ?? "the warehouse"} to the account&apos;s address
-                </label>
+                ))}
                 {pickup.length > 0 && (
                   <div className="rounded-xl border border-ink-700 bg-ink-900 px-3 py-2 has-checked:border-brand-500">
                     <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-ink-100">
-                      <input type="radio" name="fulfilment" value="COLLECT" className="accent-brand-500" />
-                      The shop picks it up at one of your stores and pays there by card
+                      <input type="radio" name="how" value="COLLECT" className="accent-brand-500" />
+                      <span className="flex-1">Picked up at one of your stores, paid there by card</span>
+                      <span className="tnum font-semibold text-white">{zar(withFee(tradeHandling(settings.trade)))}</span>
                     </label>
                     <p className="text-xs text-ink-400">100 g or more comes from the DC to the store first; the shop gets the collection code when it&apos;s ready.</p>
                     <label htmlFor="storeId" className="sr-only">Pickup store</label>
@@ -318,6 +312,7 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
                     </select>
                   </div>
                 )}
+                <p className="text-xs text-ink-300">Totals include VAT and delivery or handling.</p>
               </div>
             </fieldset>
             <div className="mt-3">
@@ -346,6 +341,8 @@ export default async function VisitPage({ params, searchParams }: { params: Prom
           </RepForm>
         )}
       </section>
+
+      {v.account && shop}
 
       {v.arrivedAt && !v.leftAt && (
         <section className="mt-10">

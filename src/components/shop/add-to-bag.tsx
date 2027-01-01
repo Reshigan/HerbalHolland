@@ -1,14 +1,15 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Minus, Plus, ShoppingBag } from "lucide-react";
 import { addToBag, type BagState } from "@/server/shop/actions";
 import { buttonClass } from "@/components/ui/button";
+import { useServerForm } from "@/components/ui/use-server-form";
 import { cn } from "@/lib/cn";
 
 /** Add-to-bag form. `compact` renders the round quick-add used on product cards; `plain` a single labelled button (qty 1). */
 export function AddToBag({ variantId, name, disabled, compact, plain, label = "Add to bag", className }: { variantId: string; name: string; disabled?: boolean; compact?: boolean; plain?: boolean; label?: string; className?: string }) {
-  const [state, action, pending] = useActionState<BagState, FormData>(addToBag, {});
+  const { state, submit, formAction, pending } = useServerForm<BagState>(addToBag);
   const [qty, setQty] = useState(1);
   const [toast, setToast] = useState(false);
   useEffect(() => {
@@ -19,7 +20,7 @@ export function AddToBag({ variantId, name, disabled, compact, plain, label = "A
   }, [state.at]);
 
   return (
-    <form action={action} className={cn(compact ? "relative z-10" : plain ? "relative" : "space-y-3", className)}>
+    <form action={formAction} onSubmit={(e) => (e.preventDefault(), submit(new FormData(e.currentTarget)))} className={cn(compact ? "relative z-10" : plain ? "relative" : "space-y-3", className)}>
       <input type="hidden" name="variantId" value={variantId} />
       <input type="hidden" name="qty" value={qty} />
       {plain ? (

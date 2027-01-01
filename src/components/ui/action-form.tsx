@@ -5,11 +5,12 @@
 // The prop is still set for the gap before hydration: a tap then posts the form to the server action as a normal page
 // request, where it would otherwise be a plain GET and the action would never run. Once hydrated, onSubmit prevents
 // that default, so React skips the prop.
-import { createContext, useActionState, useContext, useEffect, useRef, useState, useTransition } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/form";
 import { Notice } from "@/components/ui/page";
+import { useServerForm } from "@/components/ui/use-server-form";
 import { cn } from "@/lib/cn";
 import type { ActionState } from "@/server/hq/guard";
 
@@ -40,8 +41,7 @@ export function ActionForm({
   id?: string;
   "aria-label"?: string;
 }) {
-  const [state, run, pending] = useActionState(action, {});
-  const [, start] = useTransition();
+  const { state, submit, formAction, pending } = useServerForm<ActionState>(action);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (!state.at) return;
@@ -57,11 +57,10 @@ export function ActionForm({
         aria-label={ariaLabel}
         className={className}
         aria-busy={pending}
-        action={run}
+        action={formAction}
         onSubmit={(e) => {
           e.preventDefault();
-          const fd = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
-          start(() => run(fd));
+          submit(new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter));
         }}
       >
         {notices === "top" && <FormNotice className={noticeClassName ?? "mb-4"} />}
@@ -160,7 +159,7 @@ export function ConfirmAction({
   const ready = !typeToConfirm || typed.trim().toUpperCase() === typeToConfirm.toUpperCase();
   return (
     <div
-      className={cn("relative w-full rounded-2xl border p-4 text-left", variant === "danger" ? "border-rose-500/30 bg-rose-50/60" : "border-ink-200 bg-ink-50", className)}
+      className={cn("relative w-full whitespace-normal rounded-2xl border p-4 text-left", variant === "danger" ? "border-rose-500/30 bg-rose-50/60" : "border-ink-200 bg-ink-50", className)}
       role="group"
       aria-label={typeof title === "string" ? title : undefined}
     >
@@ -183,7 +182,7 @@ export function ConfirmAction({
             {confirmLabel}
           </SubmitButton>
           <Button type="button" variant="ghost" size="sm" onClick={() => (setOpen(false), setTyped(""))}>
-            Cancel
+            Go back
           </Button>
         </div>
       </ActionForm>

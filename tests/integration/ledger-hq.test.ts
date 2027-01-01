@@ -301,6 +301,7 @@ describe("Rewards points", () => {
     const { loyalty } = await getSettings();
     const c = await member();
     const md = today.slice(5);
+    await db.customer.updateMany({ data: { dob: new Date(`1990-${md === "06-15" ? "06-16" : "06-15"}T12:00:00Z`) } }); // nobody else has a birthday today, whatever day the tests run
     await db.customer.update({ where: { id: c.id }, data: { dob: new Date(`1990-${md}T12:00:00Z`) } });
     await tx((t) => addPoints(t, { customerId: c.id, points: 500, kind: "SIGNUP", note: "Welcome to Herbal Holland Rewards" }));
     expect(await birthdayPoints(now)).toMatchObject({ done: 1 });

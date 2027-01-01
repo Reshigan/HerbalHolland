@@ -93,7 +93,7 @@ if (fulfil !== "COLLECT") {
   await page.getByLabel("Postal code").fill("0083");
 }
 // Click & collect asks for a pick-up time when the store has hours
-if (await page.locator("#co-pickup").count()) await page.locator("#co-pickup").selectOption({ index: 1 });
+if (await page.locator("#co-pickup").count() && !(await page.locator("#co-pickup").inputValue())) throw new Error("no pick-up time is chosen");
 // 3b. A gift voucher pays R100 of it, before online payment
 await page.getByLabel("Gift voucher code").fill(VOUCHER.toLowerCase());
 await page.getByRole("button", { name: "Redeem" }).click();

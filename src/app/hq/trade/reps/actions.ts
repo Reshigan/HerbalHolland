@@ -2,6 +2,7 @@
 // HQ → Trade → Sales reps: adding a rep (they sign in to the rep app with a temporary password), their pay, targets
 // and incentive, switching a rep off, and which rep looks after an account. HQ administrators only for people and
 // pay; the HQ team may assign accounts.
+import { forgetSignInFailures } from "@/server/lockout";
 import { revalidatePath } from "next/cache";
 import { db, Prisma } from "@/server/db";
 import { audit } from "@/server/audit";
@@ -31,7 +32,7 @@ export async function addRep(_: ActionState, fd: FormData): Promise<ActionState>
   if (name.length < 2) fields.name = "Full name";
   const rawPhone = str(fd, "phone");
   const phone = rawPhone ? normaliseTradePhone(rawPhone) : null;
-  if (rawPhone && !phone) fields.phone = "A South African mobile number, like 082 123 4567";
+  if (rawPhone && !/^\+27[6-8]/.test(phone ?? "")) fields.phone = "A South African mobile number, like 082 123 4567";
   else if (phone && (await db.user.count({ where: { phone } }))) fields.phone = "Someone already signs in with this number";
   if (!rawPhone && !email) fields.phone = "Their mobile number (or an email address)";
   if (email && !isEmail(email)) fields.email = "Their email address";
@@ -52,6 +53,7 @@ export async function resetRepPassword(repId: string, _: ActionState): Promise<A
   if (!u) return fail("Rep not found.");
   const { password, data } = await temporary(!!u.phone);
   await db.user.update({ where: { id: u.id }, data: { ...data, passwordFails: 0, passwordLockedAt: null } });
+  await forgetSignInFailures(u.id);
   await db.session.deleteMany({ where: { userId: u.id } });
   await audit(db, g.actor, "user.password_reset", { entity: "User", entityId: u.id, data: { email: u.email } });
   refresh();

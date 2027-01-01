@@ -1,7 +1,7 @@
 // Shared dashboard queries (store and network). Rollup-backed so they scale to 1,000 stores.
 import { db } from "./db";
 import { salesByDay, salesSummary, salesByChannel } from "./finance";
-import { previousRange, delta } from "@/lib/ranges";
+import { previousRange, delta, toDateRanges } from "@/lib/ranges";
 import { dayKey, fmtDay, addDays, dateOnly, rangeFromParams, type DateRange } from "@/lib/format";
 import { bankBy, cashToBank, isOverdue } from "@/lib/banking";
 import { OPEN_ORDER_STATUSES } from "./inventory";
@@ -119,9 +119,16 @@ export async function pendingAnnouncements(storeId: string, format: string, regi
 const dayRange = (day: string, now: Date) => rangeFromParams({ from: day, to: day }, 1, now);
 
 /** Takings so far today against the same weekday last week (the whole of that day). Today's rollup row is live. */
+/** Last week's day up to this time: a whole day against a morning always looked like a slump. */
+async function sameTimeLastWeek(storeIds: string[], now: Date) {
+  const to = addDays(now, -7);
+  const r = await db.$queryRaw<{ cents: number }[]>`SELECT cast(COALESCE(SUM("totalCents"), 0) AS real) AS cents FROM "Sale" WHERE "storeId" IN (${inList(storeIds)}) AND "createdAt" >= ${dayRange(dayKey(to), now).start} AND "createdAt" < ${to}`;
+  return { grossCents: Math.round(r[0]?.cents ?? 0) };
+}
+
 export async function todayTakings(storeIds: string[], now = new Date()) {
   const today = dayRange(dayKey(now), now);
-  const [cur, prev, trade, online] = await Promise.all([salesSummary(storeIds, today), salesSummary(storeIds, dayRange(dayKey(addDays(now, -7)), now)), salesSummary(storeIds, today, "WHOLESALE"), salesSummary(storeIds, today, "ONLINE")]);
+  const [cur, prev, trade, online] = await Promise.all([salesSummary(storeIds, today), sameTimeLastWeek(storeIds, now), salesSummary(storeIds, today, "WHOLESALE"), salesSummary(storeIds, today, "ONLINE")]);
   // Online orders count at the store they were collected from (posted on handover with channel ONLINE).
   return { cur, prev, delta: delta(cur.grossCents, prev.grossCents), tradeCents: trade.grossCents, onlineCents: online.grossCents };
 }
@@ -145,7 +152,7 @@ export async function tradeQueue(storeIds: string[], networkWide: boolean) {
 export async function monthToDate(storeIds: string[], now = new Date()) {
   const today = dayKey(now);
   const r = rangeFromParams({ from: `${today.slice(0, 7)}-01`, to: today }, 30, now);
-  const [cur, prev] = await Promise.all([salesSummary(storeIds, r), salesSummary(storeIds, previousRange(r))]);
+  const [cur, prev] = await Promise.all([salesSummary(storeIds, r), salesSummary(storeIds, toDateRanges(today).mtdPrev)]);
   return { range: r, cur, prev, delta: delta(cur.netCents, prev.netCents) };
 }
 

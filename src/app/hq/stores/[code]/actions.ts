@@ -1,6 +1,7 @@
 "use server";
 // The store-opening checklist (HQ only): start it for a store, tick tasks off with a note, untick by mistake. And the
 // franchisee's owner sign-ins (HQ administrator only): add one, reset a password, deactivate or reactivate.
+import { forgetSignInFailures } from "@/server/lockout";
 import { revalidatePath } from "next/cache";
 import { db, tx } from "@/server/db";
 import { audit } from "@/server/audit";
@@ -99,6 +100,7 @@ export async function resetOwnerPassword(storeId: string, userId: string, _: Act
   if (!u) return fail("Owner not found.");
   const password = temporaryPassword();
   await db.user.update({ where: { id: u.id }, data: { passwordHash: await hashSecret(password), mustChangePassword: true, tempPasswordUntil: tempPasswordUntil(), passwordFails: 0, passwordLockedAt: null } });
+  await forgetSignInFailures(u.id);
   await db.session.deleteMany({ where: { userId: u.id } });
   await audit(db, c.g.actor, "user.password_reset", { storeId: c.store.id, entity: "User", entityId: u.id, data: { email: u.email, role: "OWNER" } });
   revalidatePath(`/hq/stores/${c.store.code}`);

@@ -229,16 +229,25 @@ export async function adjustStock(
   const variant = await t.variant.findUniqueOrThrow({ where: { id: a.variantId } });
   const cost = lot?.unitCostCents ?? variant.wholesaleCents;
   if (a.delta < 0 && !a.allowNegative && (lot?.onHand ?? 0) + a.delta < 0) throw new StockError(`Only ${lot?.onHand ?? 0} on hand in that batch`);
+  const guarded = !!lot && a.delta < 0 && !a.allowNegative;
   const level = lot
     ? t.stockLevel.update({ where: { id: lot.id }, data: { onHand: { increment: a.delta } } })
     : t.stockLevel.create({ data: { storeId: a.storeId, variantId: a.variantId, batchId: a.batchId, onHand: a.delta, unitCostCents: cost } });
+  // Two write-offs at once both pass the check above. This one takes the stock only while it is still there.
+  if (guarded && !(await t.stockLevel.updateMany({ where: { id: lot.id, onHand: { gte: -a.delta } }, data: { onHand: { increment: a.delta } } })).count)
+    throw new StockError("Someone just took stock from that batch. Refresh to see what's left");
   const movement = t.stockMovement.create({
     data: {
       id: a.id, storeId: a.storeId, variantId: a.variantId, batchId: a.batchId, qty: a.delta, type: a.type ?? "ADJUST",
       reason: a.reason, unitCostCents: cost, userId: a.userId, note: a.note, stockTakeId: a.stockTakeId,
     },
   });
-  await writeAll(t, [movement, level]);
+  if (guarded)
+    await movement.catch(async (e) => {
+      await t.stockLevel.update({ where: { id: lot.id }, data: { onHand: { decrement: a.delta } } }); // no movement (a repeated id, say): the stock goes back
+      throw e;
+    });
+  else await writeAll(t, [movement, level]);
   await queueStoreDay(t, a.storeId, dayKey(new Date())); // write-offs and stock-take counts post with the store's day
   return cost;
 }

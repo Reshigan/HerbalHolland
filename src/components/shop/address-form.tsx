@@ -35,7 +35,7 @@ export function AddressForm({ initial, provinces, onDone, compact }: { initial?:
         <TextInput id={`ad-city-${k}`} name="city" autoComplete="address-level2" defaultValue={v.city} required />
       </FieldRow>
       <FieldRow label="Province" htmlFor={`ad-prov-${k}`} error={state.fields?.province}>
-        <SelectInput id={`ad-prov-${k}`} name="province" defaultValue={v.province} required>
+        <SelectInput key={v.province} id={`ad-prov-${k}`} name="province" defaultValue={v.province} required>
           <option value="" disabled>
             Choose…
           </option>

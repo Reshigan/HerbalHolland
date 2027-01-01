@@ -10,7 +10,7 @@ import { ArrowRight, BookOpen, Leaf, Search, ShieldCheck, SlidersHorizontal, Sto
 import { getCustomer } from "@/server/auth";
 import { listCatalogue, PAGE_SIZE, SORTS, type SortKey } from "@/server/shop/catalogue";
 import { getPreferredStore, getStoreFootprint } from "@/server/shop/context";
-import { getClasses } from "@/server/shop/access";
+import { getClasses, getDispensaryAccess } from "@/server/shop/access";
 import { deliveryLive } from "@/server/payments";
 import { momentChip, momentLabel } from "@/components/shop/home-copy";
 import { dispensaryHasMatch, storeMatching } from "@/server/shop/search";
@@ -88,6 +88,8 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   const medical = classes.thcMode === "MEDICAL";
   // Nothing found: perhaps it's a licensed medicine (said without naming it), or a store's name.
   const [inDispensary, storeHit] = q && !res.total ? await Promise.all([dispensaryHasMatch(q, classes), storeMatching(q)]) : [false, null];
+  // A member who may see the dispensary gets its matches here, rather than a pointer to it.
+  const fromDispensary = inDispensary && customer && (await getDispensaryAccess()).allowed ? (await listCatalogue("licensed", { ...query, category: undefined, page: 1 }, { tier: customer.tier, storeId: store?.id, storeName: store?.name })).items : [];
   const licensedCategory = !!cat && !res.categories.some((c) => c.slug === cat.slug);
   const crumbs = cat && !licensedCategory ? [{ name: "Shop", path: "/shop" }, { name: cat.name, path: `/shop?category=${cat.slug}` }] : null;
   const catCount = cat ? (res.categories.find((c) => c.slug === cat.slug)?.count ?? 0) : 0;
@@ -207,11 +209,17 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
             <>
               <h2 className="sr-only">Products</h2>
               <ProductGrid items={res.items} eager menu={sort === "featured" && !q} />
-              <Pager page={query.page} pageSize={PAGE_SIZE} total={res.total} href={(p) => href({ page: String(p) })} noun="products" />
+              <Pager page={Math.min(query.page, Math.max(1, Math.ceil(res.total / PAGE_SIZE)))} pageSize={PAGE_SIZE} total={res.total} href={(p) => href({ page: String(p) })} noun="products" />
             </>
           ) : (
             <>
-            {inDispensary && (
+            {fromDispensary.length > 0 && (
+              <section aria-label="In the dispensary" className="mb-4">
+                <h2 className="menu-name text-2xl text-ink-100">In the dispensary</h2>
+                <ProductGrid items={fromDispensary} eager className="mt-3" />
+              </section>
+            )}
+            {inDispensary && !fromDispensary.length && (
               <Callout tone="brand" icon={<ShieldCheck className="h-5 w-5" />} title="This may be in the dispensary" className="mb-4">
                 {medical ? "Licensed medicines are for registered patients with a SAHPRA authorisation, so they aren't listed in the shop." : "Licensed products are for signed-in members aged 18 and older, so they aren't listed in the shop."}{" "}
                 <Link href="/dispensary" className="font-semibold text-white underline">
@@ -226,7 +234,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
                 </Link>
               </Callout>
             )}
-            {emptyRange ? (
+            {fromDispensary.length > 0 ? null : emptyRange ? (
             <div className="mt-6 border-y border-ink-800 px-6 py-16 text-center">
               <Leaf className="mx-auto h-8 w-8 text-ink-600" />
               <h2 className="menu-name mt-4 text-2xl text-ink-100">The range lands soon</h2>

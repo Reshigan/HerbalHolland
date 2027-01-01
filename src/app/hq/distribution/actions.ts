@@ -16,8 +16,8 @@ export async function actOnDcOrder(orderId: string, action: DcAction, _: ActionS
   const reason = str(fd, "reason");
   if ((action === "reject" || action === "cancel") && reason.length < 3) return fail("Give the store a reason.", { reason: "Required" });
   try {
-    if (reason) await db.stockOrder.update({ where: { id: orderId }, data: { notes: [order.notes, `${action === "reject" ? "Rejected" : "Cancelled"} by HQ (${g.user.name}): ${reason}`].filter(Boolean).join("\n") } });
     await actOnStockOrder(orderId, action, g.actor);
+    if (reason) await db.stockOrder.update({ where: { id: orderId }, data: { notes: [order.notes, `${action === "reject" ? "Rejected" : "Cancelled"} by HQ (${g.user.name}): ${reason}`].filter(Boolean).join("\n") } });
   } catch (e) {
     if (e instanceof PurchaseError) return fail(e.message);
     throw e;

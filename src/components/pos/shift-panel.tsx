@@ -2,7 +2,7 @@
 // Shift: open with a counted float (default R1,000); close with a denomination count, then
 // expected vs counted (finance.shiftCash), variance and a Z-report that prints at the till
 // and is emailed to the store. Also this till's device details and the signed-in person's commission.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LogOut, Printer, RefreshCw, Tablet, Wallet } from "lucide-react";
 import { InstallPrompt } from "@/components/ui/install-prompt";
 import { cn } from "@/lib/cn";
@@ -171,9 +171,12 @@ function OpenShift({ onOpened }: { onOpened: (s: BootShift) => void }) {
   );
 }
 
+// A count half done is still there after a look at another tab: serving a customer must not mean counting again.
+const halfCounted = new Map<string, Record<string, number>>();
+
 function CloseShift({ shift, x, onClosed }: { shift: BootShift; x: ZReport | null; onClosed: (r: ZReport) => void }) {
   const pos = usePos();
-  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [counts, setCounts] = useState<Record<string, number>>(() => halfCounted.get(shift.id) ?? {});
   const [notes, setNotes] = useState("");
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -196,6 +199,7 @@ function CloseShift({ shift, x, onClosed }: { shift: BootShift; x: ZReport | nul
     setError(null);
     try {
       const r = await api<{ report: ZReport }>("/api/pos/shift", { body: { action: "close", shiftId: shift.id, counts, notes: notes.trim() || undefined } });
+      halfCounted.delete(shift.id);
       onClosed(r.report);
       pos.toast("Shift closed and Z-report ready");
     } catch (e) {
@@ -219,7 +223,7 @@ function CloseShift({ shift, x, onClosed }: { shift: BootShift; x: ZReport | nul
       </p>
       {error && <Alert className="mt-4">{error}</Alert>}
       <div className="mt-5">
-        <DenominationGrid counts={counts} onChange={setCounts} />
+        <DenominationGrid counts={counts} onChange={(c) => { halfCounted.set(shift.id, c); setCounts(c); }} />
       </div>
       {manager ? (
         <div className="mt-4 grid grid-cols-2 gap-3 rounded-2xl bg-ink-950 p-4 ring-1 ring-ink-800 sm:grid-cols-3">
@@ -361,6 +365,7 @@ function CashMovements({ shiftId, x, onDone }: { shiftId: string; x: ZReport; on
   const cents = parseRand(amount);
   const ready = !!cents && cents > 0 && !!reason.trim() && !busy;
   const label = MOVE_KINDS.find((k) => k.value === kind)!.label;
+  const id = useRef<string | null>(null); // this movement's own id, kept until it is saved: trying again can't book it twice
 
   async function save() {
     if (!ready) return;
@@ -368,8 +373,9 @@ function CashMovements({ shiftId, x, onDone }: { shiftId: string; x: ZReport; on
     setError(null);
     try {
       const r = await api<{ report: ZReport }>("/api/pos/shift", {
-        body: { action: "movement", shiftId, kind, amountCents: cents, reason: reason.trim(), category: kind === "PAID_OUT" ? category : undefined },
+        body: { action: "movement", shiftId, kind, amountCents: cents, reason: reason.trim(), category: kind === "PAID_OUT" ? category : undefined, id: (id.current ??= crypto.randomUUID()) },
       });
+      id.current = null;
       onDone(r.report);
       setAmount("");
       setReason("");

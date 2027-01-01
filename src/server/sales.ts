@@ -7,7 +7,7 @@ import { madeToOrder } from "./merch";
 import { bumpStoreStat, bumpVariantStats, paymentColumn, type StoreStatDelta } from "./rollups";
 import { recordPurchase, redeemPoints, addPoints } from "./loyalty";
 import { getSettings } from "./settings";
-import { audit, type Actor } from "./audit";
+import { audit, SYSTEM, type Actor } from "./audit";
 import { shortCode } from "./counters";
 import { queueSaleInvoice } from "./invoices";
 import { isOffer, offerPromo, redeemOffers } from "./offers";
@@ -95,6 +95,9 @@ type PostArgs = {
   tradeOrderRef?: string | null; // the TO-… number, kept on the sale's note
   /** Not-yet-awaited writes that must land together with the sale's payments (a till trade sale's invoice). */
   alongside?: Prisma.PrismaPromise<unknown>[];
+  /** Gift vouchers among the payments, checked (checkVoucherTenders): their money is taken before the sale is written. */
+  vouchers?: VoucherTender[];
+  actor?: Actor;
 };
 
 export async function postSaleTx(t: Tx, a: PostArgs) {
@@ -112,6 +115,13 @@ export async function postSaleTx(t: Tx, a: PostArgs) {
     (a.quote.promotionId
       ? (await t.campaign.findFirst({ where: { promotionId: a.quote.promotionId, status: "SENT" }, orderBy: { sentAt: "desc" }, select: { id: true } }))?.id
       : null);
+
+  // What the sale spends of the member's (voucher money, My Deals, points) goes first, each with a guard: if another
+  // till or the shop spent it a moment ago, the sale stops here with nothing written. D1 can't roll back, so taking it
+  // after the sale left a refused sale on record as paid. A failure from here on is put right by takeBackSale.
+  await redeemVoucherTendersTx(t, a.vouchers ?? [], { saleId: a.id, orderId: a.orderId, storeId: a.storeId, actor: a.actor ?? SYSTEM });
+  if (a.customerId && a.quote.offerIds?.length) await redeemOffers(t, a.quote.offerIds, { saleId: a.id });
+  if (a.customerId && a.redeemNow && a.pointsRedeemed > 0) await redeemPoints(t, { customerId: a.customerId, points: a.pointsRedeemed, storeId: a.storeId, saleId: a.id, overdraw: !!a.offline });
 
   const sale = await t.sale.create({
     data: {
@@ -168,8 +178,6 @@ export async function postSaleTx(t: Tx, a: PostArgs) {
 
   let pointsEarned = 0;
   if (a.customerId) {
-    if (a.quote.offerIds?.length) await redeemOffers(t, a.quote.offerIds, { saleId: sale.id });
-    if (a.redeemNow && a.pointsRedeemed > 0) await redeemPoints(t, { customerId: a.customerId, points: a.pointsRedeemed, storeId: a.storeId, saleId: sale.id, overdraw: !!a.offline });
     const noEarn = a.quote.lines.filter((l) => l.noEarn || (!!l.noPoints && l.noPoints !== "special")).reduce((s, l) => s + l.totalCents, 0);
     const r = await recordPurchase(t, {
       customerId: a.customerId, storeId: a.storeId, paidCents: Math.max(0, total - a.pointsRedeemed * POINT_VALUE_CENTS - noEarn), totalCents: total,
@@ -288,14 +296,15 @@ export const FULL_TAX_INVOICE_OVER_CENTS = 500_000;
  * (and maybe some stock taken) without its payments. A retry then looked like a duplicate and the sale was lost. This
  * takes such a remainder back in one batch, so the retry posts the sale properly: true when it did. A sale from the
  * last minute may still be posting, so that one is left alone and the till is asked to try again.
+ * What the sale spent of the member's (voucher money, points, My Deals) goes back with it.
  * ponytail: covers a stop before the payments are written. One after that has its lines, stock, payments, cost and
- * trade invoice, and answers as a duplicate, but its points, My Deals, voucher balance and daily totals can be missing.
- * A retry can finish those only once each one writes its balance and a row naming the sale in one batch.
+ * trade invoice, and answers as a duplicate, but its points earned and daily totals can be missing.
  */
+const STILL_SAVING = "This sale is still being saved. Wait a minute, then try again";
 export async function undoHalfSale(id: string, opts: { now?: boolean } = {}): Promise<boolean> {
   const s = await db.sale.findUnique({ where: { id }, select: { storeId: true, createdAt: true, syncedAt: true, totalCents: true, costCents: true, _count: { select: { lines: true, payments: true } } } });
   if (!s || s._count.payments || s.costCents || (s._count.lines && !s.totalCents)) return false;
-  if (!opts.now && Date.now() - s.syncedAt.getTime() < 60_000) throw new SaleError("This sale is still being saved. Wait a minute, then try again", "SALE_POSTING");
+  if (!opts.now && Date.now() - s.syncedAt.getTime() < 60_000) throw new SaleError(STILL_SAVING, "SALE_POSTING");
   const moves = await db.stockMovement.findMany({ where: { storeId: s.storeId, createdAt: s.createdAt, saleId: id }, select: { id: true, variantId: true, batchId: true, qty: true } });
   await db.$transaction([
     ...moves.flatMap((m) => [
@@ -305,7 +314,51 @@ export async function undoHalfSale(id: string, opts: { now?: boolean } = {}): Pr
     db.compCode.updateMany({ where: { storeId: s.storeId, saleId: id }, data: { usedAt: null, saleId: null, valueCents: null } }),
     db.sale.delete({ where: { id } }),
   ]);
+  await releaseSpend(id);
   return true;
+}
+
+/** Gives back the voucher money, points and My Deals taken for a sale that isn't on record. Each row goes in the same batch as its balance, so doing it twice gives nothing twice. */
+async function releaseSpend(saleId: string) {
+  const [vouchers, points] = await Promise.all([
+    db.voucherRedemption.findMany({ where: { saleId, cents: { gt: 0 } } }),
+    db.loyaltyEntry.findMany({ where: { saleId, kind: "REDEEM" } }),
+  ]);
+  for (const r of vouchers)
+    await db.$transaction([
+      db.voucherRedemption.delete({ where: { id: r.id } }),
+      db.giftVoucher.update({ where: { id: r.voucherId }, data: { balanceCents: { increment: r.cents } } }),
+      db.giftVoucher.updateMany({ where: { id: r.voucherId, status: "REDEEMED", expiresAt: { gt: new Date() } }, data: { status: "ACTIVE" } }),
+    ]);
+  for (const p of points)
+    await db.$transaction([db.loyaltyEntry.delete({ where: { id: p.id } }), db.customer.update({ where: { id: p.customerId }, data: { points: { decrement: p.points } } })]);
+  await db.memberOffer.updateMany({ where: { saleId, orderId: null }, data: { redeemedAt: null, saleId: null } });
+}
+
+/** After a sale failed to post, outside its tx(): takes back what it wrote and spent, unless it got as far as its payments (then it stands). */
+export async function takeBackSale(id: string) {
+  if (!(await undoHalfSale(id, { now: true })) && !(await db.sale.count({ where: { id } }))) await releaseSpend(id);
+}
+
+/**
+ * Runs `post` for a sale that spends vouchers, points or My Deals, one request at a time per sale id: the till sending
+ * the same sale twice at once must not spend twice, nor the loser take back what the winner spent. A lease left by a
+ * request that died lapses after a minute, and what that one had spent goes back first.
+ */
+async function spendingOnce<T>(id: string, post: () => Promise<T>): Promise<T> {
+  const key = `sale-lease:${id}`;
+  if ((await db.staffPushEvent.deleteMany({ where: { key, sentAt: { lt: new Date(Date.now() - 60_000) } } })).count) await takeBackSale(id);
+  await db.staffPushEvent.create({ data: { key } }).catch((e) => {
+    throw prismaCode(e) === "P2002" ? new SaleError(STILL_SAVING, "SALE_POSTING") : e;
+  });
+  try {
+    return await post();
+  } catch (e) {
+    await takeBackSale(id).catch((x) => console.error("[sales] take back of a failed sale", id, x));
+    throw e;
+  } finally {
+    await db.staffPushEvent.deleteMany({ where: { key } }).catch(() => undefined);
+  }
 }
 
 export async function postPosSale(input: PosSaleInput, ctx: { storeId: string; deviceId: string; staffId: string; staffName: string }) {
@@ -382,7 +435,7 @@ export async function postPosSale(input: PosSaleInput, ctx: { storeId: string; d
   const actor: Actor = { type: "USER", id: ctx.staffId, name: ctx.staffName };
   const createdAt = createdAtOf(input);
 
-  const result = await tx(async (t) => {
+  const post = () => tx(async (t) => {
     // The member's limits (patient grams, drop limits, a welcome gift or capped promotion, My Deals) are decided under
     // the member's row lock, taken first (then the promotion's, then stock: the one order in locks.ts), and checked
     // again: another till or the shop may have sold to this member while this sale waited. The member's own history is
@@ -410,9 +463,8 @@ export async function postPosSale(input: PosSaleInput, ctx: { storeId: string; d
       id: input.id, number, storeId: ctx.storeId, channel: "POS", shiftId: input.shiftId, staffId: ctx.staffId, soldById: soldBy?.id,
       deviceId: ctx.deviceId, customerId: customer?.id, quote: gone.length ? { ...q, offerIds: q.offerIds.filter((id) => !gone.includes(id)) } : q,
       promoCode: input.promoCode, payments: tenders, pointsRedeemed: points, redeemNow: true, ageCheck: input.ageCheck ?? (customer?.ageVerifiedAt ? "VERIFIED" : "NONE"),
-      offline, createdAt, campaignId: input.campaignId, buyer: input.buyer,
+      offline, createdAt, campaignId: input.campaignId, buyer: input.buyer, vouchers, actor,
     });
-    await redeemVoucherTendersTx(t, vouchers, { saleId: sale.id, storeId: ctx.storeId, actor });
     if (input.seq) await t.device.updateMany({ where: { id: ctx.deviceId, seq: { lt: input.seq } }, data: { seq: input.seq } });
     if (!rules.ok) await audit(t, actor, "compliance.offline_exception", { storeId: ctx.storeId, entity: "Sale", entityId: sale.id, data: { blocks: rules.blocks } });
     if (promo) await audit(t, actor, "promotion.after_payment", { storeId: ctx.storeId, entity: "Sale", entityId: sale.id, data: { problem: promo, promotionId: q.promotionId, offline } });
@@ -426,7 +478,12 @@ export async function postPosSale(input: PosSaleInput, ctx: { storeId: string; d
     return { sale, duplicate: false };
   });
   // Member sales are not emailed: the member sees each purchase and its tax invoice in the member app (/club/invoices).
-  return result;
+  if (vouchers.length || points || q.offerIds.length) return spendingOnce(input.id, post);
+  return post().catch(async (e) => {
+    // The same sale sent twice at once: the other one is writing it.
+    if (prismaCode(e) === "P2002" && (await db.sale.count({ where: { id: input.id } }))) throw new SaleError(STILL_SAVING, "SALE_POSTING");
+    throw e;
+  });
 }
 
 /** The My Deals among a quote's promotions that the member no longer has unused: another purchase took them (read under the member's lock). */

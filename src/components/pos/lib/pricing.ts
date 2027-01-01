@@ -99,7 +99,7 @@ export function priceBasket(
     unitPriceCents: unit,
     shelfCents: price.shelfCents,
     rrpCents: price.rrpCents,
-    priceRule: price.rule,
+    priceRule: unit === price.unitCents ? price.rule : null,
     grossCents: r.lines[idx].grossCents,
     discountCents: r.lines[idx].discountCents,
     totalCents: r.lines[idx].totalCents,

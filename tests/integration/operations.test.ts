@@ -220,7 +220,7 @@ describe("Supplier invoices", () => {
     expect((await invoicesForOrder(w.store.id, po.id)).map((i) => i.id)).toEqual([inv.id]);
     expect(await tx((t) => recordStatementInvoice(t, po.id, a))).toBeNull(); // once per order
     // From another store too (the fixture's only other location is the DC).
-    const net = await db.stockOrder.create({ data: { number: "PO-T9", kind: "NETWORK", status: "RECEIVED", buyerId: w.store.id, sellerId: w.dc.id, receivedAt: new Date(), lines: { create: [{ variantId: w.oilV.id, qty: 2, receivedQty: 2, unitCostCents: 28_000 }] } } });
+    const net = await db.stockOrder.create({ data: { number: "PO-T9", kind: "NETWORK", status: "RECEIVED", vatCents: 8_400, buyerId: w.store.id, sellerId: w.dc.id, receivedAt: new Date(), lines: { create: [{ variantId: w.oilV.id, qty: 2, receivedQty: 2, unitCostCents: 28_000 }] } } });
     expect(await tx((t) => recordStatementInvoice(t, net.id, a))).toMatchObject({ number: "PO-T9", totalCents: 64_400, vatCents: 8_400, onStatement: true, status: "DUE" });
 
     await expect(paySupplierInvoice(inv.id, w.store.id, {}, a)).rejects.toThrow("settles on the franchise statement");

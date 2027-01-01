@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useEffect, useMemo, useState } from "react";
+import { Fragment, useActionState, useEffect, useMemo, useState } from "react";
 import { ArrowRight, CheckCircle2, KeyRound, LockKeyhole, Mail, MessageSquareText, Smartphone, UserRound } from "lucide-react";
 import { authFlow, type AuthState } from "@/server/shop/actions";
 import { buttonClass } from "@/components/ui/button";
@@ -381,6 +381,9 @@ function DobPicker({ initial, error }: { initial?: string; error?: string }) {
 
 function RegisterStep({ keyTerms, state, action, pending, hidden, stores, defaultStoreId, referral, consentWording, partner, shareOffers, pinned }: StepProps & { stores: StoreOpt[]; defaultStoreId?: string | null; referral?: { code: string; name: string } | null; consentWording: string; partner?: { name: string } | null; shareOffers?: ShareOffer[]; keyTerms?: readonly string[] }) {
   const v = state.values ?? {};
+  const [seen, setSeen] = useState(state);
+  const [answer, setAnswer] = useState(0);
+  if (seen !== state) (setSeen(state), setAnswer(answer + 1));
   const cities = useMemo(() => [...new Set(stores.map((s) => s.city))].sort(), [stores]);
 
   return (
@@ -410,7 +413,10 @@ function RegisterStep({ keyTerms, state, action, pending, hidden, stores, defaul
         </FieldRow>
       </div>
 
-      <DobPicker initial={v.dob} error={state.fields?.dob} />
+      {/* Keyed by answer: the form reset after an error empties the lists on screen but not what they hold. */}
+      <Fragment key={answer}>
+        <DobPicker initial={v.dob} error={state.fields?.dob} />
+      </Fragment>
 
       <FieldRow label="Home store" htmlFor="reg-store" error={state.fields?.homeStoreId} hint="Where you'll usually collect. You can change it any time.">
         {/* Keyed: a select keeps its first default through React's post-action form reset, so it remounts with the store sent. */}

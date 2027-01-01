@@ -19,7 +19,7 @@ export async function franchiseStatements(ids: string[], month: string): Promise
     // Every store's received orders of the month: the statements list covers nearly all of them anyway.
     db.stockOrder.findMany({
       where: { status: "RECEIVED", receivedAt: { gte: r.start, lt: r.end }, kind: { in: ["WHOLESALE", "NETWORK"] } },
-      select: { kind: true, buyerId: true, sellerId: true, lines: { select: { receivedQty: true, unitCostCents: true } } },
+      select: { kind: true, buyerId: true, sellerId: true, vatCents: true, lines: { select: { receivedQty: true, unitCostCents: true } } },
     }),
   ]);
   const byId = new Map(stores.map((s) => [s.id, s]));

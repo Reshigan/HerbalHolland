@@ -55,6 +55,7 @@ export default async function ProductPage({ params, searchParams }: { params: Pr
   const edit = can(user, "network");
   const input: ProductInput = {
     ...product,
+    version: product.updatedAt.toISOString(),
     flavours: asList(product.flavours),
     effects: asList(product.effects),
     claims: asList(product.claims),

@@ -236,6 +236,9 @@ describe("promotions", () => {
     const basket = [...lines, { key: "g", productId: "grinder", categoryId: "acc", qty: 1, unitPriceCents: 35000 }];
     expect(applyPromotions(basket, [gift]).lines[2].discountCents).toBe(35000);
     expect(applyPromotions([lines[1]], [gift]).lines[0].discountCents).toBe(0);
+    // The grinder does not pay for itself: R350 of goods and the R350 grinder is not R600 spent.
+    const short = [{ key: "a", productId: "x", categoryId: "y", qty: 1, unitPriceCents: 35000 }, basket.at(-1)!];
+    expect(applyPromotions(short, [gift]).lines[1].discountCents).toBe(0);
   });
   it("excluded lines (medicines, s18A) neither get nor unlock deals", () => {
     const med = [{ key: "m", productId: "thc", categoryId: "flower", qty: 2, unitPriceCents: 30000, noPromo: true }, lines[1]];

@@ -1,4 +1,5 @@
 "use client";
+import { typedQty } from "@/lib/cn";
 import { useState } from "react";
 import { centsToInput, zar } from "@/lib/money";
 import { Field, Input, Select } from "@/components/ui/form";
@@ -41,7 +42,7 @@ export function ListingForm({ items, action }: { items: ListableItem[]; action: 
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Units" htmlFor="list-qty">
-          <Input id="list-qty" name="qty" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value.replace(/[^\d]/g, ""))} />
+          <Input id="list-qty" name="qty" inputMode="numeric" value={qty} onChange={(e) => setQty(typedQty(e.target.value, 6))} />
           <FieldError name="qty" />
         </Field>
         <Field label="Price each, ex VAT" htmlFor="list-price">

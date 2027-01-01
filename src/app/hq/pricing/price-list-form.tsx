@@ -64,8 +64,8 @@ export function PriceListForm({
                 const p = parseRand(it.price);
                 const diff = base && p ? (p - base) / base : null;
                 return (
-                  <div key={i} className="grid grid-cols-[1fr_auto] gap-2 rounded-xl border border-ink-100 p-2 sm:grid-cols-[1fr_8rem_6rem_2.5rem] sm:border-0 sm:p-0">
-                    <Select name="itemVariant" aria-label={`Item ${i + 1}`} value={it.variantId} onChange={(e) => set(i, { variantId: e.target.value })} wrapperClassName="col-span-2 sm:col-span-1">
+                  <div key={i} className="grid grid-cols-[1fr_1fr_auto] gap-2 rounded-xl border border-ink-100 p-2 sm:grid-cols-[1fr_8rem_6rem_2.5rem] sm:border-0 sm:p-0">
+                    <Select name="itemVariant" aria-label={`Item ${i + 1}`} value={it.variantId} onChange={(e) => set(i, { variantId: e.target.value })} wrapperClassName="col-span-3 sm:col-span-1">
                       <option value="">Choose an item…</option>
                       {groups.map((g) => (
                         <optgroup key={g} label={g}>

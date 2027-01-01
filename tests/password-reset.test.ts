@@ -11,6 +11,7 @@ vi.mock("@/server/db", () => ({ db: {
     updateMany: async ({ where }: { where: { id: string; passwordHash: string | null } }) => ({ count: users[where.id]?.passwordHash === where.passwordHash ? 1 : 0 }),
   },
   session: { deleteMany: async () => ({ count: 0 }) },
+  throttle: { deleteMany: async () => ({ count: 0 }) },
 } }));
 vi.mock("@/server/background", () => ({ background: vi.fn() }));
 vi.mock("@/server/graph-mail", () => ({ graphConfigured: () => true }));

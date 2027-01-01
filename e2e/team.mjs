@@ -102,7 +102,7 @@ try {
     await office.goto(`${BASE}/api/auth/demo?email=manager.pta01@herbalholland.com&next=/store/PTA01/settings`);
     await hydrated(office.locator("#phone-for"));
     await office.locator("#phone-for").fill("Code phone");
-    await office.getByRole("button", { name: "Get code" }).click();
+    await office.getByRole("button", { name: "Get phone code" }).click();
     const code = (await office.getByText(/Code for Code phone's phone/).textContent()).match(/[A-Z2-9]{4}-[A-Z2-9]{4}/)[0];
     await shot(office, "office-code");
     const other = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();

@@ -36,6 +36,7 @@ export default async function StockOrderPage({ params }: { params: Promise<{ cod
   const avail = isSeller && o.status === "APPROVED" ? await availability([store.id], lines.map((l) => l.variantId)) : null;
   const back = isBuyer ? `/store/${store.code}/purchasing` : `/store/${store.code}/network?tab=orders`;
   const received = o.status === "RECEIVED" ? receivedValue(o) : null;
+  const incl = o.vatCents ? " incl. VAT" : ""; // a seller that isn't a VAT vendor charges none
   const receivedEx = lines.reduce((s, l) => s + (l.receivedQty ?? 0) * l.unitCostCents, 0);
   const units = lines.reduce((s, l) => s + l.qty, 0);
   const shortReceived = lines.reduce((s, l) => s + (l.receivedQty != null && l.shippedQty != null ? Math.max(0, l.shippedQty - l.receivedQty) : 0), 0);
@@ -79,6 +80,7 @@ export default async function StockOrderPage({ params }: { params: Promise<{ cod
           <div className="mt-3">
             <ReceiveForm
               action={receiveOrder.bind(null, store.code, id)}
+              vat={o.vatCents > 0}
               lines={lines.map((l) => ({
                 id: l.id,
                 name: `${l.variant.product.name} · ${l.variant.name}`,
@@ -137,13 +139,13 @@ export default async function StockOrderPage({ params }: { params: Promise<{ cod
       {o.status === "RECEIVED" &&
         (isBuyer ? (
           <Notice tone="success" className="mb-6">
-            Received {o.receivedAt ? fmtDateTime(o.receivedAt) : ""} ({zar(received ?? 0)} incl. VAT).{" "}
+            Received {o.receivedAt ? fmtDateTime(o.receivedAt) : ""} ({zar(received ?? 0)}{incl}).{" "}
             {d.invoiceSentAt ? `Tax invoice emailed ${fmtDateTime(d.invoiceSentAt)}.` : "Tax invoice is being emailed."} Settled on the {fmtMonth(o.receivedAt ?? o.createdAt)} franchise statement.
             {shortReceived > 0 && <span className="mt-1 block font-semibold">{plural(shortReceived, "unit")} short against the delivery note, recorded on the order for {o.seller.name}. You&apos;re only invoiced for what you received.</span>}
           </Notice>
         ) : (
           <Notice tone={shortReceived > 0 ? "warn" : "success"} className="mb-6">
-            {o.buyer.name} received this {o.receivedAt ? fmtDateTime(o.receivedAt) : ""} ({zar(received ?? 0)} incl. VAT), cleared by HQ on the {fmtMonth(o.receivedAt ?? o.createdAt)} franchise statement.
+            {o.buyer.name} received this {o.receivedAt ? fmtDateTime(o.receivedAt) : ""} ({zar(received ?? 0)}{incl}), cleared by HQ on the {fmtMonth(o.receivedAt ?? o.createdAt)} franchise statement.
             {shortReceived > 0 && <span className="mt-1 block font-semibold">They received {plural(shortReceived, "unit")} fewer than you shipped, so those units aren&apos;t paid for. Check the dispatch and courier.</span>}
           </Notice>
         ))}
@@ -285,14 +287,18 @@ export default async function StockOrderPage({ params }: { params: Promise<{ cod
           <Card>
             <CardHeader title="Value" />
             <CardBody className="pt-3">
-              <Line label="Ordered, ex VAT" value={zar(o.subtotalCents)} />
-              <Line label="VAT 15%" value={zar(o.vatCents)} muted />
-              <Line label="Ordered, incl. VAT" value={zar(o.totalCents)} strong />
+              {o.vatCents > 0 && (
+                <>
+                  <Line label="Ordered, ex VAT" value={zar(o.subtotalCents)} />
+                  <Line label="VAT 15%" value={zar(o.vatCents)} muted />
+                </>
+              )}
+              <Line label={`Ordered${incl && ","}${incl}`} value={zar(o.totalCents)} strong />
               {received != null && (
                 <>
                   <div className="my-2 border-t border-ink-100" />
-                  <Line label="Received, ex VAT" value={zar(receivedEx)} muted />
-                  <Line label="Invoiced, incl. VAT" value={zar(received)} strong />
+                  {o.vatCents > 0 && <Line label="Received, ex VAT" value={zar(receivedEx)} muted />}
+                  <Line label={`Invoiced${incl && ","}${incl}`} value={zar(received)} strong />
                 </>
               )}
               <div className="mt-3 space-y-1 border-t border-ink-100 pt-3 text-xs text-ink-500">

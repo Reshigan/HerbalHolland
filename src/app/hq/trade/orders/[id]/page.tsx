@@ -67,7 +67,7 @@ export default async function TradeOrderPage({ params, searchParams }: { params:
         <div className="min-w-0 space-y-6 xl:col-span-2">
           {canAct && (next.includes("pick") || next.includes("ship")) && (
             <Card className="border-brand-300 ring-4 ring-brand-500/10">
-              <CardHeader title="At the distribution centre" description={o.status === "PLACED" ? "Start picking, or ship it straight away." : "Ship it with the courier and tracking number. A line that can't be filled ships short and is invoiced for what went."} />
+              <CardHeader title="At the distribution centre" description={o.status === "PLACED" ? (next.includes("ship") ? "Start picking, or ship it straight away." : "The store packs this one and hands it over.") : "Ship it with the courier and tracking number. A line that can't be filled ships short and is invoiced for what went."} />
               <CardBody className="flex flex-col items-start gap-4">
                 {next.includes("pick") && <ActionButton action={pickOrder.bind(null, o.id)} variant="outline" pendingLabel="Starting…">Start picking</ActionButton>}
                 {next.includes("ship") && (

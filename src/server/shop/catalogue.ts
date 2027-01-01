@@ -80,6 +80,10 @@ export function dealsFor(p: { id: string; categoryId: string; regClass: string }
   return pr.promos.filter((d) => d.kind !== "MULTIPLIER" && (qualifies(d, p) || rewards(d, p)));
 }
 
+/** On a multi-buy or bonus buy, one unit is the walk-in price: no member price, whatever the quantity (applyGuarded's rule). */
+export const comboDeal = (p: { id: string; categoryId: string; regClass: string }, pr: Pricing) =>
+  pr.noStack && dealsFor(p, pr).some((d) => (d.kind === "MULTIBUY" || d.kind === "BUY_X_GET_Y") && qualifies(d, p));
+
 /** A single-unit line deal (x% or Rx off, no minimum spend) that applies straight to the shelf price. */
 export const directDeal = (p: { id: string; categoryId: string; regClass: string }, pr: Pricing) =>
   dealsFor(p, pr).find((d) => (d.kind === "PERCENT" || d.kind === "FIXED") && !d.minSpendCents && qualifies(d, p));
@@ -173,7 +177,9 @@ export async function buildCards(products: CatalogueProduct[], who: Shopper, rea
       // Members: their tier price against the walk-in shelf price ("Bloom price").
       let wasCents: number | null = cheapest.price.shelfCents > priceCents ? cheapest.price.shelfCents : null;
       let priceNote = wasCents ? (pr.tierName && cheapest.price.rule?.startsWith(pr.tierName) ? `${pr.tierName} price` : cheapest.price.rule) : null;
-      const rewardsCents = rewardsPrice(cheapest.v, p.regClass, pr);
+      const combo = comboDeal(p, pr);
+      const rewardsCents = combo ? null : rewardsPrice(cheapest.v, p.regClass, pr);
+      if (combo) (priceCents = Math.min(...priced.map((x) => x.price.shelfCents))), (wasCents = null), (priceNote = null);
       const deals = dealsFor(p, pr);
       const direct = directDeal(p, pr);
       if (direct) {
@@ -318,8 +324,9 @@ export async function listCatalogue(scope: "public" | "licensed", q: ListQuery, 
   const sortKey: SortKey = q.sort && (q.sort !== "relevance" || relevance) ? q.sort : relevance ? "relevance" : "featured";
   rows = [...rows].sort(sorters[sortKey]);
   const prices = all.map((c) => c.priceCents);
+  const page = Math.min(q.page, Math.max(1, Math.ceil(rows.length / PAGE_SIZE))); // past the end: the last page
   return {
-    items: rows.slice((q.page - 1) * PAGE_SIZE, q.page * PAGE_SIZE),
+    items: rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
     total: rows.length,
     categories,
     grades,

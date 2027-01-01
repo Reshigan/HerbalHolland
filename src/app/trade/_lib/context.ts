@@ -47,7 +47,8 @@ export async function cartQuote(account: Pick<TradeAccount, "id" | "dcId">) {
 export async function orderingProblem(a: Pick<TradeAccount, "id" | "kind" | "classes" | "regNumber" | "status" | "holdReason">) {
   const licence = a.status === "APPROVED" || a.status === "ON_HOLD" ? await licenceProblem({ ...a, classes: asList(a.classes) }) : null;
   if (licence) return `Ordering is paused: ${licence}. Upload it under Account › Licences.`;
-  if (a.status === "APPROVED") return null;
+  // A hold stops credit, not trade: an EFT order still goes through (placeTradeOrder decides; the checkout offers EFT only).
+  if (a.status === "APPROVED" || (a.status === "ON_HOLD" && a.holdReason !== "licence")) return null;
   const base = ACCOUNT_STATUS_PROBLEM[a.status as keyof typeof ACCOUNT_STATUS_PROBLEM] ?? "This trade account can't order right now";
-  return a.status === "ON_HOLD" && a.holdReason && a.holdReason !== "overdue" && a.holdReason !== "licence" ? `${base}. Reason given: ${a.holdReason}` : base;
+  return base;
 }

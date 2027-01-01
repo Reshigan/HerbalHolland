@@ -6,7 +6,6 @@ import { canBuyOnline } from "@/lib/launch-phase";
 import { deliveryLive } from "@/server/payments";
 import { ProductArt } from "@/components/product/art";
 import { ProductCardView } from "./product-card-view";
-import { Reveal } from "./motion";
 import { cn } from "@/lib/cn";
 import { gradeRank } from "@/lib/grades";
 import type { ProductCard as Card } from "@/server/shop/catalogue";
@@ -37,7 +36,7 @@ export async function ProductGrid({ items, buyable, className, eager = false, me
   const list = menu ? [...items].sort((a, b) => a.category.sortOrder - b.category.sortOrder || a.category.slug.localeCompare(b.category.slug) || gradeRank(a.grade?.key) - gradeRank(b.grade?.key)) : items;
   const manyCategories = new Set(items.map((p) => p.category.slug)).size > 1;
   return (
-    <Reveal stagger className={cn(LIST, !menu && "border-t border-ink-800", className)}>
+    <div className={cn(LIST, !menu && "border-t border-ink-800", className)}>
       {list.flatMap((p, i) => {
         const photo = p.photo;
         const bar = menu && (i === 0 || groupKey(list[i - 1]) !== groupKey(p)) && (
@@ -65,6 +64,6 @@ export async function ProductGrid({ items, buyable, className, eager = false, me
         );
         return bar ? [bar, card] : [card];
       })}
-    </Reveal>
+    </div>
   );
 }

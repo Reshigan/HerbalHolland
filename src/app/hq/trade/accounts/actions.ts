@@ -221,6 +221,7 @@ export async function adjustLedger(id: string, _: ActionState, fd: FormData): Pr
   const fields: Record<string, string> = {};
   const cents = parseRand(str(fd, "amount"));
   if (cents == null || cents === 0) fields.amount = "A signed amount: negative reduces what the account owes";
+  else if (Math.abs(cents) > 100_000_000) fields.amount = "At most R1 000 000 at a time. Check the amount";
   const note = str(fd, "note");
   if (note.length < 3) fields.note = "An adjustment needs a note";
   if (Object.keys(fields).length) return fail("Check the highlighted fields.", fields);

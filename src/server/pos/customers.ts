@@ -25,7 +25,7 @@ async function visitsHere(storeId: string, customerIds: string[]) {
 }
 
 export async function searchCustomers(raw: string, storeId: string): Promise<CustomerHit[]> {
-  const q = raw.trim();
+  const q = raw.trim().slice(0, 40).trim(); // D1 refuses a longer LIKE pattern
   if (q.length < 2) return [];
   const memberNo = memberNoFrom(q);
   const phone = normalisePhone(q);

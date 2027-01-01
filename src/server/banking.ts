@@ -22,7 +22,7 @@ export const canVerify = (role: Role) => ["OWNER", "AREA_MANAGER", "HQ_ADMIN", "
 /** Closed cash-ups whose cash hasn't been banked, oldest first, with what each hands over and by when. */
 export async function waitingCash(storeId: string, now = new Date()) {
   const { banking } = await getSettings();
-  const shifts = await db.shift.findMany({ where: { storeId, depositId: null, closedAt: { not: null }, countedCashCents: { not: null } }, orderBy: { closedAt: "asc" }, take: 200 });
+  const shifts = await db.shift.findMany({ where: { storeId, depositId: null, closedAt: { not: null }, countedCashCents: { gt: db.shift.fields.openingFloatCents } }, orderBy: { closedAt: "asc" }, take: 200 });
   return shifts
     .map((s) => ({ ...s, cashCents: cashToBank(s), dueOn: bankBy(s.closedAt!, banking.dueBusinessDays), overdue: isOverdue(s.closedAt!, banking.dueBusinessDays, now) }))
     .filter((s) => s.cashCents > 0);
@@ -40,6 +40,8 @@ export async function recordDeposit(
   if (!type) throw new BankingError("The slip must be a photo (JPEG, PNG, HEIC or WebP) or a PDF");
   const shifts = await db.shift.findMany({ where: { id: { in: a.shiftIds }, storeId: a.storeId, depositId: null, closedAt: { not: null }, countedCashCents: { not: null } } });
   if (shifts.length !== new Set(a.shiftIds).size) throw new BankingError("Some of those cash-ups are already banked. Refresh and try again");
+  const opened = shifts.map((s) => dayKey(s.openedAt)).sort().at(-1)!;
+  if (a.bankedOn.toISOString().slice(0, 10) < opened) throw new BankingError("That day is before one of these cash-ups was taken. Check the date on the slip");
   const expected = shifts.reduce((t, s) => t + cashToBank(s), 0);
 
   const key = `slips/${a.storeCode}/${dayKey(a.bankedOn).slice(0, 7)}/${randomUUID()}.${extFor(type)}`;

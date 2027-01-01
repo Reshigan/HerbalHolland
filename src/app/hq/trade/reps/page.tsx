@@ -151,8 +151,10 @@ export default async function RepsPage() {
                     </div>
                   </ActionForm>
                   <ActionForm action={setRepStores.bind(null, r.id)} className="mt-5 border-t border-ink-100 pt-4">
+                    <details>
+                      <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-ink-900">Sells for: {retail.filter((st) => asList<string>(r.repStores).includes(st.id)).map((st) => st.name).join(", ") || "any store"}</summary>
                     <fieldset>
-                      <legend className="text-sm font-medium text-ink-900">Sells for</legend>
+                      <legend className="sr-only">Sells for</legend>
                       <p className="mt-0.5 text-xs text-ink-500">The stores where this rep&apos;s orders are collected. None ticked: any store.</p>
                       <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
                         {retail.map((st) => (
@@ -166,9 +168,10 @@ export default async function RepsPage() {
                     <div className="mt-3">
                       <SubmitButton variant="outline" pendingLabel="Saving…">Save stores</SubmitButton>
                     </div>
+                    </details>
                   </ActionForm>
                   <div className="mt-5 flex flex-wrap gap-3 border-t border-ink-100 pt-4">
-                    <ActionButton action={resetRepPassword.bind(null, r.id)}>New temporary password</ActionButton>
+                    <ActionButton action={resetRepPassword.bind(null, r.id)}>{r.phone ? "New temporary PIN" : "New temporary password"}</ActionButton>
                     <ActionButton action={setRepActive.bind(null, r.id, !r.active)}>{r.active ? "Switch off" : "Switch back on"}</ActionButton>
                   </div>
                 </CardBody>

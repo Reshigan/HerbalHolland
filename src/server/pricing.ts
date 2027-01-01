@@ -261,7 +261,7 @@ export async function quote(opts: QuoteInput): Promise<Quote> {
     rrpCents: price.rrpCents,
     shelfCents: price.shelfCents,
     unitPriceCents: unit,
-    priceRule: price.rule,
+    priceRule: unit === price.unitCents ? price.rule : null, // a deal or the margin floor took the rule's price away, so its name goes too
     priceValidUntil: price.validUntil,
     grossCents: r.lines[idx].grossCents,
     discountCents: r.lines[idx].discountCents,

@@ -1,4 +1,5 @@
 "use server";
+import { forgetSignInFailures } from "@/server/lockout";
 import { revalidatePath } from "next/cache";
 import { db } from "@/server/db";
 import { audit } from "@/server/audit";
@@ -62,6 +63,7 @@ export async function resetPassword(userId: string, _: ActionState): Promise<Act
   if (!u || !ROLES.includes(u.role)) return fail("User not found.");
   const { password, data } = await temporary();
   await db.user.update({ where: { id: userId }, data: { ...data, passwordFails: 0, passwordLockedAt: null } });
+  await forgetSignInFailures(userId);
   await db.session.deleteMany({ where: { userId } });
   await audit(db, g.actor, "user.password_reset", { entity: "User", entityId: userId, data: { email: u.email } });
   revalidatePath("/hq/team");

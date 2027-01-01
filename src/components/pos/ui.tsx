@@ -2,7 +2,7 @@
 // Till UI primitives: dark surfaces, 44px+ touch targets, big type, orange primary actions.
 import { useEffect, useId, useRef, useState } from "react";
 import { Loader2, X } from "lucide-react";
-import { cn } from "@/lib/cn";
+import { cn, exactText } from "@/lib/cn";
 
 type BtnVariant = "primary" | "secondary" | "ghost" | "danger" | "success" | "outline";
 type BtnSize = "sm" | "md" | "lg" | "xl";
@@ -24,9 +24,10 @@ export function posBtn(variant: BtnVariant = "secondary", size: BtnSize = "md", 
   );
 }
 
-export function PosButton({ variant, size, busy, className, children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; size?: BtnSize; busy?: boolean }) {
+export function PosButton({ variant, size, busy, className, children, disabled, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; size?: BtnSize; busy?: boolean }) {
+  // A spinning button takes no second tap.
   return (
-    <button type="button" className={posBtn(variant, size, className)} aria-busy={busy || undefined} {...props}>
+    <button type="button" className={posBtn(variant, size, className)} aria-busy={busy || undefined} disabled={disabled || busy} {...props}>
       {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
       {children}
     </button>
@@ -51,7 +52,7 @@ const inputCls =
   "w-full rounded-xl border border-ink-700 bg-ink-900 px-4 text-base text-white placeholder:text-ink-500 transition focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/20 disabled:opacity-50 aria-[invalid=true]:border-rose-500";
 
 export function TextInput({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn(inputCls, "h-12", className)} {...props} />;
+  return <input className={cn(inputCls, "h-12", className)} {...exactText(props.autoComplete)} {...props} />;
 }
 
 export function TextArea({ className, ...props }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {

@@ -24,6 +24,8 @@ export default async function AppPage({ searchParams }: { searchParams: Promise<
     return (
       <div className="min-h-dvh bg-ink-950 text-ink-100">
         <AndroidGet version={apk} play={play} />
+        {/* The app itself, having lost its cookie: straight back in. */}
+        <AppHandshake next={safePath((await searchParams).next) ?? "/club"} />
       </div>
     );
   }

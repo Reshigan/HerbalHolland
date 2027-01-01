@@ -260,7 +260,7 @@ export async function recordStatementInvoice(t: Tx, stockOrderId: string, actor:
   if (ex <= 0 || (await t.supplierInvoice.count({ where: { stockOrderId: o.id } }))) return null;
   const day = dayKey(now);
   const terms = statementTerms(day);
-  const vat = vatOnExcl(ex);
+  const vat = o.vatCents ? vatOnExcl(ex) : 0; // none from a seller that isn't a VAT vendor
   const row = await t.supplierInvoice.create({
     data: {
       storeId: o.buyerId, supplierName: o.seller.name, number: o.number, invoiceDate: dateCol(day), dueDate: dateCol(terms.dueDay),

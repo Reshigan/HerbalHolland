@@ -10,7 +10,9 @@ import { postPosSale, refundSale, SaleError } from "@/server/sales";
 import { lockCustomer, lockPromotion } from "@/server/locks";
 import { quote } from "@/server/pricing";
 import { receipt, salesHistory } from "@/server/pos/receipts";
-import { zReport } from "@/server/pos/shift";
+import { cashMovement, zReport } from "@/server/pos/shift";
+import { adjustStock } from "@/server/inventory";
+import { beginTry, clearFailures, isLocked } from "@/server/lockout";
 import { monthCommission, thisMonth } from "@/server/commission";
 import { moneyPartsOf, refundSplit } from "@/lib/pos-refund";
 import { buildWorld, onHand, resetDb, type World } from "./world";
@@ -313,5 +315,36 @@ describe("credit for the seller when a dispenser completes the sale", () => {
     }
     expect((await monthCommission(w.store.id, month, w.budtender.id))[0].salesCents).toBe(before + net);
     expect(await monthCommission(w.store.id, month, other.id)).toEqual([]);
+  });
+});
+
+describe("the same thing sent twice at once", () => {
+  it("books a paid-out once under the till's own id, and refuses that id for another amount", async () => {
+    const as = { user: { ...w.manager, storeId: w.store.id }, device: { ...w.device, storeId: w.store.id } } as never;
+    const id = randomUUID();
+    const pay = (cents: number) => cashMovement(as, SHIFT, "PAID_OUT", cents, "Milk", "SUPPLIES", id);
+    const both = await Promise.all([pay(1_230), pay(1_230)]);
+    expect(both.map((m) => m.id)).toEqual([id, id]);
+    expect(await db.expense.count({ where: { id: both[0].expenseId! } })).toBe(1);
+    expect(await db.cashMovement.count({ where: { shiftId: SHIFT, reason: "Milk" } })).toBe(1);
+    await expect(pay(9_900)).rejects.toThrow("already recorded");
+  });
+
+  it("writes stock off only while it is there", async () => {
+    const { batchId } = await db.stockLevel.findFirstOrThrow({ where: { storeId: w.store.id, variantId: w.coffeeV.id, onHand: { gt: 0 } } });
+    const had = await onHand(w.store.id, batchId);
+    const off = () => adjustStock(db, { storeId: w.store.id, variantId: w.coffeeV.id, batchId, delta: -had, reason: "DAMAGED" });
+    const r = await Promise.allSettled([off(), off(), off()]);
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    expect(await onHand(w.store.id, batchId)).toBe(0);
+    await adjustStock(db, { storeId: w.store.id, variantId: w.coffeeV.id, batchId, delta: had, reason: "FOUND" });
+  });
+
+  it("lets at most five of a burst of PIN tries be checked", async () => {
+    const tries = await Promise.all(Array.from({ length: 13 }, () => beginTry(w.budtender.id, "pin")));
+    expect(tries.filter(Boolean)).toHaveLength(5);
+    expect(isLocked(await db.user.findUniqueOrThrow({ where: { id: w.budtender.id } }), "pin")).toBe(true);
+    expect(await beginTry(w.budtender.id, "pin")).toBeNull();
+    await clearFailures(w.budtender.id, "pin");
   });
 });

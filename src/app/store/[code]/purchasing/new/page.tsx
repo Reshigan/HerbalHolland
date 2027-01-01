@@ -20,6 +20,7 @@ export default async function NewOrderPage({ params }: { params: Promise<{ code:
     replenishmentPlan(store.id),
     db.stockOrder.findMany({ where: { buyerId: store.id, kind: "WHOLESALE", status: { in: ["DRAFT", "SUBMITTED", "APPROVED", "SHIPPED"] } }, orderBy: { createdAt: "desc" }, select: { id: true, number: true, status: true, createdAt: true } }),
   ]);
+  const vatCharged = !!store.dc && !!(await db.company.findUnique({ where: { id: store.dc.companyId }, select: { vatNumber: true } }))?.vatNumber;
   const dcName = store.dc?.name ?? "your distribution centre";
 
   return (
@@ -49,6 +50,7 @@ export default async function NewOrderPage({ params }: { params: Promise<{ code:
         <OrderBuilder
           action={placeWholesaleOrder.bind(null, store.code)}
           dcName={dcName}
+          vatCharged={vatCharged}
           rows={plan.map((r) => ({
             variantId: r.variantId,
             sku: r.sku,

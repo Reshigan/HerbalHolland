@@ -22,9 +22,10 @@ export async function createInboxMessage(_: ActionState, fd: FormData): Promise<
   if (!INBOX_KINDS.includes(kind)) fields.kind = "Choose a type";
   if (title.length < 4) fields.title = "Give it a clear title";
   if (body.length < 10) fields.body = "Write a sentence or two";
-  if (url && !url.startsWith("/")) fields.url = "Use a link inside the app, starting with /";
+  if (url && !/^\/(?![/\\])/.test(url)) fields.url = "Use a link inside the app, starting with /";
   if (relative && (dayOffset == null || dayOffset < 0)) fields.dayOffset = "Days after joining (0 = straight away)";
   if (!relative && !publishAt) fields.publishAt = "Pick when it appears";
+  if (publishAt && publishAt.getTime() < Date.now() - 24 * 3600_000) fields.publishAt = "That date has passed. Check it";
   if (kind === "EVENT" && !storeId) fields.storeId = "Choose the store it's at";
   if (storeId && !(await db.store.count({ where: { id: storeId } }))) fields.storeId = "Choose a store";
   const flags = screenCopy(`${title} ${body}`);

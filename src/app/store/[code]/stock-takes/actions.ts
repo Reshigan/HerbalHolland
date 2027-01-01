@@ -133,7 +133,16 @@ export async function addTakeItem(code: string, id: string, _: ActionState, fd: 
       const made = await addStoreItem({ ...by, item, confirm: true });
       if (!("variantId" in made)) return fail("The item could not be added. Try again.");
       const v = await db.variant.findUniqueOrThrow({ where: { id: made.variantId }, select: { id: true, sku: true, costCents: true, name: true, product: { select: { name: true } } } });
-      if (!(await db.stockTakeLine.count({ where: { stockTakeId: id, variantId: v.id } }))) {
+      const on = await db.stockTakeLine.findMany({ where: { stockTakeId: id, variantId: v.id }, select: { id: true, countedQty: true } });
+      if (on.length) {
+        // Already on the sheet: the quantity goes on its line, unless that is counted or split over batches.
+        const label = `${v.product.name}, ${v.name}`;
+        if (on.length > 1 || on[0].countedQty != null) return fail(`${label} is already on this count${on.length > 1 ? `, in ${on.length} batches` : `, counted as ${on[0].countedQty}`}. Find it in the list and type the quantity there.`, "counted");
+        if (counted == null) return fail(`${label} is already on this count. Find it in the list and type the quantity there.`, "counted");
+        await db.stockTakeLine.update({ where: { id: on[0].id }, data: { countedQty: counted } });
+        revalidatePath(`/store/${code}/stock-takes/${id}`);
+        return done(`${label} was already on this count: counted as ${counted}.`);
+      } else {
         const batch = await openingBatch(db, store.code, v);
         const level = await db.stockLevel.findFirst({ where: { storeId: store.id, variantId: v.id, batchId: batch.id }, select: { onHand: true, unitCostCents: true } });
         await db.stockTakeLine.create({ data: { stockTakeId: id, variantId: v.id, batchId: batch.id, expectedQty: level?.onHand ?? 0, countedQty: counted, unitCostCents: level?.unitCostCents ?? v.costCents } });

@@ -52,7 +52,7 @@ export async function saveEcommerceSettings(_: ActionState, fd: FormData): Promi
     collectHoldDays: whole("collectHoldDays", 1, 30, "1 to 30 days"),
     closedDates: [...new Set(str(fd, "closedDates").split(/[\s,;]+/).filter(Boolean))].sort(),
   };
-  if (next.closedDates.length > 60 || next.closedDates.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d)))) fields.closedDates = "Dates as 2026-12-25, one per line";
+  if (next.closedDates.length > 60 || next.closedDates.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d)) || new Date(d).toISOString().slice(0, 10) !== d)) fields.closedDates = "Dates as 2026-12-25, one per line";
   if (next.merchNotice.length > 200) fields.merchNotice = "Keep it under 200 characters";
   if (Object.keys(fields).length) return fail("Check the highlighted fields.", fields);
   const before = (await getSettings()).ecommerce;

@@ -64,6 +64,7 @@ export default async function TradeCheckoutPage() {
         provinces={Object.entries(PROVINCES)}
         ordering={await orderingProblem(account)}
         fees={{ deliveryCents: t.deliveryCents, freeDeliveryOverCents: t.freeDeliveryOverCents, handlingCents: t.collectHandlingCents, eftHoldDays: t.eftHoldDays, minOrderCents: t.minOrderCents }}
+        onHold={account.status === "ON_HOLD"}
         dcName={store.name}
       />
     </Container>

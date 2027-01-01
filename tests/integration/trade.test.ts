@@ -12,7 +12,8 @@ import { postPosSale, refundSale } from "@/server/sales";
 import { tradeBuyerForToken } from "@/server/auth";
 import { sha256 } from "@/server/crypto";
 import { applyForTradeAccount, approveTradeAccount, holdTradeAccount, releaseTradeHold, closeTradeAccount, addTradeBuyer, removeTradeBuyer, updateTradeAccount, tradeAccountSummary, listTradeAccounts, tradeAccountLookup } from "@/server/trade/accounts";
-import { placeTradeOrder, confirmTradePayment, advanceTradeOrder, collectStoresFor, tradeOrderById, listTradeOrders, nextTradeActions } from "@/server/trade/orders";
+import { placeTradeOrder, confirmTradePayment, advanceTradeOrder, collectStoresFor, tradeOrderById, listTradeOrders, nextTradeActions, handoverNow } from "@/server/trade/orders";
+import { tradeLine, vatHalfUp } from "@/lib/trade";
 import { recordTradePayment, issueCreditNote, adjustTradeLedger, tradeBalance, tradeAgeing, tradeStatementFor, emailTradeStatement } from "@/server/trade/ledger";
 import { requestTradeCode, verifyTradeCode } from "@/server/trade/auth";
 import { tradeCardPickupExpiry, tradeEftExpiry, tradeLicenceExpiry, tradeOverdueHolds, tradeStatements } from "@/server/jobs";
@@ -37,7 +38,7 @@ const pos = () => ({ storeId: w.store.id, deviceId: w.device.id, staffId: w.mana
 let seq = 0;
 const saleNumber = () => `TST01-A${String(++seq).padStart(5, "0")}`;
 const avail = async (storeId: string, variantId: string) => (await availability([storeId], [variantId])).get(availKey(storeId, variantId)) ?? { onHand: 0, reserved: 0, available: 0 };
-const mailsTo = (to: string) => db.messageLog.findMany({ where: { to }, orderBy: { createdAt: "desc" } });
+const mailsTo = (to: string) => db.messageLog.findMany({ where: { to }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
 const lastMailTo = async (to: string) => (await mailsTo(to))[0];
 const stat = (storeId: string) => db.dailyStoreStat.findUnique({ where: { storeId_date_channel: { storeId, date: new Date(`${dayKey(new Date())}T00:00:00Z`), channel: "WHOLESALE" } } });
 
@@ -301,11 +302,10 @@ describe("Orders from the DC", () => {
     const eft = await placeTradeOrder({ accountId, buyerId, lines: [{ variantId: w.coffeeV.id, qty: 24 }], payMethod: "EFT" });
     await confirmTradePayment(eft.id, { reference: "EFT-2" }, hq);
     const c = await advanceTradeOrder(eft.id, "cancel", hq);
-    expect((c.events as { note?: string }[]).at(-1)!.note).toMatch(/Paid by EFT \(ref EFT-2\): refund R3,208.50 by hand/);
+    expect((c.events as { note?: string }[]).at(-1)!.note).toMatch(/Paid by EFT \(ref EFT-2\): we refund R3,208.50 by EFT/);
     expect((await lastMailTo(BILLING)).body).toMatch(/refunded by hand/);
-    expect(await tradeBalance(accountId)).toBe(-320_850); // the payment stays on the ledger until HQ adjusts it
-    await adjustTradeLedger(accountId, { cents: 320_850, note: "EFT-2 refunded by hand", reference: "EFT-2", tradeOrderId: eft.id }, hq);
-    expect(await tradeBalance(accountId)).toBe(0);
+    expect(await tradeBalance(accountId)).toBe(0); // the payment leaves the account again: refunded, not also kept as credit
+    await expect(placeTradeOrder({ accountId, buyerId, lines: [{ variantId: w.coffeeV.id, qty: 24 }], payMethod: "EFT", expectCents: 100 })).rejects.toThrow(/total is now R3,208\.50/);
     expect((await listTradeOrders({ accountId, status: "ALL" })).total).toBe(4);
     expect((await listTradeOrders({ storeId: w.dc.id, status: "OPEN" })).total).toBe(0);
     expect((await tradeOrderById(shippedId))?.status).toBe("SHIPPED");
@@ -476,7 +476,25 @@ describe("Trade sales at the till", () => {
       await expect(advanceTradeOrder(o.id, "ready", hq)).rejects.toThrow(new RegExp(`Receive ${po.number} at the store first`));
       await db.stockOrder.update({ where: { id: po.id }, data: { status: "RECEIVED", receivedAt: new Date() } });
       expect((await advanceTradeOrder(o.id, "ready", hq)).status).toBe("READY");
+      // The shelf is two short of it: the till hands over and charges for the ten that are there.
+      const shelf = (await avail(w.store.id, w.oilV.id)).onHand;
+      await db.tradeOrderLine.updateMany({ where: { tradeOrderId: o.id }, data: { qty: shelf + 2 } });
+      const line = await db.tradeOrderLine.findFirstOrThrow({ where: { tradeOrderId: o.id } });
+      expect(await handoverNow(o.id)).toMatchObject({ nothing: shelf <= 0, short: [{ qty: shelf + 2, have: shelf }], totalCents: tradeLine({ unitCents: line.unitCents, qty: shelf }).inclCents + placed.handlingCents + vatHalfUp(placed.handlingCents) });
       await advanceTradeOrder(o.id, "cancel", hq);
+
+      // Cancelled before the goods leave: the DC's stock order stops with it. Refused by the DC: the store may fill it.
+      const again = async () => {
+        const x = await placeTradeOrder({ accountId, buyerId, lines: [{ variantId: w.oilV.id, qty: 12 }], payMethod: "CARD", fulfilment: "COLLECT", storeId: w.store.id });
+        return { id: x.id, po: (await db.tradeOrder.findUniqueOrThrow({ where: { id: x.id } })).transferId! };
+      };
+      const first = await again();
+      await advanceTradeOrder(first.id, "cancel", hq);
+      expect((await db.stockOrder.findUniqueOrThrow({ where: { id: first.po } })).status).toBe("CANCELLED");
+      const second = await again();
+      await db.stockOrder.update({ where: { id: second.po }, data: { status: "REJECTED" } });
+      expect((await advanceTradeOrder(second.id, "ready", hq)).status).toBe("READY");
+      await advanceTradeOrder(second.id, "cancel", hq);
 
       // Under 100 g comes from the store's own stock: no stock order.
       const small = await placeTradeOrder({ accountId, buyerId, lines: [{ variantId: w.oilV.id, qty: 6 }], payMethod: "CARD", fulfilment: "COLLECT", storeId: w.store.id });

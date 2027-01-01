@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { PackageCheck, TriangleAlert } from "lucide-react";
-import { cn } from "@/lib/cn";
+import { cn, typedQty } from "@/lib/cn";
 import { vatOnExcl, zar } from "@/lib/money";
 import { Notice } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { plural, receiptCheck } from "@/server/store/rules";
 
 export type ReceiveLine = { id: string; name: string; sku: string; code: string | null; ordered: number; shipped: number; lots: string; unitCostCents: number };
 
-export function ReceiveForm({ lines, action }: { lines: ReceiveLine[]; action: FormAction }) {
+export function ReceiveForm({ lines, action, vat }: { lines: ReceiveLine[]; action: FormAction; vat: boolean }) {
   const [recv, setRecv] = useState<Record<string, string>>(() => Object.fromEntries(lines.map((l) => [l.id, String(l.shipped)])));
   const [confirming, setConfirming] = useState(false);
   const [doneMsg, setDoneMsg] = useState<string | null>(null);
@@ -63,7 +63,7 @@ export function ReceiveForm({ lines, action }: { lines: ReceiveLine[]; action: F
                         aria-label={`Received quantity for ${l.name}`}
                         aria-invalid={bad || undefined}
                         onFocus={(e) => e.currentTarget.select()}
-                        onChange={(e) => (setRecv((p) => ({ ...p, [l.id]: e.target.value.replace(/[^\d]/g, "").slice(0, 5) })), setConfirming(false))}
+                        onChange={(e) => (setRecv((p) => ({ ...p, [l.id]: typedQty(e.target.value, 5) })), setConfirming(false))}
                         className={cn(
                           "tnum h-10 w-20 rounded-xl border bg-white text-center text-base font-semibold focus:outline-none focus:ring-4 disabled:bg-ink-50 disabled:text-ink-400",
                           bad ? "border-rose-500 focus:ring-rose-500/15" : short ? "border-amber-500 focus:ring-amber-500/15" : "border-ink-200 focus:border-brand-500 focus:ring-brand-500/15",
@@ -104,7 +104,7 @@ export function ReceiveForm({ lines, action }: { lines: ReceiveLine[]; action: F
               <Button type="button" variant="ghost" onClick={() => setConfirming(false)}>
                 Back
               </Button>
-              <span className="text-xs text-ink-500">Stock becomes sellable immediately and the tax invoice ({zar(value + vatOnExcl(value))} incl. VAT) is emailed.</span>
+              <span className="text-xs text-ink-500">Stock becomes sellable immediately and the {vat ? `tax invoice (${zar(value + vatOnExcl(value))} incl. VAT)` : `invoice (${zar(value)})`} is emailed.</span>
             </>
           ) : (
             <Button type="button" disabled={invalid.length > 0} onClick={() => setConfirming(true)}>

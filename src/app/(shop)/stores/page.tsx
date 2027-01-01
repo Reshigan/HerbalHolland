@@ -1,3 +1,4 @@
+import { getSettings } from "@/server/settings";
 import Link from "next/link";
 import Form from "next/form";
 import type { Metadata } from "next";
@@ -43,7 +44,8 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
   const delivers = online && deliveryLive();
   const trading = stores.filter((s) => s.status === "ACTIVE");
   const soon = stores.filter((s) => s.status === "OPENING_SOON");
-  const states = trading.map((s) => openState(parseHours(s.hours)));
+  const closed = (await getSettings()).ecommerce.closedDates;
+  const states = trading.map((s) => openState(parseHours(s.hours), undefined, closed));
   const openNow = states.filter((s) => s.open).length;
   const hoursKnown = states.some((s) => !s.unknown);
   const provinces = [...new Set(trading.map((s) => s.province))];

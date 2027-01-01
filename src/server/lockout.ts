@@ -8,7 +8,7 @@
 // password sign-in from there; 10 wrong PINs in a day switch the PIN off until a manager resets it (the last manager
 // or owner at a store is never switched off: 15 minutes instead).
 import { headers } from "next/headers";
-import { db, tx } from "./db";
+import { db } from "./db";
 import { clear, count, record, ipKey } from "./throttle";
 import { clientIpFrom } from "@/lib/client-ip";
 
@@ -26,16 +26,31 @@ export function isLocked(user: Counted, kind: LockKind, now = Date.now()) {
   return !!at && now - at.getTime() < RULES[kind].minutes * 60_000;
 }
 
-/** Counts a wrong try; true when it has just locked the account. */
-export function recordFailure(userId: string, kind: LockKind): Promise<boolean> {
+const COUNTS = { passwordFails: true, passwordLockedAt: true, pinFails: true, pinLockedAt: true } as const;
+const unlocked = (kind: LockKind) => ({ OR: [{ [RULES[kind].at]: null }, { [RULES[kind].at]: { lte: new Date(Date.now() - RULES[kind].minutes * 60_000) } }] });
+/** Locks the account; true for the one request that did it. */
+export const lock = async (userId: string, kind: LockKind) =>
+  (await db.user.updateMany({ where: { id: userId, ...unlocked(kind) }, data: { [RULES[kind].fails]: 0, [RULES[kind].at]: new Date() } })).count > 0;
+
+/**
+ * Counts a try at a PIN before the PIN is looked at, in one statement: a burst of guesses sent together would otherwise
+ * all be checked against the same old count. Null: locked, don't check it. `last`: if this one is wrong, lock(); a right
+ * one clears the count (clearFailures).
+ */
+export async function beginTry(userId: string, kind: LockKind): Promise<{ last: boolean } | null> {
   const r = RULES[kind];
-  return tx(async (t) => {
-    const u: Counted = await t.user.findUniqueOrThrow({ where: { id: userId }, select: { passwordFails: true, passwordLockedAt: true, pinFails: true, pinLockedAt: true } });
-    const fails = u[r.fails] + 1;
-    const locks = fails >= r.max;
-    await t.user.update({ where: { id: userId }, data: { [r.fails]: locks ? 0 : fails, ...(locks && { [r.at]: new Date() }) } });
-    return locks;
-  });
+  const u: Counted = await db.user.update({ where: { id: userId }, data: { [r.fails]: { increment: 1 } }, select: COUNTS });
+  if (isLocked(u, kind)) return null;
+  if (u[r.fails] <= r.max) return { last: u[r.fails] >= r.max };
+  await lock(userId, kind); // more tries than allowed are in flight, or one of them died before it could lock
+  return null;
+}
+
+/** Counts a wrong try; true when it has just locked the account. */
+export async function recordFailure(userId: string, kind: LockKind): Promise<boolean> {
+  const r = RULES[kind];
+  const u: Counted = await db.user.update({ where: { id: userId }, data: { [r.fails]: { increment: 1 } }, select: COUNTS });
+  return u[r.fails] >= r.max && lock(userId, kind);
 }
 
 /** A right password or PIN: the count starts again. */
@@ -73,6 +88,8 @@ export async function recordSignInFailure(userId: string, from: string) {
 }
 /** A right password: this connection's count against the account starts again (the account-wide count just ages out). */
 export const clearSignInFailures = (userId: string, from: string) => clear(pairKey(userId, from));
+/** A new password or PIN was set for them: every wrong try at the old one is forgotten, from every connection. */
+export const forgetSignInFailures = (userId: string) => db.throttle.deleteMany({ where: { OR: [{ key: accountKey(userId) }, { key: { startsWith: `${accountKey(userId)}:` } }] } });
 
 // ── Per PIN: ten wrong in a day ────────────────────────────────────────────────
 const DAY_MS = 86_400_000;

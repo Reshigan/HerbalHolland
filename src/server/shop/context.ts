@@ -9,7 +9,7 @@ import { isLaunchPhase, type LaunchPhase } from "@/lib/launch-phase";
 import { cartCount, parseCart, serializeCart, type CartItem } from "./cart-codec";
 import type { Prisma, StoreStatus } from "@/generated/prisma/client";
 
-export const SHOP_COOKIE = { cart: "hh_cart", store: "hh_store", age: "hh_age", promo: "hh_promo", voucher: "hh_voucher", phone: "hh_phone" } as const;
+export const SHOP_COOKIE = { cart: "hh_cart", store: "hh_store", age: "hh_age", promo: "hh_promo", voucher: "hh_voucher", phone: "hh_join" } as const;
 
 const opts = (maxAge?: number) => ({
   httpOnly: true,

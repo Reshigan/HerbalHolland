@@ -9,7 +9,7 @@ import { passwordProblem } from "@/lib/password";
 import { audit, type Actor } from "@/server/audit";
 import { scopeOf, storeWhere } from "@/server/scope";
 import { PosError, type PosDevice } from "./http";
-import { clearFailures, clearSignInFailures, IP_LOCKED, ipLocked, isLocked, PIN_DISABLED, pinDisabled, pinTimedOut, recordFailure, recordIpFailure, recordPinFailure, recordSignInFailure, signInKey, signInLocked } from "../lockout";
+import { beginTry, clearFailures, clearSignInFailures, IP_LOCKED, ipLocked, isLocked, lock, PIN_DISABLED, pinDisabled, pinTimedOut, recordIpFailure, recordPinFailure, recordSignInFailure, signInKey, signInLocked } from "../lockout";
 import type { Role } from "@/generated/prisma/client";
 import type { SessionInfo, StaffTile } from "./types";
 
@@ -39,8 +39,6 @@ export async function sessionInfo(device: PosDevice, me: { id: string; name: str
 }
 
 export async function pinSignIn(device: PosDevice, userId: string, pin: string) {
-  // D1 has no advisory locks: the failure counters (recordFailure, recordPinFailure) are read and written in order, as
-  // D1 serialises writes, so a burst of parallel guesses still counts every failure.
   return pinAttempt(device, userId, pin);
 }
 
@@ -50,9 +48,11 @@ async function pinAttempt(device: PosDevice, userId: string, pin: string) {
   if (pinDisabled(user)) throw new PosError(PIN_DISABLED, 403, "PIN_DISABLED");
   if (isLocked(user, "pin")) throw new PosError("Too many wrong PINs. Wait 5 minutes or ask your manager", 429);
   if (await pinTimedOut(user.id)) throw new PosError(LAST_MANAGER_LOCKED, 429);
+  const attempt = await beginTry(user.id, "pin");
+  if (!attempt) throw new PosError("Too many wrong PINs. Wait 5 minutes or ask your manager", 429);
   if (!/^\d{4,6}$/.test(pin) || !(await verifySecret(pin, user.pinHash))) {
     const till = { type: "DEVICE" as const, id: device.id, name: device.name };
-    if (await recordFailure(user.id, "pin")) await audit(db, till, "pos.pin_lockout", { storeId: device.storeId, entity: "User", entityId: user.id });
+    if (attempt.last && (await lock(user.id, "pin"))) await audit(db, till, "pos.pin_lockout", { storeId: device.storeId, entity: "User", entityId: user.id });
     // Ten wrong in a day (across the 5-minute locks): the PIN stays off until a manager sets a new one. The store's
     // last manager or owner is never switched off (nobody could reset it): 15 minutes instead.
     const off = await recordPinFailure(user.id);
@@ -67,7 +67,7 @@ async function pinAttempt(device: PosDevice, userId: string, pin: string) {
     throw new PosError("That PIN isn't right", 401, "BAD_PIN");
   }
   const app = device.kind === "PHONE" ? "team" : "pos"; // the Team app and the till sign in separately
-  await Promise.all([user.pinFails ? clearFailures(user.id, "pin") : null, upgradeHash(user.id, "pinHash", user.pinHash, pin), endSession(app)]);
+  await Promise.all([clearFailures(user.id, "pin"), upgradeHash(user.id, "pinHash", user.pinHash, pin), endSession(app)]);
   await startSession(app, { userId: user.id, storeId: device.storeId, deviceId: device.id }, POS_SESSION_HOURS);
   await Promise.all([
     db.device.update({ where: { id: device.id }, data: { lastSeenAt: new Date() } }),
@@ -119,7 +119,7 @@ export async function verifyPairingUser(email: string, password: string, newPass
     // A temporary password is swapped for the manager's own right here, so pairing needs no trip to /login.
     if (user.tempPasswordUntil && user.tempPasswordUntil < new Date())
       throw new PosError("This temporary password has expired. Ask HQ or the owner for a new one", 403);
-    if (!newPassword) throw new PosError("First time: choose your own password below", 403, "CHOOSE_PASSWORD");
+    if (!newPassword) throw new PosError("That password worked. Now choose your own below, at least 10 characters", 403, "CHOOSE_PASSWORD");
     const problem = passwordProblem(newPassword, { email: user.email, name: user.name });
     if (problem) throw new PosError(problem, 400, "CHOOSE_PASSWORD");
     if (newPassword === password) throw new PosError("Choose a new password, not the one you were given", 400, "CHOOSE_PASSWORD");
@@ -130,33 +130,34 @@ export async function verifyPairingUser(email: string, password: string, newPass
   return user;
 }
 
-// A one-time code that pairs a staff phone (the Team app) without the manager's password being typed on it. Made in the
-// back office by whoever may manage the store, for one named phone, and kept only as a hash. The row is a push-event
-// key (pruned with the rest); deleting it is what uses the code, so two phones can't both pair with it.
+// A one-time code that pairs a till or a staff phone (the Team app) without the manager's password being typed on it.
+// Made in the back office by whoever may manage the store, for one named device, and kept only as a hash. A code works
+// for the kind it was made for only: a phone's code never makes a till. The row is a push-event
+// key (pruned with the rest); deleting it is what uses the code, so two devices can't both pair with it.
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I/L
-export const PHONE_CODE_MINUTES = 30;
-const phoneCodeKey = (code: string) => `phone-code:${sha256(code.toUpperCase().replace(/[^A-Z0-9]/g, ""))}:`;
+export const PAIR_CODE_MINUTES = 30;
+const pairCodeKey = (kind: DeviceKind, code: string) => `${kind === "PHONE" ? "phone" : "till"}-code:${sha256(code.toUpperCase().replace(/[^A-Z0-9]/g, ""))}:`;
 
-export async function createPhoneCode(storeId: string, name: string, actor: Actor) {
+export async function createPairCode(kind: DeviceKind, storeId: string, name: string, actor: Actor) {
   const raw = Array.from({ length: 8 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join("");
-  await db.staffPushEvent.create({ data: { key: `${phoneCodeKey(raw)}${storeId}:${name}` } });
-  await audit(db, actor, "device.phone_code", { storeId, entity: "Store", entityId: storeId, data: { name, minutes: PHONE_CODE_MINUTES } });
+  await db.staffPushEvent.create({ data: { key: `${pairCodeKey(kind, raw)}${storeId}:${name}` } });
+  await audit(db, actor, kind === "PHONE" ? "device.phone_code" : "device.till_code", { storeId, entity: "Store", entityId: storeId, data: { name, minutes: PAIR_CODE_MINUTES } });
   return `${raw.slice(0, 4)}-${raw.slice(4)}`;
 }
 
-/** Pairs this phone with a one-time code. Wrong codes count towards the connection's sign-in limit. */
-export async function pairWithPhoneCode(code: string, previous: PosDevice | null) {
+/** Pairs this device with a one-time code. Wrong codes count towards the connection's sign-in limit. */
+export async function pairWithCode(kind: DeviceKind, code: string, previous: PosDevice | null) {
   const from = await signInKey();
   if (await ipLocked(from)) throw new PosError(IP_LOCKED, 429);
-  const prefix = phoneCodeKey(code);
+  const prefix = pairCodeKey(kind, code);
   // A range, not startsWith: D1 refuses a LIKE pattern over 50 characters. ";" is the character after ":".
-  const row = await db.staffPushEvent.findFirst({ where: { key: { gte: prefix, lt: `${prefix.slice(0, -1)};` }, sentAt: { gte: new Date(Date.now() - PHONE_CODE_MINUTES * 60_000) } } });
+  const row = await db.staffPushEvent.findFirst({ where: { key: { gte: prefix, lt: `${prefix.slice(0, -1)};` }, sentAt: { gte: new Date(Date.now() - PAIR_CODE_MINUTES * 60_000) } } });
   if (!row || !(await db.staffPushEvent.deleteMany({ where: { key: row.key } })).count) {
     await recordIpFailure(from);
-    throw new PosError("That code isn't right, or it has expired. Ask your manager for a new one", 401, "BAD_CODE");
+    throw new PosError("That code isn't right, or it has expired. Ask your manager or HQ for a new one", 401, "BAD_CODE");
   }
   const [storeId, ...name] = row.key.slice(prefix.length).split(":");
-  return pairTill({ storeId, name: name.join(":"), actor: { type: "SYSTEM", name: "Pairing code" }, previous, kind: "PHONE" });
+  return pairTill({ storeId, name: name.join(":"), actor: { type: "SYSTEM", name: "Pairing code" }, previous, kind });
 }
 
 export async function pairTill(opts: { storeId: string; name: string; actor: Actor; previous: PosDevice | null; kind?: DeviceKind }) {

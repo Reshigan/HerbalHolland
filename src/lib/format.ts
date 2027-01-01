@@ -52,9 +52,11 @@ export const slugify = (s: string) =>
 
 /** Inclusive date range → [from 00:00 SAST, to+1 00:00 SAST). Accepts YYYY-MM-DD strings. */
 export function rangeFromParams(sp: { from?: string; to?: string }, defaultDays = 30, now = new Date()) {
-  const to = sp.to && /^\d{4}-\d{2}-\d{2}$/.test(sp.to) ? sp.to : dayKey(now);
+  const real = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) ? d : undefined);
+  if (real(sp.from) && real(sp.to) && sp.from! > sp.to!) sp = { from: sp.to, to: sp.from }; // typed the wrong way round
+  const to = real(sp.to) ?? dayKey(now);
   const from =
-    sp.from && /^\d{4}-\d{2}-\d{2}$/.test(sp.from) ? sp.from : dayKey(addDays(new Date(`${to}T12:00:00+02:00`), -(defaultDays - 1)));
+    real(sp.from) ?? dayKey(addDays(new Date(`${to}T12:00:00+02:00`), -(defaultDays - 1)));
   return {
     from,
     to,

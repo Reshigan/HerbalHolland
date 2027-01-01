@@ -297,6 +297,7 @@ function OrderSheet({
   const [idOk, setIdOk] = useState(false);
   const [cardOk, setCardOk] = useState(false);
   const [last4, setLast4] = useState("");
+  const [now, setNow] = useState<{ short: { name: string; qty: number; have: number }[]; dueCents: number } | null>(null); // a trade order, as the server last checked it
   const [courier, setCourier] = useState(COURIERS[0]);
   const [tracking, setTracking] = useState("");
   const [reason, setReason] = useState("");
@@ -309,6 +310,8 @@ function OrderSheet({
   useEffect(() => {
     setCode(initialCode ?? "");
     setIdOk(false);
+    setCardOk(false);
+    setNow(null);
     setTracking("");
     setReason("");
     setError(null);
@@ -336,16 +339,26 @@ function OrderSheet({
 
   const post = async (body: Record<string, unknown>) => api<{ order: { trackingNo: string | null } }>(`/api/pos/orders/${o.id}`, { body });
 
+  /** Posts the WHOLESALE sale at this store with the handling fee, for what is on hand. */
+  async function finishTrade(r: { short: unknown[]; dueCents: number } | null) {
+    await api(`/api/pos/trade/orders/${trade!.id}/collect`, { body: { code: code.replace(/\D/g, ""), idChecked: idOk, ...(r?.short.length ? { short: true, dueCents: r.dueCents } : {}), ...(trade!.payMethod === "CARD" ? { cardPaid: cardOk, ...(last4 ? { cardLast4: last4 } : {}) } : {}) } });
+    await onDone(`${o.code} handed over to ${o.customer.name}`);
+  }
+
   async function handover() {
     setError(null);
     if (o.ageRestricted && !idOk) return setError("Tick the ID check (adults 18+ only)");
     if (trade && !/^\d{6}$/.test(code.replace(/\D/g, ""))) return setError("Enter the 6-digit collection code from the buyer's email or text");
-    if (trade?.payMethod === "CARD" && !cardOk) {
-      // Ask the server first, so a wrong code or an account that can't be supplied shows before the card is charged.
+    if (trade && (trade.payMethod === "CARD" ? !cardOk : !now)) {
+      // Ask the server first, so a wrong code, an account that can't be supplied or stock that isn't there shows before the card is charged.
       setBusy(true);
       try {
-        await api(`/api/pos/trade/orders/${trade.id}/collect`, { body: { code: code.replace(/\D/g, ""), idChecked: idOk, check: true } });
-        setError(`Code checked. Take ${zar(o.totalCents)} on the card machine, then tick that it went through`);
+        const r = await api<{ short: { name: string; qty: number; have: number }[]; dueCents: number }>(`/api/pos/trade/orders/${trade.id}/collect`, { body: { code: code.replace(/\D/g, ""), idChecked: idOk, check: true } });
+        setNow(r);
+        const short = r.short.length ? `Not all of it is here: ${r.short.map((l) => `${l.name}, ${l.have} of ${l.qty}`).join("; ")}. Hand over what is here; the invoice is for that only. ` : "";
+        if (trade.payMethod === "CARD") setError(`Code checked. ${short}Take ${zar(r.dueCents)} on the card machine, then tick that it went through`);
+        else if (short) setError(`${short}Tap Hand over again to go on`);
+        else await finishTrade(r);
       } catch (e) {
         setError(e instanceof Error ? e.message : "Could not check this order");
       } finally {
@@ -358,8 +371,7 @@ function OrderSheet({
     try {
       if (trade) {
         // The server checks the code against the order and posts the WHOLESALE sale at this store with the handling fee.
-        await api(`/api/pos/trade/orders/${trade.id}/collect`, { body: { code: code.replace(/\D/g, ""), idChecked: idOk, ...(trade.payMethod === "CARD" ? { cardPaid: cardOk, ...(last4 ? { cardLast4: last4 } : {}) } : {}) } });
-        await onDone(`${o.code} handed over to ${o.customer.name}`);
+        await finishTrade(now);
         return;
       }
       await post({ to: "COMPLETED", code, idChecked: idOk, check: true });
@@ -481,7 +493,7 @@ function OrderSheet({
             )}
             {trade?.payMethod === "CARD" && (
               <>
-                <CheckRow checked={cardOk} onChange={setCardOk} label={`The card payment of ${zar(o.totalCents)} went through`} description="Charge the full amount on the card machine before you hand the goods over." />
+                <CheckRow checked={cardOk} onChange={setCardOk} label={`The card payment of ${zar(now?.dueCents ?? o.totalCents)} went through`} description="Charge the full amount on the card machine before you hand the goods over." />
                 <Field label="Card's last 4 digits (optional)" htmlFor="trade-last4">
                   <TextInput id="trade-last4" inputMode="numeric" autoComplete="off" maxLength={4} value={last4} onChange={(e) => setLast4(e.target.value.replace(/\D/g, ""))} className="h-12 font-mono tracking-widest" />
                 </Field>

@@ -7,7 +7,7 @@ import { REG_CLASS_LABEL, type RegClass } from "@/lib/compliance";
 import { bps } from "@/lib/money";
 import { displayPhone, PROVINCES } from "@/lib/sa";
 import { fmtDate, timeAgo } from "@/lib/format";
-import { disableStaffPush, enableStaffPush, newPhoneCode, renameDevice, revokeDevice, saveHours, saveStoreDetails } from "./actions";
+import { disableStaffPush, enableStaffPush, newPairCode, renameDevice, revokeDevice, saveHours, saveStoreDetails } from "./actions";
 import { InlineEdit } from "@/components/ui/inline-edit";
 import type { ActionState } from "@/server/store/context";
 import { StaffPushToggle } from "@/components/store/push-toggle";
@@ -146,23 +146,34 @@ export default async function SettingsPage({ params }: { params: Promise<{ code:
               description="Tills trade as this store; staff phones (the Team app) only look things up, pack orders and count"
               action={canManage && (
                 <span className="flex gap-1">
-                  <ButtonLink href="/pos/pair" variant="ghost" size="sm">Pair a till</ButtonLink>
+                  <ButtonLink href="/pos/pair" variant="ghost" size="sm">Pair this device</ButtonLink>
                 </span>
               )}
             />
             <CardBody className="space-y-2 pt-3">
               {canManage && (
-                <ActionForm action={newPhoneCode.bind(null, store.code)} className="mb-4 border-b border-ink-100 pb-4" aria-label="Pair a staff phone">
-                  <Field label="Pair a staff phone" htmlFor="phone-for" hint="Makes a one-time code to type into the Team app on their phone.">
+                <ActionForm action={newPairCode.bind(null, store.code, "TILL")} className="pb-4" aria-label="Pair a till">
+                  <Field label="Pair a till" htmlFor="till-for" hint="Makes a one-time code to type into the till tablet. Nobody needs a password at the store.">
                     <span className="flex gap-2">
-                      <Input id="phone-for" name="name" maxLength={40} required placeholder="Whose phone, e.g. Thandi" autoComplete="off" />
-                      <SubmitButton>Get code</SubmitButton>
+                      <Input id="till-for" name="name" maxLength={40} required defaultValue={`${store.name} till ${live.filter((d) => d.kind !== "PHONE").length + 1}`.slice(-40)} autoComplete="off" />
+                      <SubmitButton>Get till code</SubmitButton>
                     </span>
                     <FieldError name="name" />
                   </Field>
                 </ActionForm>
               )}
-              {devices.length === 0 && <EmptyState className="py-6" icon={<MonitorSmartphone className="h-5 w-5" />} title="No tills paired">Open Pair a till on the device while signed in as a manager or owner.</EmptyState>}
+              {canManage && (
+                <ActionForm action={newPairCode.bind(null, store.code, "PHONE")} className="mb-4 border-b border-ink-100 pb-4" aria-label="Pair a staff phone">
+                  <Field label="Pair a staff phone" htmlFor="phone-for" hint="Makes a one-time code to type into the Team app on their phone.">
+                    <span className="flex gap-2">
+                      <Input id="phone-for" name="name" maxLength={40} required placeholder="Whose phone, e.g. Thandi" autoComplete="off" />
+                      <SubmitButton>Get phone code</SubmitButton>
+                    </span>
+                    <FieldError name="name" />
+                  </Field>
+                </ActionForm>
+              )}
+              {devices.length === 0 && <EmptyState className="py-6" icon={<MonitorSmartphone className="h-5 w-5" />} title="No tills paired">Get a till code above, open the till app on the tablet and type it in.</EmptyState>}
               {live.map((d) => (
                 <DeviceRow key={d.id} d={d} rename={canManage ? renameDevice.bind(null, store.code, d.id) : undefined}>
                   {canManage ? (

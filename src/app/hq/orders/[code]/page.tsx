@@ -146,7 +146,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               </div>
               <dl className="mt-3 divide-y divide-ink-100 border-t border-ink-100">
                 <Detail label="Mobile">{displayPhone(order.customer.phone)}</Detail>
-                <Detail label="Email">{order.customer.email ?? "—"}</Detail>
+                <Detail label="Email"><span className="break-all">{order.customer.email ?? "—"}</span></Detail>
                 <Detail label="ID checked at handover">{order.status === "COMPLETED" ? (order.idChecked ? "Yes" : "No") : "—"}</Detail>
               </dl>
             </CardBody>

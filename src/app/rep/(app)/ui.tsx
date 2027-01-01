@@ -1,9 +1,10 @@
 "use client";
 // The rep app's forms: a server-action form with its message underneath, and the check-in / check-out button that
 // asks the phone where it is first.
-import { useActionState, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Loader2, MapPin } from "lucide-react";
 import { buttonClass } from "@/components/ui/button";
+import { useServerForm } from "@/components/ui/use-server-form";
 import { cn } from "@/lib/cn";
 import type { ActionState } from "@/server/hq/guard";
 
@@ -19,10 +20,21 @@ function Message({ state }: { state: ActionState }) {
   );
 }
 
-export function RepForm({ action, children, submit, className, variant = "primary" }: { action: Action; children?: React.ReactNode; submit: string; className?: string; variant?: "primary" | "outline-dark" }) {
-  const [state, run, pending] = useActionState(action, {});
+export function RepForm({ action, children, submit, className, variant = "primary", id, withForm }: { action: Action; children?: React.ReactNode; submit: string; className?: string; variant?: "primary" | "outline-dark"; id?: string; withForm?: string }) {
+  const { state, submit: send, formAction, pending } = useServerForm<ActionState>(action);
   return (
-    <form action={run} className={className}>
+    <form
+      action={formAction}
+      onSubmit={(e) => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget);
+        // The quantities as they stand in their own form go along, so none typed but not saved is left out.
+        if (withForm) new FormData(document.getElementById(withForm) as HTMLFormElement).forEach((v, k) => fd.set(k, v));
+        send(fd);
+      }}
+      id={id}
+      className={className}
+    >
       {children}
       <button disabled={pending} className={buttonClass(variant, "lg", "mt-4 w-full")}>
         {pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
@@ -38,7 +50,7 @@ export function RepForm({ action, children, submit, className, variant = "primar
  * no signal indoors), it says so and offers to go on without one; HQ then sees the visit as "no location".
  */
 export function GpsForm({ action, label }: { action: Action; label: string }) {
-  const [state, run, pending] = useActionState(action, {});
+  const { state, submit, formAction, pending } = useServerForm<ActionState>(action);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -61,7 +73,7 @@ export function GpsForm({ action, label }: { action: Action; label: string }) {
   };
   const working = busy || pending;
   return (
-    <form ref={form} action={run}>
+    <form ref={form} action={formAction} onSubmit={(e) => { e.preventDefault(); submit(new FormData(e.currentTarget)); }}>
       <input type="hidden" name="lat" />
       <input type="hidden" name="lng" />
       <input type="hidden" name="acc" />

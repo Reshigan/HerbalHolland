@@ -3,7 +3,7 @@ import { Briefcase } from "lucide-react";
 import { requireStaff } from "@/server/auth";
 import { storeForUser } from "@/server/scope";
 import { db } from "@/server/db";
-import { listTradeOrders } from "@/server/trade/orders";
+import { dcOrdersFor, listTradeOrders } from "@/server/trade/orders";
 import { hrefWith, sp1 } from "@/server/store/rules";
 import { zar } from "@/lib/money";
 import { fmtDateTime, timeAgo } from "@/lib/format";
@@ -39,6 +39,7 @@ export default async function StoreTradeOrdersPage({ params, searchParams }: { p
   ]);
   const n = (statuses: TradeOrderStatus[]) => counts.filter((c) => statuses.includes(c.status)).reduce((s, c) => s + c._count, 0);
   const tabHref = (t: string) => hrefWith(path, {}, { tab: t === "todo" ? null : t });
+  const dc = await dcOrdersFor(r.rows);
   const now = Date.now();
   // Oldest first while there's work to do.
   const rows = tab === "todo" ? [...r.rows].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()) : r.rows;
@@ -79,6 +80,8 @@ export default async function StoreTradeOrdersPage({ params, searchParams }: { p
                     <Td>
                       <Link href={`${path}/${o.id}`} className="font-mono text-sm font-semibold tracking-wide text-ink-900 hover:text-brand-700">{o.number}</Link>
                       <div className="text-xs text-ink-500">{fmtDateTime(o.createdAt)}</div>
+                      <div className="mt-1 sm:hidden"><TradeOrderBadge status={o.status} /></div>
+                      {open && ["DRAFT", "SUBMITTED", "APPROVED", "SHIPPED"].includes(dc.get(o.id)?.status ?? "") && <div className="mt-1 text-xs font-medium text-sky-700">Waiting for the DC ({dc.get(o.id)!.number})</div>}
                     </Td>
                     <Td>
                       <div className="font-medium text-ink-850">{o.account.name}</div>

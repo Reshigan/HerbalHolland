@@ -25,8 +25,8 @@ export function zarWhole(cents: number) {
 export function zarCompact(cents: number) {
   const v = cents / 100;
   const a = Math.abs(v);
-  if (a >= 1_000_000) return `R${(v / 1_000_000).toFixed(a >= 10_000_000 ? 1 : 2)}m`;
-  if (a >= 10_000) return `R${(v / 1_000).toFixed(a >= 100_000 ? 0 : 1)}k`;
+  if (a >= 1_000_000) return `${v < 0 ? "-" : ""}R${(a / 1_000_000).toFixed(a >= 10_000_000 ? 1 : 2)}m`;
+  if (a >= 10_000) return `${v < 0 ? "-" : ""}R${(a / 1_000).toFixed(a >= 100_000 ? 0 : 1)}k`;
   return zarWhole(Math.round(cents));
 }
 

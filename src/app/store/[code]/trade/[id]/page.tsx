@@ -5,7 +5,7 @@ import { requireStaff } from "@/server/auth";
 import { canManageStore, storeForUser } from "@/server/scope";
 import { db } from "@/server/db";
 import { availability, availKey } from "@/server/inventory";
-import { invoicedTotal, nextTradeActions, tradeOrderById } from "@/server/trade/orders";
+import { dcOrdersFor, invoicedTotal, nextTradeActions, tradeOrderById } from "@/server/trade/orders";
 import { invoiceUrl } from "@/server/invoices";
 import { tradeLine } from "@/lib/trade";
 import { zar } from "@/lib/money";
@@ -36,7 +36,10 @@ export default async function StoreTradeOrderPage({ params }: { params: Promise<
     availability([store.id], o.lines.map((l) => l.variantId)),
     o.saleId ? db.sale.findUnique({ where: { id: o.saleId }, select: { id: true, number: true, invoiceSentAt: true, totalCents: true } }) : null,
   ]);
-  const next = nextTradeActions(o);
+  const po = (await dcOrdersFor([o])).get(o.id);
+  const waiting = !!po && ["DRAFT", "SUBMITTED", "APPROVED", "SHIPPED"].includes(po.status) && ["PLACED", "PICKING"].includes(o.status);
+  const refused = !!po && ["REJECTED", "CANCELLED"].includes(po.status) && ["PLACED", "PICKING"].includes(o.status);
+  const next = nextTradeActions(o).filter((a) => !(waiting && a !== "cancel"));
   const posted = o.status === "COLLECTED" || o.status === "SHIPPED";
   const open = ["PLACED", "PICKING", "READY"].includes(o.status);
   const invoiced = posted ? invoicedTotal(o) : null;
@@ -60,9 +63,15 @@ export default async function StoreTradeOrderPage({ params }: { params: Promise<
         description={`${o.account.name} · ${units} unit${units === 1 ? "" : "s"} on ${o.lines.length} line${o.lines.length === 1 ? "" : "s"} · ${zar(o.totalCents)} incl. VAT · ${PAY_LABEL[o.payMethod] ?? o.payMethod}`}
       />
 
-      {shortNow.length > 0 && (
+      {waiting && (
+        <Notice tone="info" className="mb-4" title={`Waiting for the DC: ${po.number}`}>
+          {po.status === "SHIPPED" ? "The goods are on their way." : "The DC sends the goods for this order here."} <Link href={`${base}/purchasing/${po.id}`} className="font-semibold underline">Receive {po.number}</Link> when it arrives, then pack this order and mark it ready.
+        </Notice>
+      )}
+      {refused && <Notice tone="danger" className="mb-4" title={`The DC could not supply ${po.number}`}>Fill the order from your own shelf if you have it, or a manager cancels it and the account is told.</Notice>}
+      {shortNow.length > 0 && !waiting && (
         <Notice tone="danger" className="mb-4" title="Not enough on hand to fill this order">
-          {shortNow.map((l) => `${l.name} (${l.onHand} of ${l.qty})`).join(", ")}. Count the shelf, hand over short, or a manager can cancel and the account is told.
+          {shortNow.map((l) => `${l.name} (${l.onHand} of ${l.qty})`).join(", ")}. Count the shelf, hand over what is here, or a manager can cancel and the account is told.
         </Notice>
       )}
       {o.status === "PENDING_PAYMENT" && <Notice tone="info" className="mb-4" title="Waiting for the account's EFT">HQ confirms the payment; the order comes to you as “to pick” once it has.</Notice>}
@@ -78,7 +87,8 @@ export default async function StoreTradeOrderPage({ params }: { params: Promise<
               <CardBody className="space-y-3">
                 {next.includes("pick") && <ActionButton action={pickTradeOrder.bind(null, store.code, o.id)} variant="outline" pendingLabel="Starting…">Start picking</ActionButton>}
                 {next.includes("ready") && <ActionButton action={readyTradeOrder.bind(null, store.code, o.id)} variant={o.status === "PICKING" ? "primary" : "outline"} pendingLabel="Marking ready…">Packed and ready for collection</ActionButton>}
-                {next.includes("collect") && <HandoverForm action={collectTradeOrder.bind(null, store.code, o.id)} number={o.number} lines={lines.map((l) => ({ id: l.id, name: l.name, qty: l.qty, onHand: l.onHand }))} />}
+                {next.includes("collect") && o.payMethod === "CARD" && <p className="text-sm text-ink-700">Hand it over on the till, under Orders: the card payment is taken there.</p>}
+                {next.includes("collect") && o.payMethod !== "CARD" && <HandoverForm action={collectTradeOrder.bind(null, store.code, o.id)} number={o.number} lines={lines.map((l) => ({ id: l.id, name: l.name, qty: l.qty, onHand: l.onHand }))} />}
                 {next.includes("cancel") &&
                   (canManageStore(user) ? (
                     <ConfirmAction action={cancelTradeOrder.bind(null, store.code, o.id)} label="Cancel order" title="Cancel this trade order?" confirmLabel="Cancel order">
@@ -95,7 +105,7 @@ export default async function StoreTradeOrderPage({ params }: { params: Promise<
           )}
           {o.status === "COLLECTED" && sale && (
             <Notice tone="success" className="mb-0" title={`Handed over: sale ${sale.number} posted at ${store.name}`}>
-              {zar(sale.totalCents)} incl. VAT in the trade (wholesale) channel, collected by HQ.{" "}
+              {zar(sale.totalCents)} incl. VAT in the trade (wholesale) channel, {o.payMethod === "CARD" ? "paid by card at your till" : "collected by HQ"}.{" "}
               <a href={invoiceUrl(sale.id)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-semibold text-leaf-700 hover:underline">
                 Tax invoice {o.invoiceNumber} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
               </a>
@@ -200,7 +210,7 @@ export default async function StoreTradeOrderPage({ params }: { params: Promise<
               {o.payMethod === "ACCOUNT" && <Line label="Status" value={<Badge tone="blue">On HQ&apos;s ledger</Badge>} />}
               {o.invoiceNumber && <Line label="Tax invoice" value={sale ? <a href={invoiceUrl(sale.id)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-brand-700 hover:underline">{o.invoiceNumber} <ExternalLink className="h-3.5 w-3.5" aria-hidden /></a> : o.invoiceNumber} />}
               {sale && <Line label="Sale" value={<span className="font-mono text-xs">{sale.number}</span>} />}
-              <p className="pt-2 text-xs text-ink-500">The money is collected by HQ (EFT to HQ, or the trade ledger), so this sale shows under HQ-collected takings on your statement.</p>
+              <p className="pt-2 text-xs text-ink-500">{o.payMethod === "CARD" ? "The buyer pays by card at your till when they collect." : "The money is collected by HQ (EFT to HQ, or the trade ledger), so this sale shows under HQ-collected takings on your statement."}</p>
             </CardBody>
           </Card>
         </div>

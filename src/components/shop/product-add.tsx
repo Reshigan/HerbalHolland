@@ -3,12 +3,15 @@
 // one orange button whose label names what goes in the bag. The price in the label is the price of one, so it shows
 // only at quantity one; the bag works out deals on more.
 import Link from "next/link";
-import { useActionState, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Minus, Plus } from "lucide-react";
+import { cn } from "@/lib/cn";
+import { zar } from "@/lib/money";
+import { useServerForm } from "@/components/ui/use-server-form";
 import { addToBag, type BagState } from "@/server/shop/actions";
 
-export function ProductAdd({ variantId, what, dest = "bag", price, disabled }: { variantId: string; what?: string | null; dest?: string; price: string; disabled?: boolean }) {
-  const [state, action, pending] = useActionState<BagState, FormData>(addToBag, {});
+export function ProductAdd({ variantId, what, dest = "bag", price, disabled, bundles = [], unitGrams }: { variantId: string; what?: string | null; dest?: string; price: string; disabled?: boolean; bundles?: { qty: number; cents: number }[]; unitGrams?: number | null }) {
+  const { state, submit, formAction, pending } = useServerForm<BagState>(addToBag);
   const [qty, setQty] = useState(1);
   const [toast, setToast] = useState(false);
   useEffect(() => {
@@ -17,13 +20,24 @@ export function ProductAdd({ variantId, what, dest = "bag", price, disabled }: {
     const t = setTimeout(() => setToast(false), 3800);
     return () => clearTimeout(t);
   }, [state.at]);
+  const bundle = bundles.find((b) => b.qty === qty);
   const n = qty > 1 ? (what ? `${qty} × ${what} ` : `${qty} `) : what ? `${what} ` : "";
-  const label = `Add ${n}to ${dest}${qty === 1 ? `, ${price}` : ""}`;
+  const label = `Add ${n}to ${dest}${qty === 1 ? `, ${price}` : bundle ? `, ${zar(bundle.cents)}` : ""}`;
 
   return (
-    <form action={action} className="space-y-3">
+    <form action={formAction} onSubmit={(e) => (e.preventDefault(), submit(new FormData(e.currentTarget)))} className="space-y-3">
       <input type="hidden" name="variantId" value={variantId} />
       <input type="hidden" name="qty" value={qty} />
+      {bundles.length > 0 && (
+        <div role="group" aria-label="Special prices" className="grid grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-2">
+          {bundles.map((b) => (
+            <button key={b.qty} type="button" aria-pressed={qty === b.qty} onClick={() => setQty(b.qty)} className={cn("min-h-14 rounded-[3px] border px-2 py-1.5 text-center", qty === b.qty ? "border-ink-100 bg-ink-100 text-ink-950" : "border-ink-600 text-ink-100 hover:border-ink-100")}>
+              <span className="block text-[0.8125rem]">{unitGrams === 1 ? `${b.qty} g` : `Any ${b.qty}`}</span>
+              <span className="menu-price block text-lg">{zar(b.cents)}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm text-ink-300">Quantity</span>
         <div className="flex h-11 items-center border border-ink-700" role="group" aria-label="Quantity">

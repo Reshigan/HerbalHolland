@@ -146,7 +146,7 @@ export const vat: ReportDef = {
       vatReport(ids, ctx.range),
       expensesFor(ids, ctx.range),
       franchiseFees(ids, ctx.range),
-      db.stockOrder.findMany({ where: { buyerId: { in: ids }, status: "RECEIVED", receivedAt: { gte: start, lt: end } }, select: { lines: { select: { receivedQty: true, unitCostCents: true } } } }),
+      db.stockOrder.findMany({ where: { buyerId: { in: ids }, status: "RECEIVED", receivedAt: { gte: start, lt: end } }, select: { vatCents: true, lines: { select: { receivedQty: true, unitCostCents: true } } } }),
     ]);
     const purchases = received.reduce((s, o) => s + receivedValue(o), 0);
     const vatableExpenses = expenses.filter((e) => e.vatCents > 0).reduce((s, e) => s + e.amountCents, 0);
@@ -206,7 +206,7 @@ export const cashUps: ReportDef = {
         WHERE "storeId" IN (${inList(ctx.storeIds)}) AND "openedAt" >= ${start} AND "openedAt" < ${end} AND "closedAt" IS NOT NULL`,
     ]);
     const ids = shifts.map((s) => s.id);
-    const [cash, users] = await Promise.all([
+    const [cash, users, paidOut] = await Promise.all([
       ids.length
         ? db.$queryRaw<{ shiftId: string; cash: number }[]>`
             SELECT s."shiftId", cast(COALESCE(SUM(p."amountCents"), 0) AS real) AS cash
@@ -215,11 +215,13 @@ export const cashUps: ReportDef = {
             GROUP BY 1`
         : Promise.resolve([]),
       userNames(shifts.flatMap((s) => [s.openedById, s.closedById])),
+      db.$queryRaw<{ shiftId: string; cents: number }[]>`SELECT "shiftId", cast(SUM("amountCents") AS real) AS cents FROM "CashMovement" WHERE kind = 'PAID_OUT' AND "shiftId" IN (${inList(ids)}) GROUP BY 1`,
     ]);
+    const outBy = new Map(paidOut.map((p) => [p.shiftId, p.cents]));
     const cashBy = new Map(cash.map((c) => [c.shiftId, c.cash]));
     const rows: Row[] = shifts.map((s) => {
       const cashSales = cashBy.get(s.id) ?? 0;
-      const expected = s.expectedCashCents ?? s.openingFloatCents + cashSales;
+      const expected = s.expectedCashCents ?? s.openingFloatCents + cashSales - (outBy.get(s.id) ?? 0);
       const variance = s.closedAt && s.countedCashCents != null ? s.countedCashCents - expected : null;
       return {
         day: dayKey(s.openedAt), ...storeVals(ctx, s.storeId), opened: s.openedAt, closed: s.closedAt, by: users.get(s.closedById ?? s.openedById)?.name ?? "",
@@ -258,7 +260,7 @@ export const cashUps: ReportDef = {
       chart: multi(ctx) && shortByStore.size ? { kind: "bar", title: "Cash short by store", description: "Shifts listed below", format: "zar", rows: [...shortByStore].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([label, value]) => ({ label, value })) } : null,
       emptyTitle: "No shifts",
       empty: "No shifts were opened in this period.",
-      note: "Expected cash = opening float + cash taken on sales − cash refunded in the shift. A shortage should be explained in the shift notes.",
+      note: "Expected cash = opening float + cash taken on sales − cash refunded and paid out in the shift. A shortage should be explained in the shift notes.",
     };
   },
 };

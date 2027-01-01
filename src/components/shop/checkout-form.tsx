@@ -12,7 +12,7 @@ import { cn } from "@/lib/cn";
 export type Fulfil = "COLLECT" | "SAME_DAY" | "COURIER";
 export type FulfilOption = { key: Fulfil; ok: boolean; reason?: string; feeCents: number; maxPoints: number };
 export type CollectStore = { id: string; slots: { value: string; label: string }[]; name: string; suburb: string; city: string; hasAll: boolean; missing: number; km: number | null; openLabel: string; open: boolean; ready?: string /* "Usually ready within 2 hours", "Ready tomorrow from 09:00" */ };
-export type SummaryLine = { variantId: string; name: string; variant: string; qty: number; totalCents: number };
+export type SummaryLine = { variantId: string; name: string; variant: string; qty: number; grossCents: number };
 export type AddressFields = { addressLine: string; suburb: string; city: string; province: string; postalCode: string; notes?: string };
 export type SavedAddress = AddressFields & { id: string; label: string; isDefault: boolean };
 
@@ -57,7 +57,7 @@ export function CheckoutForm(props: {
   const canCollect = props.options.some((o) => o.key === "COLLECT");
   const [fulfilment, setFulfilment] = useState<Fulfil>(first);
   const [storeId, setStoreId] = useState(props.defaultStoreId ?? props.stores.find((s) => s.hasAll)?.id ?? "");
-  const [pickupAt, setPickupAt] = useState(""); // held here, or the form's reset after a server error would lose it
+  const [picked, setPickupAt] = useState(""); // held here, or the form's reset after a server error would lose it
   const [pay, setPay] = useState<"ONLINE" | "IN_STORE">(props.payInStoreOnly ? "IN_STORE" : "ONLINE");
   const [usePts, setUsePts] = useState(false);
   const opt = props.options.find((o) => o.key === fulfilment)!;
@@ -71,6 +71,9 @@ export function CheckoutForm(props: {
   const due = afterPoints - voucherCents;
   const storesSorted = useMemo(() => props.stores, [props.stores]);
   const chosen = props.stores.find((s) => s.id === storeId);
+  // The earliest time until the member picks another; a time this store doesn't offer falls back to its earliest too.
+  const pickupAt = chosen?.slots.some((t) => t.value === picked) ? picked : (chosen?.slots[0]?.value ?? "");
+  const [allStores, setAllStores] = useState(!chosen);
   // Why Place order is off when it's about the store: said in one line under the button's own alerts.
   const noStore = fulfilment === "COLLECT" && !storeId;
   const whyOff = !noStore ? null : !props.stores.length ? "No store can take this order for collection right now." : props.stores.some((s) => s.hasAll) ? "Choose a store to collect from." : "No store has everything in your bag. Choose a store to see what is short, or change your bag.";
@@ -143,14 +146,14 @@ export function CheckoutForm(props: {
             <h2 id="co-where" className={HEAD}>
               <span className="mr-2 text-ink-400">2</span>Collect from
             </h2>
-            <p className="mt-1 text-sm leading-relaxed text-ink-300">Stores with everything in your bag are listed first. Bring your ID (18+) and your collection code.</p>
+            <p className="mt-1 text-sm leading-relaxed text-ink-300">Bring your ID (18+) and your collection code.</p>
             <input type="hidden" name="storeId" value={storeId} />
             <ul className="mt-3 max-h-[26rem] overflow-y-auto border-t border-ink-700" role="radiogroup" aria-labelledby="co-where">
-              {storesSorted.map((s) => {
+              {(allStores ? storesSorted : storesSorted.filter((s) => s.id === storeId)).map((s) => {
                 const on = s.id === storeId;
                 return (
                   <li key={s.id}>
-                    <button type="button" role="radio" aria-checked={on} onClick={() => setStoreId(s.id)} className={row(on)}>
+                    <button type="button" role="radio" aria-checked={on} onClick={() => (setStoreId(s.id), setAllStores(false))} className={row(on)}>
                       <Dot on={on} />
                       <span className="min-w-0 flex-1">
                         <span className="menu-name block text-xl">{s.name}</span>
@@ -165,12 +168,16 @@ export function CheckoutForm(props: {
                 );
               })}
             </ul>
+            {!allStores && storesSorted.length > 1 && (
+              <button type="button" onClick={() => setAllStores(true)} className="inline-flex min-h-11 items-center text-sm font-semibold text-ink-100 underline underline-offset-4">
+                Change store
+              </button>
+            )}
             {state.fields?.storeId && <p className="mt-2 text-sm text-rose-100">{state.fields.storeId}</p>}
             {!!chosen?.slots.length && (
               <div className="mt-5">
                 <FieldRow label="Pick-up time" htmlFor="co-pickup" error={state.fields?.pickupAt}>
-                  <SelectInput id="co-pickup" name="pickupAt" required value={chosen.slots.some((t) => t.value === pickupAt) ? pickupAt : ""} onChange={(e) => setPickupAt(e.target.value)} aria-invalid={!!state.fields?.pickupAt} className={slipInput}>
-                    <option value="" disabled>Choose a time</option>
+                  <SelectInput id="co-pickup" name="pickupAt" required value={pickupAt} onChange={(e) => setPickupAt(e.target.value)} aria-invalid={!!state.fields?.pickupAt} className={slipInput}>
                     {chosen.slots.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
                   </SelectInput>
                 </FieldRow>
@@ -336,7 +343,7 @@ export function CheckoutForm(props: {
                   <span className="tnum text-ink-400">{l.qty}×</span> {l.name}, {l.variant}
                 </>
               }
-              amount={zar(l.totalCents)}
+              amount={zar(l.grossCents)}
             />
           ))}
         </div>

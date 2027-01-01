@@ -212,10 +212,11 @@ async function trading(now: Date) {
   const lastWeek = { gte: addDays(from, -7), lt: addDays(to, -7) };
   const stores = await db.store.findMany({ where: { kind: "RETAIL", devices: { some: { active: true, kind: "TILL" } } }, orderBy: { name: "asc" }, select: { id: true, name: true } });
   const ids = stores.map((s) => s.id);
+  const retailOnly = { not: "WHOLESALE" } as const; // trade invoices have their own section
   const [sales, memberSales, before, seen, shifts, stock, lines, app, orders, ordersWaiting] = await Promise.all([
-    db.sale.groupBy({ by: ["storeId", "kind"], where: { storeId: { in: ids }, createdAt: day }, _count: { _all: true }, _sum: { totalCents: true } }),
-    db.sale.groupBy({ by: ["storeId"], where: { storeId: { in: ids }, createdAt: day, kind: "SALE", customerId: { not: null } }, _count: { _all: true } }),
-    db.sale.groupBy({ by: ["storeId"], where: { storeId: { in: ids }, createdAt: lastWeek }, _sum: { totalCents: true } }),
+    db.sale.groupBy({ by: ["storeId", "kind"], where: { storeId: { in: ids }, createdAt: day, channel: retailOnly }, _count: { _all: true }, _sum: { totalCents: true } }),
+    db.sale.groupBy({ by: ["storeId"], where: { storeId: { in: ids }, createdAt: day, channel: retailOnly, kind: "SALE", customerId: { not: null } }, _count: { _all: true } }),
+    db.sale.groupBy({ by: ["storeId"], where: { storeId: { in: ids }, createdAt: lastWeek, channel: retailOnly }, _sum: { totalCents: true } }),
     db.device.groupBy({ by: ["storeId"], where: { storeId: { in: ids }, kind: "TILL", lastSeenAt: { gte: from } }, _count: { _all: true } }),
     db.shift.findMany({ where: { storeId: { in: ids }, closedAt: null, openedAt: { lt: from } }, orderBy: { openedAt: "asc" }, select: { storeId: true, openedAt: true } }),
     db.$queryRaw<{ storeId: string; ranged: number; empty: number }[]>`
@@ -224,7 +225,7 @@ async function trading(now: Date) {
       FROM "StoreVariant" sv JOIN "Variant" v ON v.id = sv."variantId" JOIN "Product" p ON p.id = v."productId"
       WHERE v.active AND v."podSku" IS NULL AND p.status = 'ACTIVE'
       GROUP BY sv."storeId"`,
-    db.saleLine.groupBy({ by: ["variantId"], where: { sale: { storeId: { in: ids }, createdAt: day, kind: "SALE" } }, _sum: { qty: true, totalCents: true }, orderBy: { _sum: { totalCents: "desc" } }, take: 5 }),
+    db.saleLine.groupBy({ by: ["variantId"], where: { sale: { storeId: { in: ids }, createdAt: day, channel: retailOnly, kind: "SALE" } }, _sum: { qty: true, totalCents: true }, orderBy: { _sum: { totalCents: "desc" } }, take: 5 }),
     db.session.findMany({ where: { customerId: { not: null }, lastSeenAt: day }, distinct: ["customerId"], select: { customerId: true } }),
     db.order.count({ where: { createdAt: day, status: { notIn: ["PENDING_PAYMENT", "CANCELLED"] } } }),
     db.order.count({ where: { status: { in: ["PLACED", "PICKING", "READY"] }, fulfilment: "COLLECT" } }),
@@ -365,7 +366,7 @@ async function gatherFacts(end: Date, day: string, shown: string[], rows: StatRo
   const lowAll = risk.map((r) => ({ storeId: r.sid, vid: r.vid, onHand: num(r.oh), sold14: num(r.sold) })).filter((r) => retail.has(r.storeId));
   const low = lowAll.filter((r) => r.onHand > 0), out = lowAll.filter((r) => r.onHand <= 0);
   const printedRisk = [...low.slice(0, 12), ...out.slice(0, 12), ...shown.flatMap((sid) => [...low.filter((r) => r.storeId === sid).slice(0, 6), ...out.filter((r) => r.storeId === sid).slice(0, 6)])];
-  const exp = expiring.map((e) => ({ storeId: e.sid, vid: e.vid, units: num(e.u), valueCents: num(e.val), expires: String(e.exp).slice(0, 10), expired: !!num(e.expired) }));
+  const exp = expiring.map((e) => ({ storeId: e.sid, vid: e.vid, units: num(e.u), valueCents: num(e.val), expires: dayKey(new Date(e.exp)), expired: !!num(e.expired) }));
   const ids = [...new Set([...network, ...[...storePicked.values()].flat()].map((x) => x.id).concat(printedRisk.map((r) => r.vid), exp.slice(0, 10).map((e) => e.vid)))];
   const vs = (await Promise.all(chunk(ids).map((c) => db.variant.findMany({ where: { id: { in: c } }, select: { id: true, name: true, product: { select: { name: true, category: { select: { name: true } } } } } })))).flat();
   const vmap = new Map(vs.map((v) => [v.id, { name: `${v.product.name}, ${v.name}`, category: v.product.category?.name ?? "" }]));

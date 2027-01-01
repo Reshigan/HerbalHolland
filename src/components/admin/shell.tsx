@@ -1,3 +1,4 @@
+import { SavedToast } from "./saved-toast";
 import Link from "next/link";
 import { KeyRound, LogOut } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
@@ -113,6 +114,7 @@ export function AdminShell({
       <main id="main" className="min-w-0 [--hh-sticky-top:3.5rem] lg:[--hh-sticky-top:0px]" tabIndex={-1}>
         <div className="mx-auto max-w-[88rem] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</div>
       </main>
+      <SavedToast />
     </div>
   );
 }

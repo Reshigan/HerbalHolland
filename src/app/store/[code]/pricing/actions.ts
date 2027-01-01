@@ -58,17 +58,18 @@ export async function bulkPrices(code: string, _: ActionState, fd: FormData): Pr
   return attempt(async () => {
     const { store, actor } = await managePrices(code);
     const category = str(fd, "category");
+    if (!category) return fail("Choose a category, or all of them", "category");
     const mode = str(fd, "mode") === "reset" ? "reset" : "pct";
     const pct = Number(str(fd, "pct").replace(",", "."));
-    if (mode === "pct" && (!Number.isFinite(pct) || pct < -50 || pct > 100)) return fail("Enter a percentage between −50 and +100", "pct");
+    if (mode === "pct" && (!str(fd, "pct") || !Number.isFinite(pct) || pct < -50 || pct > 100)) return fail("Enter a percentage between −50 and +100", "pct");
     const rows = await db.storeVariant.findMany({
-      where: { storeId: store.id, variant: { active: true, ...(category && { product: { category: { slug: category } } }) } },
+      where: { storeId: store.id, variant: { active: true, ...(category !== "all" && { product: { category: { slug: category } } }) } },
       include: { variant: { select: { priceCents: true } } },
     });
     if (!rows.length) return fail("No ranged items in that category");
     const next = (rrp: number) => (mode === "reset" ? null : Math.max(100, Math.round((rrp * (100 + pct)) / 100 / 100) * 100));
     await db.$transaction(rows.map((r) => db.storeVariant.update({ where: { storeId_variantId: { storeId: store.id, variantId: r.variantId } }, data: { priceCents: next(r.variant.priceCents) } })));
-    await audit(db, actor, "price.override", { storeId: store.id, data: { bulk: true, category: category || "ALL", mode, pct: mode === "pct" ? pct : null, count: rows.length } });
+    await audit(db, actor, "price.override", { storeId: store.id, data: { bulk: true, category: category === "all" ? "ALL" : category, mode, pct: mode === "pct" ? pct : null, count: rows.length } });
     revalidatePath(`/store/${store.code}/pricing`);
     return done(mode === "reset" ? `Cleared your own prices on ${plural(rows.length, "item")}. They follow the recommended price again.` : `Set ${plural(rows.length, "item")} to ${pct >= 0 ? "+" : ""}${pct}% vs RRP, rounded to the rand.`);
   });
