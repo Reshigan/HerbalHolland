@@ -512,6 +512,8 @@ try {
       )
     )[0]?.priceCents ?? fallback;
   const pouch = (await q(`select v.id, v."wholesaleCents" from "Variant" v join "Product" p on p.id = v."productId" where p.name = 'Smell-proof Pouch' and v.active limit 1`))[0];
+  // The seed's stock is random: enough pouches for the sale here and the 2 handed over on the trade order below.
+  await q(`update "StockLevel" set "onHand" = "onHand" + 5 where "storeId" = $1 and "variantId" = $2`, [store.id, pouch.id]);
   const cbd = (
     await q(
       `select p.name, v.id, v."wholesaleCents" from "Product" p join "Variant" v on v."productId" = p.id and v.active
