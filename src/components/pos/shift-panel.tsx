@@ -95,17 +95,19 @@ function OpenShift({ onOpened }: { onOpened: (s: BootShift) => void }) {
   async function open() {
     setBusy(true);
     setError(null);
+    // The till's own id goes with the request: if the answer is lost, sending it again finds the same shift.
+    const id = crypto.randomUUID();
     try {
-      const r = await api<{ shift: BootShift }>("/api/pos/shift", { body: counting ? { action: "open", counts } : { action: "open", floatCents } });
+      const r = await api<{ shift: BootShift }>("/api/pos/shift", { body: { action: "open", id, ...(counting ? { counts } : { floatCents }) } });
       onOpened(r.shift);
       pos.toast(`Shift open with a ${zar(r.shift.openingFloatCents)} float`);
       pos.goTo("sell");
     } catch (e) {
       if (e instanceof OfflineError) {
-        // No connection: the shift opens on the till and goes to the server, with its sales, when the till reconnects.
+        // No connection, or no answer in time: the shift opens on the till and goes to the server, with its sales, when the till reconnects.
         const cents = counting ? counted : floatCents;
-        onOpened({ id: crypto.randomUUID(), openedAt: new Date().toISOString(), openingFloatCents: cents, openedBy: pos.me.name, unsynced: { staffId: pos.me.id, ...(counting && { counts }) } });
-        pos.toast(`Shift open offline with a ${zar(cents)} float. It saves when the till reconnects`);
+        onOpened({ id, openedAt: new Date().toISOString(), openingFloatCents: cents, openedBy: pos.me.name, unsynced: { staffId: pos.me.id, ...(counting && { counts }) } });
+        pos.toast(e.timedOut ? `Shift open with a ${zar(cents)} float. The server is slow, so the till keeps trying to save it` : `Shift open offline with a ${zar(cents)} float. It saves when the till reconnects`);
         pos.goTo("sell");
       } else setError(errorText(e));
     } finally {

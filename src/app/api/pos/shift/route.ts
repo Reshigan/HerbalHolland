@@ -24,7 +24,7 @@ const Counts = z
 const Body = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("open"), floatCents: z.number().int().min(0).max(5_000_000).optional(), counts: Counts.optional(),
-    // A shift opened on the till while it was offline: the till's own id for it, when, and who.
+    // The till's own id for the shift, so a repeat finds it; `openedAt` and who opened it come with one opened offline.
     id: Uuid.optional(), openedAt: z.string().datetime().optional(), staffId: z.string().min(1).max(64).optional(),
   }),
   z.object({ action: z.literal("close"), shiftId: z.string().min(1), counts: Counts, notes: z.string().trim().max(500).optional() }),

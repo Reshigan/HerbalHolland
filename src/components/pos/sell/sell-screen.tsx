@@ -16,7 +16,7 @@ import { canApproveAtTill } from "@/lib/pos-refund";
 import { api, ApiError, errorText, OfflineError, TillError } from "../lib/api";
 import { priceBasket, redeemableCents, type PricingData } from "../lib/pricing";
 import { classifyBlock, dropIndex, memberNoFrom, offlineMember, parseBatchScan, parseOrderQr, rsvpTicketFrom, uuid } from "../lib/rules";
-import { EMPTY_CART, loadParked, saveParked, type Cart, type ParkedCart, type SalePayload } from "../lib/storage";
+import { EMPTY_CART, keepPayment, loadKeptPayment, loadParked, saveParked, type Cart, type ParkedCart, type SalePayload } from "../lib/storage";
 import { buildSnapshot } from "../lib/display";
 import { printerPaired } from "../lib/print";
 import { usePos } from "../context";
@@ -33,6 +33,9 @@ import { BatchSheet } from "./batch-sheet";
 import type { BatchLookup } from "@/server/pos/batch";
 import { pickupLabel } from "@/server/shop/hours";
 import type { BootDrop, CheckInDTO, ComplianceDTO, CustomerDetail, OrderCard, QuoteDTO, ReceiptDTO, TradeAccountDTO } from "@/server/pos/types";
+
+/** What a payment is for: the same basket, code and buyer. */
+const soldOf = (x: Cart) => JSON.stringify([x.lines, x.code, x.customer?.id, x.trade?.id]);
 
 /** Trade mode before the server has priced the basket: nothing to show but the lines (retail prices would mislead). */
 const UNPRICED: QuoteDTO = { lines: [], subtotalCents: 0, discountCents: 0, offerCents: 0, totalCents: 0, vatCents: 0, pointsMultiplier: 1, applied: [], suggestions: [], pointsEstimate: 0, memberSavingsCents: 0, joinSavingsCents: 0, exCents: 0 };
@@ -78,6 +81,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
   // One sale id per payment: a retry after a lost answer posts nothing twice (the server answers with the receipt).
   const saleIdRef = useRef<string | null>(null);
   const training = !!pos.training;
+  const [keep, setKeep] = useState<{ key: string; saleId: string } | null>(null); // never in training: nothing is charged
   const licensedToldRef = useRef(false);
   useEffect(() => {
     licensedToldRef.current = false;
@@ -369,7 +373,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
         return;
       }
       // What is being priced: the basket changed while the server answers (a slow line) must be asked about again, not charged.
-      const sold = (x: Cart) => JSON.stringify([x.lines, x.code, x.customer?.id, x.trade?.id]);
+      const sold = soldOf;
       const began = sold(cartRef.current);
       checkingRef.current = true;
       setChecking(true);
@@ -416,7 +420,10 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
           return;
         }
         setPayRef(pos.nextNumber().number);
-        saleIdRef.current = uuid();
+        // A payment cut short by a reload carries on as the same sale: if it did reach the server, the server answers with it.
+        const payKey = `sale:${sold(c)}`;
+        saleIdRef.current = loadKeptPayment(payKey)?.saleId ?? uuid();
+        setKeep(training ? null : { key: payKey, saleId: saleIdRef.current });
         setCartOpen(false);
         setStage("payment");
         pos.setBusy(true);
@@ -427,10 +434,27 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
         setChecking(false);
       }
     },
-    [boot.shift, pricing, runCompliance, tradeCompliance, pos],
+    [boot.shift, pricing, runCompliance, tradeCompliance, pos, training],
   );
   const checkoutRef = useRef(checkout);
   checkoutRef.current = checkout;
+
+  // The till restarted in the middle of a payment: straight back to it. If the basket is changed or cleared instead, what
+  // was tendered no longer belongs to it, and a card that was charged has to be reversed by hand.
+  const soldKey = `sale:${soldOf(cart)}`;
+  const soldKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    const before = soldKeyRef.current;
+    soldKeyRef.current = soldKey;
+    if (training || before === soldKey) return;
+    const left = before ? loadKeptPayment(before) : null;
+    if (before && left) {
+      keepPayment(before, null);
+      const card = left.tenders.filter((t) => t.method === "CARD").reduce((s, t) => s + t.amountCents, 0);
+      if (card) pos.toast(`${zar(card)} was already charged to a card for the last basket. Reverse it on the card machine.`, "warn");
+    }
+    if (loadKeptPayment(soldKey)) void checkoutRef.current();
+  }, [soldKey, training, pos]);
 
   const recheckWith = async (next: Cart) => {
     setCart(next);
@@ -527,6 +551,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
 
   const finish = (receipt: ReceiptDTO, invoiceTo: string | null, c: Cart) => {
     pos.adjustStock(c.lines.map((l) => ({ variantId: l.variantId, qty: l.qty })));
+    if (keep) keepPayment(keep.key, null);
     setCart(EMPTY_CART);
     setStage(null);
     setPayQuote(null);
@@ -1007,6 +1032,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
           needsBuyer={!cart.trade && payQuote.totalCents > FULL_INVOICE_OVER_CENTS}
           voucherScan={cart.trade ? null : voucherScan}
           trade={cart.trade}
+          keep={keep}
           onComplete={completeSale}
           onProgress={setPayProgress}
           onClose={() => (setStage(null), setPayProgress(null), setVoucherScan(null), pos.setBusy(false))}

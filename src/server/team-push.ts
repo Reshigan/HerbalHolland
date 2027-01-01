@@ -107,7 +107,7 @@ export async function teamStockTakes(now = new Date()) {
   const events = takes.map((t) => ({
     storeId: t.storeId,
     key: `take:${t.id}`,
-    push: { title: "Stock take started", body: `${t.number}: ${t.scope === "FULL" ? "the whole store" : "a cycle count"}${t.blind ? ", blind" : ""}. Count on this phone.`, url: "/team/count" },
+    push: { title: "Stock take started", body: `${t.number}: ${t.scope === "FULL" ? "the whole store" : "a cycle count"}${t.blind ? ", blind" : ""}. Count on this phone.`, url: `/team/count?take=${t.id}` },
   }));
   return { pushed: await send(byStore, "stocktake", events) };
 }

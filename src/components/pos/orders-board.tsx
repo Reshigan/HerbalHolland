@@ -15,6 +15,7 @@ import { api, errorText } from "./lib/api";
 import { fmtWait, orderSla, parseOrderQr, pickupSla } from "./lib/rules";
 import { usePos } from "./context";
 import { Alert, CheckRow, Chip, EmptyPanel, Field, PosButton, Segmented, SelectInput, Sheet, Spinner, TextInput, TextArea } from "./ui";
+import { keepPayment } from "./lib/storage";
 import { PaymentSheet, type PaymentResult } from "./sell/payment-sheet";
 import { CameraScanner } from "./sell/scanner";
 import type { OrderCard } from "@/server/pos/types";
@@ -318,6 +319,9 @@ function OrderSheet({
     setPaying(false);
   }, [order?.id, action, initialCode]);
 
+  const orderCode = pos.training ? null : order?.code; // training charges nothing, so nothing is kept
+  const keep = useMemo(() => (orderCode ? { key: `order:${orderCode}`, saleId: null } : null), [orderCode]);
+
   if (!order) return null;
   const o = order;
   /** Typed code, or a collection QR scanned into the field / with the camera. */
@@ -391,6 +395,7 @@ function OrderSheet({
 
   async function payAndHandover(r: PaymentResult) {
     await post({ to: "COMPLETED", code, idChecked: idOk, payments: r.tenders });
+    if (keep) keepPayment(keep.key, null);
     pos.setBusy(false);
     setPaying(false);
     await onDone(`${o.code} paid and handed over`);
@@ -589,6 +594,7 @@ function OrderSheet({
         dueCents={o.dueCents}
         reference={o.code}
         allowComp={false}
+        keep={keep}
         online={pos.online}
         tapProvider={pos.boot.tapProvider}
         onComplete={payAndHandover}

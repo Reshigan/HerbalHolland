@@ -90,7 +90,7 @@ export default async function TeamToday() {
           <ul className="space-y-2">
             {f.takes.map((s) => (
               <li key={s.id}>
-                <Link href="/team/count" className={`${card} hover:border-brand-500`}>
+                <Link href={`/team/count?take=${s.id}`} className={`${card} hover:border-brand-500`}>
                   <p className="font-semibold text-white">{s.number} · {s.scope === "FULL" ? "whole store" : "cycle count"}</p>
                   <p className="mt-1 text-sm text-ink-300">{count(s._count.lines, "line")}{s.blind ? " · blind count" : ""} · started {timeAgo(s.createdAt, now)}</p>
                 </Link>

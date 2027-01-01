@@ -204,6 +204,12 @@ describe("counting a stock take on the phone", () => {
     const other = await db.store.create({ data: { code: "TST02", slug: "tst02", name: "Other", companyId: w.owner.id, regionId: w.region.id, suburb: "x", city: "x", province: "GP", postalCode: "0001", addressLine: "x" } });
     const theirs = await db.stockTake.create({ data: { number: "ST-90002", storeId: other.id, scope: "FULL" } });
     expect(await saveTeamCounts(theirs.id, [{ lineId: line.id, qty: 1 }])).toMatchObject({ error: "Stock take not found" });
+
+    // Two open at once: the newest by default, the one asked for by id, never another store's.
+    const second = await db.stockTake.create({ data: { number: "ST-90003", storeId: w.store.id, scope: "CYCLE", createdAt: new Date(Date.now() + 60_000) } });
+    expect(await openTake(w.store.id)).toMatchObject({ id: second.id, others: [{ id: take!.id }] });
+    expect(await openTake(w.store.id, take!.id)).toMatchObject({ id: take!.id, others: [{ id: second.id }] });
+    expect((await openTake(w.store.id, theirs.id))!.id).toBe(second.id);
   });
 });
 
