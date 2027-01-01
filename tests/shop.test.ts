@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CART_MAX_LINES, CART_MAX_QTY, cartCount, parseCart, redeemablePoints, serializeCart, withItem, withQty } from "@/server/shop/cart-codec";
-import { openState, parseHours, weekRows } from "@/server/shop/hours";
+import { collectReady, openState, parseHours, weekRows } from "@/server/shop/hours";
 import { readPhoneToken, signPhone } from "@/server/shop/phone-token";
 
 const A = "3f2a9c1e-5b7d-4e0a-9c1f-2b3d4e5f6a7b"; // seeded ids are UUIDs
@@ -34,12 +34,22 @@ describe("bag cookie codec", () => {
 
 describe("points redemption cap", () => {
   it("caps at the balance and the share of incentive-eligible spend", () => {
-    expect(redeemablePoints({ balance: 500, eligibleCents: 40_000, maxPct: 50, min: 20 })).toBe(200);
+    expect(redeemablePoints({ balance: 5_000, eligibleCents: 40_000, maxPct: 50, min: 20 })).toBe(2_000); // R200 of R400, at 10c a point
     expect(redeemablePoints({ balance: 80, eligibleCents: 40_000, maxPct: 50, min: 20 })).toBe(80);
   });
   it("excludes medicines and respects the minimum", () => {
     expect(redeemablePoints({ balance: 500, eligibleCents: 0, maxPct: 50, min: 20 })).toBe(0);
     expect(redeemablePoints({ balance: 15, eligibleCents: 90_000, maxPct: 50, min: 20 })).toBe(0);
+  });
+});
+
+describe("a day HQ marks as shut", () => {
+  const hours = parseHours({ thu: ["09:00", "20:00"], fri: ["09:00", "20:00"], sat: ["09:00", "20:00"] });
+  const noon = new Date("2026-12-31T10:00:00Z"); // a Thursday, 12:00 SAST
+  it("is closed whatever the weekday's hours say, and opens on the next day that isn't shut", () => {
+    expect(openState(hours, noon).open).toBe(true);
+    expect(openState(hours, noon, ["2026-12-31", "2027-01-01"])).toMatchObject({ open: false, label: "Opens Saturday 09:00" });
+    expect(collectReady(hours, noon, ["2026-12-31"])).toEqual({ soon: false, label: "Ready tomorrow from 09:00" });
   });
 });
 

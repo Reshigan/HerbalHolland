@@ -8,13 +8,13 @@ import { PROVINCES, type ProvinceCode } from "@/lib/sa";
 export type AddressState = { ok?: boolean; error?: string; fields?: Record<string, string>; values?: Record<string, string> };
 
 const Address = z.object({
-  label: z.string().trim().max(30).optional(),
-  line: z.string().trim().min(4, "Enter the street address").max(120),
-  suburb: z.string().trim().min(2, "Enter the suburb").max(60),
-  city: z.string().trim().min(2, "Enter the town or city").max(60),
+  label: z.string().trim().max(30, "Keep it under 30 characters").optional(),
+  line: z.string().trim().min(4, "Enter the street address").max(120, "Keep it under 120 characters"),
+  suburb: z.string().trim().min(2, "Enter the suburb").max(60, "Keep it under 60 characters"),
+  city: z.string().trim().min(2, "Enter the town or city").max(60, "Keep it under 60 characters"),
   province: z.enum(Object.keys(PROVINCES) as [ProvinceCode, ...ProvinceCode[]], { message: "Choose the province" }),
   postalCode: z.string().trim().regex(/^\d{4}$/, "4-digit postal code"),
-  notes: z.string().trim().max(200).optional(),
+  notes: z.string().trim().max(200, "Keep it under 200 characters").optional(),
 });
 const FIELDS = ["id", "label", "line", "suburb", "city", "province", "postalCode", "notes", "isDefault"];
 

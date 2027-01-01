@@ -1,5 +1,7 @@
 // Bag cookie codec (pure). Compact and cookie-safe: "<variantId>_<qty>.<variantId>_<qty>".
 // Prices are never stored client-side: the bag is re-quoted on the server every time.
+import { POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
+
 export type CartItem = { variantId: string; qty: number };
 
 export const CART_MAX_LINES = 30;
@@ -51,7 +53,7 @@ export const cartCount = (items: CartItem[]) => items.reduce((s, i) => s + i.qty
  * Medicines Act s18A), never more than the balance, and nothing below the minimum.
  */
 export function redeemablePoints(a: { balance: number; eligibleCents: number; maxPct: number; min: number }) {
-  const cap = Math.floor((Math.max(0, a.eligibleCents) * a.maxPct) / 100 / 100);
+  const cap = Math.floor((Math.max(0, a.eligibleCents) * a.maxPct) / 100 / POINT_VALUE_CENTS);
   const max = Math.max(0, Math.min(a.balance, cap));
   return max >= a.min ? max : 0;
 }

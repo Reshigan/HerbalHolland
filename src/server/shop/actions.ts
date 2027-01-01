@@ -1,6 +1,7 @@
 "use server";
 // Storefront server actions shared across pages: age gate, preferred store, the bag,
 // promo codes and the phone-OTP sign-in / one-step registration flow.
+import { getSettings } from "@/server/settings";
 import { canBuyOnline, PHASE_CLOSED } from "@/lib/launch-phase";
 import { cookies, headers } from "next/headers";
 import { refresh } from "next/cache";
@@ -52,8 +53,9 @@ export async function choosePreferredStore(code: string) {
 
 /** The store picker's list, fetched when the picker opens: it's too big to put on every page at network scale. */
 export async function pickerStores(): Promise<PickerStore[]> {
+  const closed = (await getSettings()).ecommerce.closedDates;
   return (await getRetailStores()).map((s) => {
-    const o = openState(parseHours(s.hours));
+    const o = openState(parseHours(s.hours), undefined, closed);
     return { code: s.code, name: s.name, suburb: s.suburb, city: s.city, province: s.province, lat: s.lat, lng: s.lng, status: s.status, sameDay: s.sameDay, open: o.open, openLabel: o.label };
   });
 }

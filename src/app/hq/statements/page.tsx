@@ -170,12 +170,12 @@ export default async function StatementsPage({ searchParams }: { searchParams: P
     franchiseStatements(slice.map((s) => s.id), month),
     franchiseFees(ids, r),
     salesSummary(ids, r),
-    db.$queryRaw<{ ex: number }[]>`
-      SELECT cast(COALESCE(SUM(l."receivedQty" * l."unitCostCents"), 0) AS real) AS ex FROM "StockOrderLine" l JOIN "StockOrder" o ON o.id = l."stockOrderId"
+    db.$queryRaw<{ ex: number; vat: number }[]>`
+      SELECT cast(COALESCE(SUM(l."receivedQty" * l."unitCostCents"), 0) AS real) AS ex, cast(COALESCE(SUM(CASE WHEN o."vatCents" > 0 THEN l."receivedQty" * l."unitCostCents" * 0.15 ELSE 0 END), 0) AS real) AS vat FROM "StockOrderLine" l JOIN "StockOrder" o ON o.id = l."stockOrderId"
       WHERE o.kind = 'WHOLESALE' AND o.status = 'RECEIVED' AND o."receivedAt" >= ${r.start} AND o."receivedAt" < ${r.end} AND o."buyerId" IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
     paidByStore(slice.map((s) => s.id), month),
   ]);
-  const wholesaleIncl = Math.round((wholesale[0]?.ex ?? 0) * 1.15);
+  const wholesaleIncl = Math.round((wholesale[0]?.ex ?? 0) + (wholesale[0]?.vat ?? 0));
   const feesIncl = fees.total + vatOnExcl(fees.total);
   // What HQ collected for the stores (online, vouchers, trade sales on account or collected in store) comes off what they owe.
   const owed = feesIncl + wholesaleIncl + sum.pointsIssued * POINT_VALUE_CENTS - sum.hqCollectedCents - sum.loyaltyCents;

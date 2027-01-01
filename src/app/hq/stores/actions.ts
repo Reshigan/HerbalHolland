@@ -103,7 +103,7 @@ export async function saveStoreStatus(storeId: string, _: ActionState, fd: FormD
   if (!STATUSES.includes(status)) return fail("Choose a status.");
   const openedAt = parseDay(str(fd, "openedAt"));
   const before = await db.store.findUniqueOrThrow({ where: { id: storeId }, select: { code: true, status: true, openedAt: true } });
-  const after = await db.store.update({ where: { id: storeId }, data: { status, openedAt: openedAt ?? (status === "ACTIVE" && before.status !== "ACTIVE" ? new Date() : undefined) } });
+  const after = await db.store.update({ where: { id: storeId }, data: { status, openedAt: openedAt ?? (status === "ACTIVE" ? (before.status !== "ACTIVE" ? new Date() : undefined) : null) } });
   await audit(db, g.actor, "store.status", { storeId, entity: "Store", entityId: storeId, data: { from: before.status, to: status } });
   // The opening checklist follows the opening day while the store is still opening.
   if (status !== "ACTIVE" && after.openedAt?.getTime() !== before.openedAt?.getTime()) await rescheduleChecklist(storeId, after.openedAt);

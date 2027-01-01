@@ -118,7 +118,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const [statusLabel] = STATUS[order.status];
   const holdUntil = new Date(order.createdAt.getTime() + settings.ecommerce.unpaidHoldMinutes * 60_000);
   const readyAt = at("READY");
-  const store = openState(parseHours(order.store.hours));
+  const store = openState(parseHours(order.store.hours), undefined, (await getSettings()).ecommerce.closedDates);
   // Expected arrival, as estimated when the order was placed (working days by province from the settings).
   const eta = !collect && !gift ? deliveryEstimate({ fulfilment: order.fulfilment, province: (order.province as ProvinceCode | null) ?? null, days: settings.ecommerce.deliveryDays, cutoffHour: settings.ecommerce.sameDayCutoffHour, now: order.createdAt }) : null;
   // Back from the gateway: Yoco ?pay=success|cancelled|failed, Peach ?pay=peach&status=<its payment status>. Only the
@@ -146,7 +146,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       )}
       {mine && (sp.paid || pay) && order.paymentStatus === "PAID" && order.status !== "CANCELLED" && (
         <Callout tone="success" title="Payment received. Thank you." className="mb-6">
-          {gift ? `Your gift voucher is ready. The code is below, and it's on its way by ${customer?.email ? "email and SMS" : "SMS"}.` : `Your tax invoice will be emailed${collect ? " when you collect" : " when your order is dispatched"}.`}
+          {gift ? `Your gift voucher is ready. The code is below, and it's on its way by ${customer?.email ? "email and SMS" : "SMS"}.` : !customer?.email ? `Your tax invoice will be on this page ${collect ? "once you collect" : "once your order is dispatched"}.` : `Your tax invoice will be emailed${collect ? " when you collect" : " when your order is dispatched"}.`}
         </Callout>
       )}
       {waiting && (

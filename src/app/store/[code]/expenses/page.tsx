@@ -94,7 +94,7 @@ export default async function ExpensesPage({ params, searchParams }: { params: P
                   <Tr key={e.id}>
                     <Td className="whitespace-nowrap text-ink-600">{fmtDate(e.date)}</Td>
                     <Td className="min-w-52">
-                      <div className="font-medium text-ink-900">{e.description}</div>
+                      <div className="font-medium text-ink-900 [overflow-wrap:anywhere]">{e.description}</div>
                       <div className="flex flex-wrap items-center gap-2 text-xs text-ink-500">
                         <Badge>{EXPENSE_LABEL[e.category]}</Badge>
                         {e.repeats && <Badge>Repeats monthly</Badge>}

@@ -98,10 +98,11 @@ export default async function PricingPage({ params, searchParams }: { params: Pr
           <CardHeader title="Bulk change" description="Price a whole category relative to RRP, or hand it back to the recommended price." />
           <CardBody>
             {canManage ? (
-              <ConfirmAction action={bulkPrices.bind(null, store.code)} label="Change a category…" triggerVariant="outline" size="md" variant="dark" title="Bulk price change" confirmLabel="Apply to category" icon={<Scale className="h-4 w-4" aria-hidden />} className="w-full">
+              <ConfirmAction action={bulkPrices.bind(null, store.code)} label="Change a category…" triggerVariant="outline" size="md" variant="dark" title="Bulk price change" confirmLabel="Change these prices" icon={<Scale className="h-4 w-4" aria-hidden />} className="w-full">
                 <Field label="Category" htmlFor="bulk-cat">
-                  <Select id="bulk-cat" name="category" defaultValue={cat}>
-                    <option value="">All categories ({all.length} items)</option>
+                  <Select id="bulk-cat" name="category" defaultValue={cat ?? ""}>
+                    <option value="">Choose a category…</option>
+                    <option value="all">All categories ({all.length} items)</option>
                     {categories.map(([slug, name]) => (
                       <option key={slug} value={slug}>
                         {name} ({all.filter((r) => r.categorySlug === slug).length})
@@ -116,7 +117,7 @@ export default async function PricingPage({ params, searchParams }: { params: Pr
                   </label>
                   <div className="flex items-center gap-2 pl-6">
                     <div className="w-20">
-                      <Input name="pct" inputMode="decimal" defaultValue="-5" className="tnum text-right" aria-label="Percentage versus RRP" />
+                      <Input name="pct" inputMode="decimal" placeholder="-5" className="tnum text-right" aria-label="Percentage versus RRP" />
                     </div>
                     <span className="text-sm text-ink-600">% (rounded to the rand)</span>
                   </div>

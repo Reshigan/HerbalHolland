@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { Minus, Plus, Search, Sparkles } from "lucide-react";
-import { cn } from "@/lib/cn";
+import { cn, typedQty } from "@/lib/cn";
 import { vatOnExcl, zar } from "@/lib/money";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/form";
@@ -29,7 +29,7 @@ export type BuilderRow = {
 
 const coverText = (c: number | null) => (c == null ? "No sales" : c <= 0 ? "0 d" : c < 1 ? "<1 d" : `${Math.round(c)} d`);
 
-export function OrderBuilder({ rows, action, dcName }: { rows: BuilderRow[]; action: FormAction; dcName: string }) {
+export function OrderBuilder({ rows, action, dcName, vatCharged }: { rows: BuilderRow[]; action: FormAction; dcName: string; vatCharged: boolean }) {
   const initial = () => Object.fromEntries(rows.map((r) => [r.variantId, r.suggested]));
   const [qty, setQty] = useState<Record<string, number>>(initial);
   const [view, setView] = useState<"suggested" | "all">(rows.some((r) => r.suggested > 0) ? "suggested" : "all");
@@ -43,8 +43,19 @@ export function OrderBuilder({ rows, action, dcName }: { rows: BuilderRow[]; act
   const chosen = rows.filter((r) => (qty[r.variantId] ?? 0) > 0);
   const units = chosen.reduce((s, r) => s + qty[r.variantId], 0);
   const subtotal = chosen.reduce((s, r) => s + qty[r.variantId] * r.wholesaleCents, 0);
-  const vat = vatOnExcl(subtotal);
-  const set = (id: string, n: number) => setQty((p) => ({ ...p, [id]: Math.max(0, Math.min(10_000, n)) }));
+  const vat = vatCharged ? vatOnExcl(subtotal) : 0;
+  const [notWhole, setNotWhole] = useState<Record<string, string>>({}); // typed but not a whole number: shown as typed, and nothing submits
+  const bad = Object.keys(notWhole).length > 0;
+  // Far more than the shelf ever holds is usually a slip of the thumb: say so before it goes.
+  const big = chosen.filter((r) => qty[r.variantId] >= 50 && qty[r.variantId] > 5 * Math.max(r.parLevel, r.suggested, 10));
+  const [bigOk, setBigOk] = useState(false);
+  const type = (id: string, text: string) => {
+    const whole = /^\d*$/.test(text);
+    setNotWhole(({ [id]: _, ...rest }) => (whole ? rest : { ...rest, [id]: text }));
+    setQty((p) => ({ ...p, [id]: whole ? Math.min(10_000, Number(text)) : 0 }));
+    setBigOk(false);
+  };
+  const set = (id: string, n: number) => (setNotWhole(({ [id]: _, ...rest }) => rest), setBigOk(false), setQty((p) => ({ ...p, [id]: Math.max(0, Math.min(10_000, n)) })));
 
   return (
     <ActionForm action={action}>
@@ -130,11 +141,12 @@ export function OrderBuilder({ rows, action, dcName }: { rows: BuilderRow[]; act
                           <Minus className="h-3.5 w-3.5" aria-hidden />
                         </button>
                         <input
-                          value={n || ""}
+                          value={notWhole[r.variantId] ?? (n || "")}
+                          aria-invalid={r.variantId in notWhole || undefined}
                           inputMode="numeric"
                           placeholder="0"
                           aria-label={`Order quantity for ${r.name}`}
-                          onChange={(e) => set(r.variantId, Number(e.target.value.replace(/[^\d]/g, "").slice(0, 5)) || 0)}
+                          onChange={(e) => type(r.variantId, typedQty(e.target.value, 5))}
                           onFocus={(e) => e.currentTarget.select()}
                           className={cn("tnum h-9 w-16 rounded-xl border bg-white text-center font-semibold focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15", n > 0 ? "border-brand-300 text-ink-950" : "border-ink-200 text-ink-500")}
                         />
@@ -183,11 +195,11 @@ export function OrderBuilder({ rows, action, dcName }: { rows: BuilderRow[]; act
                 {chosen.length} · {units}
               </dd>
             </div>
-            <div>
+            <div className={vatCharged ? undefined : "hidden"}>
               <dt className="text-xs text-ink-500">Ex VAT</dt>
               <dd className="tnum font-semibold text-ink-900">{zar(subtotal)}</dd>
             </div>
-            <div>
+            <div className={vatCharged ? undefined : "hidden"}>
               <dt className="text-xs text-ink-500">VAT 15%</dt>
               <dd className="tnum font-semibold text-ink-900">{zar(vat)}</dd>
             </div>
@@ -196,11 +208,18 @@ export function OrderBuilder({ rows, action, dcName }: { rows: BuilderRow[]; act
               <dd className="tnum font-display text-lg font-semibold leading-tight text-ink-950">{zar(subtotal + vat)}</dd>
             </div>
           </dl>
+          {bad && <p role="alert" className="text-sm font-medium text-rose-600">Quantities are whole numbers. Fix the one with a point or comma.</p>}
+          {big.length > 0 && (
+            <label className="flex items-start gap-2 text-sm text-amber-700">
+              <input type="checkbox" checked={bigOk} onChange={(e) => setBigOk(e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand-500" />
+              <span>{big.slice(0, 2).map((r) => `${qty[r.variantId].toLocaleString()} of ${r.name}`).join(" and ")}{big.length > 2 ? ` and ${big.length - 2} more` : ""}: far more than usual. Tick if that&apos;s right.</span>
+            </label>
+          )}
           <div className="grid grid-cols-2 gap-2 sm:flex">
-            <SubmitButton name="intent" value="draft" variant="outline" size="lg" disabled={!chosen.length} pendingLabel="Saving…">
+            <SubmitButton name="intent" value="draft" variant="outline" size="lg" disabled={!chosen.length || bad} pendingLabel="Saving…">
               Save draft
             </SubmitButton>
-            <SubmitButton name="intent" value="submit" size="lg" disabled={!chosen.length} pendingLabel="Submitting…">
+            <SubmitButton name="intent" value="submit" size="lg" disabled={!chosen.length || bad || (big.length > 0 && !bigOk)} pendingLabel="Submitting…">
               Submit order
             </SubmitButton>
           </div>

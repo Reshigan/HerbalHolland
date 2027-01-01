@@ -28,7 +28,7 @@ export function AllocateForm({ action, accounts, stores, storeId, vendor, gatewa
   description: string;
 }) {
   const moneyIn = amountCents > 0;
-  const [mode, setMode] = useState<"account" | "payout">("account");
+  const [mode, setMode] = useState<"account" | "payout">(moneyIn && /merchant|settlement|card machine|yoco|speedpoint/i.test(description) ? "payout" : "account");
   const [accountId, setAccountId] = useState("");
   const [fee, setFee] = useState("");
   const party = PARTY[accounts.find((a) => a.id === accountId)?.party ?? ""];

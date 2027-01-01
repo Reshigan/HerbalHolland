@@ -16,6 +16,9 @@ export class PurchaseError extends Error {}
 
 type Shipped = { batchId: string; qty: number }[];
 
+/** Only a store whose company is a VAT vendor may charge VAT. */
+const chargesVat = async (storeId: string) => !!(await db.store.findUniqueOrThrow({ where: { id: storeId }, select: { company: { select: { vatNumber: true } } } })).company.vatNumber;
+
 export async function createStockOrder(a: {
   buyerId: string;
   sellerId: string;
@@ -33,7 +36,7 @@ export async function createStockOrder(a: {
   const unit = (id: string, given?: number) => given ?? variants.find((v) => v.id === id)!.wholesaleCents;
   const priced = lines.map((l) => ({ variantId: l.variantId, qty: l.qty, unitCostCents: unit(l.variantId, l.unitCostCents) }));
   const subtotal = priced.reduce((s, l) => s + l.qty * l.unitCostCents, 0);
-  const vat = vatOnExcl(subtotal);
+  const vat = (await chargesVat(a.sellerId)) ? vatOnExcl(subtotal) : 0;
 
   return tx(async (t) => {
     const n = await nextNumber(t, "PO");
@@ -98,7 +101,9 @@ export async function actOnStockOrder(
     // One step at a time: the order moves only from a status the action allows, so a second ship or receive (or a
     // cancel racing a ship) finds it moved and stops before stock moves twice.
     if (!resume) {
-      const claimed = await t.stockOrder.updateMany({ where: { id, status: { in: ALLOWED[action] } }, data: { status: STATUS_AFTER[action] } });
+      // The order's VAT is settled when the seller approves it: a vendor then charges it, anyone else can't.
+      const vat = action !== "approve" ? null : (await chargesVat(o.sellerId)) ? vatOnExcl(o.subtotalCents) : 0;
+      const claimed = await t.stockOrder.updateMany({ where: { id, status: { in: ALLOWED[action] } }, data: { status: STATUS_AFTER[action], ...(vat !== null && { vatCents: vat, totalCents: o.subtotalCents + vat }) } });
       if (claimed.count !== 1) throw new PurchaseError("This order changed while you were working on it. Refresh and try again");
     }
     if (action === "ship") {
@@ -177,8 +182,8 @@ export async function actOnStockOrder(
   return result;
 }
 
-/** Value actually received on a stock order (VAT incl.): what the buyer is invoiced. */
-export function receivedValue(o: { lines: { receivedQty: number | null; unitCostCents: number }[] }) {
+/** Value actually received on a stock order (with VAT when its seller charges it): what the buyer is invoiced. */
+export function receivedValue(o: { vatCents: number; lines: { receivedQty: number | null; unitCostCents: number }[] }) {
   const ex = o.lines.reduce((s, l) => s + (l.receivedQty ?? 0) * l.unitCostCents, 0);
-  return ex + vatOnExcl(ex);
+  return ex + (o.vatCents ? vatOnExcl(ex) : 0);
 }

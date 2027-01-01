@@ -2,7 +2,7 @@
 // store pages and the in-store menu board). Hours are stored per weekday as
 // { mon: ["09:00", "20:00"], … }; a missing or null day means closed. A close of
 // "late" is open-ended: the store counts as open until midnight, and no closing time is ever shown.
-import { TZ } from "@/lib/format";
+import { TZ, addDays, dayKey } from "@/lib/format";
 
 export const DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 export type DayKey = (typeof DAY_KEYS)[number];
@@ -44,9 +44,10 @@ export type OpenState = {
   today: [string, string] | null;
 };
 
-export function openState(hours: Hours, at = new Date()): OpenState {
+export function openState(hours: Hours, at = new Date(), closed: string[] = []): OpenState {
   const { day, minute } = sastNow(at);
-  const today = hours[DAY_KEYS[day]] ?? null;
+  const shut = (i: number) => closed.includes(dayKey(addDays(at, i))); // the days HQ has marked as shut
+  const today = shut(0) ? null : (hours[DAY_KEYS[day]] ?? null);
   if (today) {
     const o = toMin(today[0]);
     if (minute >= o && minute < closeMin(today)) return { open: true, label: today[1] === LATE ? "Open till late" : `Open until ${today[1]}`, today };
@@ -54,7 +55,7 @@ export function openState(hours: Hours, at = new Date()): OpenState {
   }
   for (let i = 1; i <= 7; i++) {
     const k = DAY_KEYS[(day + i) % 7];
-    const h = hours[k];
+    const h = shut(i) ? null : hours[k];
     if (h) return { open: false, label: `Opens ${i === 1 ? "tomorrow" : DAY_NAME[k]} ${h[0]}`, today };
   }
   if (!Object.values(hours).some(Boolean)) return { open: false, unknown: true, label: "Hours to be confirmed", today };
@@ -76,9 +77,10 @@ export function weekRows(hours: Hours, at = new Date()) {
  * long, otherwise from the next opening ("Ready tomorrow from 09:00"). On a "late" day the closing time is unknown,
  * so once the store is open no time is promised.
  */
-export function collectReady(hours: Hours, at = new Date()): { soon: boolean; label: string } {
+export function collectReady(hours: Hours, at = new Date(), closed: string[] = []): { soon: boolean; label: string } {
   const { day, minute } = sastNow(at);
-  const today = hours[DAY_KEYS[day]] ?? null;
+  const shut = (i: number) => closed.includes(dayKey(addDays(at, i)));
+  const today = shut(0) ? null : (hours[DAY_KEYS[day]] ?? null);
   if (today) {
     const o = toMin(today[0]);
     if (minute >= o && today[1] === LATE) return { soon: false, label: "We'll let you know when it's ready" };
@@ -87,7 +89,7 @@ export function collectReady(hours: Hours, at = new Date()): { soon: boolean; la
   }
   for (let i = 1; i <= 7; i++) {
     const k = DAY_KEYS[(day + i) % 7];
-    const h = hours[k];
+    const h = shut(i) ? null : hours[k];
     if (h) return { soon: false, label: `Ready ${i === 1 ? "tomorrow" : DAY_NAME[k]} from ${h[0]}` };
   }
   return { soon: false, label: "Ready when the store reopens" };

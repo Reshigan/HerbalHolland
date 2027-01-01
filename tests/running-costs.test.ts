@@ -34,4 +34,11 @@ describe("running costs", () => {
     const c = run("2027-01-31", [bill("rent", "2027-01-01", 3_100_000, false), bill("bill_01_rent_2027-02", "2027-02-01", 3_100_000)], [])!;
     expect(c.total).toMatchObject({ costCents: 3_100_000, monthlyCents: 3_100_000, starts: null, needCents: null });
   });
+
+  it("leaves the cash of a store without bills out of the total", () => {
+    const c = run("2027-01-10", [bill("rent", "2027-01-01", 3_100_000)], [sale("hil", "2027-01-10", 100_000, 50_000), sale("hlt", "2027-01-10", 9_000_000, 1_000_000)])!;
+    expect(c.total.cash).toMatchObject({ inCents: 100_000, leftCents: 50_000, coveredPct: 1 });
+    expect(c.total).toMatchObject({ profitCents: 50_000, dayCents: 100_000 });
+    expect(c.cashDaily.at(-1)!.leftCents).toBe(50_000);
+  });
 });

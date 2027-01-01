@@ -128,7 +128,7 @@ export default async function HqOverview({ searchParams }: { searchParams: Promi
           label={region ? "Region sales today" : "Network sales today"}
           value={zarCompact(takings.cur.grossCents)}
           delta={takingsDelta}
-          deltaLabel="vs same day last week"
+          deltaLabel="vs last week by this time"
           sub={[takingsDelta == null ? `${takings.cur.sales.toLocaleString()} sales so far` : null, takings.tradeCents ? `of which trade ${zarCompact(takings.tradeCents)}` : null].filter(Boolean).join(" · ") || undefined}
         />
         <Stat label="Net sales · month to date" value={zarCompact(mtd.cur.netCents)} delta={mtd.prev.netCents ? mtd.delta : null} deltaLabel="vs last month, same days" />

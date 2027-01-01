@@ -162,10 +162,13 @@ export async function importSuppressions(_: ActionState, fd: FormData): Promise<
   const { values, rejected } = parseSuppressionList(str(fd, "values"), normalisePhone);
   if (!values.length) return fail(rejected.length ? `Nothing valid to import. For example, “${rejected[0]}” isn't an SA mobile number or email.` : "Paste the numbers or emails to suppress.", { values: "One per line, or the registry CSV" });
   if (values.length > 50_000) return fail("Import at most 50,000 values at a time.");
-  let added = 0;
+  let added = 0, widened = 0;
   for (let i = 0; i < values.length; i += 5_000) {
     const slice = values.slice(i, i + 5_000);
-    const known = new Set((await inBatches(slice, (part) => db.suppression.findMany({ where: { source, value: { in: part } }, select: { value: true } }))).map((s) => s.value));
+    const known = new Map((await inBatches(slice, (part) => db.suppression.findMany({ where: { source, value: { in: part } }, select: { value: true, channel: true } }))).map((s) => [s.value, s.channel]));
+    // One row per value and source: listed for another channel only, it now covers them all (never less than was asked).
+    const widen = slice.filter((value) => known.get(value) && known.get(value) !== channel);
+    widened += (await inBatches(widen, async (part) => [await db.suppression.updateMany({ where: { source, value: { in: part } }, data: { channel: null } })])).reduce((n, r) => n + r.count, 0);
     const fresh = slice.filter((value) => !known.has(value));
     if (fresh.length) added += (await db.suppression.createMany({ data: fresh.map((value) => ({ value, channel, source })) })).count;
   }
@@ -174,9 +177,9 @@ export async function importSuppressions(_: ActionState, fd: FormData): Promise<
     ...(await inBatches(values.slice(0, 10_000), (part) => db.customer.findMany({ where: { email: { in: part } }, select: { id: true } }))),
   ];
   const members = new Set(matched.map((c) => c.id)).size;
-  await audit(db, g.actor, "marketing.suppression_import", { entity: "Suppression", data: { source, channel, submitted: values.length, added, rejected: rejected.length, members } });
+  await audit(db, g.actor, "marketing.suppression_import", { entity: "Suppression", data: { source, channel, submitted: values.length, added, widened, rejected: rejected.length, members } });
   revalidatePath("/hq/marketing");
   return done(
-    `${added.toLocaleString()} added to the do-not-contact list${values.length - added ? ` (${(values.length - added).toLocaleString()} already listed)` : ""}. ${members.toLocaleString()} match current members and will be skipped on every send.${rejected.length ? ` ${rejected.length} line${rejected.length === 1 ? "" : "s"} skipped as invalid.` : ""}`,
+    `${added.toLocaleString()} added to the do-not-contact list${values.length - added - widened ? ` (${(values.length - added - widened).toLocaleString()} already listed)` : ""}.${widened ? ` ${widened.toLocaleString()} listed for one channel now cover${widened === 1 ? "s" : ""} every channel.` : ""} ${members.toLocaleString()} match current members and will be skipped on every send.${rejected.length ? ` ${rejected.length} line${rejected.length === 1 ? "" : "s"} skipped as invalid.` : ""}`,
   );
 }

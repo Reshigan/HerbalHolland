@@ -17,7 +17,7 @@ const likeAny = (col: string, patterns: string[]) => Prisma.join(patterns.map((p
  * words: "tea" and "tee"), the tagline's similarity × 0.8, an active variant's name × 0.7.
  */
 export async function similarProducts(q: string, classes: RegClass[]): Promise<Map<string, number>> {
-  const needle = q.trim().slice(0, 60);
+  const needle = q.trim().slice(0, 40);
   if (needle.length < 2 || !classes.length) return new Map();
   const patterns = likePatterns(needle);
   if (!patterns.length) return new Map();
@@ -56,7 +56,7 @@ export async function dispensaryHasMatch(q: string, classes: { public: RegClass[
 
 /** A trading store whose name, suburb or city matches a search ("melville"): one row, indexed lookups only. */
 export async function storeMatching(q: string) {
-  const needle = q.trim().slice(0, 60);
+  const needle = q.trim().slice(0, 40);
   if (needle.length < 3) return null;
   const like = { contains: needle };
   return db.store.findFirst({

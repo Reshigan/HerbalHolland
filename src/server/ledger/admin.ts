@@ -31,6 +31,13 @@ export class BooksFieldError extends LedgerError {
 export type BooksUser = Pick<Staff, "id" | "name" | "role" | "companyId" | "regionId">;
 const TYPES: AccountType[] = ["ASSET", "LIABILITY", "EQUITY", "INCOME", "EXPENSE"];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** A real day, ten years back to a year ahead: a mistyped year (0202) would become the books' first month, for good. */
+function checkDay(day: string, missing: string) {
+  const t = DAY.test(day) ? Date.parse(`${day}T12:00:00Z`) : NaN;
+  if (Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== day) throw new BooksFieldError(missing, "date");
+  const year = 366 * 86_400_000;
+  if (t < Date.now() - 10 * year || t > Date.now() + year) throw new BooksFieldError(`Check the year: ${day.slice(0, 4)} is too far from today`, "date");
+}
 const approver = (kind: string) => (kind === "FRANCHISOR" ? "an HQ administrator" : "the owner");
 
 /** The person's rights in a company's books, or a refusal that says who may. */
@@ -171,7 +178,7 @@ export async function resolveLines(companyId: string, lines: LineDraft[], where:
 export async function saveJournal(user: BooksUser, companyId: string, j: { date: string; memo: string; post: boolean; lines: { account: string; debitCents: number; creditCents: number; store?: string | null; party?: string | null; memo?: string | null }[] }) {
   const { company, role, actor } = await rights(user, companyId, "write");
   if (j.post && !role.approve) throw new LedgerError(`Only ${approver(company.kind)} posts journals. Save it as a draft and they'll approve it.`);
-  if (!DAY.test(j.date)) throw new BooksFieldError("Choose the journal's date", "date");
+  checkDay(j.date, "Choose the journal's date");
   if (j.memo.trim().length < 3) throw new BooksFieldError("Say what the journal is for", "memo");
   const used = j.lines.filter((l) => l.account || l.debitCents || l.creditCents);
   if (used.length < 2) throw new LedgerError("A journal needs at least two lines: what's debited and what's credited.");
@@ -196,7 +203,7 @@ export async function deleteDraftJournal(user: BooksUser, companyId: string, jou
 /** Reverses a posted manual or opening journal on `date` (its reversal posts straight away, so it needs approve rights). */
 export async function reverseManual(user: BooksUser, companyId: string, journalId: string, date?: string) {
   const { actor } = await rights(user, companyId, "approve");
-  if (date && !DAY.test(date)) throw new BooksFieldError("Choose the reversal's date", "date");
+  if (date) checkDay(date, "Choose the reversal's date");
   return reverseJournal(journalId, companyId, actor, date);
 }
 
@@ -216,7 +223,7 @@ export async function openingJournals(companyId: string) {
  */
 export async function importOpeningBalances(user: BooksUser, companyId: string, a: { text: string; date: string; addToExisting?: boolean }) {
   const { role, actor } = await rights(user, companyId, "write");
-  if (!DAY.test(a.date)) throw new BooksFieldError("Choose the date the balances are at (usually the day before you started)", "date");
+  checkDay(a.date, "Choose the date the balances are at (usually the day before you started)");
   const read = readOpeningCsv(a.text);
   if (read.errors.length) throw new LedgerError(firstProblems(read.errors));
   const standing = await openingJournals(companyId);

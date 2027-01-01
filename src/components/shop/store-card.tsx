@@ -1,3 +1,4 @@
+import { getSettings } from "@/server/settings";
 import { deliveryLive } from "@/server/payments";
 import Link from "next/link";
 import {
@@ -58,7 +59,7 @@ export async function StoreServices({
   );
 }
 
-export function StoreCard({
+export async function StoreCard({
   s,
   preferred,
   km,
@@ -70,7 +71,7 @@ export function StoreCard({
   className?: string;
 }) {
   const soon = s.status !== "ACTIVE";
-  const o = openState(parseHours(s.hours));
+  const o = openState(parseHours(s.hours), undefined, (await getSettings()).ecommerce.closedDates);
   return (
     <Panel
       className={cn(

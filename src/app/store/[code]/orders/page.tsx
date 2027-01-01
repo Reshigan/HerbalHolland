@@ -78,6 +78,7 @@ export default async function OrdersPage({ params, searchParams }: { params: Pro
   const n = (statuses: OrderStatus[]) => counts.filter((c) => statuses.includes(c.status)).reduce((s, c) => s + c._count, 0);
   const tabHref = (t: string) => hrefWith(path, { q: q || undefined }, { tab: t === "todo" ? null : t });
   const sortHref = (s: string, d: "asc" | "desc") => hrefWith(path, sp, { sort: s, dir: d, page: null });
+  const found = Object.entries(TABS).filter(([k, t]) => k !== tab && k !== "all" && n(t.statuses) > 0);
   const now = Date.now();
 
   return (
@@ -101,8 +102,16 @@ export default async function OrdersPage({ params, searchParams }: { params: Pro
           <SavedViews pageKey="store-orders" userKey={user.id} />
         </div>
         {orders.length === 0 ? (
-          <EmptyState icon={<ShoppingBag className="h-5 w-5" />} title={tab === "todo" ? "All caught up" : "No orders here"}>
-            {tab === "todo" ? "New click & collect and delivery orders will appear here as they come in." : "Try another tab or search."}
+          <EmptyState icon={<ShoppingBag className="h-5 w-5" />} title={q ? "No match here" : tab === "todo" ? "All caught up" : "No orders here"}>
+            {q && found.length ? (
+              <>
+                Nothing in this tab matches &ldquo;{q}&rdquo;. Found in{" "}
+                {found.map(([k, t], i) => (
+                  <span key={k}>{i > 0 && ", "}<Link href={tabHref(k)} className="font-semibold text-brand-700 underline">{t.label} ({n(t.statuses)})</Link></span>
+                ))}
+                .
+              </>
+            ) : q ? "No order at this store matches that search." : tab === "todo" ? "New click & collect and delivery orders will appear here as they come in." : "Try another tab."}
           </EmptyState>
         ) : (
           <Table stickyFirst minWidth="64rem">

@@ -16,7 +16,7 @@ export function PageError({ error, retry, home, dark }: { error: Error & { diges
         <TriangleAlert className="h-6 w-6" aria-hidden />
       </div>
       <h1 className={cn("font-display text-xl font-semibold", dark ? "text-white" : "text-ink-950")}>This page didn&apos;t load</h1>
-      <p className={cn("mt-2 text-sm", dark ? "text-ink-300" : "text-ink-500")}>Something went wrong on our side, and nothing you entered was lost. Try again. If it keeps happening, quote this reference to support.</p>
+      <p className={cn("mt-2 text-sm", dark ? "text-ink-300" : "text-ink-500")}>Check your connection and try again. If it keeps happening, quote this reference to support.</p>
       {error.digest && <p className={cn("mt-3 font-mono text-xs", dark ? "text-ink-450" : "text-ink-500")}>Ref {error.digest}</p>}
       <div className="mt-6 flex justify-center gap-2">
         <Button onClick={() => retry()}>

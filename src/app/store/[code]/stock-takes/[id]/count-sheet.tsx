@@ -1,10 +1,11 @@
 "use client";
 // Count sheet: scan or type to jump to a line, Enter to move on, autosave as you go.
 // Blind counts never receive expected quantities from the server.
+import { notSent } from "@/components/ui/use-server-form";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, CircleAlert, Loader2, Minus, Plus, ScanLine } from "lucide-react";
-import { cn } from "@/lib/cn";
+import { cn, typedQty } from "@/lib/cn";
 import { num } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -70,7 +71,10 @@ export function CountSheet({ lines, blind, canEdit, save, reviewHref }: {
       .map((l) => ({ lineId: l.id, qty: parse(v[l.id]) }))
       .filter((p): p is { lineId: string; qty: number | null } => !Number.isNaN(p.qty) && p.qty !== s[p.lineId]);
     if (!payload.length) return true;
-    const r = await save(payload);
+    const r = await save(payload).catch((e): ActionState => {
+      if (notSent(e)) return { error: "No connection. Your counts are still here and save when you are back: keep this page open." };
+      throw e;
+    });
     if (r.error) {
       setError(r.error);
       return false;
@@ -87,6 +91,14 @@ export function CountSheet({ lines, blind, canEdit, save, reviewHref }: {
     const t = setTimeout(() => startSaving(async () => void (await flush())), 1500);
     return () => clearTimeout(t);
   }, [values, dirtyIds.length, canEdit, flush]);
+
+  // Back online: save what couldn't go.
+  useEffect(() => {
+    if (!canEdit) return;
+    const online = () => startSaving(async () => void (await flush()));
+    window.addEventListener("online", online);
+    return () => window.removeEventListener("online", online);
+  }, [canEdit, flush]);
 
   // Warn before leaving with unsaved counts; Ctrl/Cmd+S saves.
   useEffect(() => {
@@ -340,7 +352,7 @@ export function CountSheet({ lines, blind, canEdit, save, reviewHref }: {
                           aria-invalid={bad || undefined}
                           onFocus={(e) => (setFocusId(l.id), e.currentTarget.select())}
                           onBlur={() => setFocusId((f) => (f === l.id ? null : f))}
-                          onChange={(e) => setValues((prev) => ({ ...prev, [l.id]: e.target.value.replace(/[^\d]/g, "").slice(0, 6) }))}
+                          onChange={(e) => setValues((prev) => ({ ...prev, [l.id]: typedQty(e.target.value, 6) }))}
                           onKeyDown={(e) => {
                             if (e.key === "Enter") (e.preventDefault(), next(l.id, e.shiftKey ? -1 : 1));
                             if (e.key === "Escape") (e.preventDefault(), (fromScan.current = false), scan.current?.focus());

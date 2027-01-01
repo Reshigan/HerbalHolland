@@ -2,6 +2,7 @@
 // licensed medicines are never displayed; a panel points patients to an authorised dispenser instead. Member prices appear
 // only on classes where incentives are allowed (incentiveExcluded); sold-out lines stay on the board, greyed.
 // Server-rendered; board-client.tsx rotates panels, polls live stock and keeps the screen awake.
+import { getSettings } from "@/server/settings";
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { Crown, ShoppingBag } from "lucide-react";
@@ -79,7 +80,7 @@ export default async function MenuBoard({ params, searchParams }: { params: Prom
   if (drop && drop.products.length && !(drop.phase === "live" && drop.left <= 0)) panels.splice(Math.min(1, panels.length), 0, { kind: "drop", drop });
   panels.splice(Math.min(4, panels.length), 0, ...events.map((event) => ({ kind: "event" as const, event })));
   panels.push({ kind: "club" });
-  const o = openState(parseHours(store.hours));
+  const o = openState(parseHours(store.hours), undefined, (await getSettings()).ecommerce.closedDates);
   const base = APP_URL();
   const anyMemberPrices = menu.some((c) => c.items.some((i) => i.memberCents != null));
 

@@ -158,7 +158,7 @@ export async function vatReport(storeIds: string[], r: DateRange) {
       include: { lines: true },
     }),
   ]);
-  const stockInput = purchases.reduce((a, o) => a + (receivedValue(o) - Math.round(receivedValue(o) / 1.15)), 0);
+  const stockInput = purchases.reduce((a, o) => a + (o.vatCents ? receivedValue(o) - Math.round(receivedValue(o) / 1.15) : 0), 0);
   const expenseInput = expenses.reduce((a, e) => a + e.vatCents, 0);
   const feeInput = vatOnExcl(fees.total);
   const input = stockInput + expenseInput + feeInput;

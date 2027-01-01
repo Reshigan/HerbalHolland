@@ -32,6 +32,8 @@ export default async function InstallStepPage({ searchParams }: { searchParams: 
     return (
       <div className="min-h-dvh bg-ink-950 text-ink-100">
         <AndroidGet version={apk} play={play} />
+        {/* The app itself, having lost its cookie: straight back in. */}
+        <AppHandshake next={next} />
       </div>
     );
   }

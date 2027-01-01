@@ -1,6 +1,7 @@
 "use client";
 // The phone's count sheet: find a line by name, SKU, barcode or batch, type the count, and save what changed. Only the
 // first 40 matches render, so a full-store count with hundreds of lines stays quick on a phone.
+import { typedQty } from "@/lib/cn";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Search } from "lucide-react";
@@ -57,7 +58,7 @@ export function CountSheet({ takeId, lines }: { takeId: string; lines: Line[] })
                 inputMode="numeric"
                 pattern="[0-9]*"
                 value={v}
-                onChange={(e) => setTyped({ ...typed, [l.id]: e.target.value.replace(/[^\d]/g, "").slice(0, 6) })}
+                onChange={(e) => setTyped({ ...typed, [l.id]: typedQty(e.target.value, 6) })}
                 placeholder="–"
                 aria-label={`Count for ${l.name} ${l.variant}`}
                 className="tnum h-12 w-20 shrink-0 rounded-xl border border-ink-700 bg-ink-950 text-center text-lg text-white focus:border-brand-500 focus:outline-none"

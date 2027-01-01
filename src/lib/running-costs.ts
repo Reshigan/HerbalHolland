@@ -80,13 +80,20 @@ export function runningCosts(o: { day: string; rows: CostRow[]; cash: CashRow[];
   const stores = o.stores.map((s) => figures(s.id, s.name, o.rows.filter((r) => r.storeId === s.id), month.filter((x) => x.storeId === s.id), o.scopes.find((x) => x.id === s.id)));
   const withBills = stores.filter((s) => s.monthlyCents > 0).sort((a, b) => b.monthlyCents - a.monthlyCents || a.name.localeCompare(b.name));
   if (!withBills.length) return null;
-  const total = figures("all", "All stores", o.rows, month, all);
+  // Only the stores with bills: another store's cash can't pay for costs that aren't on record.
+  const counted = new Set(withBills.map((s) => s.storeId)), cash = month.filter((x) => counted.has(x.storeId));
+  const total = figures("all", "All stores", o.rows.filter((r) => counted.has(r.storeId)), cash, all);
+  if (withBills.length < stores.length) {
+    total.profitCents = withBills.reduce((n, s) => n + s.profitCents, 0);
+    total.resultCents = total.profitCents - total.costCents;
+    total.dayCents = withBills.reduce((n, s) => n + s.dayCents, 0);
+  }
   // The stores' own needs added up, so the total agrees with the rows above it.
   total.needCents = withBills.every((s) => s.needCents !== null) ? withBills.reduce((n, s) => n + s.needCents!, 0) : null;
   let left = 0;
   const cashDaily = Array.from({ length: dom }, (_, i) => {
     const d = `${day.slice(0, 8)}${String(i + 1).padStart(2, "0")}`;
-    for (const x of month) if (x.day === d) left += x.inCents - x.stockCents;
+    for (const x of cash) if (x.day === d) left += x.inCents - x.stockCents;
     return { day: d, leftCents: left, fixedCents: Math.round((total.monthlyCents * (i + 1)) / daysInMonth) };
   });
   return { stores: withBills, total, missing: stores.filter((s) => !s.monthlyCents).map((s) => s.name), dayOfMonth: dom, daysInMonth, cashDaily };

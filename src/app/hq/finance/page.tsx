@@ -40,8 +40,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     salesByDay(rids, r),
     db.campaign.findMany({ where: { status: "SENT", sentAt: { gte: r.start, lt: r.end }, ...(scope.kind === "HQ" ? {} : { storeId: { in: rids } }) }, select: { id: true, name: true, costCents: true }, orderBy: { costCents: "desc" } }),
     db.loyaltyEntry.groupBy({ by: ["kind"], where: { createdAt: { gte: r.start, lt: r.end }, ...(scope.kind === "HQ" ? {} : { storeId: { in: rids } }) }, _sum: { points: true } }),
-    db.$queryRaw<{ ex: number }[]>`
-      SELECT cast(COALESCE(SUM(l."receivedQty" * l."unitCostCents"), 0) AS real) AS ex FROM "StockOrderLine" l JOIN "StockOrder" o ON o.id = l."stockOrderId"
+    db.$queryRaw<{ ex: number; vat: number }[]>`
+      SELECT cast(COALESCE(SUM(l."receivedQty" * l."unitCostCents"), 0) AS real) AS ex, cast(COALESCE(SUM(CASE WHEN o."vatCents" > 0 THEN l."receivedQty" * l."unitCostCents" * 0.15 ELSE 0 END), 0) AS real) AS vat FROM "StockOrderLine" l JOIN "StockOrder" o ON o.id = l."stockOrderId"
       WHERE o.kind = 'WHOLESALE' AND o.status = 'RECEIVED' AND o."receivedAt" >= ${r.start} AND o."receivedAt" < ${r.end} AND o."buyerId" IN (SELECT value FROM json_each(${JSON.stringify(rids)}))`,
     db.customer.aggregate({ where: scope.kind === "HQ" ? {} : { homeStoreId: { in: rids } }, _sum: { points: true } }),
     db.$queryRaw<{ cents: number }[]>`SELECT cast(COALESCE(SUM("memberSavingsCents"), 0) AS real) AS cents FROM "DailyStoreStat" WHERE "storeId" IN (SELECT value FROM json_each(${JSON.stringify(rids)})) AND "date" >= ${r.fromDate} AND "date" <= ${r.toDate}`,
@@ -66,7 +66,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const redeemed = -kind("REDEEM");
   const expired = -kind("EXPIRE");
   const wholesaleEx = Math.round(wholesale[0]?.ex ?? 0);
-  const wholesaleVat = vatOnExcl(wholesaleEx);
+  const wholesaleVat = Math.round(wholesale[0]?.vat ?? 0);
   const wholesaleIncl = wholesaleEx + wholesaleVat;
   const nonVat = retail.filter((s) => !s.company.vatNumber);
   const nonVatSales = nonVat.reduce((a, s) => a + (byStore.get(s.id)?.grossCents ?? 0), 0);

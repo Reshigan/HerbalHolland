@@ -1,5 +1,6 @@
 // Storefront chrome (server): announcement bar, header, footer and the 18+ age gate.
 // Used by the (shop) route group and Rewards (/club) so the consumer surfaces share one frame.
+import { withoutLicensed } from "@/server/shop/stores";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { getDispensaryAccess } from "@/server/shop/access";
@@ -78,10 +79,12 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
   // The Google Play build is Rewards only (the proxy keeps it off the shop), so its menus leave the shop out.
   const play = (await cookies()).has("hh_play");
   const nav = play ? NAV.filter((i) => PLAY_NAV.includes(i.href)) : NAV;
-  const hours = store && openState(parseHours(store.hours));
+  const hours = store && openState(parseHours(store.hours), undefined, settings.ecommerce.closedDates);
   const current = store && hours ? { code: store.code, name: store.name, open: hours.open, openLabel: hours.label } : null;
   // Headline the newest public deal (code-only offers stay private; copy is screened defensively).
-  const headline = promos.find((p) => !p.code && !screenCopy(p.name).length);
+  // A THC special names the menu, so it shows only to a signed-in member inside the app.
+  const publicPromos = customer && (await cookies()).has("hh_app") ? promos : await withoutLicensed(promos);
+  const headline = publicPromos.find((p) => !p.code && !screenCopy(p.name).length);
   const phase = settings.launch.phase;
   const medical = settings.compliance.thcMode === "MEDICAL";
   const buy = canBuyOnline(phase) && !play;

@@ -9,14 +9,17 @@ export const opt = (fd: FormData, name: string) => str(fd, name) || null;
 
 /** "6" / "6.5%" → basis points (600 / 650). */
 export function parsePctToBps(raw: string | null | undefined): number | null {
-  const s = String(raw ?? "").replace(/[%\s]/g, "");
+  const s = String(raw ?? "").replace(/[%\s]/g, "").replace(",", "."); // 2,5 as well as 2.5
   if (!s || !/^\d+(\.\d{1,2})?$/.test(s)) return null;
   return Math.round(Number(s) * 100);
 }
 
+/** "7.5", "7,5" and "1 500" or "1,500" as people write them here; anything unclear ("5 0", "1,5,0") is not a number. */
 export function parseNum(raw: string | null | undefined): number | null {
-  const s = String(raw ?? "").replace(/[\s,]/g, "");
-  if (!s) return null;
+  let s = String(raw ?? "").trim().replace(/−/g, "-");
+  if (/^-?\d{1,3}([\s,]\d{3})+([.,]\d{1,2})?$/.test(s) && !/^-?0/.test(s)) s = s.replace(/[\s,](?=\d{3}(\D|$))/g, ""); // thousands
+  s = s.replace(/^(-?\d*),(\d+)$/, "$1.$2");
+  if (!/^-?(\d+\.?\d*|\.\d+)$/.test(s)) return null;
   const n = Number(s);
   return Number.isFinite(n) ? n : null;
 }

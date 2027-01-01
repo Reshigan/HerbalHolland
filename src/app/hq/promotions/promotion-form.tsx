@@ -351,7 +351,6 @@ export function PromotionForm({
                 {isNew && (
                   <Checkbox
                     name="notifyMembers"
-                    defaultChecked
                     label="Notify members"
                     description="Sends a push notification to every member who allows them on the app. Title: the deal name (40 characters). Text: the description (140 characters). Held to the next legal send window at quiet hours."
                   />

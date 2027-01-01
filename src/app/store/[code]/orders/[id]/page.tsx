@@ -189,7 +189,7 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
                 <Line label="Total" value={zar(o.totalCents)} strong />
                 <Line label="incl. VAT" value={zar(o.vatCents)} muted />
                 {o.pointsRedeemed > 0 && <Line label="Paid with points" value={`${fmtPoints(o.pointsRedeemed)} (${zar(o.pointsRedeemed * POINT_VALUE_CENTS)})`} />}
-                <Line label={o.paymentStatus === "PAID" ? "Paid" : "To pay"} value={zar(due)} strong />
+                {(o.status !== "CANCELLED" || o.paymentStatus !== "UNPAID") && <Line label={o.paymentStatus === "UNPAID" ? "To pay" : o.paymentStatus === "PAID" ? "Paid" : "Refunded"} value={zar(due)} strong />}
               </div>
             </div>
           </Card>
@@ -216,7 +216,7 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
         </div>
 
         <div className="min-w-0 space-y-6">
-          {o.fulfilment === "COLLECT" && (
+          {o.fulfilment === "COLLECT" && o.status !== "CANCELLED" && (
             <div className="rounded-2xl bg-ink-950 p-5 text-white shadow-card">
               <div className="eyebrow text-brand-500">Collection code</div>
               <div className="mt-1 font-mono text-4xl font-semibold tracking-[0.25em]">{o.collectionCode}</div>

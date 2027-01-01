@@ -3,8 +3,9 @@
 // that posts to a server action through useActionState. While the action runs (and until the server's refreshed
 // value arrives) the cell shows what was typed, so the change feels instant; an error keeps the form open with the
 // message under it; a success shows the action's confirmation for a moment. Enter saves, Escape cancels.
-import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Check, Loader2, Pencil, X } from "lucide-react";
+import { useServerForm } from "@/components/ui/use-server-form";
 import { cn } from "@/lib/cn";
 import { parseRand, zar } from "@/lib/money";
 
@@ -51,8 +52,7 @@ export function InlineEdit({ action, fields, display, editLabel, format = "text"
   /** A secret (a PIN): never echo what was typed. The trigger keeps showing `display` while it saves. */
   secret?: boolean;
 }) {
-  const [state, run, pending] = useActionState(action, {});
-  const [, start] = useTransition();
+  const { state, submit, pending } = useServerForm<InlineState>(action);
   const [editing, setEditing] = useState(false);
   const [submitted, setSubmitted] = useState<Record<string, string> | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
@@ -144,7 +144,7 @@ export function InlineEdit({ action, fields, display, editLabel, format = "text"
         const values: Record<string, string> = {};
         for (const f of fields) values[f.name] = String(fd.get(f.name) ?? "");
         setSubmitted(values);
-        start(() => run(fd));
+        submit(fd);
       }}
       onKeyDown={(e) => {
         if (e.key === "Escape") {

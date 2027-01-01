@@ -25,6 +25,7 @@ export async function saveProduct(productId: string | null, _: ActionState, fd: 
   const fields: Record<string, string> = {};
   const name = str(fd, "name");
   if (!name) fields.name = "Product name is required";
+  else if (name.length > 120) fields.name = "Keep the name under 120 characters";
   const slug = slugify(str(fd, "slug") || name);
   if (!slug) fields.slug = "Slug is required";
   else if (await db.product.count({ where: { slug, ...(productId && { id: { not: productId } }) } })) fields.slug = "Another product already uses this URL";
@@ -125,6 +126,8 @@ export async function saveProduct(productId: string | null, _: ActionState, fd: 
     redirect(`/hq/catalogue/${p.id}?created=1${m ? `&m=${encodeURIComponent(m)}` : ""}`);
   }
   const before = await db.product.findUniqueOrThrow({ where: { id: productId } });
+  const seen = str(fd, "v");
+  if (seen && seen !== before.updatedAt.toISOString()) return fail("Someone else changed this product while you had it open. Copy what you typed, reload the page, then make your change again.");
   await db.product.update({ where: { id: productId }, data: { ...data, terpenes: terpenes.length ? (terpenes as Prisma.InputJsonValue) : [] } });
   const changed = (Object.keys(data) as (keyof typeof data)[]).filter((k) => JSON.stringify(before[k] ?? null) !== JSON.stringify(data[k] ?? null));
   const compliance = complianceChange(changed, regClass);
@@ -229,6 +232,8 @@ export async function saveVariantPrice(variantId: string, _: ActionState, fd: Fo
   const before = await db.variant.findUnique({ where: { id: variantId }, select: { id: true, sku: true, productId: true, priceCents: true, wholesaleCents: true, costCents: true } });
   if (!before) return fail("That variant no longer exists.");
   if (before.priceCents === priceCents) return done(`${before.sku} is already ${zar(priceCents)}.`);
+  const doubt = priceDoubt({ priceCents, wholesaleCents: before.wholesaleCents }, before);
+  if (doubt) return fail(`${doubt} If it is right, open the product and save it there.`, { price: "Check the price" });
   await db.variant.update({ where: { id: variantId }, data: { priceCents } });
   await audit(db, g.actor, "variant.price", {
     entity: "Variant", entityId: variantId,

@@ -381,21 +381,22 @@ export type StockOrderEmailInput = {
 export function stockOrderInvoiceEmail(o: StockOrderEmailInput, opts: { url: string; valueInclCents: number }): Rendered {
   const rows: LineRow[] = o.lines.map((l) => ({ title: `${l.variant.product.name} · ${l.variant.name}`, qty: l.receivedQty ?? l.qty, unit: l.unitCostCents, amountCents: (l.receivedQty ?? l.qty) * l.unitCostCents }));
   const ex = rows.reduce((s, r) => s + r.amountCents, 0);
+  const vat = opts.valueInclCents - ex; // none when the seller isn't a VAT vendor: then it isn't a tax invoice either
+  const doc = vat ? "Tax invoice" : "Invoice";
   const totals: TotalRow[] = [
-    { label: "Total excl. VAT", cents: ex, muted: true },
-    { label: "VAT @ 15%", cents: opts.valueInclCents - ex, muted: true },
-    { label: "Total incl. VAT", cents: opts.valueInclCents, strong: true },
+    ...(vat ? [{ label: "Total excl. VAT", cents: ex, muted: true }, { label: "VAT @ 15%", cents: vat, muted: true }] : []),
+    { label: vat ? "Total incl. VAT" : "Total", cents: opts.valueInclCents, strong: true },
   ];
   const body =
     facts([
-      ["Tax invoice", `<span style="${TNUM}">${esc(o.number)}</span>`],
+      [doc, `<span style="${TNUM}">${esc(o.number)}</span>`],
       ["From", `${esc(o.seller.company.legalName)}<br/><span style="font-weight:400;color:${C.muted}">${esc(o.seller.name)}${o.seller.company.vatNumber ? ` · VAT no. ${esc(o.seller.company.vatNumber)}` : ""}</span>`],
       ["To", `${esc(o.buyer.company.legalName)}<br/><span style="font-weight:400;color:${C.muted}">Herbal Holland ${esc(o.buyer.name)}${o.buyer.company.vatNumber ? ` · VAT no. ${esc(o.buyer.company.vatNumber)}` : ""}</span>`],
     ]) +
     summaryTable(rows, totals) +
-    para("Unit prices exclude VAT. This is settled on your monthly franchise statement, so there's nothing to pay now.", { muted: true, small: true });
+    para(`${vat ? "Unit prices exclude VAT." : `${o.seller.company.legalName} isn't registered for VAT, so none is charged.`} This is settled on your monthly franchise statement, so there's nothing to pay now.`, { muted: true, small: true });
   const text = textDoc(
-    `Tax invoice ${o.number}`,
+    `${doc} ${o.number}`,
     `From ${o.seller.company.legalName} (${o.seller.name}) to ${o.buyer.company.legalName} (Herbal Holland ${o.buyer.name})`,
     "",
     ...rows.map((r) => `${r.qty} x ${r.title} @ ${zar(r.unit!)}  ${zar(r.amountCents)}`),
@@ -406,8 +407,8 @@ export function stockOrderInvoiceEmail(o: StockOrderEmailInput, opts: { url: str
     `Open in back office: ${opts.url}`,
   );
   return {
-    subject: `Tax invoice ${o.number} from ${o.seller.name}`,
-    html: emailLayout({ preheader: `Tax invoice ${o.number} · ${zar(opts.valueInclCents)} incl. VAT`, eyebrow: "Stock on account", heading: `Tax invoice ${o.number}`, body, cta: { label: "Open in back office", href: opts.url }, footerHtml: "Sent to the store's owner company because stock was received on account." }),
+    subject: `${doc} ${o.number} from ${o.seller.name}`,
+    html: emailLayout({ preheader: `${doc} ${o.number} · ${zar(opts.valueInclCents)}${vat ? " incl. VAT" : ""}`, eyebrow: "Stock on account", heading: `${doc} ${o.number}`, body, cta: { label: "Open in back office", href: opts.url }, footerHtml: "Sent to the store's owner company because stock was received on account." }),
     text,
   };
 }

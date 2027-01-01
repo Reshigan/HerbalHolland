@@ -7,6 +7,7 @@ import { audienceSize } from "@/server/marketing";
 import { TERMS_VERSION } from "@/lib/terms";
 import { placeOrder, advanceOrder } from "@/server/orders";
 import { availability, availKey, startStockTake, approveStockTake, recordCounts, adjustStock } from "@/server/inventory";
+import { stockOrderInvoiceEmail } from "@/server/email-templates";
 import { createStockOrder, actOnStockOrder, receivedValue } from "@/server/stock-orders";
 import { quote } from "@/server/pricing";
 import { tx } from "@/server/db";
@@ -281,5 +282,25 @@ describe("Pricing & promotions", () => {
     expect(first.promotionId).toBe(promo.id);
     await postPosSale(saleInput({ customerId: m.id, lines: basket.items, payments: [{ method: "CARD", amountCents: first.totalCents }], ageCheck: "ID_SIGHTED" }), pos());
     expect((await quote(basket)).applied).toEqual([]);
+  });
+});
+
+describe("A seller that isn't a VAT vendor", () => {
+  it("charges no VAT on stock, on the order, the supplier invoice or the email", async () => {
+    // Ordered while the DC's company was still a vendor: what counts is its status when it approves.
+    const po = await createStockOrder({ buyerId: w.store.id, sellerId: w.dc.id, kind: "WHOLESALE", lines: [{ variantId: w.oilV.id, qty: 2 }], actor: actor(), submit: true });
+    expect(po.vatCents).toBe(8_400);
+    await db.company.update({ where: { id: w.hq.id }, data: { vatNumber: null } });
+    try {
+      for (const a of ["approve", "ship", "receive"] as const) await actOnStockOrder(po.id, a, actor());
+      const o = await db.stockOrder.findUniqueOrThrow({ where: { id: po.id }, include: { lines: { include: { variant: { include: { product: true } } } }, buyer: { include: { company: true } }, seller: { include: { company: true } } } });
+      expect([o.vatCents, o.totalCents, receivedValue(o)]).toEqual([0, 56_000, 56_000]);
+      expect(await db.supplierInvoice.findFirstOrThrow({ where: { stockOrderId: po.id } })).toMatchObject({ totalCents: 56_000, vatCents: 0 });
+      const mail = stockOrderInvoiceEmail(o, { url: "https://x", valueInclCents: receivedValue(o) });
+      expect(mail.subject).toMatch(/^Invoice PO-/);
+      expect(mail.text).not.toMatch(/Tax invoice|VAT @/);
+    } finally {
+      await db.company.update({ where: { id: w.hq.id }, data: { vatNumber: w.hq.vatNumber } });
+    }
   });
 });
