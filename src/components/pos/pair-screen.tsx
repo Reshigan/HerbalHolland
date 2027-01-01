@@ -140,7 +140,7 @@ export function PairScreen({
                 <p className="mt-1 text-sm text-ink-400">{team ? "Your manager gives you the code. You need it once, then you sign in with your till PIN." : "HQ or your manager makes it in the back office: Settings, Paired tills and phones. It works once, for 30 minutes."}</p>
                 <form onSubmit={pairByCode} className="mt-5 space-y-4">
                   <Field label="Pairing code" htmlFor="pair-code">
-                    <TextInput id="pair-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={9} required autoCapitalize="characters" autoCorrect="off" autoComplete="one-time-code" spellCheck={false} placeholder="ABCD-2345" className="font-mono text-lg" />
+                    <TextInput id="pair-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase().trim().slice(0, 9))} required autoCapitalize="characters" autoCorrect="off" autoComplete="one-time-code" spellCheck={false} placeholder="ABCD-2345" className="font-mono text-lg" />
                   </Field>
                   <PosButton type="submit" variant="primary" size="lg" className="w-full" busy={busy === "code"}>
                     {team ? "Pair this phone" : "Pair this till"}

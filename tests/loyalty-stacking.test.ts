@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyGuarded, floorUnitCents, type PromoInput } from "@/lib/promotions";
+import { applyGuarded, onMultiDeal, floorUnitCents, type PromoInput } from "@/lib/promotions";
 
 // Rewards never stack on a deal, and never take a line below the HQ margin floor.
 describe("loyalty guards", () => {
@@ -8,6 +8,11 @@ describe("loyalty guards", () => {
   // Cheap flower: R8 cost (ex VAT), R30 walk-in; a Harvest member's 10% saving makes it R27.
   const line = (qty: number, extra: object = {}) => ({ key: "g", productId: "hemp-flower", categoryId: "flower", qty, unitPriceCents: 2700, altUnitCents: 3000, ...extra });
   const opts = { noStack: true, earnPer100: 5 };
+
+  it("a strain on a multi-buy has no member price to show", () => {
+    expect(onMultiDeal([fiveFor100], { productId: "hemp-flower", categoryId: "flower" })).toBe(true);
+    expect(onMultiDeal([fiveFor100], { productId: "other", categoryId: "flower" })).toBe(false);
+  });
 
   it("floor price: R8 cost at 40% margin is R15.34 incl. VAT", () => {
     expect(floorUnitCents(800, 40)).toBe(1534);

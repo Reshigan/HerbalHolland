@@ -24,9 +24,10 @@ export function posBtn(variant: BtnVariant = "secondary", size: BtnSize = "md", 
   );
 }
 
-export function PosButton({ variant, size, busy, className, children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; size?: BtnSize; busy?: boolean }) {
+export function PosButton({ variant, size, busy, className, children, disabled, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; size?: BtnSize; busy?: boolean }) {
+  // A spinning button takes no second tap.
   return (
-    <button type="button" className={posBtn(variant, size, className)} aria-busy={busy || undefined} {...props}>
+    <button type="button" className={posBtn(variant, size, className)} aria-busy={busy || undefined} disabled={disabled || busy} {...props}>
       {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
       {children}
     </button>

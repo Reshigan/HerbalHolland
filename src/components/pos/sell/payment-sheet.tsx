@@ -100,7 +100,9 @@ export function PaymentSheet({
 
   const paid = tenders.reduce((s, t) => s + t.amountCents, 0) + pts * POINT_VALUE_CENTS;
   const remaining = Math.max(0, dueCents - paid);
-  const amount = (amountText != null ? parseRands(amountText) : null) ?? remaining;
+  const typedAmount = amountText != null ? parseRands(amountText) : null;
+  const badAmount = amountText != null && !(typedAmount != null && typedAmount > 0); // "abc", "-50" or nothing is not the full amount
+  const amount = badAmount ? 0 : (typedAmount ?? remaining);
   const charge = Math.min(Math.max(0, amount), remaining);
   const buyerOk = !needsBuyer || (buyer.name.trim().length > 1 && buyer.address.trim().length > 4);
   const change = tenders.reduce((s, t) => s + (t.changeCents ?? 0), 0);
@@ -166,6 +168,7 @@ export function PaymentSheet({
   }, [open, voucherScan]);
 
   const add = (t: QueuedTender) => {
+    if (badAmount) return setError("Type the amount for this payment first");
     setTenders((ts) => [...ts, { ...t, key: ++keySeq.current }]);
     setAmountText(null);
     setPanel(null);
@@ -229,7 +232,7 @@ export function PaymentSheet({
   const method = (key: Panel | "card", label: string, icon: React.ReactNode, disabled: boolean, sub?: string) => (
     <button
       type="button"
-      disabled={disabled || remaining === 0}
+      disabled={disabled || remaining === 0 || badAmount}
       onClick={() => {
         setError(null);
         if (key === "card") setTapping(charge);
@@ -339,6 +342,7 @@ export function PaymentSheet({
                               : `${t.cardBrand ?? "Card"} •••• ${t.cardLast4 ?? ""} · auth ${t.reference}`
                     }
                     amount={t.amountCents}
+                    charged={t.method === "CARD"}
                     onRemove={busy ? undefined : () => setTenders((ts) => ts.filter((x) => x.key !== t.key))}
                   />
                 ))}
@@ -385,7 +389,7 @@ export function PaymentSheet({
 
           {/* Right: how they're paying */}
           <div>
-            <Field label="Amount for this payment" htmlFor="pay-amount" hint={amount < remaining && remaining ? `Split payment: ${zar(remaining - charge)} will still be due` : undefined}>
+            <Field label="Amount for this payment" htmlFor="pay-amount" error={badAmount && amountText?.trim() && remaining ? "Type an amount in rand, or tap the full amount" : undefined} hint={!badAmount && amount < remaining && remaining ? `Split payment: ${zar(remaining - charge)} will still be due` : undefined}>
               <div className="relative">
                 <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-display text-2xl text-ink-400">R</span>
                 <TextInput id="pay-amount" inputMode="decimal" value={amountText ?? (remaining ? (remaining / 100).toFixed(2) : "")} onChange={(e) => setAmountText(e.target.value)} onFocus={(e) => e.currentTarget.select()} className="h-16 pl-10 font-display text-3xl font-semibold tnum" disabled={remaining === 0} />
@@ -722,14 +726,25 @@ export function PaymentSheet({
   );
 }
 
-function TenderRow({ icon, label, amount, onRemove }: { icon: React.ReactNode; label: string; amount: number; onRemove?: () => void }) {
+function TenderRow({ icon, label, amount, onRemove, charged }: { icon: React.ReactNode; label: string; amount: number; onRemove?: () => void; charged?: boolean }) {
+  const [asking, setAsking] = useState(false);
+  if (asking && onRemove)
+    return (
+      <li className="rounded-2xl bg-ink-850 px-4 py-3 ring-1 ring-amber-500/60" role="alert">
+        <p className="text-sm text-ink-100">The card was already charged {zar(amount)}. Reverse it on the card machine first, then remove it here.</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <PosButton variant="secondary" size="sm" onClick={() => setAsking(false)}>Keep it</PosButton>
+          <PosButton variant="danger" size="sm" onClick={onRemove}>It&apos;s reversed, remove</PosButton>
+        </div>
+      </li>
+    );
   return (
     <li className="flex items-center gap-3 rounded-2xl bg-ink-850 px-4 py-2.5 ring-1 ring-ink-800">
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-leaf-500/15 text-[#7fd49a]">{icon}</span>
       <span className="min-w-0 flex-1 truncate text-sm text-ink-200">{label}</span>
       <span className="font-semibold text-white tnum">{zar(amount)}</span>
       {onRemove && (
-        <button type="button" onClick={onRemove} aria-label={`Remove ${label}`} className="grid h-12 w-12 place-items-center rounded-full text-ink-400 hover:bg-rose-500/10 hover:text-rose-400">
+        <button type="button" onClick={charged ? () => setAsking(true) : onRemove} aria-label={`Remove ${label}`} className="grid h-12 w-12 place-items-center rounded-full text-ink-400 hover:bg-rose-500/10 hover:text-rose-400">
           <Trash2 className="h-4 w-4" />
         </button>
       )}

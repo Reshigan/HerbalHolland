@@ -681,7 +681,7 @@ export function CartPanel({
               <Pause className="h-5 w-5" />
             </PosButton>
           )}
-          <PosButton variant="primary" size="xl" className="flex-1" onClick={onPay} disabled={!!payDisabledReason || checking} busy={checking} data-testid="pay">
+          <PosButton variant="primary" size="xl" className="min-w-0 flex-1 px-4" onClick={onPay} disabled={!!payDisabledReason || checking} busy={checking} data-testid="pay">
             {payDisabledReason ?? (
               <>
                 Charge {zar(quote.totalCents)}

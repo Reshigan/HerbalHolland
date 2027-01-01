@@ -1,12 +1,13 @@
 // The in-store menu board's data: this store's ranged public catalogue with live availability, walk-in prices and
 // the member price where the law lets us offer one (never on licensed medicines or CBD supplements; see incentiveExcluded).
 // Sold-out items stay on the board, greyed, so the screen doesn't jump; /menu/[slug]/live serves the 60 s refresh.
+import { onMultiDeal } from "@/lib/promotions";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { SHOWN_RANGE } from "@/lib/range";
 import { db } from "./db";
 import { appSecret } from "./secret";
 import { availability, availKey } from "./inventory";
-import { activePriceLists } from "./pricing";
+import { activePriceLists, activePromotions } from "./pricing";
 import { getSettings } from "./settings";
 import { getClasses } from "./shop/access";
 import { resolvePrice, type PriceContext } from "@/lib/pricing-rules";
@@ -43,7 +44,7 @@ export function boardStore(slug: string) {
 async function priced(storeId: string, includeLicensed: boolean) {
   const [classes, settings] = await Promise.all([getClasses(), getSettings()]);
   const regClasses = includeLicensed ? [...classes.public, ...classes.licensed] : classes.public;
-  const [store, ranged, lists] = await Promise.all([
+  const [store, ranged, lists, promos] = await Promise.all([
     db.store.findUniqueOrThrow({ where: { id: storeId }, select: { id: true, regionId: true } }),
     db.storeVariant.findMany({
       where: { storeId, variant: { active: true, product: { status: "ACTIVE", regClass: { in: regClasses }, ...SHOWN_RANGE } } },
@@ -52,12 +53,13 @@ async function priced(storeId: string, includeLicensed: boolean) {
         variant: {
           select: {
             id: true, name: true, priceCents: true, sortOrder: true,
-            product: { select: { id: true, slug: true, name: true, tagline: true, strain: true, regClass: true, heritage: true, category: { select: { slug: true, name: true, sortOrder: true, blurb: true } } } },
+            product: { select: { id: true, slug: true, name: true, tagline: true, strain: true, regClass: true, heritage: true, categoryId: true, category: { select: { slug: true, name: true, sortOrder: true, blurb: true } } } },
           },
         },
       },
     }),
     activePriceLists(),
+    activePromotions({ storeId, channel: "POS" }),
   ]);
   const avail = await availability([storeId], ranged.map((r) => r.variant.id));
   const at = new Date();
@@ -68,7 +70,7 @@ async function priced(storeId: string, includeLicensed: boolean) {
     const incentives = !classes.noIncentives.includes(p.regClass);
     const v = { variantId: r.variant.id, rrpCents: r.variant.priceCents, storeShelfCents: r.priceCents, qty: 1, incentives };
     const price = resolvePrice(v, lists, walkIn);
-    const mine = incentives ? resolvePrice(v, lists, member) : null;
+    const mine = incentives && !(settings.loyalty.noStackOnSpecials && onMultiDeal(promos, { productId: p.id, categoryId: p.categoryId })) ? resolvePrice(v, lists, member) : null;
     const item: BoardItem = {
       productId: p.id, slug: p.slug, name: p.name, tagline: p.tagline, strain: p.strain, regClass: p.regClass, heritage: p.heritage,
       variantId: r.variant.id, variant: r.variant.name,

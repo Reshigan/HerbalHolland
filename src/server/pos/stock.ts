@@ -13,7 +13,7 @@ const km = (a: { lat: number | null; lng: number | null }, b: { lat: number | nu
 };
 
 export async function stockLookup(storeId: string, raw: string): Promise<StockHit[]> {
-  const q = raw.trim();
+  const q = raw.trim().slice(0, 40).trim(); // D1 refuses a longer LIKE pattern
   if (q.length < 2) return [];
   const store = await db.store.findUniqueOrThrow({ where: { id: storeId }, select: { id: true, regionId: true, lat: true, lng: true } });
   const variants = await db.variant.findMany({

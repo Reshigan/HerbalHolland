@@ -252,7 +252,6 @@ function NewMember({ onCreated, joinUrl, minAge, training, phone = "" }: { onCre
     <div className="grid gap-6 lg:grid-cols-[1fr_15rem]">
       <form onSubmit={submit} className="space-y-4" noValidate>
         {training && <Alert tone="warn">Training: this sign-up is practice only. No member is created and nothing is sent.</Alert>}
-        {error && <Alert>{error}</Alert>}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Mobile number" htmlFor="nm-phone" error={touched && !phoneOk ? "Enter a South African mobile number" : undefined}>
             <TextInput id="nm-phone" autoFocus={!phone} inputMode="tel" autoComplete="off" value={f.phone} onChange={set("phone")} placeholder="082 123 4567" aria-invalid={touched && !phoneOk} />
@@ -327,6 +326,7 @@ function NewMember({ onCreated, joinUrl, minAge, training, phone = "" }: { onCre
           <CheckRow checked={terms} onChange={setTerms} label="They've read the key terms and accept the membership terms and privacy notice" />
           {touched && !terms && <p className="px-1 text-xs font-medium text-[#f29b9b]">They must accept the terms to become a member</p>}
         </div>
+        {(error || (touched && !valid)) && <Alert>{error ?? "Something above is missing or wrong: see the red notes."}</Alert>}
         <PosButton type="submit" variant="primary" size="lg" className="w-full" busy={busy} disabled={busy}>
           <UserPlus className="h-5 w-5" /> Create member &amp; add to sale
         </PosButton>

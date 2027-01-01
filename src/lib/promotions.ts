@@ -139,8 +139,10 @@ export function applyPromotions(lines: PricedLine[], promos: PromoInput[], code?
     const pct = Math.min(100, p.rewardPercent ?? 100);
     const get = p.getQty!;
     const reward = rewardTargets(p);
-    if (subtotal < p.minSpendCents) {
-      if (subtotal >= p.minSpendCents * 0.7) suggest(p, `Spend R${Math.ceil((p.minSpendCents - subtotal) / 100)} more to unlock: ${p.name}`);
+    // "Spend R600, get the grinder free": the grinder itself does not count towards the R600.
+    const spend = sameTargets(p) ? subtotal : subtotal - free(reward).sort((a, b) => a.price - b.price).slice(0, get).reduce((s, u) => s + u.price, 0);
+    if (spend < p.minSpendCents) {
+      if (spend >= p.minSpendCents * 0.7) suggest(p, `Spend R${Math.ceil((p.minSpendCents - spend) / 100)} more to unlock: ${p.name}`);
       continue;
     }
     let entitled: number;
@@ -272,6 +274,10 @@ export type GuardedLine = PricedLine & {
   onSale?: boolean; // priced by a dated sale price list below the usual price
 };
 
+/** On a multi-buy or bonus buy, a product has no member price at any quantity while rewards don't stack (the walk-in price is charged). */
+export const onMultiDeal = (promos: PromoInput[], l: { productId: string; categoryId: string }) =>
+  promos.some((p) => !p.code && (p.kind === "MULTIBUY" || p.kind === "BUY_X_GET_Y") && (p.productIds.length > 0 || p.categoryIds.length > 0) && targets(p, l));
+
 /**
  * Rewards never stack on a deal, and never sell below the margin floor.
  * - Tier saving stops at the floor (never above the walk-in price).
@@ -284,9 +290,7 @@ export function applyGuarded(lines: GuardedLine[], promos: PromoInput[], code: s
   const clamp = (l: GuardedLine) => (opts.fixed || l.unitPriceCents >= l.altUnitCents ? l.unitPriceCents : Math.max(l.unitPriceCents, Math.min(l.altUnitCents, l.floorCents ?? 0)));
   // A product on a multi-buy or bonus buy is a promotion item whatever the quantity: 3g of a "5g for R125" strain is the
   // walk-in price, with no tier saving. It still earns points until a deal prices it.
-  const onDeal = (l: GuardedLine) =>
-    opts.noStack && !opts.fixed && !l.noPromo &&
-    promos.some((p) => !p.code && (p.kind === "MULTIBUY" || p.kind === "BUY_X_GET_Y") && (p.productIds.length > 0 || p.categoryIds.length > 0) && targets(p, l));
+  const onDeal = (l: GuardedLine) => opts.noStack && !opts.fixed && !l.noPromo && onMultiDeal(promos, l);
   let units = lines.map((l) => (onDeal(l) ? Math.max(clamp(l), l.altUnitCents) : clamp(l)));
   const run = () => applyPromotions(lines.map((l, i) => ({ ...l, unitPriceCents: units[i] })), promos, code);
   let r = run();
