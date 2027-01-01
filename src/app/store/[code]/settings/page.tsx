@@ -156,7 +156,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ code:
                   <Field label="Pair a till" htmlFor="till-for" hint="Makes a one-time code to type into the till tablet. Nobody needs a password at the store.">
                     <span className="flex gap-2">
                       <Input id="till-for" name="name" maxLength={40} required defaultValue={`${store.name} till ${live.filter((d) => d.kind !== "PHONE").length + 1}`.slice(-40)} autoComplete="off" />
-                      <SubmitButton>Get code</SubmitButton>
+                      <SubmitButton>Get till code</SubmitButton>
                     </span>
                     <FieldError name="name" />
                   </Field>
@@ -167,7 +167,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ code:
                   <Field label="Pair a staff phone" htmlFor="phone-for" hint="Makes a one-time code to type into the Team app on their phone.">
                     <span className="flex gap-2">
                       <Input id="phone-for" name="name" maxLength={40} required placeholder="Whose phone, e.g. Thandi" autoComplete="off" />
-                      <SubmitButton>Get code</SubmitButton>
+                      <SubmitButton>Get phone code</SubmitButton>
                     </span>
                     <FieldError name="name" />
                   </Field>
