@@ -1,7 +1,7 @@
 import { POINT_VALUE_CENTS } from "./loyalty-rules";
 // Till refunds: who may approve one, and where its money goes back to. Pure: the server (sales.refundSale) and the
 // till's refund sheet use the same rules, so the sheet shows exactly what will be posted.
-import { zar } from "./money";
+import { cashDue, zar } from "./money";
 
 /** Roles that may approve a refund (and other manager-PIN actions) at the till. */
 export const TILL_MANAGER_ROLES = ["MANAGER", "OWNER"] as const;
@@ -94,7 +94,7 @@ export const cashLeft = (parts: MoneyPart[]) => parts.filter((p) => p.method ===
 export const describeRefund = (parts: RefundPart[]) =>
   parts
     .map((p) =>
-      p.method === "CASH" ? `${zar(p.cents)} cash` : p.method === "CARD" ? `${zar(p.cents)} to the card${p.cardLast4 ? ` ending ${p.cardLast4}` : ""}` : `${zar(p.cents)} by ${p.method === "PAYSHAP" ? "PayShap" : "EFT"}`,
+      p.method === "CASH" ? `${zar(cashDue(p.cents))} cash` : p.method === "CARD" ? `${zar(p.cents)} to the card${p.cardLast4 ? ` ending ${p.cardLast4}` : ""}` : `${zar(p.cents)} by ${p.method === "PAYSHAP" ? "PayShap" : "EFT"}`,
     )
     .join(" · ");
 

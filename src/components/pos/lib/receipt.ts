@@ -1,6 +1,6 @@
 // Receipt layouts for ESC/POS printers (sale / tax invoice, refund / credit note, test page), built from the same
 // ReceiptDTO the till shows and prints in the browser. Pure: bytes in, bytes out (snapshot-tested in tests/escpos.test.ts).
-import { zar } from "@/lib/money";
+import { cashRounding, zar } from "@/lib/money";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import { fmtPoints } from "@/lib/loyalty-rules";
 import { EscPos, type Columns, type DrawerPin } from "./escpos";
@@ -164,7 +164,8 @@ export function receiptBytes(r: ReceiptDTO, o: ReceiptOptions): Uint8Array {
   for (const t of r.payments) {
     if (isTrade) for (const [left, right] of tradeTenderRows(t, trade)) p.row(left, right);
     else p.row(tenderLine(t, "****"), zar(t.amountCents));
-    if (t.tenderedCents != null && t.tenderedCents !== t.amountCents) p.row("  Tendered", zar(t.tenderedCents));
+    if (cashRounding(t)) p.row("  Cash rounding", zar(-cashRounding(t)));
+    if (t.tenderedCents != null && t.tenderedCents > 0 && t.tenderedCents !== t.amountCents) p.row("  Tendered", zar(t.tenderedCents));
     if (t.method === "VOUCHER" && t.balanceCents != null) p.row("  Left on the voucher", zar(t.balanceCents));
   }
   if (!isTrade && r.pointsRedeemed > 0) p.row("Points redeemed", fmtPoints(r.pointsRedeemed));

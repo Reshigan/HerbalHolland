@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Banknote, Building2, CreditCard, Gift, Landmark, Nfc, ScanLine, Sparkles, Trash2, Zap } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { zar } from "@/lib/money";
+import { cashDue, zar } from "@/lib/money";
 import { fmtDate } from "@/lib/format";
 import { fmtPoints, POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
 import { voucherCodeFrom } from "@/lib/vouchers";
@@ -104,6 +104,7 @@ export function PaymentSheet({
   const badAmount = amountText != null && !(typedAmount != null && typedAmount > 0); // "abc", "-50" or nothing is not the full amount
   const amount = badAmount ? 0 : (typedAmount ?? remaining);
   const charge = Math.min(Math.max(0, amount), remaining);
+  const cash = cashDue(charge); // what the customer hands over in cash for it
   const buyerOk = !needsBuyer || (buyer.name.trim().length > 1 && buyer.address.trim().length > 4);
   const change = tenders.reduce((s, t) => s + (t.changeCents ?? 0), 0);
 
@@ -294,19 +295,19 @@ export function PaymentSheet({
               <div className="mt-4" data-testid="quick-cash">
                 <div className="flex items-center gap-2 text-sm font-semibold text-ink-300">
                   <Banknote className="h-4 w-4" />
-                  Cash for {zar(charge)}
+                  Cash for {zar(cash)}{cash !== charge && <span className="font-normal text-ink-400">(rounded from {zar(charge)})</span>}
                 </div>
                 <div className="mt-2 grid grid-cols-3 gap-2">
                   {cashOptions.map((c) => (
                     <PosButton
                       key={c}
-                      variant={c === charge ? "primary" : "secondary"}
+                      variant={c === cash ? "primary" : "secondary"}
                       size="lg"
                       className="px-2 tnum"
-                      aria-label={c === charge ? `Cash exact ${zar(c)}` : `Cash ${zar(c)} handed over`}
-                      onClick={() => add({ method: "CASH", amountCents: charge, tenderedCents: c, changeCents: c - charge })}
+                      aria-label={c === cash ? `Cash exact ${zar(c)}` : `Cash ${zar(c)} handed over`}
+                      onClick={() => add({ method: "CASH", amountCents: charge, tenderedCents: c, changeCents: c - cash })}
                     >
-                      {c === charge ? "Exact" : zar(c).replace(".00", "")}
+                      {c === cash ? "Exact" : zar(c).replace(".00", "")}
                     </PosButton>
                   ))}
                 </div>
@@ -580,11 +581,11 @@ export function PaymentSheet({
 
             {panel === "cash" && (
               <div className="mt-4 rounded-2xl bg-ink-850 p-4 ring-1 ring-ink-800" data-testid="cash-panel">
-                <div className="text-sm font-semibold text-white">Cash tendered for {zar(charge)}</div>
+                <div className="text-sm font-semibold text-white">Cash tendered for {zar(cash)}{cash !== charge ? ` (rounded from ${zar(charge)})` : ""}</div>
                 <div className="mt-3 grid grid-cols-3 gap-2">
                   {cashOptions.map((c) => (
-                    <PosButton key={c} variant={c === charge ? "primary" : "secondary"} size="lg" className="px-2 tnum" onClick={() => add({ method: "CASH", amountCents: charge, tenderedCents: c, changeCents: c - charge })}>
-                      {c === charge ? "Exact" : zar(c).replace(".00", "")}
+                    <PosButton key={c} variant={c === cash ? "primary" : "secondary"} size="lg" className="px-2 tnum" onClick={() => add({ method: "CASH", amountCents: charge, tenderedCents: c, changeCents: c - cash })}>
+                      {c === cash ? "Exact" : zar(c).replace(".00", "")}
                     </PosButton>
                   ))}
                 </div>
@@ -595,8 +596,8 @@ export function PaymentSheet({
                     const c = parseRands(cashText);
                     if (c == null || c <= 0) return setError("Enter the cash handed over");
                     // Less than this payment: it's a split. Take the cash as part payment; what's left stays due for the next tender.
-                    const part = Math.min(c, charge);
-                    add({ method: "CASH", amountCents: part, tenderedCents: c, changeCents: c - part });
+                    const full = c >= cash;
+                    add({ method: "CASH", amountCents: full ? charge : Math.min(c, charge), tenderedCents: c, changeCents: full ? cashDue(c - cash) : 0 });
                     setCashText("");
                   }}
                 >

@@ -209,18 +209,23 @@ export async function franchiseStatement(storeId: string, month: string) {
 /** Expected cash for a shift: float + cash tendered on sales and refunds in the shift. */
 export async function shiftCash(shiftId: string) {
   const shift = await db.shift.findUniqueOrThrow({ where: { id: shiftId } });
-  const [cash, moves] = await Promise.all([
+  const [cash, moves, rounded] = await Promise.all([
     db.payment.aggregate({ where: { method: "CASH", sale: { shiftId } }, _sum: { amountCents: true } }),
     db.cashMovement.groupBy({ by: ["kind"], where: { shiftId }, _sum: { amountCents: true } }),
+    // Cash is rounded down to 10c at the till (cashRounding): those cents never reached the drawer. Ten or more is no rounding, and a cash refund's is negative.
+    db.$queryRaw<{ cents: number | null }[]>`SELECT SUM(p."amountCents" - p."tenderedCents" + COALESCE(p."changeCents", 0)) AS cents FROM "Payment" p JOIN "Sale" s ON s.id = p."saleId"
+      WHERE s."shiftId" = ${shiftId} AND p.method = 'CASH' AND p."tenderedCents" IS NOT NULL AND p."amountCents" - p."tenderedCents" + COALESCE(p."changeCents", 0) BETWEEN -9 AND 9`,
   ]);
+  const roundingCents = Number(rounded[0]?.cents ?? 0);
   const moved = (kind: string) => moves.find((m) => m.kind === kind)?._sum.amountCents ?? 0;
   // Paid-outs left the drawer. Safe drops did too, but the close adds them back into the count (counted = drawer +
   // drops), and a float top-up is already in openingFloatCents, so neither changes what's expected.
   const paidOutCents = moved("PAID_OUT");
-  const expected = shift.openingFloatCents + (cash._sum.amountCents ?? 0) - paidOutCents;
+  const expected = shift.openingFloatCents + (cash._sum.amountCents ?? 0) - roundingCents - paidOutCents;
   return {
     shift,
     cashSalesCents: cash._sum.amountCents ?? 0,
+    roundingCents,
     paidOutCents,
     droppedCents: moved("DROP"),
     cashInCents: moved("CASH_IN"),

@@ -78,7 +78,7 @@ export default async function ShiftPage({ params, searchParams }: { params: Prom
       <div className="hh-tiles grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat label="Opening float" value={zar(shift.openingFloatCents)} />
         <Stat label="Cash taken (net)" value={zar(cash.cashSalesCents)} sub="sales less cash refunds" />
-        <Stat label="Expected in drawer" value={zar(expected)} sub={cash.paidOutCents ? "float + cash taken − paid out" : "float + cash taken"} />
+        <Stat label="Expected in drawer" value={zar(expected)} sub={cash.paidOutCents ? "float + cash taken, less rounding and paid out" : "float + cash taken, less rounding"} />
         <Stat label="Counted at close" value={shift.countedCashCents != null ? zar(shift.countedCashCents) : "—"} sub={shift.closedAt ? (cash.droppedCents ? "blind count + safe drops" : "blind count at the till") : "not closed yet"} />
         <Stat
           label="Variance"

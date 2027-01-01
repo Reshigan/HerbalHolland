@@ -21,7 +21,7 @@ import type { PosStaff } from "@/server/pos/http";
 import { countCash, DENOMINATIONS } from "@/components/pos/lib/rules";
 import { supplierParty } from "@/lib/ledger";
 import { addDays, dayKey, startOfDaySA } from "@/lib/format";
-import { vatOf, vatOnExcl } from "@/lib/money";
+import { cashDue, vatOf, vatOnExcl } from "@/lib/money";
 import { makeVoucherCode, voucherExpiry } from "@/lib/vouchers";
 import { buildWorld, resetDb, type World } from "./world";
 
@@ -267,6 +267,31 @@ describe("cash, expenses and outside suppliers", () => {
     expect((await zReport(shift.id)).cash).toMatchObject({ paidOutCents: 4_500, droppedCents: 30_000, cashInCents: 20_000 });
     await expect(cashMovement(pos, shift.id, "DROP", 100, "After close")).rejects.toThrow("already closed");
     await drain();
+  });
+
+  it("rounds cash down to 10c: the drawer balances, and the books write the cents off", async () => {
+    const shift = await db.shift.create({ data: { storeId: w.store.id, deviceId: w.device.id, openedById: w.manager.id, openingFloatCents: 50_000 } });
+    const pos = { user: await db.user.findUniqueOrThrow({ where: { id: w.manager.id } }), device: await db.device.findUniqueOrThrow({ where: { id: w.device.id }, include: { store: true } }) } as unknown as PosStaff;
+    const old = await db.variant.findUniqueOrThrow({ where: { id: w.coffeeV.id } });
+    await db.variant.update({ where: { id: w.coffeeV.id }, data: { priceCents: 11_393 } });
+    const member = { customerId: w.walkIn.id, ageCheck: "ID_SIGHTED" as const };
+    const total = (await quote({ storeId: w.store.id, channel: "POS", items: [{ variantId: w.coffeeV.id, qty: 1 }], customerId: w.walkIn.id })).totalCents;
+    const sell = (id: string, amountCents: number) => postPosSale({ id, number: number(), shiftId: shift.id, ...member, lines: [{ variantId: w.coffeeV.id, qty: 1 }], payments: [{ method: "CASH", amountCents, tenderedCents: cashDue(total), changeCents: 0 }] }, till());
+    await expect(sell(randomUUID(), cashDue(total))).rejects.toThrow("don't match the total"); // the sale keeps its exact total
+    const { sale } = await sell(randomUUID(), total);
+    await db.variant.update({ where: { id: w.coffeeV.id }, data: { priceCents: old.priceCents } });
+    const off = total - cashDue(total);
+    expect(off).toBeGreaterThan(0);
+    expect(sale.totalCents).toBe(total);
+    expect(await shiftCash(shift.id)).toMatchObject({ roundingCents: off, expectedCents: 50_000 + cashDue(total) });
+
+    const counts: Record<string, number> = {};
+    let left = 50_000 + cashDue(total);
+    for (const d of DENOMINATIONS) (counts[String(d)] = Math.floor(left / d)), (left %= d);
+    const z = await closeShift(pos, shift.id, counts);
+    expect(z.cash).toMatchObject({ varianceCents: 0, roundingCents: off });
+    await drain();
+    expect((await shown("shift", shift.id))[w.owner.id]).toEqual({ [`cash.diff#${w.store.id}`]: off, [`cash#${w.store.id}`]: -off });
   });
 
   it("charges an outside supplier's invoice to the account chosen, owes the supplier, and pays it from the bank", async () => {

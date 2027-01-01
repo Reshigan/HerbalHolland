@@ -1,7 +1,7 @@
 // Small pure rules for the till: receipt numbering, cash handling, compliance block
 // types, order SLAs and points redemption. Isomorphic and unit-tested (tests/pos.test.ts).
 import { voucherCodeFrom } from "@/lib/vouchers";
-import { zar } from "@/lib/money";
+import { cashDue, zar } from "@/lib/money";
 import type { BlockKind, CustomerDetail, TradeAccountDTO } from "@/server/pos/types";
 import type { QueuedTender } from "./storage";
 import { POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
@@ -18,9 +18,10 @@ export function countCash(counts: Record<string, number>) {
   return DENOMINATIONS.reduce((s, d) => s + d * Math.max(0, Math.floor(counts[String(d)] ?? 0)), 0);
 }
 
-/** Tendered-amount shortcuts: exact, then the next round amounts a customer is likely to hand over. */
-export function quickCash(dueCents: number): number[] {
-  if (dueCents <= 0) return [];
+/** Tendered-amount shortcuts: exact (to 10c; under 10c due, nothing is collected), then the next round amounts a customer is likely to hand over. */
+export function quickCash(exactCents: number): number[] {
+  if (exactCents <= 0) return [];
+  const dueCents = cashDue(exactCents);
   const out = new Set<number>([dueCents]);
   for (const step of [1000, 2000, 5000, 10000, 20000, 50000]) out.add(Math.ceil(dueCents / step) * step);
   return [...out].sort((a, b) => a - b).slice(0, 5);

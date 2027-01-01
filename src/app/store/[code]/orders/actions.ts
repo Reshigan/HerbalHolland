@@ -5,7 +5,7 @@ import { advanceOrder, nextStatuses } from "@/server/orders";
 import { merchShipped } from "@/server/merch";
 import { attempt, done, fail, manage, type ActionState } from "@/server/store/context";
 import { bool, str } from "@/server/store/rules";
-import { zar } from "@/lib/money";
+import { cashDue, zar } from "@/lib/money";
 import type { OrderStatus } from "@/generated/prisma/client";
 import type { TenderInput } from "@/server/sales";
 import { POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
@@ -34,7 +34,7 @@ export async function moveOrder(code: string, id: string, _: ActionState, fd: Fo
         if (!shift) return fail("Cash must go through an open till shift. Take card, PayShap or EFT here, or hand over at the POS.", "method");
         shiftId = shift.id;
       }
-      payments = [{ method, amountCents: due, reference: str(fd, "reference").slice(0, 60) || undefined, provider: method === "CARD" ? "EXTERNAL" : undefined }];
+      payments = [{ method, amountCents: due, ...(method === "CASH" && { tenderedCents: cashDue(due), changeCents: 0 }), reference: str(fd, "reference").slice(0, 60) || undefined, provider: method === "CARD" ? "EXTERNAL" : undefined }];
     }
     const note = str(fd, "note").slice(0, 300) || undefined;
     await advanceOrder(id, to, actor, {
@@ -53,7 +53,7 @@ export async function moveOrder(code: string, id: string, _: ActionState, fd: Fo
       PICKING: `Picking ${o.code}.`,
       READY: o.fulfilment === "COLLECT" ? `${o.code} is ready. The member has been sent their collection message.` : `${o.code} is packed and ready to dispatch.`,
       OUT_FOR_DELIVERY: `${o.code} dispatched. The member has been notified.`,
-      COMPLETED: handover ? `${o.code} handed over${payments ? ` · ${zar(due)} taken by ${payments[0].method.toLowerCase()}` : ""}. The sale is posted and the invoice emailed.` : `${o.code} delivered.`,
+      COMPLETED: handover ? `${o.code} handed over${payments ? ` · ${zar(payments[0].tenderedCents ?? due)} taken by ${payments[0].method.toLowerCase()}` : ""}. The sale is posted and the invoice emailed.` : `${o.code} delivered.`,
       CANCELLED: `${o.code} cancelled, stock released and the member notified.`,
     };
     return done(msg[to] ?? "Order updated.");

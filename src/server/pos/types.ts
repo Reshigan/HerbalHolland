@@ -420,6 +420,7 @@ export type ZReport = {
     counts: Record<string, number> | null;
     /** Cash movements in the shift: paid-outs (lower expected), safe drops (counted = drawer + drops) and float top-ups
      *  (already in floatCents). Reports cached before them have none. */
+    roundingCents?: number; // cash rounded down to 10c, in the customers' favour
     paidOutCents?: number;
     droppedCents?: number;
     cashInCents?: number;

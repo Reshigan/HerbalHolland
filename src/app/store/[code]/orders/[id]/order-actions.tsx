@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { BadgeCheck, PackageOpen, PackageCheck, Truck, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { zar } from "@/lib/money";
+import { cashDue, zar } from "@/lib/money";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Field, Input } from "@/components/ui/form";
 import { ActionForm, ConfirmAction, FieldError, SubmitButton, type FormAction } from "@/components/ui/action-form";
@@ -22,6 +22,7 @@ export function OrderActions({ next, fulfilment, paid, dueCents, ageRestricted, 
 }) {
   const [panel, setPanel] = useState<"handover" | "dispatch" | "delivered" | null>(null);
   const [method, setMethod] = useState("CARD");
+  const take = method === "CASH" ? cashDue(dueCents) : dueCents;
   // Payment confirmation (PENDING_PAYMENT → PLACED) belongs to the gateway, not the store.
   const simple = next.filter((s) => s === "PICKING" || s === "READY");
   const label: Partial<Record<Status, string>> = {
@@ -76,7 +77,7 @@ export function OrderActions({ next, fulfilment, paid, dueCents, ageRestricted, 
           <Checkbox name="idChecked" required={ageRestricted} label="I've seen the member's ID and they are 18 or older" description={ageRestricted ? "Required for this order" : "Recommended"} />
           {!paid && dueCents > 0 && (
             <fieldset>
-              <legend className="mb-1.5 text-[0.78rem] font-semibold text-ink-700">Take payment of {zar(dueCents)}</legend>
+              <legend className="mb-1.5 text-[0.78rem] font-semibold text-ink-700">Take payment of {zar(take)}</legend>
               <div className="flex flex-wrap gap-2">
                 {[
                   ["CARD", "Card"],
@@ -99,7 +100,7 @@ export function OrderActions({ next, fulfilment, paid, dueCents, ageRestricted, 
             </fieldset>
           )}
           <SubmitButton pendingLabel="Posting sale…" disabled={blockedDispense}>
-            Complete handover{!paid && dueCents > 0 ? ` · ${zar(dueCents)}` : ""}
+            Complete handover{!paid && dueCents > 0 ? ` · ${zar(take)}` : ""}
           </SubmitButton>
         </ActionForm>
       )}

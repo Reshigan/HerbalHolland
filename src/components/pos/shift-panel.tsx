@@ -563,6 +563,7 @@ function ReportFigures({ r }: { r: ZReport }) {
       : []),
     ...r.tenders.map((t) => [t.label, zar(t.amountCents)] as [string, string]),
     ["Points issued / redeemed", `${fmtPoints(r.points.issued)} / ${fmtPoints(r.points.redeemed)}`],
+    ...(r.cash.roundingCents ? ([["Cash rounding", zar(-r.cash.roundingCents)]] as [string, string][]) : []),
     ...(r.cash.paidOutCents ? ([["Paid out of the drawer", `−${zar(r.cash.paidOutCents)}`]] as [string, string][]) : []),
     ...(r.cash.cashInCents ? ([["Float top-ups (in the float)", zar(r.cash.cashInCents)]] as [string, string][]) : []),
     ...(r.cash.droppedCents ? ([["Safe drops (counted as cash)", zar(r.cash.droppedCents)]] as [string, string][]) : []),

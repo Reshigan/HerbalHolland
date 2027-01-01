@@ -16,7 +16,7 @@ import { Mark, Wordmark } from "@/components/brand/logo";
 import { QrCode } from "@/components/shop/qr";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import { fmtPoints, POINT_VALUE_CENTS } from "@/lib/loyalty-rules";
-import { zar } from "@/lib/money";
+import { cashRounding, zar } from "@/lib/money";
 import { PrintBar } from "./print-bar";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string }> };
@@ -413,10 +413,10 @@ export default async function InvoicePage({ params, searchParams }: Props) {
                     </li>
                   ))}
                   {s.payments
-                    .filter((p) => p.method === "CASH" && p.tenderedCents)
+                    .filter((p) => p.method === "CASH" && (p.tenderedCents ?? 0) > 0)
                     .map((p) => (
                       <li key={`${p.id}-c`} className="tnum text-xs text-ink-500">
-                        Tendered {zar(p.tenderedCents!)} · change {zar(p.changeCents ?? 0)}
+                        Tendered {zar(p.tenderedCents!)} · change {zar(p.changeCents ?? 0)}{cashRounding(p) > 0 && ` · rounded down ${zar(cashRounding(p))}`}
                       </li>
                     ))}
                 </ul>

@@ -249,6 +249,7 @@ export async function zReport(shiftId: string): Promise<ZReport> {
       countedCents: shift.countedCashCents,
       varianceCents: shift.countedCashCents != null ? shift.countedCashCents - (shift.expectedCashCents ?? cash.expectedCents) : null,
       counts,
+      roundingCents: cash.roundingCents,
       paidOutCents: cash.paidOutCents,
       droppedCents: cash.droppedCents,
       cashInCents: cash.cashInCents,
@@ -287,7 +288,7 @@ export function blindReport(r: ZReport): ZReport {
     refunds: { ...r.refunds, totalCents: 0 },
     tenders: [],
     refundTenders: [],
-    cash: { ...r.cash, cashNetCents: 0, expectedCents: 0, varianceCents: null },
+    cash: { ...r.cash, cashNetCents: 0, roundingCents: 0, expectedCents: 0, varianceCents: null },
   };
 }
 

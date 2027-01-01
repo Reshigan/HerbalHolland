@@ -147,7 +147,7 @@ try {
   const walkinNo = await receiptNo();
   assert(/^PTA01-[A-Z]00001/.test(walkinNo ?? ""), `receipt ${walkinNo} numbered from the device prefix`);
   const walkin = (await q(`select s.id, s."customerId", s."ageCheck", s."totalCents", s."shiftId", p.method, p."tenderedCents", p."changeCents" from "Sale" s join "Payment" p on p."saleId" = s.id where s.number = $1`, [walkinNo]))[0];
-  assert(walkin?.customerId === joined.id && walkin.ageCheck === "VERIFIED" && walkin.method === "CASH" && walkin.changeCents === 40000 - walkin.totalCents && walkin.shiftId === shift.id, `sale posted to the new member at the member price (R${(walkin?.totalCents / 100).toFixed(2)}), cash R400 tendered, on the shift`);
+  assert(walkin?.customerId === joined.id && walkin.ageCheck === "VERIFIED" && walkin.method === "CASH" && walkin.changeCents === 40000 - Math.floor(walkin.totalCents / 10) * 10 && walkin.shiftId === shift.id, `sale posted to the new member at the member price (R${(walkin?.totalCents / 100).toFixed(2)}), cash R400 tendered, on the shift`);
   await page.getByTestId("new-sale").click();
 
   step("Turn the 10-inch tablet upright: the catalogue fills the screen and the basket moves to a bar at the bottom");
