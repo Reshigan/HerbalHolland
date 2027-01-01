@@ -1,5 +1,6 @@
 // Count: the store's open stock take on the phone. Counts save through the back office's own code (recordCounts), and a
 // blind count never shows what the system expects. Starting and approving a stock take stay in the back office.
+import Link from "next/link";
 import { ClipboardList } from "lucide-react";
 import { openTake, requireTeam } from "@/server/team";
 import { fmtDay } from "@/lib/format";
@@ -9,9 +10,9 @@ import { CountSheet } from "./sheet";
 export const metadata = { title: "Count" };
 export const dynamic = "force-dynamic";
 
-export default async function TeamCount() {
+export default async function TeamCount({ searchParams }: { searchParams: Promise<{ take?: string }> }) {
   const t = await requireTeam();
-  const take = await openTake(t.store.id);
+  const take = await openTake(t.store.id, (await searchParams).take);
   if (!take)
     return (
       <>
@@ -31,7 +32,16 @@ export default async function TeamCount() {
         {take.scope === "FULL" ? "Whole store" : "Cycle count"} · started {fmtDay(take.createdAt)} · {done} of {count(take.lines.length, "line")} counted
       </p>
       {take.blind && <p className="mt-3 rounded-2xl border border-ink-800 bg-ink-900 px-4 py-3 text-sm text-ink-100">Blind count: count what is on the shelf. The system&apos;s numbers stay hidden until your manager approves it.</p>}
-      <CountSheet takeId={take.id} lines={take.lines} />
+      {take.others.length > 0 && (
+        <nav aria-label="Other open stock takes" className="mt-3 flex flex-wrap gap-2">
+          {take.others.map((o) => (
+            <Link key={o.id} href={`/team/count?take=${o.id}`} className="inline-flex min-h-11 items-center rounded-full border border-ink-700 px-4 text-sm font-semibold text-ink-100 hover:border-brand-500">
+              {o.number} · {o.scope === "FULL" ? "whole store" : "cycle count"}
+            </Link>
+          ))}
+        </nav>
+      )}
+      <CountSheet key={take.id} takeId={take.id} lines={take.lines} />
     </>
   );
 }

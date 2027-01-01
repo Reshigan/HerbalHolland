@@ -227,6 +227,31 @@ try {
   assert(bank.length === 1 && bank[0].method === "CARD" && bank[0].provider === "EXTERNAL" && bank[0].reference === "ABC123" && bank[0].cardLast4 === "4242" && bank[0].customerId === patient.id, `sale ${bankNo} paid on the bank terminal (CARD, EXTERNAL, auth ABC123, •••• 4242)`);
   await page.getByTestId("new-sale").click();
 
+  step("The till reloads halfway through a split payment: the card already charged is still there");
+  await waitOnline();
+  await page.getByRole("button", { name: /^Recover CBD Muscle Balm/ }).click();
+  await scanCard(patient.memberNo);
+  await page.getByTestId("customer-card").waitFor();
+  await page.waitForTimeout(700);
+  await page.getByTestId("pay").click();
+  await page.getByTestId("remaining").waitFor();
+  await page.locator("#pay-amount").fill("50");
+  await page.getByTestId("tender-external").click();
+  await page.locator("#ext-ref").fill("split1");
+  await page.locator("#ext-4").fill("4242");
+  await page.getByRole("button", { name: "Add card payment" }).click();
+  await page.locator("[aria-label=Tenders]").getByText(/auth SPLIT1/).waitFor();
+  await page.reload();
+  await page.locator("[aria-label=Tenders]").getByText(/auth SPLIT1/).waitFor({ timeout: 60_000 });
+  ok("back on the payment by itself, with the R50.00 card payment on it");
+  await page.getByTestId("tender-cash").click();
+  await page.getByRole("button", { name: "Exact" }).click();
+  await page.getByTestId("receipt").waitFor({ timeout: 30_000 });
+  const splitNo = await receiptNo();
+  const split = await q(`select p.method, p."amountCents", s."totalCents" from "Sale" s join "Payment" p on p."saleId" = s.id where s.number = $1 order by p.method`, [splitNo]);
+  assert(split.length === 2 && split.find((p) => p.method === "CARD")?.amountCents === 5000 && split[0].amountCents + split[1].amountCents === split[0].totalCents, `sale ${splitNo} posted once: R50.00 card and the rest in cash`);
+  await page.getByTestId("new-sale").click();
+
   step("Event check-in: scan a members' evening ticket (HHRSVP:{code}) at the till");
   const seeded = (
     await q(
@@ -487,6 +512,8 @@ try {
       )
     )[0]?.priceCents ?? fallback;
   const pouch = (await q(`select v.id, v."wholesaleCents" from "Variant" v join "Product" p on p.id = v."productId" where p.name = 'Smell-proof Pouch' and v.active limit 1`))[0];
+  // The seed's stock is random: enough pouches for the sale here and the 2 handed over on the trade order below.
+  await q(`update "StockLevel" set "onHand" = "onHand" + 5 where "storeId" = $1 and "variantId" = $2`, [store.id, pouch.id]);
   const cbd = (
     await q(
       `select p.name, v.id, v."wholesaleCents" from "Product" p join "Variant" v on v."productId" = p.id and v.active

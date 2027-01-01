@@ -18,7 +18,7 @@ import { cardMachineTender, maxRedeemable, parseRands, quickCash, tradeTenders }
 import { Alert, Field, PosButton, Sheet, TextInput } from "../ui";
 import { TapOverlay } from "./tap-overlay";
 import { CameraScanner, cameraScanSupported } from "./scanner";
-import type { QueuedTender } from "../lib/storage";
+import { keepPayment, loadKeptPayment, type QueuedTender } from "../lib/storage";
 import type { TapProviderKind, TradeAccountDTO, VoucherLookupDTO } from "@/server/pos/types";
 
 export type Buyer = { name: string; address: string; vatNumber?: string };
@@ -45,6 +45,7 @@ export function PaymentSheet({
   voucherScan,
   trade,
   allowComp = true,
+  keep,
   onComplete,
   onProgress,
   onClose,
@@ -65,6 +66,8 @@ export function PaymentSheet({
   trade?: TradeAccountDTO | null;
   /** Off when paying for an online order: a comp only works on a till sale. */
   allowComp?: boolean;
+  /** What is tendered is kept on the till under this key until the payment completes, so a reload can pick it up. */
+  keep?: { key: string; saleId: string | null } | null;
   onComplete: (r: PaymentResult) => Promise<void>;
   /** For the customer display: what is due, what has been tendered, and whether a card tap is in progress. */
   onProgress?: (p: { dueCents: number; paidCents: number; tapping: boolean; method: string | null } | null) => void;
@@ -123,8 +126,9 @@ export function PaymentSheet({
     const opening = open && !wasOpen.current;
     wasOpen.current = open;
     if (!opening) return;
-    setTenders([]);
-    setPts(0);
+    const kept = keep ? loadKeptPayment(keep.key) : null;
+    setTenders((kept?.tenders ?? []).map((t) => ({ ...t, key: ++keySeq.current })));
+    setPts(kept?.points ?? 0);
     setPanel(online ? null : "cash");
     setAmountText(null);
     setError(null);
@@ -137,7 +141,16 @@ export function PaymentSheet({
     setEftRef("");
     setCompText("");
     completing.current = false;
-  }, [open, online]);
+  }, [open, online, keep]);
+
+  // Every change to what is tendered is written down. The first pass after opening is skipped: the payment above is only
+  // just being put back, and what this render still holds is the sheet's last sale.
+  const keepReady = useRef(false);
+  useEffect(() => {
+    if (!open || !keep) return void (keepReady.current = false);
+    if (!keepReady.current) return void (keepReady.current = true);
+    keepPayment(keep.key, { saleId: keep.saleId, tenders: tenders.map(({ key: _k, ...t }) => t), points: pts });
+  }, [open, keep, tenders, pts]);
 
   /** Looks a gift voucher up on the server: what's on it, or why it can't pay (in plain English). */
   const lookupVoucher = async (raw: string) => {
@@ -329,7 +342,7 @@ export function PaymentSheet({
                       t.method === "CASH"
                         ? `Cash${t.tenderedCents ? ` · tendered ${zar(t.tenderedCents)}` : ""}${t.changeCents ? ` · change ${zar(t.changeCents)}` : ""}`
                         : t.method === "VOUCHER"
-                          ? `Gift voucher ${t.reference} · ${zar(voucherLeft(t.reference ?? ""))} left on the voucher`
+                          ? `Gift voucher ${t.reference}${t.reference && t.reference in balances ? ` · ${zar(voucherLeft(t.reference))} left on the voucher` : ""}`
                           : t.method === "ACCOUNT"
                             ? `On account · ${t.reference}${trade ? ` · due in ${trade.paymentDays} days` : ""}`
                             : t.method === "EFT"

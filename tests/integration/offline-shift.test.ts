@@ -36,3 +36,15 @@ it("keeps one open shift when Open is tapped twice at once", async () => {
   expect(open).toHaveLength(1);
   expect(taps.some((t) => t?.id === open[0].id)).toBe(true);
 });
+
+it("gives back the same shift when the till sends its id again after a lost answer, not marked offline", async () => {
+  await db.shift.updateMany({ where: { deviceId: w.device.id }, data: { closedAt: new Date() } });
+  const pos = { user: { ...w.manager, storeId: w.store.id }, device: { ...w.device, storeId: w.store.id } } as never;
+  const id = randomUUID();
+  const first = await openShift(pos, 50_000, undefined, { id });
+  const again = await openShift(pos, 50_000, undefined, { id, openedAt: new Date().toISOString(), staffId: w.manager.id });
+  expect([first.id, again.id]).toEqual([id, id]);
+  const log = await db.auditLog.findMany({ where: { action: "shift.open", entityId: id } });
+  expect(log).toHaveLength(1);
+  expect(log[0].data).not.toHaveProperty("offline");
+});

@@ -7,7 +7,7 @@ import type { BootData, SessionInfo, StaffTile, AgeCheckKind, CustomerDetail, Te
 const NS = "hh-pos:v1:";
 // Wiped when the browser is paired as a different till. The printer set-up ("printer") survives a re-pair: the
 // hardware on the counter doesn't change with the store.
-const KEYS = ["device", "boot", "session", "auth", "seq", "cart", "pins", "training", "training-sales", "display", "audit-queue", "idle-ms", "parked"] as const;
+const KEYS = ["device", "boot", "session", "auth", "seq", "cart", "pins", "training", "training-sales", "display", "audit-queue", "idle-ms", "parked", "paying"] as const;
 
 function read<T>(key: string): T | null {
   try {
@@ -74,6 +74,20 @@ export const saveCart = (c: Cart) => write("cart", c.lines.length || c.customer 
 export type ParkedCart = { id: string; at: string; cart: Cart };
 export const loadParked = () => read<ParkedCart[]>("parked") ?? [];
 export const saveParked = (p: ParkedCart[]) => write("parked", p.length ? p : null);
+
+// ── A payment under way ──────────────────────────────────────────────────────
+
+/** What has been tendered so far on a sale or order, kept so a reload doesn't lose a card already charged. */
+export type KeptPayment = { key: string; saleId: string | null; tenders: QueuedTender[]; points: number; at: number };
+const KEPT_MS = 12 * 3_600_000; // a trading day: anything older is no longer the customer at the counter
+const loadKept = () => (read<KeptPayment[]>("paying") ?? []).filter((k) => Date.now() - k.at < KEPT_MS);
+export const loadKeptPayment = (key: string) => loadKept().find((k) => k.key === key) ?? null;
+/** Keeps what is tendered under its key (the basket, or the order); nothing tendered forgets it. */
+export function keepPayment(key: string, p: Pick<KeptPayment, "saleId" | "tenders" | "points"> | null) {
+  const rest = loadKept().filter((k) => k.key !== key);
+  const all = p && (p.tenders.length || p.points) ? [...rest, { key, ...p, at: Date.now() }] : rest;
+  write("paying", all.length ? all : null);
+}
 
 // ── Outbox ───────────────────────────────────────────────────────────────────
 

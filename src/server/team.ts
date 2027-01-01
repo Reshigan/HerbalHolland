@@ -169,9 +169,10 @@ export type TeamItem = NonNullable<Awaited<ReturnType<typeof teamItem>>>;
 
 // ── Stock take ───────────────────────────────────────────────────────────────
 
-/** The store's open stock take (the newest, if more than one) with its lines; expected counts left out when blind. */
-export async function openTake(storeId: string) {
-  const take = await db.stockTake.findFirst({ where: { storeId, status: "COUNTING" }, orderBy: { createdAt: "desc" }, select: { id: true, number: true, scope: true, blind: true, createdAt: true } });
+/** The store's open stock take asked for (the newest, when none is or it has closed) with its lines, and the other open ones; expected counts left out when blind. */
+export async function openTake(storeId: string, id?: string) {
+  const open = await db.stockTake.findMany({ where: { storeId, status: "COUNTING" }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, number: true, scope: true, blind: true, createdAt: true } });
+  const take = open.find((t) => t.id === id) ?? open[0];
   if (!take) return null;
   const lines = await db.stockTakeLine.findMany({
     where: { stockTakeId: take.id },
@@ -180,6 +181,7 @@ export async function openTake(storeId: string) {
   const batches = new Map((await inBatches([...new Set(lines.map((l) => l.batchId))], (part) => db.batch.findMany({ where: { id: { in: part } }, select: { id: true, code: true } }))).map((b) => [b.id, b.code]));
   return {
     ...take,
+    others: open.filter((t) => t.id !== take.id),
     lines: lines
       .map((l) => ({
         id: l.id, name: l.variant.product.name, variant: l.variant.name, sku: l.variant.sku, barcode: l.variant.barcode,

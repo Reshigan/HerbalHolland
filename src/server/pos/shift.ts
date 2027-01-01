@@ -40,10 +40,10 @@ export async function openShift(pos: PosStaff, floatCents: number, counts?: Reco
   if (first && first.id !== shift.id) {
     await db.shift.deleteMany({ where: { id: shift.id } });
     const won = await db.shift.findUniqueOrThrow({ where: { id: first.id } });
-    if (!offline && won.openedById === shift.openedById && won.openingFloatCents === floatCents) return won;
+    if (!offline?.openedAt && won.openedById === shift.openedById && won.openingFloatCents === floatCents) return won;
     throw new PosError("A shift is already open on this till", 409);
   }
-  await audit(db, actor(pos), "shift.open", { storeId: shift.storeId, entity: "Shift", entityId: shift.id, data: { floatCents, ...(counts && { counts }), ...(offline && { offline: true }) } });
+  await audit(db, actor(pos), "shift.open", { storeId: shift.storeId, entity: "Shift", entityId: shift.id, data: { floatCents, ...(counts && { counts }), ...(offline?.openedAt && { offline: true }) } });
   return shift;
 }
 
