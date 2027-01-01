@@ -41,6 +41,7 @@ export async function confirmPayment(id: string, _: ActionState, fd: FormData): 
   if (!reference) return fail("Enter the bank reference the payment arrived with.", { reference: "Required" });
   const paidAt = str(fd, "paidAt") ? parseDay(str(fd, "paidAt")) : null;
   if (str(fd, "paidAt") && !paidAt) return fail("Check the date.", { paidAt: "A date" });
+  if (paidAt && paidAt.getTime() > Date.now() + 86_400_000) return fail("Check the date.", { paidAt: "Not in the future" });
   return attempt(async () => {
     const o = await confirmTradePayment(id, { reference, paidAt: paidAt ?? undefined }, g.actor);
     refresh(id, o.tradeAccountId);
@@ -91,7 +92,7 @@ export async function cancelOrder(id: string, _: ActionState, fd: FormData): Pro
   return attempt(async () => {
     const o = await advanceTradeOrder(id, "cancel", g.actor, { note: reason, staffId: g.user.id });
     refresh(id, o.tradeAccountId);
-    flashTo(`/hq/trade/orders/${id}`, `${o.number} cancelled: any reserved stock is back on sale and the account has been told.${o.payMethod === "EFT" && o.paidAt ? " It was paid by EFT, so refund it by hand." : ""}`);
+    flashTo(`/hq/trade/orders/${id}`, `${o.number} cancelled: any reserved stock is back on sale and the account has been told.${o.payMethod === "EFT" && o.paidAt ? " It was paid by EFT, so pay it back by EFT. Its payment is already off the account: no adjustment is needed." : ""}`);
   });
 }
 

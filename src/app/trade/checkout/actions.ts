@@ -3,7 +3,10 @@
 // collect (which store), EFT or on account, the buyer's reference and notes. placeTradeOrder re-checks everything
 // (status, classes, whole cases, the minimum, credit); its plain-English refusal comes back inline. The store list
 // for click & collect is fetched here too (province, search, page) so the picker never loads the whole network.
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { db } from "@/server/db";
+import { prismaCode } from "@/server/db";
 import { getTradeBuyer } from "@/server/trade/auth";
 import { collectStoresFor, placeTradeOrder, TradeOrderError, type CollectStore } from "@/server/trade/orders";
 import { TradeAccountError } from "@/server/trade/accounts";
@@ -27,9 +30,17 @@ export async function placeOrderAction(_: CheckoutState, form: FormData): Promis
   const payMethod = fulfilment === "COLLECT" ? "CARD" : values.payMethod === "ACCOUNT" ? "ACCOUNT" : values.payMethod === "EFT" ? "EFT" : null;
   if (!payMethod) return { error: "Choose how to pay", fields: { payMethod: "Choose EFT or on account" }, values };
   if (fulfilment === "COLLECT" && !values.storeId) return { error: "Choose the store to collect from", fields: { storeId: "Choose a store" }, values };
+  // The try's own id: sent twice, it finds the order the first one placed (and never another account's).
+  const tryId = /^[0-9a-f-]{36}$/.test(String(form.get("try") ?? "")) ? `co-${form.get("try")}` : undefined;
+  const already = async () => (tryId ? db.tradeOrder.findFirst({ where: { id: tryId, tradeAccountId: buyer.tradeAccountId, status: { not: "CANCELLED" } }, select: { id: true } }) : null);
+  const dup = await already();
+  if (dup) redirect(`/trade/orders/${dup.id}?placed=1`);
+  const total = Number(form.get("total"));
   let id: string;
   try {
     const order = await placeTradeOrder({
+      id: tryId,
+      expectCents: form.get("total") && Number.isInteger(total) ? total : null,
       accountId: buyer.tradeAccountId,
       buyerId: buyer.id,
       lines: items,
@@ -42,8 +53,13 @@ export async function placeOrderAction(_: CheckoutState, form: FormData): Promis
     });
     id = order.id;
   } catch (e) {
-    if (e instanceof TradeOrderError || e instanceof TradeAccountError || e instanceof TradeLedgerError) return { error: e.message, values };
-    throw e;
+    if (e instanceof TradeOrderError || e instanceof TradeAccountError || e instanceof TradeLedgerError) {
+      revalidatePath("/trade/checkout");
+      return { error: e.message, values };
+    }
+    const first = prismaCode(e) === "P2002" ? await already() : null;
+    if (!first) throw e;
+    id = first.id;
   }
   // What was ordered leaves the cart; anything another buyer added meanwhile stays.
   const ordered = new Set(items.map((l) => l.variantId));

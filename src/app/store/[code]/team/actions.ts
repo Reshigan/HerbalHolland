@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/server/db";
 import { audit } from "@/server/audit";
 import { hashSecret, type Staff } from "@/server/auth";
-import { resetPinFailures } from "@/server/lockout";
+import { resetPinFailures, forgetSignInFailures } from "@/server/lockout";
 import { temporaryPassword, tempPasswordUntil, TEMP_PASSWORD_HOURS } from "@/server/passwords";
 import { passwordProblem } from "@/lib/password";
 import { attempt, done, fail, manage, UserError, type ActionState } from "@/server/store/context";
@@ -97,6 +97,7 @@ export async function resetPassword(code: string, id: string, _: ActionState, fd
       where: { id: t.id },
       data: { passwordHash: await hashSecret(password), mustChangePassword: true, tempPasswordUntil: tempPasswordUntil(), passwordFails: 0, passwordLockedAt: null },
     });
+    await forgetSignInFailures(t.id);
     await db.session.deleteMany({ where: { userId: t.id, deviceId: null } }); // signed out of the back office (tills keep their PIN sign-in)
     await audit(db, actor, "staff.password_reset", { storeId: store.id, entity: "User", entityId: t.id, data: { name: t.name } });
     return done(`New temporary password for ${t.name}:  ${password}  (share it privately, as it isn't shown again). They choose their own when they sign in, within ${TEMP_PASSWORD_HOURS} hours.`);

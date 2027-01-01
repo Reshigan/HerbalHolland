@@ -88,6 +88,8 @@ export async function recordSignInFailure(userId: string, from: string) {
 }
 /** A right password: this connection's count against the account starts again (the account-wide count just ages out). */
 export const clearSignInFailures = (userId: string, from: string) => clear(pairKey(userId, from));
+/** A new password or PIN was set for them: every wrong try at the old one is forgotten, from every connection. */
+export const forgetSignInFailures = (userId: string) => db.throttle.deleteMany({ where: { OR: [{ key: accountKey(userId) }, { key: { startsWith: `${accountKey(userId)}:` } }] } });
 
 // ── Per PIN: ten wrong in a day ────────────────────────────────────────────────
 const DAY_MS = 86_400_000;

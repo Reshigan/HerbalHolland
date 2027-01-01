@@ -59,15 +59,24 @@ export async function markVisitAction(id: string, what: "arrive" | "leave", _: A
   });
 }
 
+/** Saves the quantities (and discount) in the form; true when they differ from what the visit held. */
+async function saveQuantities(u: Parameters<typeof repVisit>[0], id: string, fd: FormData) {
+  const v = await repVisit(u, id);
+  const before = new Map(cleanLines(v.lines).map((l) => [l.variantId, l.qty]));
+  const by = new Map(before);
+  for (const [k, val] of fd.entries()) if (k.startsWith("qty:")) by.set(k.slice(4), Math.floor(Number(val) || 0));
+  const discount = fd.get("discount");
+  const changed = [...by].some(([k, q]) => q !== (before.get(k) ?? 0)) || (discount != null && Math.round(Number(String(discount).replace(",", ".") || 0) * 100) !== v.discountBps);
+  if (changed) await setVisitLines(u, id, [...by].map(([variantId, qty]) => ({ variantId, qty })), discount ?? undefined);
+  return changed;
+}
+
 /** Every `qty:<variantId>` field on the page sets that item's quantity (0 or empty removes it); other items stay. */
 export async function saveLinesAction(id: string, _: ActionState, fd: FormData): Promise<ActionState> {
   const u = await rep();
   if (!u) return DENIED;
   return attempt(async () => {
-    const v = await repVisit(u, id);
-    const by = new Map(cleanLines(v.lines).map((l) => [l.variantId, l.qty]));
-    for (const [k, val] of fd.entries()) if (k.startsWith("qty:")) by.set(k.slice(4), Math.floor(Number(val) || 0));
-    await setVisitLines(u, id, [...by].map(([variantId, qty]) => ({ variantId, qty })), fd.get("discount") ?? undefined);
+    await saveQuantities(u, id, fd);
     revalidatePath(`/rep/visits/${id}`);
     return done("Quantities saved");
   });
@@ -77,8 +86,14 @@ export async function placeOrderAction(id: string, _: ActionState, fd: FormData)
   const u = await rep();
   if (!u) return DENIED;
   return attempt(async () => {
-    const collect = fd.get("fulfilment") === "COLLECT"; // collected at a store: paid there by card
-    const o = await placeVisitOrder(u, id, { payMethod: collect ? "CARD" : fd.get("payMethod") === "ACCOUNT" ? "ACCOUNT" : fd.get("payMethod") === "CARD" ? "CARD" : "EFT", reference: String(fd.get("reference") ?? "") || null, collectStoreId: fd.get("fulfilment") === "COLLECT" ? String(fd.get("storeId") ?? "") || "none" : null });
+    if (await saveQuantities(u, id, fd)) {
+      revalidatePath(`/rep/visits/${id}`);
+      return fail("Your new quantities are saved. Check the total, then place the order.");
+    }
+    const how = String(fd.get("how") ?? "");
+    if (!["EFT", "ACCOUNT", "COLLECT"].includes(how)) return fail("Choose how the shop pays and gets it");
+    const collect = how === "COLLECT"; // collected at a store: paid there by card
+    const o = await placeVisitOrder(u, id, { payMethod: collect ? "CARD" : how === "ACCOUNT" ? "ACCOUNT" : "EFT", reference: String(fd.get("reference") ?? "") || null, collectStoreId: collect ? String(fd.get("storeId") ?? "") || "none" : null });
     revalidatePath("/rep");
     redirect(`/rep/orders/${o.id}`);
   });

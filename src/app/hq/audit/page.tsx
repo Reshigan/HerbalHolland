@@ -92,8 +92,8 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const where: Prisma.AuditLogWhereInput = {
     AND: [
       scope.kind === "HQ" ? {} : { storeId: { in: ids } },
-      // The books' activity (journals, bank lines, VAT) is for the books' own users: HQ admins here, not the HQ team.
-      ...(user.role === "HQ_ADMIN" ? [] : [{ NOT: { action: { startsWith: "ledger." } } }, { NOT: { action: { startsWith: "bank." } } }]),
+      // The books' activity (journals, bank lines, VAT) and sales reps' pay are for the books' own users: HQ admins here, not the HQ team.
+      ...(user.role === "HQ_ADMIN" ? [] : [{ NOT: { action: { startsWith: "ledger." } } }, { NOT: { action: { startsWith: "bank." } } }, { NOT: { action: "trade.rep.plan" } }]),
       action ? { action: { startsWith: action } } : {},
       sp.store ? { storeId: (await db.store.findFirst({ where: { code: sp.store, id: { in: ids } }, select: { id: true } }))?.id ?? "__none__" } : {},
       sp.actor?.trim() ? { actorName: { contains: sp.actor.trim() } } : {},

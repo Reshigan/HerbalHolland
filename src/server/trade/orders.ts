@@ -28,7 +28,7 @@ import { asList } from "@/lib/json-list";
 import { tradeOrderEmail, tradePortalUrl, tradeProFormaEmail, tradeReadySms, type TradeOrderEmailInfo, type TradeOrderEvent } from "./emails";
 import type { TradeAccount, TradeOrder, TradeOrderStatus } from "@/generated/prisma/client";
 import { likeTerm } from "@/lib/search";
-import { createStockOrder } from "../stock-orders";
+import { actOnStockOrder, createStockOrder, PurchaseError } from "../stock-orders";
 
 export class TradeOrderError extends Error {}
 
@@ -131,7 +131,7 @@ export async function collectStoresFor(
       .map((l) => ({ variantId: l.variantId, qty: l.qty, available: Math.max(0, avail.get(availKey(s.id, l.variantId))?.available ?? 0) }))
       .filter((x) => x.available < x.qty);
     return { ...s, allInStock: short.length === 0, short };
-  });
+  }).sort((a, b) => Number(b.allInStock) - Number(a.allInStock)); // on a page, the stores that can fill it first
   return { rows, total, page, pageSize };
 }
 
@@ -152,6 +152,7 @@ export type PlaceTradeOrderInput = {
   repDiscountBps?: number; // a sales rep's discretionary discount (the quote caps it at HQ's limit)
   id?: string; // a fixed id, so the caller can find the order again if a later write of its own fails (a rep's visit)
   repId?: string | null; // the sales rep who took it
+  expectCents?: number | null; // the total the buyer saw: a cart changed elsewhere since is refused, not ordered
 };
 
 /**
@@ -213,6 +214,8 @@ export async function placeTradeOrder(input: PlaceTradeOrderInput) {
   const lineTotals = q.lines.map((l) => ({ unitCents: l.exCents / l.qty, qty: l.qty, ...tradeLine({ unitCents: l.exCents / l.qty, qty: l.qty }) }));
   const totals = tradeTotals(lineTotals, { deliveryCents, handlingCents });
   if (totals.vatCents !== q.vatCents + vatHalfUp(deliveryCents) + vatHalfUp(handlingCents)) throw new TradeOrderError("Pricing changed while the order was being placed. Please try again.");
+
+  if (input.expectCents != null && input.expectCents !== totals.totalCents) throw new TradeOrderError(`Your cart or its prices changed: the total is now ${zar(totals.totalCents)}. Check it, then place the order again`);
 
   const useDelivery = fulfilment === "COURIER" && !!account.deliveryLine && input.deliver !== "BILLING";
   const address = fulfilment === "COLLECT"
@@ -377,7 +380,8 @@ export async function advanceTradeOrder(orderId: string, action: TradeOrderActio
   if (!FROM[action].includes(o.status) && !stranded) throw new TradeOrderError(`Can't ${action} an order that is ${o.status.toLowerCase().replace("_", " ")}`);
   if (action === "ready" && o.transferId) {
     const po = await db.stockOrder.findUnique({ where: { id: o.transferId }, select: { number: true, status: true } });
-    if (po && po.status !== "RECEIVED") throw new TradeOrderError(`This order comes from the DC. Receive ${po.number} at the store first, then mark it ready`);
+    // A DC that said no never sends anything: the store may fill the order from its own shelf, or cancel it.
+    if (po && !["RECEIVED", "REJECTED", "CANCELLED"].includes(po.status)) throw new TradeOrderError(`This order comes from the DC. Receive ${po.number} at the store first, then mark it ready`);
   }
   if (action === "collect" && !opts.idChecked) throw new TradeOrderError("Check the collector's ID (18+) and the collection code before handing over");
   if ((action === "ship" || action === "collect") && o.account.status === "CLOSED") throw new TradeOrderError(ACCOUNT_STATUS_PROBLEM.CLOSED);
@@ -403,7 +407,16 @@ export async function advanceTradeOrder(orderId: string, action: TradeOrderActio
   if (action === "collect" && o.payMethod === "CARD" && !opts.card) throw new TradeOrderError(`${o.number} is paid by card at the till. Hand it over on the POS, where the card payment is taken`);
   const refundByHand = action === "cancel" && o.payMethod === "EFT" && !!o.paidAt;
   const noteParts = [opts.note?.trim() || null];
-  if (refundByHand) noteParts.push(`Paid by EFT (ref ${o.paymentRef}): refund ${zar(o.totalCents)} by hand`);
+  if (refundByHand) noteParts.push(`Paid by EFT (ref ${o.paymentRef}): we refund ${zar(o.totalCents)} by EFT`);
+  // The DC's stock order for it stops too, unless the goods have left: those stay at the store.
+  if (action === "cancel" && o.transferId) {
+    const po = await db.stockOrder.findUnique({ where: { id: o.transferId }, select: { number: true } });
+    const stopped = await actOnStockOrder(o.transferId, "cancel", actor).then(() => true, (e) => {
+      if (e instanceof PurchaseError) return false;
+      throw e;
+    });
+    if (po) noteParts.push(stopped ? `DC order ${po.number} cancelled` : null);
+  }
   const shortNotes = o.lines.filter((l) => shipQty.get(l.id)! < l.qty).map((l) => `${l.variant.product.name} · ${l.variant.name}: ${shipQty.get(l.id)} of ${l.qty}`);
   if (posting && shortNotes.length) noteParts.push(`Short: ${shortNotes.join("; ")}`);
   const to: TradeOrderStatus = ({ pick: "PICKING", ready: "READY", ship: "SHIPPED", collect: "COLLECTED", cancel: "CANCELLED" } as const)[action];
@@ -419,7 +432,11 @@ export async function advanceTradeOrder(orderId: string, action: TradeOrderActio
     if (action === "pick") data.reservedAt = o.reservedAt ?? now;
     if (action === "ready") data.readyAt = now;
     if (action === "cancel") data.cancelledAt = now;
-    if (refundByHand) await queuePosting(t, "trade-eft", `${o.id}:refund`); // the EFT goes back: HQ's books
+    if (refundByHand) {
+      await queuePosting(t, "trade-eft", `${o.id}:refund`); // the EFT goes back: HQ's books
+      // The payment leaves the account again, or the refund would also stay as credit.
+      await postLedgerEntry(t, { accountId: o.tradeAccountId, kind: "ADJUSTMENT", cents: o.totalCents, reference: o.paymentRef, tradeOrderId: o.id, note: `${o.number} cancelled: EFT to be refunded`, createdAt: now, actor });
+    }
     if (posting) {
       const invoiceNumber = tradeInvoiceNumber(await nextNumber(t, "trade-invoice"));
       saleId = saleKey;
@@ -495,6 +512,24 @@ async function postTradeOrderSale(
     customerId: null, tradeAccountId: o.tradeAccountId, quote, payments, pointsRedeemed: 0, redeemNow: false, extraCents, ageCheck: o.fulfilment === "COLLECT" ? "ID_SIGHTED" : "NONE",
     offline: false, createdAt: a.now, buyer: tradeBuyerBlock(o.account), collectedByHq: o.payMethod !== "CARD", tradeOrderRef: o.number,
   });
+}
+
+/** The DC's stock order behind a collected order of 100 g or more, by trade order id: what the store waits for. */
+export async function dcOrdersFor(orders: { id: string; transferId: string | null }[]) {
+  const ids = orders.flatMap((o) => (o.transferId ? [o.transferId] : []));
+  const pos = ids.length ? await db.stockOrder.findMany({ where: { id: { in: ids.slice(0, 90) } }, select: { id: true, number: true, status: true } }) : [];
+  return new Map(orders.flatMap((o) => { const po = pos.find((p) => p.id === o.transferId); return po ? [[o.id, po] as const] : []; }));
+}
+
+/** What the store can hand over of an order now: each short line with what is on hand, and the total for that. */
+export async function handoverNow(orderId: string) {
+  const o = await db.tradeOrder.findUniqueOrThrow({ where: { id: orderId }, include: { lines: { include: { variant: { select: { name: true, product: { select: { name: true } } } } } } } });
+  const avail = await availability([o.storeId], o.lines.map((l) => l.variantId));
+  const lines = o.lines.map((l) => ({ lineId: l.id, name: `${l.variant.product.name} · ${l.variant.name}`, unitCents: l.unitCents, qty: l.qty, have: Math.min(l.qty, Math.max(0, avail.get(availKey(o.storeId, l.variantId))?.onHand ?? 0)) }));
+  const short = lines.filter((l) => l.have < l.qty);
+  const fees = o.deliveryCents + o.handlingCents;
+  const totalCents = short.length ? lines.reduce((t, l) => t + (l.have ? tradeLine({ unitCents: l.unitCents, qty: l.have }).inclCents : 0), fees + vatHalfUp(fees)) : o.totalCents;
+  return { short: short.map(({ lineId, name, qty, have }) => ({ lineId, name, qty, have })), nothing: lines.every((l) => !l.have), totalCents };
 }
 
 // ── Reading ──────────────────────────────────────────────────────────────────

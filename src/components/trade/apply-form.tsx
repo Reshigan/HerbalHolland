@@ -169,7 +169,7 @@ export function ApplyForm({ termsVersion }: { termsVersion: string }) {
         <fieldset id="f-classes" aria-describedby={f.classes ? "f-classes-error" : undefined}>
           <legend className="sr-only">Ranges</legend>
           <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
-            {TRADE_CLASSES.map((c) => (
+            {TRADE_CLASSES.filter((c) => c !== "THC").map((c) => (
               <CheckRow key={`${c}-${ticked(c)}`} name="classes" value={c} label={CLASS_NAME[c]} description={CLASS_BLURB[c]} defaultChecked={ticked(c)} onChange={(e) => toggleClass(c, e.target.checked)} />
             ))}
           </div>

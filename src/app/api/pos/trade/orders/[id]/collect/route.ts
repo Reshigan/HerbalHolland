@@ -6,7 +6,7 @@
 // before the handover, and the sale carries the card tender.
 import { z } from "zod";
 import { db } from "@/server/db";
-import { advanceTradeOrder } from "@/server/trade/orders";
+import { advanceTradeOrder, handoverNow } from "@/server/trade/orders";
 import { licenceProblem } from "@/server/trade/licences";
 import { ACCOUNT_STATUS_PROBLEM } from "@/lib/trade";
 import { json, readBody, actorOf, PosError, withTill } from "@/server/pos/http";
@@ -19,6 +19,8 @@ const Body = z.object({
   idChecked: z.boolean(),
   cardPaid: z.boolean().optional(), // an order paid by card at the store: the payment went through on the machine
   cardLast4: z.string().trim().regex(/^\d{4}$/).optional(),
+  short: z.boolean().optional(), // hand over what is on hand now and charge for that
+  dueCents: z.number().int().nonnegative().optional(), // with `short`: the total the till showed
   check: z.boolean().optional(), // only check that the handover can go ahead (the till asks before the card is charged)
 });
 
@@ -41,9 +43,14 @@ export const POST = withTill<Ctx>(async (req, pos, { params }) => {
   const byCard = order.payMethod === "CARD";
   const shift = await db.shift.findFirst({ where: { storeId: pos.device.storeId, deviceId: pos.device.id, closedAt: null }, select: { id: true } });
   if (byCard && !shift) throw new PosError("Open a shift before taking payment", 409, "NO_SHIFT");
-  if (b.check) return json({ ok: true });
+  // More than is on the shelf is never charged or invoiced: the till shows what is short, and hands over the rest.
+  const now = await handoverNow(id);
+  if (now.short.length && now.nothing) throw new PosError(`None of ${order.number} is on hand. Receive or count the stock first`, 409);
+  if (b.check) return json({ ok: true, short: now.short, dueCents: now.totalCents });
+  if (now.short.length && !b.short) throw new PosError(`${now.short.map((l) => `${l.name}: ${l.have} of ${l.qty} on hand`).join(", ")}. Close this and start the handover again`, 409);
+  if (b.short && b.dueCents !== now.totalCents) throw new PosError("The stock changed while you were handing over. Close this and start again", 409);
   if (byCard && !b.cardPaid) throw new PosError(`Take ${order.number}'s card payment on the machine first, then tick that it went through`, 422);
 
-  const updated = await advanceTradeOrder(id, "collect", actorOf(pos), { idChecked: true, staffId: pos.user.id, deviceId: pos.device.id, shiftId: shift?.id ?? null, card: byCard ? { last4: b.cardLast4 ?? null } : null });
+  const updated = await advanceTradeOrder(id, "collect", actorOf(pos), { idChecked: true, shortShip: now.short.map((l) => ({ lineId: l.lineId, shippedQty: l.have })), staffId: pos.user.id, deviceId: pos.device.id, shiftId: shift?.id ?? null, card: byCard ? { last4: b.cardLast4 ?? null } : null });
   return json({ order: { id: updated.id, number: updated.number, status: updated.status, invoiceNumber: updated.invoiceNumber, saleId: updated.saleId } });
 });

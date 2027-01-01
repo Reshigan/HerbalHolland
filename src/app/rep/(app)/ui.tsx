@@ -4,6 +4,7 @@
 import { useActionState, useRef, useState } from "react";
 import { Loader2, MapPin } from "lucide-react";
 import { buttonClass } from "@/components/ui/button";
+import { useServerForm } from "@/components/ui/use-server-form";
 import { cn } from "@/lib/cn";
 import type { ActionState } from "@/server/hq/guard";
 
@@ -19,10 +20,21 @@ function Message({ state }: { state: ActionState }) {
   );
 }
 
-export function RepForm({ action, children, submit, className, variant = "primary" }: { action: Action; children?: React.ReactNode; submit: string; className?: string; variant?: "primary" | "outline-dark" }) {
-  const [state, run, pending] = useActionState(action, {});
+export function RepForm({ action, children, submit, className, variant = "primary", id, withForm }: { action: Action; children?: React.ReactNode; submit: string; className?: string; variant?: "primary" | "outline-dark"; id?: string; withForm?: string }) {
+  const { state, submit: send, formAction, pending } = useServerForm<ActionState>(action);
   return (
-    <form action={run} className={className}>
+    <form
+      action={formAction}
+      onSubmit={(e) => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget);
+        // The quantities as they stand in their own form go along, so none typed but not saved is left out.
+        if (withForm) new FormData(document.getElementById(withForm) as HTMLFormElement).forEach((v, k) => fd.set(k, v));
+        send(fd);
+      }}
+      id={id}
+      className={className}
+    >
       {children}
       <button disabled={pending} className={buttonClass(variant, "lg", "mt-4 w-full")}>
         {pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}

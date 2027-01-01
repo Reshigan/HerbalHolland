@@ -42,9 +42,11 @@ export async function tradeCardPickupExpiry(now = new Date()) {
   const due = await db.tradeOrder.findMany({
     // The hold runs from the day it was made ready; before that, from the day it was placed.
     where: { payMethod: "CARD", fulfilment: "COLLECT", paidAt: null, status: { in: ["PLACED", "PICKING", "READY"] }, OR: [{ readyAt: { lt: cutoff } }, { readyAt: null, createdAt: { lt: cutoff } }] },
-    select: { id: true }, take: 500,
+    select: { id: true, transferId: true }, take: 500,
   });
-  return each("tradeCardPickupExpiry", due, (o) => advanceTradeOrder(o.id, "cancel", SYSTEM, { note: `Not collected within ${ecommerce.collectHoldDays} days` }));
+  // Goods still on their way from the DC are not the buyer's delay: the hold waits for them.
+  const dc = new Map((await inBatches(due.flatMap((o) => o.transferId ?? []), (ids) => db.stockOrder.findMany({ where: { id: { in: ids } }, select: { id: true, status: true } }))).map((p) => [p.id, p.status]));
+  return each("tradeCardPickupExpiry", due.filter((o) => !["DRAFT", "SUBMITTED", "APPROVED", "SHIPPED"].includes(dc.get(o.transferId ?? "") ?? "")), (o) => advanceTradeOrder(o.id, "cancel", SYSTEM, { note: `Not collected within ${ecommerce.collectHoldDays} days` }));
 }
 
 /**

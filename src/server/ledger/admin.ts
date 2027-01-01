@@ -2,6 +2,7 @@
 // closing and reopening months, the books settings, the company's accountants, and where an automatic journal came
 // from. Each function takes the person acting and checks their rights again (booksRole), so nothing here can be reached
 // around the screens; every change is audited (journals, approvals and closes by the core itself).
+import { forgetSignInFailures } from "@/server/lockout";
 import { unstable_rethrow } from "next/navigation";
 import { db, tx } from "../db";
 import { audit, type Actor } from "../audit";
@@ -335,6 +336,7 @@ export async function resetAccountantPassword(user: BooksUser, companyId: string
   if (!u.active) throw new LedgerError(`${u.name} is deactivated. Reactivate them first`);
   const { password, data } = await temporary();
   await db.user.update({ where: { id: u.id }, data: { ...data, passwordFails: 0, passwordLockedAt: null } });
+  await forgetSignInFailures(u.id);
   await db.session.deleteMany({ where: { userId: u.id } });
   await audit(db, actor, "user.password_reset", { entity: "User", entityId: u.id, data: { email: u.email, role: "ACCOUNTANT", companyId } });
   return { accountant: u, password };

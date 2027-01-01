@@ -2,7 +2,8 @@
 // Trade checkout: courier from the DC (to the account's delivery or billing address) or click & collect at a store
 // (province, search, each store's availability for this cart), EFT or on account within the credit decision, the
 // buyer's reference and notes, and the totals for the choice made. Errors from placeTradeOrder show inline.
-import { useActionState, useState, useTransition } from "react";
+import { useEffect, useState, useTransition, useRef } from "react";
+import { OFFLINE, useServerForm } from "@/components/ui/use-server-form";
 import Link from "next/link";
 import { AlertTriangle, Check, CreditCard, Landmark, Lock, MapPin, Search, Store, Truck } from "lucide-react";
 import { collectStoresAction, placeOrderAction, type CheckoutState, type StoreList } from "@/app/trade/checkout/actions";
@@ -27,13 +28,19 @@ export function TradeCheckoutForm(props: {
   ordering: string | null;
   fees: { deliveryCents: number; freeDeliveryOverCents: number; handlingCents: number; eftHoldDays: number; minOrderCents: number };
   dcName: string;
+  onHold: boolean; // no credit and no pay-on-collection: EFT orders only
 }) {
-  const [state, action, pending] = useActionState<CheckoutState, FormData>(placeOrderAction, {});
+  const { state, submit, formAction, pending } = useServerForm<CheckoutState & { ok?: string }>(placeOrderAction);
+  // One order per try: the same try sent twice (two tabs, a lost answer) finds the order already placed.
+  const tryId = useRef("");
+  useEffect(() => {
+    if (state.error !== OFFLINE) tryId.current = crypto.randomUUID();
+  }, [state]);
   const typed = state.values ?? {};
   const [fulfilment, setFulfilment] = useState<Fulfil>(typed.fulfilment === "COLLECT" ? "COLLECT" : "COURIER");
   const [storeId, setStoreId] = useState(typed.storeId ?? "");
   const credit = props.credit[fulfilment];
-  const onAccountOk = props.account.terms === "ACCOUNT" && credit.ok;
+  const onAccountOk = props.account.terms === "ACCOUNT" && !props.onHold && credit.ok;
   const [pay, setPay] = useState<Pay>(typed.payMethod !== "EFT" && onAccountOk ? "ACCOUNT" : "EFT"); // on account when the terms and credit allow
   const [deliver, setDeliver] = useState(typed.deliver === "BILLING" || !props.account.delivery ? "BILLING" : "DELIVERY");
   const t = props.totals[fulfilment];
@@ -62,7 +69,7 @@ export function TradeCheckoutForm(props: {
   const pages = Math.max(1, Math.ceil(list.total / list.pageSize));
 
   return (
-    <form action={action} className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-12" noValidate>
+    <form action={formAction} onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); fd.set("try", tryId.current); submit(fd); }} className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-12" noValidate>
       <div className="space-y-8">
         {state.error && (
           <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 px-5 py-4 text-sm text-rose-50" role="alert">
@@ -77,6 +84,13 @@ export function TradeCheckoutForm(props: {
           </div>
         )}
 
+        {props.onHold && !props.ordering && (
+          <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 px-5 py-4 text-sm text-amber-50" role="status">
+            <p className="font-semibold text-white">Your account is on hold</p>
+            <p className="mt-1">You can still order by courier and pay by EFT. Account orders and collection open again once the hold is lifted.</p>
+          </div>
+        )}
+
         {/* ── Fulfilment ─────────────────────────────────────────────── */}
         <fieldset>
           <legend className="font-display text-xl font-semibold text-white">How you&apos;ll get it</legend>
@@ -88,7 +102,7 @@ export function TradeCheckoutForm(props: {
               ] as [Fulfil, string, React.ReactNode, string][]
             ).map(([key, label, icon, sub]) => (
               <label key={key} className={cn("flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition", fulfilment === key ? "border-brand-500 bg-brand-500/[0.06]" : "border-ink-800 bg-ink-900/60 hover:border-ink-600")}>
-                <input type="radio" name="fulfilment" value={key} checked={fulfilment === key} onChange={() => setFulfilment(key)} className="mt-1 h-4 w-4 accent-brand-500" />
+                <input type="radio" name="fulfilment" value={key} disabled={key === "COLLECT" && props.onHold} checked={fulfilment === key} onChange={() => setFulfilment(key)} className="mt-1 h-4 w-4 accent-brand-500" />
                 <span className="min-w-0">
                   <span className="flex items-center gap-2 font-semibold text-white">
                     {icon} {label}
@@ -275,6 +289,8 @@ export function TradeCheckoutForm(props: {
         </div>
       </div>
 
+      <input type="hidden" name="total" value={t.totalCents} />
+
       {/* ── Summary ──────────────────────────────────────────────────── */}
       <aside className="h-fit rounded-2xl border border-ink-800 bg-ink-900/70 p-6 lg:sticky lg:top-24" aria-labelledby="summary">
         <h2 id="summary" className="font-display text-lg font-semibold text-white">
@@ -311,18 +327,20 @@ export function TradeCheckoutForm(props: {
             <dd className="font-display text-xl font-semibold text-white" data-testid="checkout-total">{zar(t.totalCents)}</dd>
           </div>
         </dl>
-        <button disabled={pending || !!props.ordering} className={buttonClass("primary", "xl", "mt-6 w-full")}>
+        <button disabled={pending || !!props.ordering} className={buttonClass("primary", "xl", "mt-6 h-auto min-h-14 w-full whitespace-normal py-3")}>
           {pending ? "Placing…" : fulfilment === "COLLECT" ? `Place order · pay ${zar(t.totalCents)} by card on collection` : pay === "ACCOUNT" ? `Place order on account · ${zar(t.totalCents)}` : `Place order · pay ${zar(t.totalCents)} by EFT`}
         </button>
         <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-ink-400">
           <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span>
           By placing the order you accept the{" "}
           <Link href="/trade/terms" className="underline hover:text-ink-200">
             trade terms
           </Link>
           . Everyone who collects is 18 or older and brings ID.
+          </span>
         </p>
-        {pay === "ACCOUNT" && (
+        {pay === "ACCOUNT" && fulfilment === "COURIER" && (
           <p className="mt-2 flex items-start gap-2 text-xs text-leaf-100">
             <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden /> Within your credit limit: {zar(Math.max(0, credit.availableCents - t.totalCents))} will remain available.
           </p>

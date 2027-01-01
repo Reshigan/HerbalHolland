@@ -169,6 +169,11 @@ const tradeEntry: SourceHandler = async (id, t) => {
     const o = await t.tradeOrder.findUnique({ where: { id: e.tradeOrderId }, select: { payMethod: true, paidAt: true, paymentRef: true } });
     if (o?.payMethod === "EFT" && o.paidAt?.getTime() === e.createdAt.getTime() && o.paymentRef === e.reference) return [];
   }
+  // The EFT of a cancelled order going back: trade-eft's ":refund" posts it.
+  if (e.kind === "ADJUSTMENT" && e.tradeOrderId) {
+    const o = await t.tradeOrder.findUnique({ where: { id: e.tradeOrderId }, select: { payMethod: true, paidAt: true, cancelledAt: true, totalCents: true } });
+    if (o?.payMethod === "EFT" && o.paidAt && o.cancelledAt?.getTime() === e.createdAt.getTime() && o.totalCents === e.cents) return [];
+  }
   if (e.kind === "CREDIT_NOTE" && e.saleId && (await t.sale.count({ where: { number: e.reference ?? "", kind: "REFUND", refundOfId: e.saleId } }))) return [];
   const who = `${e.account.name} (${e.account.number})`;
   const memo =

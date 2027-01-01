@@ -1,5 +1,6 @@
 // Staff "forgot password": a signed link by email, good for RESET_MINUTES and only until the password changes
 // (the token carries a fingerprint of the current hash, so a used or superseded link stops working without any table).
+import { forgetSignInFailures } from "@/server/lockout";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
 import { appSecret } from "./secret";
@@ -74,6 +75,7 @@ export async function completeReset(user: { id: string; name: string; storeId: s
     data: { passwordHash: await hashSecret(password), mustChangePassword: false, tempPasswordUntil: null, passwordFails: 0, passwordLockedAt: null },
   });
   if (!count) return false;
+  await forgetSignInFailures(user.id);
   await db.session.deleteMany({ where: { userId: user.id } });
   await audit(db, { type: "USER", id: user.id, name: user.name }, "auth.password_reset", { storeId: user.storeId, entity: "User", entityId: user.id });
   return true;
