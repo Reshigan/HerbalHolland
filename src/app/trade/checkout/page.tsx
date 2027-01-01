@@ -10,7 +10,7 @@ import { collectStoresFor } from "@/server/trade/orders";
 import { openOnAccountCents, tradeBalance } from "@/server/trade/ledger";
 import { Container } from "@/components/shop/ui";
 import { TradeCheckoutForm, type CheckoutLine } from "@/components/trade/checkout-form";
-import { addressLineOf, creditDecision, tradeDelivery, tradeHandling, tradeLine, tradeTotals, validateTradeBasket } from "@/lib/trade";
+import { addressLineOf, creditDecision, tradeDelivery, tradeHandling, tradeLine, tradeTotals, validateTradeBasket, vatBpsOf } from "@/lib/trade";
 import { PROVINCES, type ProvinceCode } from "@/lib/sa";
 import { cartQuote, orderingProblem, requireBuyer } from "../_lib/context";
 
@@ -28,10 +28,11 @@ export default async function TradeCheckoutPage() {
   // The cart page explains case and minimum-order problems; checkout only opens on a basket that can be placed.
   if (validateTradeBasket(lines.map((l, i) => ({ name: l.name, qty: l.qty, unitCents: l.unitCents, caseQty: l.caseQty, grams: q.lines[i].grams })), { minOrderCents: t.minOrderCents, minGrams: t.minGrams }).length) redirect("/trade/cart");
 
-  const lineTotals = lines.map((l) => tradeLine({ unitCents: l.unitCents, qty: l.qty }));
+  const vatBps = vatBpsOf(q.vatRegistered);
+  const lineTotals = lines.map((l) => tradeLine({ unitCents: l.unitCents, qty: l.qty, vatBps }));
   const totals = {
-    COURIER: tradeTotals(lineTotals, { deliveryCents: tradeDelivery(q.exCents ?? 0, t) }),
-    COLLECT: tradeTotals(lineTotals, { handlingCents: tradeHandling(t) }),
+    COURIER: tradeTotals(lineTotals, { deliveryCents: tradeDelivery(q.exCents ?? 0, t), vatBps }),
+    COLLECT: tradeTotals(lineTotals, { handlingCents: tradeHandling(t), vatBps }),
   };
   const [balanceCents, openOrdersCents, stores] = await Promise.all([
     tradeBalance(account.id),

@@ -37,6 +37,12 @@ export const vatHalfUp = (exCents: number, vatBps = TRADE_VAT_BPS) => {
   return sign * Math.floor((Math.abs(exCents) * vatBps + 5000) / 10000);
 };
 
+/** The VAT rate a seller charges: none when its company isn't a VAT vendor. */
+export const vatBpsOf = (vendor: boolean) => (vendor ? TRADE_VAT_BPS : 0);
+/** The rate an order was placed at, read back from the order: it keeps that rate until it is invoiced. */
+export const orderVatBps = (o: { vatCents: number }) => vatBpsOf(o.vatCents > 0);
+export const vatLabel = (vatCents: number) => (vatCents ? "VAT @ 15%" : "No VAT charged");
+
 export type TradeLineTotals = { exCents: number; vatCents: number; inclCents: number };
 
 /** One line: unit price ex VAT × quantity, VAT on the line (half up), and what it comes to. */
@@ -56,12 +62,12 @@ export type TradeTotals = {
 };
 
 /** The order's totals from its lines (VAT per line) and the extras: a flat delivery fee, or a handling fee on collection. */
-export function tradeTotals(lines: TradeLineTotals[], extras: number | { deliveryCents?: number; handlingCents?: number } = 0): TradeTotals {
-  const e = typeof extras === "number" ? { deliveryCents: extras } : extras;
+export function tradeTotals(lines: TradeLineTotals[], extras: number | { deliveryCents?: number; handlingCents?: number; vatBps?: number } = 0): TradeTotals {
+  const e: { deliveryCents?: number; handlingCents?: number; vatBps?: number } = typeof extras === "number" ? { deliveryCents: extras } : extras;
   const deliveryCents = Math.max(0, e.deliveryCents ?? 0);
   const handlingCents = Math.max(0, e.handlingCents ?? 0);
   const subtotalCents = lines.reduce((s, l) => s + l.exCents, 0);
-  const vatCents = lines.reduce((s, l) => s + l.vatCents, 0) + vatHalfUp(deliveryCents) + vatHalfUp(handlingCents);
+  const vatCents = lines.reduce((s, l) => s + l.vatCents, 0) + vatHalfUp(deliveryCents, e.vatBps) + vatHalfUp(handlingCents, e.vatBps);
   const exCents = subtotalCents + deliveryCents + handlingCents;
   return { subtotalCents, deliveryCents, handlingCents, exCents, vatCents, totalCents: exCents + vatCents };
 }
@@ -514,8 +520,11 @@ export function tradeTierPct(totalGrams: number) {
   return totalGrams > 250 ? 25 : totalGrams >= 100 ? 20 : 15;
 }
 
-/** The ex-VAT trade unit price: retail (VAT inclusive) less the tier discount, VAT taken off. */
-export const tradeTierUnitCents = (retailCents: number, pct: number) => Math.round((retailCents * (100 - pct)) / 100 / 1.15);
+/**
+ * The ex-VAT trade unit price: retail less the tier discount, with the VAT in it taken off. A seller that isn't a VAT
+ * vendor has no VAT in its retail price, so nothing comes off: the shop pays retail less the discount either way.
+ */
+export const tradeTierUnitCents = (retailCents: number, pct: number, vendor = true) => Math.round((retailCents * (100 - pct)) / 100 / (vendor ? 1.15 : 1));
 
 /** Collected trade orders of this many grams or more come from the DC to the store first; smaller ones from the store's own stock. */
 export const TRADE_DC_GRAMS = 100;

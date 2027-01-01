@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import { vatOnExcl, zar } from "@/lib/money";
 import { tradeRange } from "@/server/pricing";
 import { getSettings } from "@/server/settings";
+import { storeVatBps } from "@/server/trade/orders";
 import { repShelves, requireRep, visitBuyer } from "@/server/trade/visits";
 import { inputClass } from "../styles";
 
@@ -21,6 +22,7 @@ export default async function RepPrices({ searchParams }: { searchParams: Promis
   const [{ stores }, { trade }] = await Promise.all([repShelves(user.id), getSettings()]);
   const store = stores.find((s) => s.code === sp.store) ?? stores[0];
   const list = store ? await tradeRange(store.id, visitBuyer(null), { q, page: pageParam(sp.page), pageSize: 50 }) : null;
+  const vat = store ? (await storeVatBps(store)) > 0 : false;
   const href = (o: { store?: string; page?: string }) => {
     const p = new URLSearchParams({ ...(q && { q }), ...(store && { store: store.code }), ...o });
     return `/rep/prices?${p}`;
@@ -65,8 +67,8 @@ export default async function RepPrices({ searchParams }: { searchParams: Promis
                 </div>
                 <div className="tnum shrink-0 text-right text-sm">
                   <p className="font-display text-lg font-semibold text-white">{zar(r.unitCents)}</p>
-                  <p className="text-ink-300">ex VAT</p>
-                  <p className="text-ink-300">{zar(r.unitCents + vatOnExcl(r.unitCents))} incl.</p>
+                  <p className="text-ink-300">{vat ? "ex VAT" : "no VAT charged"}</p>
+                  {vat && <p className="text-ink-300">{zar(r.unitCents + vatOnExcl(r.unitCents))} incl.</p>}
                 </div>
               </li>
             ))}

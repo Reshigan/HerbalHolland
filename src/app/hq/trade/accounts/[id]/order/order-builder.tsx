@@ -16,7 +16,7 @@ import type { ActionState } from "@/server/hq/guard";
 import type { CollectHit, RangeHit } from "../../actions";
 
 type Line = RangeHit & { cases: number };
-type Terms = { minOrderCents: number; deliveryCents: number; freeDeliveryOverCents: number; collectHandlingCents: number; eftHoldDays: number };
+type Terms = { minOrderCents: number; deliveryCents: number; freeDeliveryOverCents: number; collectHandlingCents: number; eftHoldDays: number; vatBps: number };
 
 const unitAt = (l: Line, qty: number) => l.breaks.filter((b) => b.minQty <= qty).sort((a, b) => b.minQty - a.minQty)[0]?.unitCents ?? l.unitCents;
 
@@ -59,9 +59,9 @@ export function OrderBuilder({
 
   const live = lines.filter((l) => l.cases > 0);
   const basket = live.map((l) => ({ variantId: l.variantId, qty: l.cases * l.caseQty }));
-  const lineTotals = live.map((l) => tradeLine({ unitCents: unitAt(l, l.cases * l.caseQty), qty: l.cases * l.caseQty }));
+  const lineTotals = live.map((l) => tradeLine({ unitCents: unitAt(l, l.cases * l.caseQty), qty: l.cases * l.caseQty, vatBps: terms.vatBps }));
   const subtotal = lineTotals.reduce((s, l) => s + l.exCents, 0);
-  const totals = tradeTotals(lineTotals, { deliveryCents: fulfilment === "COURIER" ? tradeDelivery(subtotal, terms) : 0, handlingCents: fulfilment === "COLLECT" ? tradeHandling(terms) : 0 });
+  const totals = tradeTotals(lineTotals, { deliveryCents: fulfilment === "COURIER" ? tradeDelivery(subtotal, terms) : 0, handlingCents: fulfilment === "COLLECT" ? tradeHandling(terms) : 0, vatBps: terms.vatBps });
   const problems = live.length ? validateTradeBasket(live.map((l) => ({ name: l.name, qty: l.cases * l.caseQty, unitCents: unitAt(l, l.cases * l.caseQty), caseQty: l.caseQty })), { minOrderCents: terms.minOrderCents }) : lines.length ? ["Enter at least one case on a line"] : [];
   const overCredit = fulfilment === "COURIER" && payMethod === "ACCOUNT" && totals.totalCents > account.availableCents;
 
@@ -280,7 +280,7 @@ export function OrderBuilder({
             <div className="flex justify-between"><dt className="text-ink-300">Items ex VAT</dt><dd className="tnum">{zar(totals.subtotalCents)}</dd></div>
             {fulfilment === "COURIER" && <div className="flex justify-between"><dt className="text-ink-300">Courier ex VAT</dt><dd className="tnum">{totals.deliveryCents ? zar(totals.deliveryCents) : "Free"}</dd></div>}
             {fulfilment === "COLLECT" && <div className="flex justify-between"><dt className="text-ink-300">Handling ex VAT</dt><dd className="tnum">{zar(totals.handlingCents)}</dd></div>}
-            <div className="flex justify-between"><dt className="text-ink-300">VAT @ 15%</dt><dd className="tnum">{zar(totals.vatCents)}</dd></div>
+            <div className="flex justify-between"><dt className="text-ink-300">{terms.vatBps ? "VAT @ 15%" : "No VAT charged"}</dt><dd className="tnum">{zar(totals.vatCents)}</dd></div>
             <div className="flex justify-between border-t border-ink-800 pt-2 font-display text-lg font-semibold"><dt>Total incl. VAT</dt><dd className="tnum">{zar(totals.totalCents)}</dd></div>
           </dl>
           {overCredit && <p className="mt-3 text-xs text-amber-400" role="status">Over the available credit of {zar(account.availableCents)}. The account can pay by EFT instead.</p>}

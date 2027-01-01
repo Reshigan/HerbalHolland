@@ -277,7 +277,7 @@ export type CollectHit = { id: string; code: string; name: string; suburb: strin
 export async function searchCollectStores(accountId: string, lines: { variantId: string; qty: number }[], q: string): Promise<{ rows: CollectHit[]; total: number } | { error: string }> {
   const g = await guard("network");
   if (!g) return { error: DENIED.error! };
-  const account = await db.tradeAccount.findUnique({ where: { id: accountId }, select: { classes: true, province: true } });
+  const account = await db.tradeAccount.findUnique({ where: { id: accountId }, select: { classes: true, province: true, dcId: true } });
   if (!account) return { error: "Unknown trade account" };
   const ids = [...new Set(lines.map((l) => l.variantId))].slice(0, 100);
   const variants = await inBatches(ids, (part) => db.variant.findMany({ where: { id: { in: part } }, select: { id: true, product: { select: { regClass: true } } } }));

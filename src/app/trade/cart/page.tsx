@@ -14,7 +14,7 @@ import { className as classLabel, fmtCases } from "@/components/trade/format";
 import { casesOf, minOrderProgress } from "@/lib/trade-cart";
 import { evaluateTradeBasket } from "@/lib/compliance";
 import { tradeCategoryIds } from "@/server/compliance";
-import { validateTradeBasket } from "@/lib/trade";
+import { validateTradeBasket, vatLabel } from "@/lib/trade";
 import { zar } from "@/lib/money";
 import { clearCartAction } from "../actions";
 import { cartQuote, orderingProblem, requireBuyer } from "../_lib/context";
@@ -169,11 +169,11 @@ export default async function TradeCartPage() {
               <dd className="text-ink-400">chosen at checkout</dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-ink-300">VAT @ 15%</dt>
+              <dt className="text-ink-300">{vatLabel(q.vatCents)}</dt>
               <dd className="text-ink-100" data-testid="total-vat">{zar(q.vatCents)}</dd>
             </div>
             <div className="flex justify-between gap-4 border-t border-ink-800 pt-3 text-base">
-              <dt className="font-semibold text-white">Total incl. VAT</dt>
+              <dt className="font-semibold text-white">{q.vatCents ? "Total incl. VAT" : "Total"}</dt>
               <dd className="font-display text-xl font-semibold text-white" data-testid="total-incl">{zar(q.totalCents)}</dd>
             </div>
           </dl>

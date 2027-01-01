@@ -334,7 +334,7 @@ async function tradeQuote(opts: QuoteInput): Promise<Quote> {
   if (!account?.priceListId && off > 0) {
     for (const b of base) {
       if (b.blocked || !(b.v.priceCents > 0)) continue; // an item with no store price set still follows the rule
-      b.unit = tradeTierUnitCents(b.v.priceCents, off);
+      b.unit = tradeTierUnitCents(b.v.priceCents, off, vatRegistered);
       b.price = { ...b.price, unitCents: b.unit, rule: `Wholesale: retail less ${off}%` };
     }
   }
@@ -344,7 +344,7 @@ async function tradeQuote(opts: QuoteInput): Promise<Quote> {
     const pct = tradeTierPct(grams);
     for (const b of base) {
       if (b.unit <= 0 || !(b.v.grams! > 0) || !(b.v.priceCents > 0)) continue;
-      b.unit = tradeTierUnitCents(b.v.priceCents, pct);
+      b.unit = tradeTierUnitCents(b.v.priceCents, pct, vatRegistered);
       b.price = { ...b.price, unitCents: b.unit, rule: `Wholesale: retail less ${pct}%` };
     }
   }
@@ -455,7 +455,7 @@ export async function tradeRange(
   const at = opts.at ?? new Date();
   const page = Math.max(1, Math.floor(opts.page ?? 1));
   const pageSize = Math.min(100, Math.max(1, Math.floor(opts.pageSize ?? 24)));
-  const [store, lists, settings] = await Promise.all([db.store.findUniqueOrThrow({ where: { id: storeId }, select: { licences: true } }), activePriceLists(at), getSettings()]);
+  const [store, lists, settings] = await Promise.all([db.store.findUniqueOrThrow({ where: { id: storeId }, select: { licences: true, company: { select: { vatNumber: true } } } }), activePriceLists(at), getSettings()]);
   const classes = account.classes.filter((c) => tradeAllowed({ accountClasses: account.classes, sellerLicences: asList<string>(store.licences), productClass: c as RegClass, productStatus: "ACTIVE", licensedOnly: settings.compliance.licensedOnly, tradeThc: settings.compliance.tradeThc })) as RegClass[];
   const empty = { rows: [] as TradeRangeRow[], total: 0, page, pageSize, didYouMean: null as string | null };
   if (!classes.length) return empty;
@@ -508,7 +508,7 @@ export async function tradeRange(
       const listed = resolveTradePrice({ variantId: v.id, wholesaleCents: v.wholesaleCents, qty: v.caseQty }, tradeLists, ctx);
       const off = settings.trade.offRetailPct ?? 0; // as in tradeQuote: retail less HQ's percentage, unless the account has its own list
       const ruled = !account.priceListId && off > 0 && v.priceCents > 0;
-      const price = ruled ? { ...listed, unitCents: tradeTierUnitCents(v.priceCents, off), rule: `Wholesale: retail less ${off}%` } : listed;
+      const price = ruled ? { ...listed, unitCents: tradeTierUnitCents(v.priceCents, off, !!store.company.vatNumber), rule: `Wholesale: retail less ${off}%` } : listed;
       const a = avail.get(availKey(storeId, v.id));
       return {
         variantId: v.id, productId: v.productId, productName: v.product.name, variantName: v.name, sku: v.sku, barcode: v.barcode, categoryId: v.product.categoryId, regClass: v.product.regClass,
