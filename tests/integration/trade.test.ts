@@ -38,7 +38,7 @@ const pos = () => ({ storeId: w.store.id, deviceId: w.device.id, staffId: w.mana
 let seq = 0;
 const saleNumber = () => `TST01-A${String(++seq).padStart(5, "0")}`;
 const avail = async (storeId: string, variantId: string) => (await availability([storeId], [variantId])).get(availKey(storeId, variantId)) ?? { onHand: 0, reserved: 0, available: 0 };
-const mailsTo = (to: string) => db.messageLog.findMany({ where: { to }, orderBy: { createdAt: "desc" } });
+const mailsTo = (to: string) => db.messageLog.findMany({ where: { to }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
 const lastMailTo = async (to: string) => (await mailsTo(to))[0];
 const stat = (storeId: string) => db.dailyStoreStat.findUnique({ where: { storeId_date_channel: { storeId, date: new Date(`${dayKey(new Date())}T00:00:00Z`), channel: "WHOLESALE" } } });
 
