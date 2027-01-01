@@ -27,3 +27,12 @@ it("opens once under the till's id and time, for whoever opened it, and refuses 
   const late = await openShift(pos, 1_000, undefined, { id: randomUUID(), openedAt: "2099-01-01T00:00:00.000Z" });
   expect(late.openedAt.getTime()).toBeLessThanOrEqual(Date.now());
 });
+
+it("keeps one open shift when Open is tapped twice at once", async () => {
+  await db.shift.updateMany({ where: { deviceId: w.device.id }, data: { closedAt: new Date() } });
+  const pos = { user: { ...w.manager, storeId: w.store.id }, device: { ...w.device, storeId: w.store.id } } as never;
+  const taps = await Promise.all([openShift(pos, 50_000), openShift(pos, 50_000), openShift(pos, 50_000)].map((p) => p.catch(() => null)));
+  const open = await db.shift.findMany({ where: { deviceId: w.device.id, closedAt: null } });
+  expect(open).toHaveLength(1);
+  expect(taps.some((t) => t?.id === open[0].id)).toBe(true);
+});

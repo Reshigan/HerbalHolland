@@ -171,9 +171,12 @@ function OpenShift({ onOpened }: { onOpened: (s: BootShift) => void }) {
   );
 }
 
+// A count half done is still there after a look at another tab: serving a customer must not mean counting again.
+const halfCounted = new Map<string, Record<string, number>>();
+
 function CloseShift({ shift, x, onClosed }: { shift: BootShift; x: ZReport | null; onClosed: (r: ZReport) => void }) {
   const pos = usePos();
-  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [counts, setCounts] = useState<Record<string, number>>(() => halfCounted.get(shift.id) ?? {});
   const [notes, setNotes] = useState("");
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -196,6 +199,7 @@ function CloseShift({ shift, x, onClosed }: { shift: BootShift; x: ZReport | nul
     setError(null);
     try {
       const r = await api<{ report: ZReport }>("/api/pos/shift", { body: { action: "close", shiftId: shift.id, counts, notes: notes.trim() || undefined } });
+      halfCounted.delete(shift.id);
       onClosed(r.report);
       pos.toast("Shift closed and Z-report ready");
     } catch (e) {
@@ -219,7 +223,7 @@ function CloseShift({ shift, x, onClosed }: { shift: BootShift; x: ZReport | nul
       </p>
       {error && <Alert className="mt-4">{error}</Alert>}
       <div className="mt-5">
-        <DenominationGrid counts={counts} onChange={setCounts} />
+        <DenominationGrid counts={counts} onChange={(c) => { halfCounted.set(shift.id, c); setCounts(c); }} />
       </div>
       {manager ? (
         <div className="mt-4 grid grid-cols-2 gap-3 rounded-2xl bg-ink-950 p-4 ring-1 ring-ink-800 sm:grid-cols-3">

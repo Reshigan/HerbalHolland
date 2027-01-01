@@ -35,6 +35,14 @@ export async function openShift(pos: PosStaff, floatCents: number, counts?: Reco
       ...(at && at.getTime() <= Date.now() && at.getTime() > Date.now() - 7 * 86_400_000 && { openedAt: at }), // not in the future nor long past, whatever the till says
     },
   });
+  // Two taps (or two people) at once both pass the check above: the first one written is the till's shift, the other goes.
+  const [first] = await db.$queryRaw<{ id: string }[]>`SELECT id FROM "Shift" WHERE "deviceId" = ${pos.device.id} AND "closedAt" IS NULL ORDER BY rowid LIMIT 1`;
+  if (first && first.id !== shift.id) {
+    await db.shift.deleteMany({ where: { id: shift.id } });
+    const won = await db.shift.findUniqueOrThrow({ where: { id: first.id } });
+    if (!offline && won.openedById === shift.openedById && won.openingFloatCents === floatCents) return won;
+    throw new PosError("A shift is already open on this till", 409);
+  }
   await audit(db, actor(pos), "shift.open", { storeId: shift.storeId, entity: "Shift", entityId: shift.id, data: { floatCents, ...(counts && { counts }), ...(offline && { offline: true }) } });
   return shift;
 }
