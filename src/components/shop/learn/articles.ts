@@ -139,7 +139,7 @@ const ADULT_USE_META: Record<string, Pick<ArticleMeta, "kicker" | "title" | "dek
   "is-cannabis-legal-in-south-africa": {
     kicker: "How we work",
     title: "How shopping at Herbal Holland works",
-    dek: "Members only, adults 18 and over, ID checked, a daily limit on THC products and collection in store: how it works, step by step.",
+    dek: "Adults 18 and over, ID checked, free membership for the app and member prices, a daily limit on THC products and collection in store: how it works, step by step.",
   },
 };
 

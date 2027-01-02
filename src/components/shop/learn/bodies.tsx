@@ -392,7 +392,7 @@ function CannabisLaw() {
       </P>
       <H2>What this means at Herbal Holland</H2>
       <Fact title="How we work">
-        <p>We&apos;re members only and adults 18+. We sell CBD wellness under Schedule 0, hemp skin care, accessories, grow gear and apparel. Licensed medicines are supplied only to registered patients with a valid SAHPRA authorisation, by an authorised dispenser (see <A href="/learn/section-21">Section 21</A>). We don&apos;t sell cannabis for recreational use, because the law doesn&apos;t allow anyone to.</p>
+        <p>We&apos;re for adults 18+. Our online shop is for members, and in store you can also buy without joining. We sell CBD wellness under Schedule 0, hemp skin care, accessories, grow gear and apparel. Licensed medicines are supplied only to registered patients with a valid SAHPRA authorisation, by an authorised dispenser (see <A href="/learn/section-21">Section 21</A>). We don&apos;t sell cannabis for recreational use, because the law doesn&apos;t allow anyone to.</p>
       </Fact>
       <p className="mt-10 text-sm text-ink-450">This is general information, not legal advice. The regulations under the 2024 Act were still in draft when this was written; we update this guide when they change.</p>
     </>
@@ -405,11 +405,14 @@ function HowWeWork({ settings, payInStore }: { settings: Settings; payInStore: b
   return (
     <>
       <P>
-        Herbal Holland is a members-only store for adults aged {minAge} and over. This guide explains how shopping with us works, from joining to collecting your order.
+        Herbal Holland is a store for adults aged {minAge} and over. Members order in the app and get member prices and points; in store, you can also buy without joining. This guide explains how both work.
       </P>
       <H2>Who can shop</H2>
       <P>
-        You need to be a member, and you need to be {minAge} or older. Joining is free and takes about a minute. We check your ID before your first order, and we may ask to see it again when you collect.
+        You need to be {minAge} or older. To order in the app you need to be a member: joining is free and takes about a minute. We check your ID before your first order, and we may ask to see it again when you collect.
+      </P>
+      <P>
+        Rather not join? Come to any store, give your name at the till and show your ID. A phone number is optional: it lets us reach you if a product is recalled. You pay the standard price and earn no points.
       </P>
       <Steps
         items={[
@@ -428,15 +431,15 @@ function HowWeWork({ settings, payInStore }: { settings: Settings; payInStore: b
       />
       <H2>The daily limit</H2>
       <P>
-        There is a daily limit on THC products for each member: {dailyLimitGrams}g a day. The app and the till both count it for you, so an order that would go over the limit can&apos;t be placed.
+        There is a daily limit on THC products for each person: {dailyLimitGrams}g a day. The app and the till both count it, so an order that would go over the limit can&apos;t be placed.
       </P>
       <H2>At a glance</H2>
       <Table
         head={["", "How it works"]}
         rows={[
-          ["Who can buy", `Members aged ${minAge} and over.`],
-          ["ID", "Checked before your first order, and again when you collect."],
-          ["THC products", `Collected in store, within the daily limit of ${dailyLimitGrams}g per member.`],
+          ["Who can buy", `Adults aged ${minAge} and over: members in the app and in store, anyone else in store.`],
+          ["ID", "Checked before your first order and when you collect, and at the till if you buy without joining."],
+          ["THC products", `Collected in store, within the daily limit of ${dailyLimitGrams}g per person.`],
           ["Who it is for", "You. What you buy is for your own use, so please don't buy for anyone else or pass it on."],
         ]}
       />
@@ -458,7 +461,7 @@ function KznStores({ launch }: { launch: Launch }) {
   return (
     <>
       <P>
-        Herbal Holland is Dutch heritage with its feet in KwaZulu-Natal soil. We&apos;re a members-only store for adults 18+: CBD wellness, hemp skin care, accessories, grow gear and apparel, with people behind the counter who know the shelf.
+        Herbal Holland is Dutch heritage with its feet in KwaZulu-Natal soil. We&apos;re a store for adults 18+: CBD wellness, hemp skin care, accessories, grow gear and apparel, with people behind the counter who know the shelf.
       </P>
       <H2>Where we are</H2>
       <Table
@@ -471,9 +474,9 @@ function KznStores({ launch }: { launch: Launch }) {
         ]}
       />
       <P>Each store&apos;s page has its hours, directions and what&apos;s in stock.</P>
-      <H2>Members only, and free to join</H2>
+      <H2>Free to join, and worth it</H2>
       <P>
-        Everyone who shops with us is a member of Herbal Holland Rewards. Joining takes about a minute: your mobile number, a one-time code, your name and your date of birth. We check your ID once, before your first order in the app or at your first store visit. <A href="/club/join">Join free</A>.
+        Members of Herbal Holland Rewards get member prices, earn points and can order in the app. You can also buy in store without joining: give your name and show your ID. Joining takes about a minute: your mobile number, a one-time code, your name and your date of birth. We check your ID once, before your first order in the app or at your first store visit. <A href="/club/join">Join free</A>.
       </P>
       {launch.preLaunch && launch.at && (
         <>

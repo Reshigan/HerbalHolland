@@ -303,10 +303,10 @@ export const LAUNCH: Playbook[] = [
         key: "reveal", day: -33, time: "07:00", channel: "SOCIAL",
         text: paras(
           "{town}, we're your new neighbours. {store} opens on {date} at 09:00, at {address}.",
-          "We're members only, for adults 18+, and joining Herbal Holland Rewards is free.",
+          "We're for adults 18+, and joining Herbal Holland Rewards is free.",
           "Until then, we're online: link in bio. Adults 18+. #HerbalHolland #HollandMeetsTheHills",
         ),
-        short: "{town}, we're your new neighbours: {store} opens on {date} at 09:00. Members only, for adults 18+, and free to join. Until then, we're online: link in bio. Adults 18+. #HerbalHolland",
+        short: "{town}, we're your new neighbours: {store} opens on {date} at 09:00. For adults 18+, and Rewards is free to join. Until then, we're online: link in bio. Adults 18+. #HerbalHolland",
         card: { template: "reveal", headline: "Something's turning in {town}.", sub: "{store} opens {date}." },
         brief: "Photo: the street outside the store on a clear morning, with the window wrap ('Something's turning') up and the orange frame in view. No people needed.",
       },
@@ -333,7 +333,7 @@ export const LAUNCH: Playbook[] = [
       },
       {
         key: "google-coming", day: -29, time: "09:00", channel: "GOOGLE",
-        text: "Herbal Holland is coming to {town}. {store} opens on {date} at 09:00, at {address}. We're a members-only store for adults 18+, and joining Herbal Holland Rewards is free, online or at the till. Bring your ID: we check it at the door and the till.",
+        text: "Herbal Holland is coming to {town}. {store} opens on {date} at 09:00, at {address}. We're a store for adults 18+, and joining Herbal Holland Rewards is free, online or at the till. Bring your ID: we check it at the door and the till.",
       },
       {
         key: "invitations", day: -20, time: "19:00", channel: "SOCIAL", shared: true,
@@ -657,7 +657,7 @@ export const LAUNCH: Playbook[] = [
         key: "managers", day: -9, time: "12:00", channel: "SOCIAL", linkedin: "only",
         text: paras(
           "We're hiring store managers.",
-          "A Herbal Holland store manager runs the store and the team: rosters, stock, cash-ups, the neighbours and the standards. The standards are the job: members only, adults 18+, and ID checked at the door and the till, every time. Training starts on day one.",
+          "A Herbal Holland store manager runs the store and the team: rosters, stock, cash-ups, the neighbours and the standards. The standards are the job: adults 18+, and ID checked at the door and the till, every time. Training starts on day one.",
           "If you've run a store, a café or a front-of-house team and you like doing things properly, apply by {date} at herbalholland.com/careers. We never charge to apply. Adults 18+. #HerbalHolland",
         ),
         short: "We're hiring store managers: run the store and the team, from rosters and stock to cash-ups, the neighbours and the standards. Apply by {date} at herbalholland.com/careers. We never charge to apply. Adults 18+. #HerbalHolland",

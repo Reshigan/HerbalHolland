@@ -96,7 +96,7 @@ export const FESTIVE: Playbook[] = [
       },
       {
         key: "learn-rewards", day: 15, time: "07:00", channel: "SOCIAL",
-        text: "Herbal Holland Rewards, simply. Everyone who shops with us is a member, and joining is free for adults 18+: online, in the Rewards app or at the till. Your card lives in the app, you earn points on every rand, and your tier climbs from Seed to Sprout, Bloom and Harvest. It all works in every store and online. Join free: link in bio. Adults 18+. #HerbalHolland",
+        text: "Herbal Holland Rewards, simply. Members get member prices and points, and joining is free for adults 18+: online, in the Rewards app or at the till. Your card lives in the app, you earn points on every rand, and your tier climbs from Seed to Sprout, Bloom and Harvest. It all works in every store and online. Join free: link in bio. Adults 18+. #HerbalHolland",
         short: "Herbal Holland Rewards, simply: free to join, your card in the app, points on every rand, and four tiers from Seed to Harvest, in every store and online. Join free: link in bio. Adults 18+. #HerbalHolland",
         card: { template: "promise", headline: "Rewards, simply.", lines: ["Free to join, for adults 18+", "Your card lives in the Rewards app", "Points on every rand", "Four tiers: Seed, Sprout, Bloom, Harvest", "In every store and online"] },
         brief: "A 5-slide carousel: 1) Rewards, simply; 2) free to join for adults 18+: online, in the app or at the till; 3) your card in the Rewards app, on your home screen; 4) points on every rand; 5) four tiers, Seed to Harvest.",

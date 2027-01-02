@@ -74,7 +74,7 @@ describe("shop copy", () => {
     expect(ADULT_GUIDES.filter(([, t]) => MEDICAL_WORDING.test(t)).map(([p, t]) => `${p}: "${t.match(MEDICAL_WORDING)![0]}"`)).toEqual([]);
     // The law guide's address describes how the store works instead: who can buy, the ID check, the daily limit, collection.
     const how = bodyText("is-cannabis-legal-in-south-africa", openList, adultUse);
-    for (const said of ["members-only", "aged 18 and over", "We check your ID", "daily limit", "30g a day", "pay at the counter", "Collected in store"]) expect(how, said).toContain(said);
+    for (const said of ["buy without joining", "aged 18 and over", "We check your ID", "daily limit", "30g a day", "pay at the counter", "Collected in store"]) expect(how, said).toContain(said);
     expect(bodyText("is-cannabis-legal-in-south-africa", openList, adultUse, false)).not.toContain("pay at the counter");
     expect(bodyText("is-cannabis-legal-in-south-africa")).toContain("Constitutional Court"); // medical mode keeps the law guide
   });
