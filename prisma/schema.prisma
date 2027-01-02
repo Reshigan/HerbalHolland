@@ -902,6 +902,8 @@ model Sale {
   promotionId        String?
   campaignId         String?
   ageCheck           AgeCheck      @default(NONE)
+  guestName          String? // a till customer who didn't join: their name, and phone if given (no member record, no marketing)
+  guestPhone         String?
   buyer              Json? // full tax invoice (> R5,000): { name, address, vatNumber }
   invoiceEmail       String? // where the tax invoice was emailed
   invoiceSentAt      DateTime?

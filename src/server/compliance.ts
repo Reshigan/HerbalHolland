@@ -6,6 +6,7 @@ import { OPEN_ORDER_STATUSES } from "./inventory";
 import { checkCompliance, evaluateTradeBasket, type ComplianceItem, type RegClass, type SellChannel, type TradeComplianceItem } from "@/lib/compliance";
 import { ageOn } from "@/lib/sa";
 import { addDays, startOfDaySA } from "@/lib/format";
+import type { Guest } from "@/lib/guest";
 
 /**
  * Grams of the given classes bought since `since` (posted sales + open online orders). Every open order counts,
@@ -23,6 +24,17 @@ export async function gramsSince(customerId: string, classes: string[], since: D
         JOIN "Order" o ON o.id = l."orderId" JOIN "Variant" v ON v.id = l."variantId" JOIN "Product" p ON p.id = v."productId"
         WHERE o."customerId" = ${customerId} AND o.status IN (${Prisma.join([...OPEN_ORDER_STATUSES])}) AND p."regClass" IN (${Prisma.join(classes)})
     ) x`;
+  return Number(r?.g ?? 0);
+}
+
+/** Licensed grams a phone number bought today, as a guest or as a member: a guest has no record to hold the daily limit against. */
+async function gramsTodayByPhone(phone: string, classes: string[], at: Date) {
+  if (!classes.length) return 0;
+  const [r] = await db.$queryRaw<{ g: number }[]>`
+    SELECT COALESCE(SUM(l.qty * COALESCE(v.grams, 0)), 0) * 1.0 AS g FROM "Sale" s
+      JOIN "SaleLine" l ON l."saleId" = s.id JOIN "Variant" v ON v.id = l."variantId" JOIN "Product" p ON p.id = v."productId"
+      LEFT JOIN "Customer" c ON c.id = s."customerId"
+      WHERE s."createdAt" >= ${startOfDaySA(at)} AND (s."guestPhone" = ${phone} OR c.phone = ${phone}) AND p."regClass" IN (${Prisma.join(classes)})`;
   return Number(r?.g ?? 0);
 }
 
@@ -81,13 +93,18 @@ export async function evaluateBasket(a: {
   ageCheckedAtCounter?: boolean;
   staffCanDispense?: boolean;
   memberScanned?: boolean;
+  guest?: Guest | null; // till: a customer who didn't join
 }) {
   const settings = await getSettings();
   const ctx = await customerContext(a.customerId);
+  const guest = a.customerId ? null : (a.guest ?? null);
+  const licensed = settings.compliance.licensedOnly;
+  if (guest?.phone && a.items.some((i) => licensed.includes(i.regClass))) ctx.gramsToday = await gramsTodayByPhone(guest.phone, licensed, new Date());
   const result = checkCompliance({
     items: a.items,
     channel: a.channel,
     customer: ctx.customer,
+    guest: !!guest,
     storeLicences: a.storeLicences,
     gramsToday: ctx.gramsToday,
     ageCheckedAtCounter: a.ageCheckedAtCounter,

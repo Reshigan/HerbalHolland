@@ -2,7 +2,8 @@
 // Find a member (phone, name, member no. or member QR) or sign one up in under 20 seconds.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BadgeCheck, QrCode, Search, Smartphone, Stethoscope, UserPlus } from "lucide-react";
-import { checkSaId, ageOn, normalisePhone } from "@/lib/sa";
+import { checkSaId, ageOn, displayPhone, normalisePhone } from "@/lib/sa";
+import { readGuest, type Guest } from "@/lib/guest";
 import { fmtDate } from "@/lib/format";
 import { fmtPoints } from "@/lib/loyalty-rules";
 import { api, errorText, OfflineError } from "../lib/api";
@@ -17,6 +18,13 @@ import { INVITE_LINK_TEXT, isInviteLink } from "./scanner";
 import type { CustomerDetail, CustomerHit } from "@/server/pos/types";
 import { isEmail } from "@/lib/email";
 
+export type CustomerMode = "find" | "new" | "guest";
+const HEAD: Record<CustomerMode, [string, string]> = {
+  find: ["Find a member", "Phone, name or member number, or scan their member QR"],
+  new: ["New Rewards member", "Takes about 20 seconds"],
+  guest: ["Not a member", "For a customer who doesn't want to join"],
+};
+
 export function CustomerSheet({
   open,
   mode,
@@ -24,6 +32,8 @@ export function CustomerSheet({
   onClose,
   onPick,
   onCreated,
+  onGuest,
+  guest,
   online,
   joinUrl,
   minAge,
@@ -31,13 +41,16 @@ export function CustomerSheet({
   training = false,
 }: {
   open: boolean;
-  mode: "find" | "new";
-  onMode: (m: "find" | "new") => void;
+  mode: CustomerMode;
+  onMode: (m: CustomerMode) => void;
   onClose: () => void;
   /** scanned: the member's card QR came in on the scanner (a members-only sale needs that), not typed. */
   onPick: (c: CustomerDetail, scanned?: boolean) => void;
   /** A member signed up here: their ID was just checked, so they need no QR scan. */
   onCreated?: (c: CustomerDetail) => void;
+  /** Sells to a customer who doesn't want to join (HQ allows it): their name, and phone if given. */
+  onGuest?: (g: Guest) => void;
+  guest?: Guest | null;
   online: boolean;
   joinUrl: string;
   minAge: number;
@@ -51,7 +64,7 @@ export function CustomerSheet({
     if (!open) setPrefill("");
   }, [open]);
   return (
-    <Sheet open={open} onClose={onClose} title={mode === "find" ? "Find a member" : "New Rewards member"} subtitle={mode === "find" ? "Phone, name or member number, or scan their member QR" : "Takes about 20 seconds"} size="lg">
+    <Sheet open={open} onClose={onClose} title={HEAD[mode][0]} subtitle={HEAD[mode][1]} size="lg">
       <Segmented
         label="Member"
         value={mode}
@@ -60,9 +73,12 @@ export function CustomerSheet({
         options={[
           { value: "find", label: "Find member" },
           { value: "new", label: "New member" },
+          ...(onGuest ? [{ value: "guest" as const, label: "Not a member" }] : []),
         ]}
       />
-      {!online ? (
+      {mode === "guest" && onGuest ? (
+        <GuestForm onDone={onGuest} guest={guest} />
+      ) : !online ? (
         <OfflineMember onPick={onPick} />
       ) : mode === "find" ? (
         <FindMember onPick={onPick} initialQuery={initialQuery} onSignUp={(phone) => (setPrefill(phone), onMode("new"))} />
@@ -345,6 +361,39 @@ function NewMember({ onCreated, joinUrl, minAge, training, phone = "" }: { onCre
         </div>
       </aside>
     </div>
+  );
+}
+
+/** A customer who doesn't want to join: a name, and a phone number if they give one. Works offline: nothing is looked up. */
+function GuestForm({ onDone, guest }: { onDone: (g: Guest) => void; guest?: Guest | null }) {
+  const [name, setName] = useState(guest?.name ?? "");
+  const [phone, setPhone] = useState(guest?.phone ? displayPhone(guest.phone) : "");
+  const [touched, setTouched] = useState(false);
+  const r = readGuest(name, phone);
+  const errors = touched && !("guest" in r) ? r : {};
+  return (
+    <form
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        setTouched(true);
+        if ("guest" in r) onDone(r.guest);
+      }}
+      className="space-y-4"
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Name" htmlFor="guest-name" error={errors.nameError}>
+          <TextInput id="guest-name" autoFocus autoComplete="off" autoCapitalize="words" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!errors.nameError} />
+        </Field>
+        <Field label="Phone number (optional)" htmlFor="guest-phone" error={errors.phoneError}>
+          <TextInput id="guest-phone" inputMode="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="082 123 4567" aria-invalid={!!errors.phoneError} />
+        </Field>
+      </div>
+      <p className="text-sm text-ink-400">Kept with this sale, so we can reach them if a product is recalled. No member prices or points, and we send no deals.</p>
+      <PosButton type="submit" variant="primary" size="lg" className="w-full" data-testid="guest-add">
+        Add to sale
+      </PosButton>
+    </form>
   );
 }
 

@@ -104,7 +104,7 @@ describe("POS", () => {
 
   it("sells to members only; an offline sale finds its member by number when it syncs", async () => {
     const oil = { variantId: w.oilV.id, qty: 1, unitPriceCents: 59_500 };
-    await expect(postPosSale(saleInput({ lines: [oil], payments: [{ method: "CASH", amountCents: 59_500 }], ageCheck: "ID_SIGHTED" }), pos())).rejects.toThrow(/Members only/);
+    await expect(postPosSale(saleInput({ lines: [oil], payments: [{ method: "CASH", amountCents: 59_500 }], ageCheck: "ID_SIGHTED" }), pos())).rejects.toThrow(/Who is buying/);
     // Offline the till takes the number from the member's card; the server resolves it when the sale syncs.
     const m = await member(1);
     const known = await postPosSale(saleInput({ offline: true, memberNo: m.memberNo.toLowerCase(), lines: [oil], payments: [{ method: "CASH", amountCents: 59_500 }], ageCheck: "ID_SIGHTED" }), pos());

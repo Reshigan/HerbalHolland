@@ -155,6 +155,13 @@ export function ComplianceForm({ action, value, legalReviewed, readOnly }: { act
             description="Every sale needs a registered member who has accepted the membership terms, online and at the till. Walk-ins sign up at the till in about 20 seconds; offline, the till takes the member number from their card and checks it when it reconnects."
           />
           <Checkbox
+            name="guestSales"
+            defaultChecked={value.guestSales}
+            className="mt-3"
+            label="Let non-members buy at the till with their name"
+            description="A customer who doesn't want to join gives a name, and a phone number if they like. Their ID is still checked. They pay the walk-in price and earn no points. Online stays members only."
+          />
+          <Checkbox
             name="memberQrAtTill"
             defaultChecked={value.memberQrAtTill}
             className="mt-3"

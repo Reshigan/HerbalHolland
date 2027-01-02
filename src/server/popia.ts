@@ -128,6 +128,7 @@ export async function memberExport(customerId: string) {
     doNotContact,
     activity,
     firstAccess,
+    purchasesWithoutCard: await db.sale.findMany({ where: { guestPhone: c.phone }, orderBy: { createdAt: "asc" }, select: { number: true, kind: true, createdAt: true, totalCents: true, guestName: true, guestPhone: true, store: { select: { code: true, name: true } } } }),
     clubPlans: plans.map(({ plan, ...s }) => ({ plan: plan.name, ...s })),
   };
 }
@@ -178,6 +179,7 @@ export async function eraseMember(customerId: string, actor: Actor, reason: stri
 
     // What they wrote or sent us, where the record itself stays: blanked.
     await t.order.updateMany({ where: { customerId }, data: { addressLine: null, suburb: null, postalCode: null, deliveryNotes: null } });
+    await t.sale.updateMany({ where: { guestPhone: c.phone }, data: { guestName: null, guestPhone: null } }); // bought before (or without) their card
     await t.sale.updateMany({ where: { customerId }, data: { invoiceEmail: null } }); // a full tax invoice's buyer details stay (VAT Act s20)
     const reviews = await t.review.findMany({ where: { customerId }, select: { photoUploadIds: true } });
     await t.review.updateMany({ where: { customerId }, data: { title: null, body: null, photoUploadIds: [] } });

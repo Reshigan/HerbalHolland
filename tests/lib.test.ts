@@ -129,7 +129,7 @@ describe("compliance", () => {
     expect(r.blocks.join()).toContain("courier");
   });
   it("sells to members only, unless HQ switches the rule off", () => {
-    expect(checkCompliance({ items: [oil], channel: "POS", customer: null, ageCheckedAtCounter: true }).blocks).toEqual(["Members only: add the member to the sale, or sign them up, first"]);
+    expect(checkCompliance({ items: [oil], channel: "POS", customer: null, ageCheckedAtCounter: true, settings: { ...DEFAULT_COMPLIANCE, guestSales: false } }).blocks).toEqual(["Members only: add the member to the sale, or sign them up, first"]);
     expect(checkCompliance({ items: [oil], channel: "POS", customer: null, ageCheckedAtCounter: true, settings: { ...DEFAULT_COMPLIANCE, membersOnly: false } }).ok).toBe(true);
   });
   it("needs the member's QR scanned at the till, unless HQ switches that off", () => {

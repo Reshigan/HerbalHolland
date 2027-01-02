@@ -25,18 +25,27 @@ export async function traceSummary(b: Batch, storeIds: string[] | null) {
   return r ?? { sales: 0, customers: 0, anonymous: 0, units: 0, stores: 0 };
 }
 
-export type TraceRow = { saleId: string; number: string; createdAt: Date; kind: string; qty: number; storeCode: string; storeName: string; customerId: string | null; memberNo: string | null; firstName: string | null; lastName: string | null };
+export type TraceRow = { saleId: string; number: string; createdAt: Date; kind: string; qty: number; storeCode: string; storeName: string; customerId: string | null; memberNo: string | null; firstName: string | null; lastName: string | null; guestName: string | null; guestPhone: string | null };
 
 /** Sales that drew from the batch, newest first (paged). */
 export async function traceSales(b: Batch, storeIds: string[] | null, page: number, pageSize: number) {
   return db.$queryRaw<TraceRow[]>`
     SELECT s.id AS "saleId", s.number, s."createdAt", s.kind AS kind,
            ${unitsFrom(b)} AS qty,
-           st.code AS "storeCode", st.name AS "storeName", c.id AS "customerId", c."memberNo", c."firstName", c."lastName"
+           st.code AS "storeCode", st.name AS "storeName", c.id AS "customerId", c."memberNo", c."firstName", c."lastName", s."guestName", s."guestPhone"
     FROM "SaleLine" l JOIN "Sale" s ON s.id = l."saleId" JOIN "Store" st ON st.id = s."storeId" LEFT JOIN "Customer" c ON c.id = s."customerId"
     WHERE l."variantId" = ${b.variantId} AND ${fromBatch(b)} ${storeFilter(storeIds)}
     ORDER BY s."createdAt" DESC
     LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`;
+}
+
+/** Mobile numbers of customers who bought from the batch without joining: they get the recall notice too. */
+export async function affectedGuests(b: Batch) {
+  const rows = await db.$queryRaw<{ phone: string }[]>`
+    SELECT DISTINCT s."guestPhone" AS phone
+    FROM "SaleLine" l JOIN "Sale" s ON s.id = l."saleId"
+    WHERE l."variantId" = ${b.variantId} AND s.kind = 'SALE' AND s."guestPhone" LIKE '+27%' AND ${fromBatch(b)}`;
+  return rows.map((r) => r.phone);
 }
 
 /** Distinct members (with a phone) who bought from the batch: the recall notification list. */

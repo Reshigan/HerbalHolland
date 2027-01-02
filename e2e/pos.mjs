@@ -150,6 +150,35 @@ try {
   assert(walkin?.customerId === joined.id && walkin.ageCheck === "VERIFIED" && walkin.method === "CASH" && walkin.changeCents === 40000 - Math.floor(walkin.totalCents / 10) * 10 && walkin.shiftId === shift.id, `sale posted to the new member at the member price (R${(walkin?.totalCents / 100).toFixed(2)}), cash R400 tendered, on the shift`);
   await page.getByTestId("new-sale").click();
 
+  step("Not a member: a customer who won't join gives a name and a number, has their ID checked, and buys");
+  await page.getByRole("button", { name: /^Recover CBD Muscle Balm/ }).click();
+  await page.waitForTimeout(700);
+  await page.getByTestId("pay").click();
+  await page.getByTestId("block-guest").click();
+  await page.getByTestId("guest-add").click();
+  await page.getByText("Enter their name").waitFor();
+  await page.getByLabel("Name", { exact: true }).fill("Thandi Mokoena");
+  await page.getByLabel("Phone number (optional)").fill("12");
+  await page.getByText("Check the number, or leave it empty").waitFor();
+  const guestPhone = `07${Math.floor(10000000 + Math.random() * 89999999)}`;
+  await page.getByLabel("Phone number (optional)").fill(guestPhone);
+  await shot("guest-form");
+  await page.getByTestId("guest-add").click();
+  await page.getByTestId("block-AGE").waitFor();
+  assert(!(await page.getByTestId("block-MEMBER").isVisible()), "the name is enough; the ID check still stands");
+  await page.getByRole("button", { name: /^ID sighted/ }).click();
+  await page.getByTestId("tender-cash").click();
+  await page.getByRole("button", { name: "R400" }).click();
+  await page.getByTestId("receipt").waitFor();
+  assert(await page.getByRole("button", { name: "Print receipt" }).isVisible(), "a non-member can have a printed receipt");
+  await shot("guest-receipt");
+  const guestNo = await receiptNo();
+  const guestSale = (await q(`select "customerId", "guestName", "guestPhone", "ageCheck", "pointsEarned" from "Sale" where number = $1`, [guestNo]))[0];
+  assert(guestSale.customerId === null && guestSale.guestName === "Thandi Mokoena" && guestSale.guestPhone === `+27${guestPhone.slice(1)}` && guestSale.ageCheck === "ID_SIGHTED" && guestSale.pointsEarned === 0, `sale ${guestNo} names the customer, with no member and no points`);
+  assert(!(await q(`select id from "Customer" where phone = $1`, [`+27${guestPhone.slice(1)}`])).length, "no member record was made");
+  await page.getByTestId("new-sale").click();
+  await page.getByText("No member yet").waitFor();
+
   step("Turn the 10-inch tablet upright: the catalogue fills the screen and the basket moves to a bar at the bottom");
   await page.setViewportSize(UPRIGHT);
   await page.getByTestId("charge-bar").waitFor();

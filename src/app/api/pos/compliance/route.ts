@@ -8,12 +8,12 @@ import { evaluateBasket } from "@/server/compliance";
 import type { RegClass } from "@/lib/compliance";
 import { dropBlocks } from "@/server/drops";
 import { json, readBody, withStaff, type PosStaff } from "@/server/pos/http";
-import { AgeCheck, Items } from "@/server/pos/schemas";
+import { AgeCheck, GuestBody, Items } from "@/server/pos/schemas";
 import { classifyBlock } from "@/components/pos/lib/rules";
 import type { ComplianceDTO } from "@/server/pos/types";
 import { asList } from "@/lib/json-list";
 
-const Body = z.object({ items: Items, customerId: z.string().nullish(), ageCheck: AgeCheck.nullish(), memberScanned: z.boolean().nullish() });
+const Body = z.object({ items: Items, customerId: z.string().nullish(), ageCheck: AgeCheck.nullish(), memberScanned: z.boolean().nullish(), guest: GuestBody.nullish() });
 
 export const POST = withStaff(async (req, pos) => {
   const b = await readBody(req, Body);
@@ -49,5 +49,6 @@ async function basket(b: z.infer<typeof Body>, pos: PosStaff) {
     ageCheckedAtCounter: b.ageCheck === "ID_SIGHTED" || b.ageCheck === "ID_NUMBER",
     staffCanDispense: pos.user.canDispense,
     memberScanned: b.memberScanned ?? undefined,
+    guest: b.guest,
   });
 }

@@ -82,6 +82,7 @@ export const POST = withTill(async (req, pos) => {
     shiftId,
     customerId,
     memberNo,
+    guest: b.guest ?? null,
     soldById: b.soldById ?? null, // a dispenser completed the sale for whoever built the basket (checked: active here)
     lines: b.lines,
     promoCode: b.promoCode || null,

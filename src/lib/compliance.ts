@@ -17,6 +17,7 @@ export type ComplianceSettings = {
   channels: Record<SellChannel, RegClass[]>;
   tobaccoBillMode: boolean; // B33-2022 in force: related products in-store only (no click & collect or delivery)
   membersOnly: boolean; // every sale needs a registered member (online and at the till)
+  guestSales?: boolean; // ...except at the till, where a customer who won't join may buy once their name is taken
   memberQrAtTill: boolean; // ...and at the till, the member's Rewards QR must be scanned to enable the sale
   // Classes that never get promotions, points or commission. Medicines Act s18A covers every medicine, including
   // Schedule 0 complementary medicines (CBD supplements) until counsel says otherwise. Licensed classes are always out.
@@ -40,6 +41,7 @@ export const DEFAULT_COMPLIANCE: ComplianceSettings = {
   },
   tobaccoBillMode: false,
   membersOnly: true,
+  guestSales: true,
   memberQrAtTill: true,
   noIncentives: ["CBD"],
 };
@@ -60,6 +62,7 @@ export function checkCompliance(input: {
   items: ComplianceItem[];
   channel: SellChannel;
   customer: ComplianceCustomer;
+  guest?: boolean; // POS only: a customer who didn't join, whose name was taken
   storeLicences?: RegClass[];
   gramsToday?: number;
   ageCheckedAtCounter?: boolean;
@@ -69,8 +72,11 @@ export function checkCompliance(input: {
 }): ComplianceResult {
   const s = input.settings ?? DEFAULT_COMPLIANCE;
   const blocks: string[] = [];
-  if (s.membersOnly && !input.customer) blocks.push("Members only: add the member to the sale, or sign them up, first");
-  else if (s.membersOnly && s.memberQrAtTill && input.channel === "POS" && input.memberScanned === false) blocks.push("Members only: scan the member's Rewards QR to enable this sale");
+  const guestsOk = !!s.guestSales && input.channel === "POS";
+  if (s.membersOnly && !input.customer) {
+    if (!guestsOk) blocks.push("Members only: add the member to the sale, or sign them up, first");
+    else if (!input.guest) blocks.push("Who is buying: add the member, or take the customer's name");
+  } else if (s.membersOnly && s.memberQrAtTill && input.channel === "POS" && input.memberScanned === false) blocks.push("Members only: scan the member's Rewards QR to enable this sale");
   const allowed = new Set(s.channels[input.channel]);
   const licences = new Set(input.storeLicences ?? []);
 

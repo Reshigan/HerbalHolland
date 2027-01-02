@@ -2,9 +2,9 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/server/db";
 import { audit } from "@/server/audit";
-import { notifyCustomer } from "@/server/messaging";
+import { notifyCustomer, sendBulk } from "@/server/messaging";
 import { guard, DENIED, fail, done, flashTo, type ActionState } from "@/server/hq/guard";
-import { affectedCustomers } from "@/server/hq/batches";
+import { affectedCustomers, affectedGuests } from "@/server/hq/batches";
 import { str, opt, parseNum } from "@/server/hq/form";
 import type { Prisma } from "@/generated/prisma/client";
 import { inBatches } from "@/lib/json-list";
@@ -63,7 +63,7 @@ export async function setBatchStatus(batchId: string, to: "QUARANTINE" | "RELEAS
   await audit(db, g.actor, action, { entity: "Batch", entityId: batchId, data: { code: batch.code, from: batch.status, reason, notified, announcementId } });
   revalidatePath(`/hq/batches/${batchId}`);
   revalidatePath("/hq/batches");
-  if (to === "RECALLED") flashTo(`/hq/batches/${batchId}`, `Batch recalled. ${notified} member${notified === 1 ? "" : "s"} notified by SMS and every store has a recall notice to acknowledge.`);
+  if (to === "RECALLED") flashTo(`/hq/batches/${batchId}`, `Batch recalled. ${notified} customer${notified === 1 ? "" : "s"} notified by SMS and every store has a recall notice to acknowledge.`);
   flashTo(`/hq/batches/${batchId}`, to === "QUARANTINE" ? "Batch quarantined. It can't be sold or shipped until released." : "Batch released for sale.");
 }
 
@@ -96,7 +96,14 @@ async function notifyRecall(batch: { id: string; variantId: string; code: string
   const todo = customers.filter((c) => !have.has(c.id));
   const msg = `${start} Please stop using ${name} ${tag} and return it to any Herbal Holland store for a full refund. Reason: ${reason}`;
   for (let i = 0; i < todo.length; i += 50) await Promise.all(todo.slice(i, i + 50).map((c) => notifyCustomer(c, msg)));
-  return todo.length;
+  // Customers who bought without joining, by the number they left (a member's own number has the notice already).
+  const members = new Set(customers.map((c) => c.phone));
+  const guests = (await affectedGuests(batch)).filter((p) => !members.has(p));
+  const toldGuests = await inBatches(guests, (part) => db.messageLog.findMany({ where: { to: { in: part }, status: "SENT", body: { startsWith: start, contains: tag } }, select: { to: true }, distinct: ["to"] }));
+  const had = new Set(toldGuests.map((t) => t.to));
+  const todoGuests = guests.filter((p) => !had.has(p));
+  await sendBulk(todoGuests.map((to) => ({ to, channel: "SMS" as const, body: msg })), "TRANSACTIONAL");
+  return todo.length + todoGuests.length;
 }
 
 /** For a recall whose texts were cut off midway: sends the notice to the buyers who have not had it. */
@@ -112,5 +119,5 @@ export async function resendRecallNotices(batchId: string, _: ActionState, fd: F
   const notified = await notifyRecall(batch, name, batch.statusReason ?? "");
   await audit(db, g.actor, "batch.recall_notices", { entity: "Batch", entityId: batchId, data: { code: batch.code, notified, announcementId } });
   revalidatePath(`/hq/batches/${batchId}`);
-  return done(notified ? `${notified} member${notified === 1 ? "" : "s"} who had no notice yet ${notified === 1 ? "was" : "were"} sent one by SMS.` : "Every member who bought from this batch already has the notice.");
+  return done(notified ? `${notified} customer${notified === 1 ? "" : "s"} who had no notice yet ${notified === 1 ? "was" : "were"} sent one by SMS.` : "Every customer we can text who bought from this batch already has the notice.");
 }

@@ -139,6 +139,12 @@ function ReceiptPrint({ r, boot }: { r: ReceiptDTO; boot: BootData }) {
           )}
         </>
       )}
+      {r.guest && !r.buyer && (
+        <>
+          <Rule />
+          <div>Customer: {r.guest.name}</div>
+        </>
+      )}
       {r.buyer && (
         <>
           <Rule />

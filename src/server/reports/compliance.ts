@@ -352,9 +352,9 @@ export const batchTrace: ReportDef = {
       db.batch.findUnique({ where: { id }, include: { variant: { select: { name: true, product: { select: { name: true } } } } } }),
       db.stockLevel.findMany({ where: { batchId: id, storeId: { in: ctx.storeIds } }, select: { storeId: true, onHand: true, updatedAt: true } }),
       db.stockMovement.groupBy({ by: ["storeId"], where: { batchId: id, storeId: { in: ctx.storeIds }, type: { in: ["RECEIVE", "TRANSFER_IN"] } }, _sum: { qty: true } }),
-      db.$queryRaw<{ at: Date; number: string; kind: string; storeId: string; channel: string; memberNo: string | null; firstName: string | null; lastName: string | null; phone: string | null; email: string | null; units: number }[]>`
+      db.$queryRaw<{ at: Date; number: string; kind: string; storeId: string; channel: string; memberNo: string | null; firstName: string | null; lastName: string | null; phone: string | null; email: string | null; guestName: string | null; units: number }[]>`
         SELECT s."createdAt" AS at, s.number, s.kind AS kind, s."storeId", s.channel AS channel,
-          c."memberNo", c."firstName", c."lastName", c.phone, c.email, cast(SUM(cast(json_extract(a.value, '$.qty') AS integer)) AS real) AS units
+          c."memberNo", c."firstName", c."lastName", COALESCE(c.phone, s."guestPhone") AS phone, c.email, s."guestName", cast(SUM(cast(json_extract(a.value, '$.qty') AS integer)) AS real) AS units
         FROM "Sale" s
         JOIN "SaleLine" l ON l."saleId" = s.id
         CROSS JOIN json_each(l.allocations) a
@@ -377,7 +377,7 @@ export const batchTrace: ReportDef = {
     const a = agg[0] ?? { lines: 0, sold: 0, returned: 0, members: 0, walkIn: 0 };
     const rows: Row[] = sales.map((x) => ({
       at: x.at, number: x.number, ...storeVals(ctx, x.storeId), type: x.kind === "REFUND" ? "Returned" : CHANNEL_LABEL[x.channel] ?? x.channel,
-      member: x.memberNo ?? "", name: x.firstName ? `${x.firstName} ${x.lastName ?? ""}`.trim() : "Walk-in (not a member)", phone: x.phone ?? "", email: x.email ?? "",
+      member: x.memberNo ?? "", name: x.firstName ? `${x.firstName} ${x.lastName ?? ""}`.trim() : x.guestName ? `${x.guestName} (not a member)` : "Walk-in (not a member)", phone: x.phone ?? "", email: x.email ?? "",
       units: x.kind === "REFUND" ? -x.units : x.units,
     }));
     const where = [...new Set([...held.map((x) => x.storeId), ...rec.keys()])]
@@ -393,7 +393,7 @@ export const batchTrace: ReportDef = {
       summary: [
         { label: "Status", value: STATUS_LABEL[batch.status] ?? batch.status, sub: batch.statusReason ?? `Packed ${fmtDate(batch.packedAt)}${batch.expiresAt ? ` · expires ${fmtDate(batch.expiresAt)}` : ""}` },
         { label: "Units sold", value: a.sold, format: "number", sub: `${n(a.returned)} returned` },
-        { label: "Members to contact", value: a.members, format: "number", sub: `${n(a.walkIn)} walk-in units can't be traced` },
+        { label: "Members to contact", value: a.members, format: "number", sub: `${n(a.walkIn)} units to non-members: the list has the names and numbers taken` },
         { label: "Still on hand", value: onHand, format: "number", sub: `at ${n(where.filter((w) => w.onHand > 0).length)} location${where.filter((w) => w.onHand > 0).length === 1 ? "" : "s"}` },
       ],
       extra: [
