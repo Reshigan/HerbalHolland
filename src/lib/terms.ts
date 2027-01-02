@@ -2,8 +2,8 @@
 // app or at the till), and the version they accepted is recorded on their membership (Customer.termsVersion).
 // The key terms are the ones that limit a member's rights or put obligations on them, so they're shown in plain
 // language before anyone accepts (Consumer Protection Act s49). The full terms are at /legal/terms.
-export const TERMS_VERSION = "2026-12-23";
-export const TERMS_LABEL = "Version 2 · 23 December 2026";
+export const TERMS_VERSION = "2027-01-02";
+export const TERMS_LABEL = "Version 2.1 · 2 January 2027";
 
 export const KEY_TERMS = [
   "We sell to members only, and only to adults (18+). Show your ID whenever we ask.",

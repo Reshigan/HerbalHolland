@@ -235,62 +235,76 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
         {/* Already-rendered content inside a Suspense boundary hydrates later, in small slices, instead of in the first long task. */}
         <Suspense>
         <footer className={cn("mt-24 border-t border-ink-850 bg-ink-950 app:hidden", compact && "appframe:hidden")}>
-          <Container className="grid grid-cols-1 gap-12 py-14 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,2fr)]">
-            <div>
-              <Link href="/" className="inline-flex items-center gap-3 text-brand-500" aria-label="Herbal Holland home">
-                <Mark className="h-14 w-14" />
-                <Wordmark className="text-xl" />
-              </Link>
-              <p className="mt-5 max-w-xs font-display text-2xl font-light leading-snug text-ink-200">
-                Dutch heritage. <span className="font-semibold text-white">African soil.</span>
-              </p>
-              <p className="mt-4 max-w-sm text-sm leading-relaxed text-ink-400">
-                CBD wellness, accessories and gear for adults 18+{footprint.trading ? `, in ${plural(footprint.trading, "store")} across ${plural(footprint.provinces.length, "province")}${canBuyOnline(phase) ? " and online" : ""}.` : canBuyOnline(phase) ? ", online." : "."}
-              </p>
-              <Link href={customer ? "/club" : "/club/join?next=/club"} className={buttonClass("outline-dark", "md", "mt-6")}>
+          <Container className="grid gap-10 py-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)] lg:gap-16 lg:py-16">
+            <div className="sm:flex sm:items-end sm:justify-between sm:gap-10 lg:block">
+              <div>
+                <Link href="/" className="inline-flex items-center gap-3 text-brand-500" aria-label="Herbal Holland home">
+                  <Mark className="h-14 w-14" />
+                  <Wordmark className="text-xl" />
+                </Link>
+                <p className="mt-5 font-display text-2xl font-light leading-snug text-ink-200">
+                  Dutch heritage. <span className="font-semibold text-white">African soil.</span>
+                </p>
+                <p className="mt-3 max-w-sm text-sm leading-relaxed text-ink-400">
+                  CBD wellness, accessories and gear for adults 18+{footprint.trading ? `, in ${plural(footprint.trading, "store")} across ${plural(footprint.provinces.length, "province")}${canBuyOnline(phase) ? " and online" : ""}.` : canBuyOnline(phase) ? ", online." : "."}
+                </p>
+              </div>
+              <Link href={customer ? "/club" : "/club/join?next=/club"} className={buttonClass("outline-dark", "md", "mt-6 shrink-0")}>
                 {customer ? "Your Rewards card" : "Join Herbal Holland Rewards"}
               </Link>
             </div>
-            <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
+            <div className={cn("grid grid-cols-2 gap-x-6 gap-y-8", play ? "sm:grid-cols-3" : "sm:grid-cols-4")}>
               {!play && <FooterCol title="Shop" links={[["CBD wellness", "/shop?category=wellness"], ["Accessories", "/shop?category=accessories"], ["Grow", "/shop?category=grow"], ["Apparel", "/shop?category=apparel"], ["Gift vouchers", "/gift"], [medical ? "Dispensary (patients)" : "Dispensary", "/dispensary"]]} />}
-              <FooterCol title="Help" links={[["Store finder", "/stores"], ...(play ? [] : [["Track an order", "/club/orders"]] as [string, string][]), ["Learn", "/learn"], ["Contact us", `mailto:${contactEmailOf(company)}`]]} />
               <FooterCol title="Rewards" links={[...(customer ? [["Your card", "/club"], ["Profile", "/club/settings"]] as [string, string][] : [["Join free", "/club/join"], ["Sign in", "/club"]] as [string, string][]), ["How points work", "/learn/points"], ["Refer a friend", "/club/invite"], ...(play ? [] : [["Wishlist", "/club/wishlist"], ["Reorder reminders", "/club/reminders"]] as [string, string][])]} />
-              <FooterCol title="Legal" links={[["Membership terms", "/legal/terms"], ["Privacy notice (POPIA)", "/legal/privacy"], ["Returns & refunds", "/legal/returns"], ["Delivery", "/legal/delivery"], ["Referral rules", "/legal/referrals"], ["PAIA manual", `${SITE}/paia`], ["Responsible use", "/learn/responsible-use"]]} />
+              <FooterCol title="Help" links={[["Store finder", "/stores"], ...(play ? [] : [["Track an order", "/club/orders"]] as [string, string][]), ["Learn", "/learn"], ["Responsible use", "/learn/responsible-use"], ["Contact us", `mailto:${contactEmailOf(company)}`]]} />
               {/* The corporate site (sites/herbalholland.com, on Cloudflare) */}
-              <FooterCol title="About Herbal Holland" links={[["About us", `${SITE}/about`], ["Own a store", `${SITE}/franchise`], ["Press", `${SITE}/press`], ["Careers", `${SITE}/careers`]]} />
+              <FooterCol title="Company" links={[["About us", `${SITE}/about`], ["Press", `${SITE}/press`], ["Careers", `${SITE}/careers`]]} />
             </div>
           </Container>
-          {footprint.provinces.length > 0 && <div className="border-t border-ink-850">
-          <Container className="py-6">
-            <p className="text-xs leading-relaxed text-ink-400">
-              <span className="font-semibold text-ink-200">Stores: </span>
-              {footprint.provinces.map((p, i) => (
-                <span key={p.code}>
-                  {i > 0 && " · "}
-                  {PROVINCES[p.code as ProvinceCode]}{" "}
-                  <span className="text-ink-450">({p.cities.join(", ")})</span>
-                </span>
-              ))}
-            </p>
-          </Container>
-          </div>}
           <div className="border-t border-ink-850">
-            <Container className="flex flex-col gap-4 py-6 text-xs leading-relaxed text-ink-400 md:flex-row md:items-start md:justify-between">
+            <Container className="py-3">
+              <ul aria-label="Legal" className="grid grid-cols-2 gap-x-6 text-sm sm:flex sm:flex-wrap sm:gap-x-8">
+                {([["Membership terms", "/legal/terms"], ["Privacy notice", "/legal/privacy"], ["Returns & refunds", "/legal/returns"], ["Delivery", "/legal/delivery"], ["Referral rules", "/legal/referrals"], ["PAIA manual", `${SITE}/paia`]] as [string, string][]).map(([label, href]) => (
+                  <li key={href}>
+                    <Link href={href} className={FOOTER_LINK}>
+                      {label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Container>
+          </div>
+          <div className="border-t border-ink-850">
+            <Container className="grid gap-6 py-8 text-xs leading-relaxed text-ink-400 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)] lg:gap-16">
               <div className="flex items-start gap-3">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[3px] border border-ink-500 text-[0.7rem] font-bold text-ink-100">18+</span>
-                <p className="max-w-2xl">
+                <p className="max-w-prose">
                   For adults 18 and older only. Keep all products out of reach of children and pets.{" "}
                   {medical
                     ? "Licensed medicines are supplied only to registered patients with a valid SAHPRA authorisation, by an authorised dispenser."
-                    : "Licensed products are sold only to members aged 18 and older, with ID checked in store."}{" "}
+                    : "Licensed products are sold only to adults aged 18 and older, with ID checked in store."}{" "}
                   Nothing on this site is medical advice.
                 </p>
               </div>
-              <p className="md:max-w-sm md:text-right">
-                © {new Date().getFullYear()} {legalNameOf(company)}
-                {company?.regNumber && ` · Reg. ${company.regNumber}`}
-                {company?.vatNumber && ` · VAT ${company.vatNumber}`}. Herbal Holland stores are independently owned and operated by franchisees.
-              </p>
+              <div className="space-y-2">
+                {footprint.provinces.length > 0 && (
+                  <p>
+                    <span className="font-semibold text-ink-200">Stores: </span>
+                    {footprint.provinces.map((p, i) => (
+                      <span key={p.code}>
+                        {i > 0 && " · "}
+                        {PROVINCES[p.code as ProvinceCode]} <span className="text-ink-450">({p.cities.join(", ")})</span>
+                      </span>
+                    ))}
+                    . Every store is owned and run by Herbal Holland.
+                  </p>
+                )}
+                <p>
+                  © {new Date().getFullYear()} {legalNameOf(company)}
+                  {company?.regNumber && <> · <span className="whitespace-nowrap">Reg. {company.regNumber}</span></>}
+                  {company?.vatNumber && <> · <span className="whitespace-nowrap">VAT {company.vatNumber}</span></>}
+                </p>
+              </div>
             </Container>
           </div>
         </footer>
@@ -309,14 +323,17 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
 
 const TIER_DOT: Record<string, string> = { SEED: "bg-ink-300", SPROUT: "bg-leaf-500", BLOOM: "bg-series-4", HARVEST: "bg-brand-500" };
 
+/** A finger-sized row on phones, tighter with a mouse. */
+const FOOTER_LINK = "inline-block py-3 text-ink-400 transition hover:text-white sm:py-1.5";
+
 export function FooterCol({ title, links }: { title: string; links: [string, string][] }) {
   return (
     <div>
-      <h2 className="eyebrow mb-4 text-ink-300">{title}</h2>
-      <ul className="space-y-2.5 text-sm">
+      <h2 className="mb-1 text-sm font-semibold text-ink-100 sm:mb-2">{title}</h2>
+      <ul className="text-sm">
         {links.map(([label, href]) => (
           <li key={href}>
-            <Link href={href} className="text-ink-400 transition hover:text-white">
+            <Link href={href} className={FOOTER_LINK}>
               {label}
             </Link>
           </li>

@@ -77,7 +77,7 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
           <>
             <H2>Responsible party</H2>
             <P>
-              {address ? `${entity}, ${address},` : entity} is the responsible party for Herbal Holland Rewards and this website. Franchisee stores process your information when they serve you and are bound by agreements with us. Our Information Officer can be reached at{" "}
+              {address ? `${entity}, ${address},` : entity} is the responsible party for Herbal Holland Rewards, this website and our stores. We own and run every Herbal Holland store. Our Information Officer can be reached at{" "}
               <a className="text-brand-400 underline" href={`mailto:${email}`}>
                 {email}
               </a>

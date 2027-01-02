@@ -287,8 +287,7 @@ export default async function StorePage({
                 </a>
               )}
               <p className="border-t border-ink-800 pt-2.5 text-xs text-ink-450">
-                Operated by {s.company.legalName}, an independent Herbal Holland
-                franchisee.
+                Owned and run by {s.company.legalName}.
               </p>
             </Panel>
           )}

@@ -83,7 +83,7 @@ describe("adult-use and collect-only legal copy", () => {
     expect(t).toContain("Member and card discounts never apply to sale or combo items.");
     // Medical mode with delivery on keeps its clauses; the rand value of a point is gone there too.
     const m = terms("MEDICAL", true);
-    for (const kept of ["Licensed cannabis medicines.", "section 18A of that Act", "Never on medicines", "at the counter or at your door", "We deliver within 30 days", "collect online payments on the store's behalf", "sahpra.org.za"]) expect(m, kept).toContain(kept);
+    for (const kept of ["Licensed cannabis medicines.", "section 18A of that Act", "Never on medicines", "at the counter or at your door", "We deliver within 30 days", "sahpra.org.za"]) expect(m, kept).toContain(kept);
     expect(m).not.toMatch(/\b10c\b/);
   });
 
