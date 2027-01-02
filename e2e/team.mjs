@@ -165,7 +165,8 @@ try {
   await db.query(`INSERT INTO "StockTake" (id, number, "storeId", scope, blind, status, "createdById", "createdAt") VALUES ($1, $2, $3, 'FULL', true, 'COUNTING', $4, $5)`, [takeId, `ST-E2E-${run}`, store.id, manager.id, new Date()]);
   for (const [i, l] of levels.entries())
     await db.query(`INSERT INTO "StockTakeLine" (id, "stockTakeId", "variantId", "batchId", "expectedQty", "unitCostCents") VALUES ($1, $2, $3, $4, $5, $6)`, [`${takeId}-${i}`, takeId, l.variantId, l.batchId, l.onHand, l.unitCostCents]);
-  await page.goto(`${BASE}/team/count`);
+  // By id, as a notification opens it: the demo seed's own open take is dated 07:30 today, so it is the newest just after midnight.
+  await page.goto(`${BASE}/team/count?take=${takeId}`);
   await page.getByRole("heading", { name: `ST-E2E-${run}` }).waitFor();
   await page.getByText(/Blind count/).waitFor();
   assert((await page.getByText(/· system \d/).count()) === 0, "the blind count shows no expected quantities");
