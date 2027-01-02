@@ -14,6 +14,8 @@ import { ButtonLink } from "@/components/ui/button";
 import { ViewOnly } from "@/components/hq/ui";
 import { TradeAccountBadge, TradeOrderBadge, kindLabel, termsLabel } from "@/components/admin/trade-ui";
 import { accountWhere, orderWhere, tradeScope } from "./scope";
+import { PaceCard } from "./pace-card";
+import { channelMonths, thisMonth } from "@/server/trade/targets";
 import { licencesToCheck } from "@/server/trade/licences";
 import { TRADE_LICENCES } from "@/lib/trade-licences";
 
@@ -23,7 +25,7 @@ export default async function TradeOverviewPage() {
   const s = await tradeScope();
   const aw = accountWhere(s);
   const ow = orderWhere(s);
-  const [queue, accounts, toPick, pending, eft, picking, held, entries, settings, toCheck] = await Promise.all([
+  const [queue, accounts, toPick, pending, eft, picking, held, entries, settings, toCheck, month] = await Promise.all([
     tradeQueue(s.ids, s.networkWide),
     db.tradeAccount.groupBy({ by: ["status"], where: aw, _count: true }),
     db.tradeOrder.count({ where: { ...ow, fulfilment: "COURIER", status: { in: ["PLACED", "PICKING"] } } }),
@@ -39,6 +41,7 @@ export default async function TradeOverviewPage() {
     db.tradeLedgerEntry.findMany({ where: s.networkWide ? {} : { account: aw }, select: { tradeAccountId: true, kind: true, cents: true, dueAt: true, createdAt: true }, orderBy: { createdAt: "asc" } }),
     getSettings(),
     s.networkWide ? licencesToCheck({ take: 6 }) : db.tradeAccount.findMany({ where: aw, select: { id: true } }).then((rows) => licencesToCheck({ accountIds: rows.map((r) => r.id), take: 6 })),
+    s.networkWide ? channelMonths(thisMonth()) : null, // set for the whole network, so not a region's to see
   ]);
   const n = (status: string) => accounts.find((a) => a.status === status)?._count ?? 0;
   const balances = [...ageTradeLedger(entries).values()];
@@ -61,6 +64,7 @@ export default async function TradeOverviewPage() {
       />
       {!s.canEdit && <ViewOnly className="mb-6">Your region&apos;s trade orders and the accounts that buy from it (view only). The HQ team approves accounts and works the orders.</ViewOnly>}
 
+      {month && <PaceCard className="mb-3" m={month[0]} action={<Link href="/hq/trade/targets" className="text-sm font-semibold text-brand-700 hover:underline">{month[0].target.salesCents ? "Targets" : "Set a target"}</Link>} />}
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Applications waiting" value={num(n("PENDING"))} sub={<Link href="/hq/trade/accounts?status=PENDING" className="font-semibold text-brand-700 hover:underline">review →</Link>} />
         <Stat label="Open orders" value={num(queue.open)} sub={<Link href="/hq/trade/orders?view=open" className="font-semibold text-brand-700 hover:underline">{num(toPick)} to pick at the DC · {num(queue.ready)} ready to collect →</Link>} />

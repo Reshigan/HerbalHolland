@@ -121,6 +121,9 @@ trade prices, never the franchise stores and never THC.
   ADJUSTMENT ±; `dueAt` on invoices; `tradeOrderId`/`saleId` say what an entry is for). `Sale.tradeAccountId` and
   `channel: WHOLESALE` mark every trade sale; `PriceList.kind = TRADE` holds ex-VAT prices with quantity breaks;
   `Variant.caseQty` is the case pack; `DailyStoreStat.accountCents` rolls up on-account tenders.
+- Targets (`src/server/trade/targets.ts`, `src/lib/trade-targets.ts`): `TradeTarget` holds HQ's monthly target for all of
+  wholesale (sales ex VAT, orders, new customers) and for one account (sales). It holds from its month until a later
+  month has its own; a past month cannot be changed. Reps' targets stay on `TradeRepPlan`, with their pay.
 - Pricing: `quote({ channel: "WHOLESALE", tradeAccountId })` prices from the account's TRADE list, else the live TRADE
   lists by priority, else `Variant.wholesaleCents`, all ex VAT; VAT is 15% per line, rounded half up to the cent, and totals = ex +
   VAT. Tiers, member and zone/channel lists, markdowns, My Deals and shelf prices never apply; promotions only when
