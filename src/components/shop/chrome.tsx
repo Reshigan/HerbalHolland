@@ -282,14 +282,14 @@ export async function ShopChrome({ children, compact = false }: { children: Reac
                   For adults 18 and older only. Keep all products out of reach of children and pets.{" "}
                   {medical
                     ? "Licensed medicines are supplied only to registered patients with a valid SAHPRA authorisation, by an authorised dispenser."
-                    : "Licensed products are sold only to members aged 18 and older, with ID checked in store."}{" "}
+                    : "Licensed products are sold only to adults aged 18 and older, with ID checked in store."}{" "}
                   Nothing on this site is medical advice.
                 </p>
               </div>
               <p className="md:max-w-sm md:text-right">
                 © {new Date().getFullYear()} {legalNameOf(company)}
                 {company?.regNumber && ` · Reg. ${company.regNumber}`}
-                {company?.vatNumber && ` · VAT ${company.vatNumber}`}. Herbal Holland stores are independently owned and operated by franchisees.
+                {company?.vatNumber && ` · VAT ${company.vatNumber}`}. Every Herbal Holland store is owned and run by the company.
               </p>
             </Container>
           </div>

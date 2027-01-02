@@ -51,7 +51,7 @@ Find each named contact on the outlet's own site before sending; never guess an 
 >
 > Herbal Holland has opened in [Pietermaritzburg / on the Bluff]: a members-only store for adults 18+ selling CBD
 > wellness, accessories, grow gear and our own apparel. Joining is free, and ID is checked at the till. Two more
-> stores, in Hillcrest and Hilton, open on 1 December. Each is owned and run by a local franchisee.
+> stores, in Hillcrest and Hilton, open on 1 December. Each is owned and run by Herbal Holland.
 >
 > [Founder quote.]
 >

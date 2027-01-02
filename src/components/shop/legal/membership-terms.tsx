@@ -81,7 +81,7 @@ export function MembershipTerms({ c, s, delivers }: { c: Company; s: Settings; d
         ]}
       />
       <P>
-        Herbal Holland stores are independently owned and operated by franchisees. When you buy, in store or online, the store that sells to you is the supplier and issues your tax invoice; its name, address and VAT number are on the invoice. We run membership, Rewards and this website{delivers ? ", and collect online payments on the store's behalf" : ""}.
+        We own and run every Herbal Holland store, as well as membership, Rewards and this website. When you buy from us, in store or online, we are the supplier and issue your tax invoice; the store&apos;s name and address and our VAT number are on it.
       </P>
 
       <H2>3. Membership</H2>

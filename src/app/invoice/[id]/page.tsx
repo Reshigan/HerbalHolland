@@ -462,7 +462,7 @@ export default async function InvoicePage({ params, searchParams }: Props) {
             {st.receiptFooter && <p>{st.receiptFooter}</p>}
             <p>
               Issued by {c.legalName}
-              {c.regNumber ? ` (reg. no. ${c.regNumber})` : ""}. Herbal Holland stores are independently owned and operated by franchisees; the store named above is the supplier.
+              {c.regNumber ? ` (reg. no. ${c.regNumber})` : ""}.
               {!vendor && " The supplier is not registered for VAT, so no VAT is charged."}
               {trade && " Trade prices are ex VAT; VAT is shown per line and in the total."}
             </p>

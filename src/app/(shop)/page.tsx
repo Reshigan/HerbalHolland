@@ -491,7 +491,7 @@ export default async function Home() {
             <div className="eyebrow text-brand-500">Find us</div>
             <h2 className="mt-3 font-display text-4xl font-semibold tracking-tight text-white">{opening ? `${plural(footprint.total, "store")} opening.` : `${plural(trading, "store")}.`} One windmill.</h2>
             <p className="mt-4 max-w-md leading-relaxed text-ink-300">
-              {opening ? "Walk in for advice from people who know the range. Join Rewards and pick your home store: we'll tell you the day its doors open." : open ? "Walk in for advice from people who know the range, or order online and collect in store." : "Walk in for advice from people who know the range."} Each store is independently owned and run by a local franchisee.
+              {opening ? "Walk in for advice from people who know the range. Join Rewards and pick your home store: we'll tell you the day its doors open." : open ? "Walk in for advice from people who know the range, or order online and collect in store." : "Walk in for advice from people who know the range."} Every store is owned and run by Herbal Holland.
             </p>
             <div className="mt-6 flex flex-wrap gap-2">
               {provinces.map((p) => (
