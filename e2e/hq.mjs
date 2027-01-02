@@ -614,7 +614,7 @@ try {
   await rc.locator("#rc-reason").fill("E2E: potency label misprint");
   assert(await rc.getByRole("button", { name: "Recall and notify" }).isDisabled(), "recall stays locked until the batch code is typed");
   await rc.locator("#confirm-phrase").fill(T.batchCode.toLowerCase());
-  await act("batches.setBatchStatus (recall)", () => rc.getByRole("button", { name: "Recall and notify" }).click(), () => notice(/^Batch recalled\. 0 members notified by SMS/).waitFor());
+  await act("batches.setBatchStatus (recall)", () => rc.getByRole("button", { name: "Recall and notify" }).click(), () => notice(/^Batch recalled\. 0 customers notified by SMS/).waitFor());
   const recall = await one(`select a.id, a."requiresAck", b.status from "Announcement" a, "Batch" b where b.id = $1 and a.kind = 'RECALL' and a.title like $2`, [batch.id, `%batch ${T.batchCode}`]);
   assert(recall?.status === "RECALLED" && recall.requiresAck, "batch recalled; recall notice raised for every store to acknowledge");
   await page.getByText("Recalled and blocked everywhere").waitFor();
