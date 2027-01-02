@@ -140,9 +140,9 @@ export const FEBRUARY: Playbook[] = [
       },
       {
         key: "li-lab-pages", day: 16, time: "12:00", channel: "SOCIAL", linkedin: "only",
-        text: "Everyone who shops with Herbal Holland is a member of Herbal Holland Rewards, free to join for adults 18+. We check age when someone joins, and ID at the door and the till, on every visit.\n\nWhat we're learning: the basics are a system, not a sign on the door. Doing them every time, in every store, comes down to training from day one.\n\nAdults 18+.\n#HerbalHolland",
-        short: "Everyone who shops with us is a member, free to join for adults 18+. We check age when you join, and ID at the door and the till, every visit. The basics are a system, not a sign on the door. #HerbalHolland",
-        card: { template: "headline", eyebrow: "What we're learning", headline: "The basics are a system, not a sign.", sub: "Members only, adults 18+, and ID at the door and the till, every visit." },
+        text: "Everyone who shops with Herbal Holland is an adult 18+, member or not. We check age when someone joins, and ID at the door and the till, on every visit.\n\nWhat we're learning: the basics are a system, not a sign on the door. Doing them every time, in every store, comes down to training from day one.\n\nAdults 18+.\n#HerbalHolland",
+        short: "Everyone who shops with us is an adult 18+, member or not. We check age when you join, and ID at the door and the till, every visit. The basics are a system, not a sign on the door. #HerbalHolland",
+        card: { template: "headline", eyebrow: "What we're learning", headline: "The basics are a system, not a sign.", sub: "Adults 18+, and ID at the door and the till, every visit." },
       },
       {
         key: "views-hilton", day: 16, time: "19:00", channel: "SOCIAL",

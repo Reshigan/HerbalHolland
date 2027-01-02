@@ -44,9 +44,9 @@ export const MARCH: Playbook[] = [
       },
       {
         key: "li-members-only", day: 2, time: "12:00", channel: "SOCIAL", linkedin: "only",
-        text: "Members only, ID every time. Everyone who shops with Herbal Holland is a member of Herbal Holland Rewards, joining is free for adults 18+, and we check ID at the door and the till on every visit.\n\nIt costs each visit a minute. What it gives back is worth more: we know who we're serving, our neighbours know we mean it, and every member gets the same straight answers.\n\nWhat we're learning, nearly 100 days in: rules kept every time are what make a new category feel ordinary.\n\nAdults 18+.\n#HerbalHolland",
-        short: "Members only, ID every time: it costs each visit a minute, and it's how we know who we're serving and how our neighbours know we mean it. Rules kept every time make a new category feel ordinary. #HerbalHolland",
-        card: { template: "headline", eyebrow: "What we're learning", headline: "Members only, ID every time.", sub: "A minute at the door on every visit, and why it's worth it." },
+        text: "Adults only, ID every time. Everyone who shops with Herbal Holland is 18 or over, member or not, and we check ID at the door and the till on every visit.\n\nIt costs each visit a minute. What it gives back is worth more: we know who we're serving, our neighbours know we mean it, and everyone gets the same straight answers.\n\nWhat we're learning, nearly 100 days in: rules kept every time are what make a new category feel ordinary.\n\nAdults 18+.\n#HerbalHolland",
+        short: "Adults only, ID every time: it costs each visit a minute, and it's how we know who we're serving and how our neighbours know we mean it. Rules kept every time make a new category feel ordinary. #HerbalHolland",
+        card: { template: "headline", eyebrow: "What we're learning", headline: "Adults only, ID every time.", sub: "A minute at the door on every visit, and why it's worth it." },
       },
       {
         key: "advisor", day: 2, time: "19:00", channel: "SOCIAL",
@@ -85,7 +85,7 @@ export const MARCH: Playbook[] = [
       },
       {
         key: "learn-questions", day: 8, time: "07:00", channel: "SOCIAL",
-        text: "100 days of your questions, answered.\n\nWhy do you check my ID every time? Everything we do is for adults 18+, so we check at the door and the till, on every visit.\nDo I need to be a member? Yes: everyone who shops with us is a member of Herbal Holland Rewards, and joining is free for adults 18+.\nHow do points work? You earn points on every rand, and climb from Seed to Harvest.\nCan I bring a friend? Yes, if they're 18 or over and bring their ID.\n\nMore answers in Learn: link in bio. Adults 18+.\n#HerbalHolland",
+        text: "100 days of your questions, answered.\n\nWhy do you check my ID every time? Everything we do is for adults 18+, so we check at the door and the till, on every visit.\nDo I need to be a member? Not to buy in store: give your name and show your ID. Members get member prices and points and can shop online, and joining is free for adults 18+.\nHow do points work? Members earn points on every rand, and climb from Seed to Harvest.\nCan I bring a friend? Yes, if they're 18 or over and bring their ID.\n\nMore answers in Learn: link in bio. Adults 18+.\n#HerbalHolland",
         short: "100 days of your questions, answered: why we check ID every time, whether you need to be a member, how points work, and whether you can bring a friend. Learn: link in bio. Adults 18+. #HerbalHolland",
         card: { template: "headline", eyebrow: "Learn", headline: "100 days of your questions.", sub: "ID, membership, points and friends, answered in plain English." },
         brief: "A 5-slide carousel, one question and its answer a slide, in plain type on the brand dark. No products in shot.",

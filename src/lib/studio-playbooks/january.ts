@@ -42,8 +42,8 @@ export const JANUARY: Playbook[] = [
       },
       {
         key: "linkedin-month", day: 2, time: "12:00", channel: "SOCIAL", linkedin: "only",
-        text: "A month in the hills: three things we're keeping. In late November we opened two new stores, in Hillcrest and Hilton. First, plain English: this month our Learn series teaches how to read a label, line by line. Second, the basics, every time: members only, adults 18+, ID at the door and the till, and a Good Neighbour Promise at each store. Third, time together: from this month, each store hosts a Gezellig evening every month. Thank you to our teams, our neighbours and our members for a warm first month. #HerbalHolland #HollandMeetsTheHills",
-        short: "A month in the hills, and three things we're keeping: plain English, starting with how to read a label; the basics every time, members only, adults 18+, ID at the door and the till; and time together, with a Gezellig evening at each store every month. #HerbalHolland",
+        text: "A month in the hills: three things we're keeping. In late November we opened two new stores, in Hillcrest and Hilton. First, plain English: this month our Learn series teaches how to read a label, line by line. Second, the basics, every time: adults 18+, ID at the door and the till, and a Good Neighbour Promise at each store. Third, time together: from this month, each store hosts a Gezellig evening every month. Thank you to our teams, our neighbours and our members for a warm first month. #HerbalHolland #HollandMeetsTheHills",
+        short: "A month in the hills, and three things we're keeping: plain English, starting with how to read a label; the basics every time, adults 18+, ID at the door and the till; and time together, with a Gezellig evening at each store every month. #HerbalHolland",
         card: { template: "headline", eyebrow: "A month in the hills", headline: "Three things we're keeping.", sub: "Plain English. The basics, every time. Time together." },
       },
       {
@@ -140,14 +140,14 @@ export const JANUARY: Playbook[] = [
       },
       {
         key: "open-day-questions", day: 16, time: "19:00", channel: "SOCIAL",
-        text: "Questions from Open Day, answered. Do I need to be a member? Yes, and joining Herbal Holland Rewards is free for adults 18+, online, in the app or at the till. Why ID every time? Everything we do is for adults 18+, so we check at the door and the till. Can I bring a friend? Yes, if they're 18 or over and bring their ID. Ask us more below. Adults 18+. #HerbalHolland",
-        short: "Questions from Open Day, answered: yes, it's members only, and joining is free for adults 18+. We check ID at the door and the till, every time. And yes, bring a friend, if they're 18+ with ID. Adults 18+. #HerbalHolland",
+        text: "Questions from Open Day, answered. Do I need to be a member? Not to buy in store: give your name and show your ID. Members get member prices and points and can shop online, and joining Herbal Holland Rewards is free for adults 18+. Why ID every time? Everything we do is for adults 18+, so we check at the door and the till. Can I bring a friend? Yes, if they're 18 or over and bring their ID. Ask us more below. Adults 18+. #HerbalHolland",
+        short: "Questions from Open Day, answered: you don't need to be a member to buy in store, and joining is free for member prices and points. We check ID at the door and the till, every time. And yes, bring a friend, if they're 18+ with ID. Adults 18+. #HerbalHolland",
         card: {
           template: "promise",
           headline: "Questions from Open Day",
-          lines: ["Members only? Yes, and joining is free", "Why ID every time? Everything we do is 18+", "Bring a friend? Yes, if they're 18+ with ID", "Your Rewards? In every store and online"],
+          lines: ["Need to be a member? Not in store", "Why ID every time? Everything we do is 18+", "Bring a friend? Yes, if they're 18+ with ID", "Your Rewards? In every store and online"],
         },
-        brief: "A 5-slide carousel over photos from Open Day (adults over 25, signed releases): one question per slide in the team's words: members only, ID every time, bringing a friend, Rewards in store and online, and \"ask us more below\".",
+        brief: "A 5-slide carousel over photos from Open Day (adults over 25, signed releases): one question per slide in the team's words: whether you need to be a member, ID every time, bringing a friend, Rewards in store and online, and \"ask us more below\".",
       },
       {
         key: "tonight", day: 17, time: "12:00", channel: "SOCIAL", pinned: true,

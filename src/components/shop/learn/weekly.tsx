@@ -23,7 +23,7 @@ const week = (slug: string, published: string, minutes: number, kicker: string, 
 export const WEEKLY: ArticleMeta[] = [
   week("install-the-app", "2026-11-09", 2, "The app", "products/windmill-cap", "How to install the app", "Your card, points and orders, one tap away. Here is how to put the app on an Android phone or an iPhone."),
   week("founding-members-list", "2026-11-16", 1, "Rewards", "products/harrington-jacket", "The Founding Members list, explained", "The first people to join get a numbered card. Here is how the list and your place on it work."),
-  week("rewards-card-at-the-till", "2026-11-23", 2, "Rewards", "products/starter-kit", "Your Rewards card at the till", "We serve members only, so the till starts with your QR code. What to have ready when you come in."),
+  week("rewards-card-at-the-till", "2026-11-23", 2, "Rewards", "products/starter-kit", "Your Rewards card at the till", "Your QR code brings up your member prices and points. What to have ready when you come in."),
   week("how-we-check-age", "2026-11-30", 1, "Responsible use", "products/smell-proof-pouch", "How we check your age, once", "Every member is an adult 18+. Here are the two ways to confirm it, and what we keep afterwards."),
   week("gift-vouchers", "2026-12-07", 2, "Rewards", "products/heritage-crewneck", "How gift vouchers work", "Bought in the app, sent by email and good for three years. What to know before you give one."),
   week("tiers-and-moving-up", "2026-12-14", 2, "Rewards", "products/sunset-hoodie", "Tiers, and how you move up", "Seed, Sprout, Bloom and Harvest: what each one takes, what it adds, and when it changes."),
@@ -97,7 +97,7 @@ function RewardsCard({ medical }: { medical: boolean }) {
   return (
     <>
       <P>
-        Herbal Holland is members only, and that includes the counter. The till needs your Rewards QR code scanned before a sale can go through, so it helps to have it open by the time you get there.
+        Your Rewards QR code is how the till finds your member prices and points, so it helps to have it open by the time you get there. Not a member? You can still buy in store: give your name and show your ID. You pay the standard price and earn no points.
       </P>
       <H2>Where to find it</H2>
       <P>

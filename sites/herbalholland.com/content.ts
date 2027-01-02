@@ -142,7 +142,7 @@ export const HOME = {
     items: [
       { key: "cbd", title: "Set limits", body: "By law, a Schedule 0 CBD supplement may hold no more than 600 mg of CBD per pack, for no more than 20 mg a day." },
       { key: "standards", title: "No medical advice", body: "The law allows only general, low-risk claims for these products. Nothing on this site is medical advice: for that, speak to a doctor or pharmacist." },
-      { key: "members", title: "Adults only", body: "We sell to members aged 18 and over, and we check ID. That is stricter than Schedule 0 asks." },
+      { key: "members", title: "Adults only", body: "We sell to adults aged 18 and over, and we check ID. That is stricter than Schedule 0 asks." },
       { key: "advisor", title: "Ask first", body: "Taking medication, pregnant or breastfeeding? Speak to a doctor or a pharmacist before you use CBD." },
     ],
     more: "Read our standards",
@@ -332,7 +332,7 @@ export const STORES = {
     updated: "2026-12-23",
     // In the same three states as the home page's line; {opening} is the day without its weekday.
     description: {
-      soon: "Every Herbal Holland store: opening in {next} on {opening}, with more towns to come. Members only, adults 18+.",
+      soon: "Every Herbal Holland store: opening in {next} on {opening}, with more towns to come. Adults 18+.",
       both: "Every Herbal Holland store: open now in {open}, opening in {next} on {opening}, with more towns to come. Adults 18+.",
       open: "Every Herbal Holland store: open in {open}, with more towns to come. Each store's opening hours, for adults 18+.",
     },
@@ -384,7 +384,7 @@ export const ABOUT = {
   meta: {
     title: "Our story and standards",
     updated: "2026-12-23",
-    description: "Where Herbal Holland comes from and the standards we keep: members only, adults 18+, ID checked at every visit, and no medical advice.",
+    description: "Where Herbal Holland comes from and the standards we keep: adults 18+, ID checked at every visit, and no medical advice.",
   },
   hero: {
     eyebrow: "About Herbal Holland",
@@ -429,10 +429,10 @@ export const ABOUT = {
     items: [
       {
         key: "members",
-        title: "Members only, and ID every time",
+        title: "Adults only, and ID every time",
         paragraphs: [
-          "We sell to members only, online and at the till. Joining Herbal Holland Rewards is free, and the key terms are shown in plain language before anyone accepts them.",
-          "Every member is an adult: we check ID at the till and again at every collection. Membership keeps our records straight, and it never makes anything lawful that isn't.",
+          "Our online shop is for members. In store, members get member prices and points, and an adult who doesn't want to join can buy by giving a name and showing ID. Joining Herbal Holland Rewards is free, and the key terms are shown in plain language before anyone accepts them.",
+          "Everyone we sell to is an adult: we check ID at the till and again at every collection. Membership keeps our records straight, and it never makes anything lawful that isn't.",
         ],
       },
       {
@@ -488,11 +488,11 @@ export const PRESS = {
         date: null,
         title: "Herbal Holland opens in KwaZulu-Natal, with stores in Raisethorpe (Pietermaritzburg), on the Bluff, in Hillcrest and in Hilton",
         pageTitle: "Herbal Holland opens in KwaZulu-Natal",
-        description: "Herbal Holland's stores are open in Raisethorpe (Pietermaritzburg), on the Bluff in Durban, in Hillcrest and in Hilton, for members aged 18+.",
+        description: "Herbal Holland's stores are open in Raisethorpe (Pietermaritzburg), on the Bluff in Durban, in Hillcrest and in Hilton, for adults 18+.",
         summary:
-          "Herbal Holland, a South African network of members-only stores for nutraceuticals, CBD and plant-based wellbeing, for adults 18+, has opened four stores in KwaZulu-Natal, in Raisethorpe (Pietermaritzburg), on the Bluff in Durban, in Hillcrest and in Hilton.",
+          "Herbal Holland, a South African network of stores for nutraceuticals, CBD and plant-based wellbeing, for adults 18+, has opened four stores in KwaZulu-Natal, in Raisethorpe (Pietermaritzburg), on the Bluff in Durban, in Hillcrest and in Hilton.",
         body: [
-          "Herbal Holland's stores in Raisethorpe (Pietermaritzburg), on the Bluff in Durban, in Hillcrest and in Hilton are open, for members aged 18 and over. Joining Herbal Holland Rewards is free, takes about a minute in store or on a phone, and gives members their member price from the first visit.",
+          "Herbal Holland's stores in Raisethorpe (Pietermaritzburg), on the Bluff in Durban, in Hillcrest and in Hilton are open, for adults aged 18 and over. Joining Herbal Holland Rewards is free, takes about a minute in store or on a phone, and gives members their member price from the first visit.",
           "Hillcrest opened on Sunday 22 November 2026 and Hilton on Friday 27 November 2026. Every Herbal Holland store is owned and run by Herbal Holland, a VantaX company, on one platform for the till, stock and membership.",
           "The name nods to Amsterdam, where many of Southern Africa's landraces became famous; the roots are here. The stores carry supplements, CBD, functional food and drink, and skin care, with accessories, grow gear and Herbal Holland apparel alongside. Each store's opening hours are on herbalholland.com.",
           "ID is checked at the till.",
@@ -540,11 +540,11 @@ export const PRESS = {
     },
     values: {
       owner: "Wholly owned by VantaX.",
-      what: "A South African network of stores and an online shop for nutraceuticals, CBD and plant-based wellbeing, for members aged 18 and over.",
+      what: "A South African network of stores and an online shop for nutraceuticals, CBD and plant-based wellbeing, for adults aged 18 and over.",
       range: "Supplements, CBD, functional food and drink, and skin care, with accessories, grow gear and apparel alongside.",
       distribution: "One distribution centre, in Durban. It serves our stores and is not open to the public.",
       model: "Company-owned: every store is owned and run by Herbal Holland, a VantaX company, on one platform.",
-      membership: "Members only. Herbal Holland Rewards is free to join and works in every store and online.",
+      membership: "Herbal Holland Rewards is free to join and works in every store and online. The online shop is for members; in store, adults can also buy without joining.",
       founding: "The first {cap} members of Herbal Holland Rewards get a numbered Founding Member card.",
       age: "Adults 18+ only, with ID checked at the till and at every collection.",
       storesNone: "Our stores are on their way.",
@@ -572,7 +572,7 @@ export const PRESS = {
     eyebrow: "How to write about us",
     title: "A few notes for your story",
     items: [
-      { key: "members", title: "Members", body: "We sell to members only, and joining Herbal Holland Rewards is free. Please call the people who buy from us members." },
+      { key: "members", title: "Members", body: "Joining Herbal Holland Rewards is free, and the online shop is for members. In store, adults can also buy without joining, so please don't describe us as members only." },
       { key: "adults", title: "Adults 18+", body: "Everything we do is for adults 18 and older. We check ID at the till and at every collection." },
       { key: "cbd", title: "CBD wellness", body: "Please don't describe our CBD wellness range as medicine or attach health claims to it." },
       { key: "pictures", title: "Pictures", body: "No consumption imagery, please: no smoking, no smoke and no cannabis leaves. Our brand is the windmill and the orange frame, and everyone in our pictures is over 25." },
@@ -611,7 +611,7 @@ export const CAREERS = {
     eyebrow: "Why Herbal Holland",
     title: "A place to do things properly",
     items: [
-      { key: "standards", title: "Standards to be proud of", body: "Members only, adults 18+, ID every time. Doing it properly is the job, not an extra." },
+      { key: "standards", title: "Standards to be proud of", body: "Adults 18+, ID every time. Doing it properly is the job, not an extra." },
       { key: "training", title: "Training from day one", body: "Learn the platform, ID checks and how to explain what we do in plain English before you serve your first member." },
       { key: "tools", title: "Tools that work", body: "Tills that keep going through load-shedding, and one system for stock, orders and members." },
       { key: "local", title: "Local, with a national brand", body: "Every store is run by Herbal Holland, so the job is close to home, with the whole network behind it." },
