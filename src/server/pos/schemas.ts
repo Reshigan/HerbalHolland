@@ -1,8 +1,12 @@
 // Request schemas shared by the /api/pos/* route handlers.
 import { z } from "zod";
 import { normaliseVoucherCode } from "@/lib/vouchers";
+import { GUEST_NAME_MAX, guestPhone } from "@/lib/guest";
 
 export const AgeCheck = z.enum(["NONE", "ID_SIGHTED", "ID_NUMBER", "VERIFIED"]);
+
+/** A customer who didn't join. A number the till accepted is never a reason to refuse a paid sale: an odd one is dropped. */
+export const GuestBody = z.object({ name: z.string().trim().min(2, "Enter the customer's name").max(GUEST_NAME_MAX), phone: z.string().max(40).nullish().transform((p) => (p ? guestPhone(p) : null)) });
 
 export const Uuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "Expected a client UUID");
 
@@ -36,6 +40,7 @@ export const SaleBody = z
     shiftId: z.string().nullish(),
     customerId: z.string().nullish(),
     memberNo: z.string().trim().max(20).nullish(),
+    guest: GuestBody.nullish(), // not a member: the name, and phone if given
     lines: z.array(z.object({ variantId: z.string().min(1), qty: z.number().int().min(1).max(999), unitPriceCents: z.number().int().min(0).optional() })).min(1, "The sale has no items").max(200),
     promoCode: z.string().trim().max(40).nullish(),
     pointsRedeemed: z.number().int().min(0).optional(),
@@ -66,6 +71,7 @@ export const SaleBody = z
   .refine((b) => !!b.trade || !b.payments.some((p) => p.method === "ACCOUNT"), { message: "On account is for trade sales only: choose the trade account first", path: ["payments"] })
   // A comp code is checked and used up on the server, so it needs the connection, and it is never a trade sale.
   .refine((b) => !b.compCode || (!b.offline && !b.trade), { message: "Comps need a connection and can't be trade sales", path: ["compCode"] })
+  .refine((b) => !b.guest || (!b.trade && !b.customerId && !b.memberNo), { message: "A sale is for a member, a trade account or a named customer: choose one", path: ["guest"] })
   .refine((b) => !b.trade || (!b.customerId && !b.memberNo && !(b.pointsRedeemed ?? 0) && !b.payments.some((p) => p.method === "VOUCHER")), {
     message: "A trade sale is for the trade account: no member, points or gift vouchers",
     path: ["trade"],

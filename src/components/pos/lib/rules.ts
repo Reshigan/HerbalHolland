@@ -29,7 +29,7 @@ export function quickCash(exactCents: number): number[] {
 
 /** Maps the compliance engine's messages to the action the cashier can take. */
 export function classifyBlock(message: string): BlockKind {
-  if (/^Members only/i.test(message)) return "MEMBER";
+  if (/^(Members only|Who is buying)/i.test(message)) return "MEMBER";
   if (/isn't available to trade customers|isn't approved to buy|isn't available right now/i.test(message)) return "TRADE";
   if (/^Age verification required/i.test(message)) return "AGE";
   if (/^Under \d+/i.test(message)) return "UNDERAGE";

@@ -176,6 +176,10 @@ export function receiptBytes(r: ReceiptDTO, o: ReceiptOptions): Uint8Array {
     p.para(`Herbal Holland Rewards - ${r.customer.name} (${maskMemberNo(r.customer.memberNo)})`);
     if (!r.queued && !training) p.row(`Points earned ${fmtPoints(r.pointsEarned)}`, `Balance ${fmtPoints(r.customer.points)}`);
   }
+  if (r.guest && !r.buyer) {
+    p.rule();
+    p.para(`Customer: ${r.guest.name}`);
+  }
   if (r.buyer) {
     p.rule();
     p.para(`Buyer: ${r.buyer.name}`);

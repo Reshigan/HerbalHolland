@@ -13,6 +13,7 @@ import { queueSaleInvoice } from "./invoices";
 import { isOffer, offerPromo, redeemOffers } from "./offers";
 import { dropBlocks } from "./drops";
 import { checkTradeBasket, evaluateBasket } from "./compliance";
+import type { Guest } from "@/lib/guest";
 import type { RegClass } from "@/lib/compliance";
 import { asList } from "@/lib/json-list";
 import { redeemVoucherTx, restoreVoucherTx, VoucherError } from "./shop/vouchers";
@@ -70,6 +71,7 @@ type PostArgs = {
   soldById?: string | null;
   deviceId?: string | null;
   customerId?: string | null;
+  guest?: Guest | null;
   /** WHOLESALE: the trade account that bought (the buyer block carries its legal name, address and VAT number). */
   tradeAccountId?: string | null;
   quote: {
@@ -127,6 +129,7 @@ export async function postSaleTx(t: Tx, a: PostArgs) {
     data: {
       id: a.id, number: a.number, storeId: a.storeId, channel: a.channel, orderId: a.orderId, shiftId: a.shiftId,
       staffId: a.staffId, soldById: a.soldById && a.soldById !== a.staffId ? a.soldById : null, deviceId: a.deviceId, customerId: a.customerId, tradeAccountId: a.tradeAccountId ?? null,
+      guestName: a.guest?.name, guestPhone: a.guest?.phone,
       subtotalCents: a.quote.subtotalCents + extra, discountCents: a.quote.discountCents, totalCents: total, vatCents: vat, memberSavingsCents: memberSavings,
       costCents: 0, promoCode: a.promoCode, promotionId: a.quote.promotionId, campaignId, ageCheck: a.ageCheck,
       buyer: a.buyer ?? undefined, offline: a.offline, createdAt: a.createdAt, note: a.note ?? (a.tradeOrderRef ? `Trade order ${a.tradeOrderRef}` : undefined),
@@ -266,6 +269,7 @@ export type PosSaleInput = {
   shiftId?: string | null;
   customerId?: string | null;
   memberNo?: string | null; // a member the till took from their card while offline
+  guest?: Guest | null; // a customer who didn't join: recorded on the sale only
   /** Who built the basket when a dispenser stepped in to complete the sale (credited with it for commission). Ignored
    *  unless it's an active user at the store. */
   soldById?: string | null;
@@ -419,6 +423,7 @@ export async function postPosSale(input: PosSaleInput, ctx: { storeId: string; d
     ageCheckedAtCounter: input.ageCheck === "ID_SIGHTED" || input.ageCheck === "ID_NUMBER",
     staffCanDispense: staff.canDispense,
     memberScanned: input.memberScanned,
+    guest: input.guest,
   };
   const comp = await evaluateBasket(basket);
   const customer = comp.ctx.record;
@@ -461,7 +466,7 @@ export async function postPosSale(input: PosSaleInput, ctx: { storeId: string; d
     const sale = await postSaleTx(t, {
       note: gift ? `Comp by ${gift.createdBy}` : undefined,
       id: input.id, number, storeId: ctx.storeId, channel: "POS", shiftId: input.shiftId, staffId: ctx.staffId, soldById: soldBy?.id,
-      deviceId: ctx.deviceId, customerId: customer?.id, quote: gone.length ? { ...q, offerIds: q.offerIds.filter((id) => !gone.includes(id)) } : q,
+      deviceId: ctx.deviceId, customerId: customer?.id, guest: customer ? null : input.guest, quote: gone.length ? { ...q, offerIds: q.offerIds.filter((id) => !gone.includes(id)) } : q,
       promoCode: input.promoCode, payments: tenders, pointsRedeemed: points, redeemNow: true, ageCheck: input.ageCheck ?? (customer?.ageVerifiedAt ? "VERIFIED" : "NONE"),
       offline, createdAt, campaignId: input.campaignId, buyer: input.buyer, vouchers, actor,
     });
@@ -706,7 +711,7 @@ async function refundSaleLeased(a: Parameters<typeof refundSale>[0]) {
     const refund = await t.sale.create({
       data: {
         id: a.id, number: a.number, kind: "REFUND", refundOfId: orig.id, channel: orig.channel, storeId: orig.storeId,
-        shiftId: a.shiftId, staffId: a.staffId, deviceId: a.deviceId, customerId: orig.customerId, tradeAccountId: orig.tradeAccountId,
+        shiftId: a.shiftId, staffId: a.staffId, deviceId: a.deviceId, customerId: orig.customerId, tradeAccountId: orig.tradeAccountId, guestName: orig.guestName, guestPhone: orig.guestPhone,
         subtotalCents: -amount, discountCents: 0, totalCents: -(amount + extra), vatCents: -(vat + extraVat), costCents: 0, memberSavingsCents: -saved,
         pointsEarned: -earnedBack, note: a.reason, buyer: orig.buyer ?? undefined,
       },

@@ -1,3 +1,4 @@
+import { displayPhone } from "@/lib/sa";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, ShieldAlert, ShieldCheck, ShieldOff } from "lucide-react";
@@ -128,6 +129,11 @@ export default async function BatchPage({ params, searchParams }: { params: Prom
                           {s.firstName} {s.lastName ?? ""}
                           <span className="block font-mono text-xs font-normal text-ink-500">{s.memberNo}</span>
                         </Link>
+                      ) : s.guestName ? (
+                        <span className="text-ink-850">
+                          {s.guestName}
+                          <span className="block text-xs text-ink-500">Not a member{s.guestPhone ? ` · ${displayPhone(s.guestPhone)}` : ", no number given"}</span>
+                        </span>
                       ) : (
                         <span className="text-ink-500">Walk-in (no member)</span>
                       )}

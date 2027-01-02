@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import { zar } from "@/lib/money";
 import { fmtDate, fmtDay, fmtTime } from "@/lib/format";
 import { fmtPoints } from "@/lib/loyalty-rules";
+import { displayPhone } from "@/lib/sa";
 import { Chip, PosButton, TIER_CHIP, tierName, Stepper, TextInput } from "../ui";
 import { tradeTermsLabel } from "../lib/rules";
 import { FactsChips, FactsSheet, hasFacts } from "./facts-sheet";
@@ -59,6 +60,8 @@ export function WelcomeGiftButton({ gift, onAdd, className }: { gift: WelcomeGif
 
 export function CustomerCard({
   customer,
+  guest,
+  onGuest,
   ageCheck,
   joinSavingsCents = 0,
   online = true,
@@ -73,6 +76,10 @@ export function CustomerCard({
   onReferralCredit,
 }: {
   customer: CustomerDetail | null;
+  /** A customer who doesn't want to join, named on this sale. */
+  guest?: Cart["guest"];
+  /** Takes (or corrects) that name; absent when HQ keeps the till members only. */
+  onGuest?: () => void;
   ageCheck: Cart["ageCheck"];
   joinSavingsCents?: number;
   online?: boolean;
@@ -96,11 +103,17 @@ export function CustomerCard({
             <UserRound className="h-5 w-5" />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="font-semibold text-white">No member yet</div>
-            <div className="text-xs text-ink-400">{ageCheck ? `Age checked at the counter (${ageCheck === "ID_NUMBER" ? "SA ID number" : "ID sighted"})` : "Members only: add the member or sign them up (free, about 20 seconds)"}</div>
+            <div className="truncate font-semibold text-white">{guest ? guest.name : "No member yet"}</div>
+            {guest?.phone && <div className="text-xs text-ink-300">{displayPhone(guest.phone)}</div>}
+            <div className="text-xs text-ink-400">{ageCheck ? `Age checked at the counter (${ageCheck === "ID_NUMBER" ? "SA ID number" : "ID sighted"})` : guest ? "Not a member" : onGuest ? "Add the member, or take the customer's name" : "Members only: add the member or sign them up (free, about 20 seconds)"}</div>
           </div>
+          {guest && (
+            <button type="button" onClick={onDetach} aria-label={`Remove ${guest.name} from the sale`} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-300 hover:bg-ink-850">
+              <X className="h-5 w-5" />
+            </button>
+          )}
         </div>
-        {joinSavingsCents > 0 && (
+        {joinSavingsCents > 0 && !guest && (
           <button type="button" onClick={onFind} className="mt-3 flex min-h-12 w-full items-center gap-2.5 rounded-xl bg-brand-500/15 px-3 py-2 text-left ring-1 ring-brand-500/40 transition hover:bg-brand-500/20" data-testid="join-prompt">
             <Sparkles className="h-5 w-5 shrink-0 text-brand-400" />
             <span className="text-[0.85rem] leading-snug text-brand-100">
@@ -117,6 +130,11 @@ export function CustomerCard({
             <UserPlus className="h-4 w-4" /> New member
           </PosButton>
         </div>
+        {onGuest && (
+          <PosButton variant="secondary" onClick={onGuest} className="mt-2 w-full px-3" data-testid="guest">
+            {guest ? "Change name or number" : "Not a member"}
+          </PosButton>
+        )}
         {/* Rare actions share one row, so the basket starts higher on a 10-inch tablet. */}
         <div className="mt-2 flex gap-2">
         {onScan && (
@@ -425,7 +443,7 @@ export function CartPanel({
                 <ul className="mt-2 space-y-2">
                   {parked.map((p) => {
                     const items = p.cart.lines.reduce((n, l) => n + l.qty, 0);
-                    const who = p.cart.trade?.name ?? (p.cart.customer ? `${p.cart.customer.firstName} ${p.cart.customer.lastName ?? ""}`.trim() : "Walk-in");
+                    const who = p.cart.trade?.name ?? (p.cart.customer ? `${p.cart.customer.firstName} ${p.cart.customer.lastName ?? ""}`.trim() : (p.cart.guest?.name ?? "Walk-in"));
                     return (
                       <li key={p.id} className="flex items-center gap-2">
                         <button

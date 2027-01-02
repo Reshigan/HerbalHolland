@@ -72,6 +72,7 @@ export async function receipt(saleId: string, storeId: string): Promise<ReceiptD
       tier: s.customer.tier as TierKey,
       points: s.customer.points,
     },
+    ...(s.guestName && { guest: { name: s.guestName, phone: s.guestPhone } }),
     lines: s.lines.map((l) => ({
       id: l.id,
       variantId: l.variantId,
@@ -166,14 +167,15 @@ function saleMatch(q: string): Prisma.SaleWhereInput {
   const digits = q.replace(/\D/g, "");
   const words = q.split(/\s+/).filter(Boolean);
   if (memberNo) or.push({ customer: { memberNo } });
-  else if (phone) or.push({ customer: { phone } });
-  else if (/^\d{4,9}$/.test(digits) && digits.length === q.replace(/\s/g, "").length) or.push({ customer: { phone: { endsWith: digits } } });
+  else if (phone) or.push({ customer: { phone } }, { guestPhone: phone });
+  else if (/^\d{4,9}$/.test(digits) && digits.length === q.replace(/\s/g, "").length) or.push({ customer: { phone: { endsWith: digits } } }, { guestPhone: { endsWith: digits } });
   else if (/[A-Z]/i.test(q)) {
     or.push(
       words.length > 1
         ? { customer: { firstName: { startsWith: words[0] }, lastName: { startsWith: words.slice(1).join(" ") } } }
         : { customer: { OR: [{ firstName: { startsWith: q } }, { lastName: { startsWith: q } }] } },
       { tradeAccount: { name: { contains: q } } },
+      { guestName: { contains: q } },
     );
   }
   return { OR: or };
@@ -193,7 +195,7 @@ export async function salesHistory(storeId: string, opts: { q?: string; before?:
     orderBy: { createdAt: "desc" },
     take: PAGE + 1,
     select: {
-      id: true, number: true, kind: true, channel: true, createdAt: true, totalCents: true, offline: true, staffId: true, soldById: true,
+      id: true, number: true, kind: true, channel: true, createdAt: true, totalCents: true, guestName: true, offline: true, staffId: true, soldById: true,
       customer: { select: { firstName: true, lastName: true } },
       tradeAccount: { select: { name: true } },
       staff: { select: { name: true } },
@@ -213,7 +215,7 @@ export async function salesHistory(storeId: string, opts: { q?: string; before?:
     channel: s.channel,
     createdAt: s.createdAt.toISOString(),
     totalCents: s.totalCents,
-    customer: s.customer ? [s.customer.firstName, s.customer.lastName].filter(Boolean).join(" ") : (s.tradeAccount?.name ?? null), // a trade sale names the account
+    customer: s.customer ? [s.customer.firstName, s.customer.lastName].filter(Boolean).join(" ") : (s.tradeAccount?.name ?? s.guestName), // a trade sale names the account; a non-member's sale, who bought
     staff: s.staff?.name ?? null,
     soldBy: (s.soldById && s.soldById !== s.staffId && sellerName.get(s.soldById)) || null,
     methods: [...new Set(s.payments.map((p) => p.method))],

@@ -12,6 +12,7 @@ import { checkCompliance, incentiveExcluded, REG_CLASS_LABEL } from "@/lib/compl
 import { search as searchProducts, searchIndex } from "@/lib/pos-search";
 import { zar, zarWhole } from "@/lib/money";
 import { voucherCodeFrom } from "@/lib/vouchers";
+import type { Guest } from "@/lib/guest";
 import { canApproveAtTill } from "@/lib/pos-refund";
 import { api, ApiError, errorText, OfflineError, TillError } from "../lib/api";
 import { priceBasket, redeemableCents, type PricingData } from "../lib/pricing";
@@ -23,7 +24,7 @@ import { usePos } from "../context";
 import { Confirm, PosButton, Sheet } from "../ui";
 import { Catalog, type Filter } from "./catalog";
 import { CartPanel, CustomerCard, TradeCard, WelcomeGiftButton, type VariantIndex, type WelcomeGift } from "./cart-panel";
-import { CustomerSheet } from "./customer-sheet";
+import { CustomerSheet, type CustomerMode } from "./customer-sheet";
 import { TradeSheet } from "./trade-sheet";
 import { ComplianceSheet } from "./compliance-sheet";
 import { PaymentSheet, FULL_INVOICE_OVER_CENTS, type PaymentResult, type VoucherScan } from "./payment-sheet";
@@ -48,7 +49,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
   const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>({ kind: "all" });
-  const [custSheet, setCustSheet] = useState<null | "find" | "new">(null);
+  const [custSheet, setCustSheet] = useState<null | CustomerMode>(null);
   const [custQuery, setCustQuery] = useState<string | undefined>();
   const [tradeSheet, setTradeSheet] = useState(false);
   const [scanning, setScanning] = useState<null | "product" | "member">(null);
@@ -328,6 +329,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
         items,
         channel: "POS",
         customer: cu ? { ageVerified: cu.ageVerified, age: cu.age, patient: cu.patient ? { active: true, remainingGrams: cu.patient.remainingGrams, authNumber: cu.patient.authNumber } : null } : null,
+        guest: !!c.guest,
         storeLicences: boot.store.licences,
         ageCheckedAtCounter: c.ageCheck === "ID_SIGHTED" || c.ageCheck === "ID_NUMBER",
         staffCanDispense: me.canDispense,
@@ -348,7 +350,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
     async (c: Cart): Promise<ComplianceDTO> => {
       if (onlineRef.current) {
         try {
-          return await api<ComplianceDTO>("/api/pos/compliance", { body: { items: c.lines, customerId: c.customer?.id || null, ageCheck: c.ageCheck, memberScanned: c.memberScanned || training } });
+          return await api<ComplianceDTO>("/api/pos/compliance", { body: { items: c.lines, customerId: c.customer?.id || null, ageCheck: c.ageCheck, memberScanned: c.memberScanned || training, guest: c.guest } });
         } catch (e) {
           if (!(e instanceof OfflineError)) throw e;
         }
@@ -513,6 +515,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
     staff: me.name,
     soldBy: soldBy?.name ?? null,
     customer: c.customer ? { id: c.customer.id, name: `${c.customer.firstName} ${c.customer.lastName ?? ""}`.trim(), memberNo: c.customer.memberNo, tier: c.customer.tier, points: c.customer.points } : null,
+    guest: c.guest,
     lines: q.lines.map((l) => {
       const e = index.get(l.variantId)!;
       return { id: l.variantId, variantId: l.variantId, name: e.product.name, variantName: e.variant.name, sku: e.variant.sku, qty: l.qty, unitPriceCents: l.unitPriceCents, discountCents: l.discountCents, offerCents: 0, totalCents: l.totalCents, vatCents: l.vatCents, exCents: l.exCents ?? l.totalCents - l.vatCents, refundedQty: 0 };
@@ -563,10 +566,10 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
     pos.setBusy(false);
     setDone({ receipt, invoiceTo });
     if (!receipt.queued && !receipt.training) void pos.refreshBoot();
-    // Members get no printed receipt (their purchases are in the member app); only a trade sale's tax invoice auto-prints,
+    // Members get no printed receipt (their purchases are in the member app); a trade sale's tax invoice and a non-member's receipt auto-print,
     // with the drawer pulse riding on it for cash. The drawer opens on cash either way when the setting is on (never in training).
     const cash = receipt.payments.some((p) => p.method === "CASH");
-    if (receipt.channel === "WHOLESALE" && printerPaired(pos.printer) && pos.printer.autoPrint) pos.print({ kind: "receipt", receipt, drawer: cash });
+    if ((receipt.channel === "WHOLESALE" || receipt.guest) && printerPaired(pos.printer) && pos.printer.autoPrint) pos.print({ kind: "receipt", receipt, drawer: cash });
     else if (cash) pos.openDrawer("cash");
   };
 
@@ -602,6 +605,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
       shiftId: boot.shift?.id ?? null,
       customerId: c.customer?.id || null,
       memberNo: c.customer?.offline ? c.customer.memberNo : null,
+      guest: c.customer || c.trade ? null : c.guest,
       lines: c.lines.map((l) => ({ variantId: l.variantId, qty: l.qty, unitPriceCents: unit.get(l.variantId) ?? 0 })),
       promoCode: c.code,
       pointsRedeemed: r.points,
@@ -741,23 +745,37 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
     }
   };
 
+  const guestSales = !!boot.settings.compliance.guestSales;
+  /** A customer who doesn't want to join: named on this sale only. Charging carries on if that is what asked for the name. */
+  const pickGuest = (guest: Guest) => {
+    setCustSheet(null);
+    setCustQuery(undefined);
+    // Correcting the name keeps the ID check; coming from a member or a trade account starts it again.
+    const next: Cart = { ...cartRef.current, guest, customer: null, trade: null, memberScanned: false, ageCheck: cartRef.current.customer || cartRef.current.trade ? null : cartRef.current.ageCheck };
+    setCart(next);
+    pos.toast(`${guest.name} added to the sale`);
+    if (resumeCheckout.current) {
+      resumeCheckout.current = false;
+      void checkout(next);
+    }
+  };
   const pickCustomer = (c: CustomerDetail, message = `${c.firstName} added to the sale`, tone: "ok" | "warn" = "ok", scanned = false) => {
     // The same member looked up again (back online) keeps their scan; anyone else needs their own.
     const memberScanned = scanned || (cartRef.current.memberScanned && cartRef.current.customer?.memberNo === c.memberNo);
-    setCart((x) => ({ ...x, customer: c, ageCheck: null, trade: null, memberScanned })); // a member ends trade mode: never both
+    setCart((x) => ({ ...x, customer: c, guest: null, ageCheck: null, trade: null, memberScanned })); // a member ends trade mode: never both
     setCustSheet(null);
     setCustQuery(undefined);
     pos.toast(message, tone);
     if (resumeCheckout.current || stageRef.current === "compliance") {
       resumeCheckout.current = false;
-      void checkout({ ...cartRef.current, customer: c, ageCheck: null, trade: null, memberScanned });
+      void checkout({ ...cartRef.current, customer: c, guest: null, ageCheck: null, trade: null, memberScanned });
     } else if (scanned && !training && onlineRef.current) void findMemberOrders(c.memberNo);
   };
 
   // ── Trade-sale mode ─────────────────────────────────────────────────────
   /** The account chosen: the basket re-quotes at its trade prices (ex VAT); any member and counter check go. */
   const pickTrade = (a: TradeAccountDTO) => {
-    setCart((x) => ({ ...x, trade: a, customer: null, ageCheck: null, memberScanned: false }));
+    setCart((x) => ({ ...x, trade: a, customer: null, guest: null, ageCheck: null, memberScanned: false }));
     setTradeSheet(false);
     pos.toast(a.status === "ON_HOLD" ? `Trade sale for ${a.name}. The account is on hold, so money only.` : `Trade sale for ${a.name} (prices ex VAT)`, a.status === "ON_HOLD" ? "warn" : "ok");
   };
@@ -846,6 +864,8 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
         ) : (
           <CustomerCard
             customer={cart.customer}
+            guest={cart.guest}
+            onGuest={guestSales ? () => setCustSheet("guest") : undefined}
             ageCheck={cart.ageCheck}
             joinSavingsCents={cart.lines.length ? quote.joinSavingsCents : 0}
             online={online}
@@ -854,7 +874,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
             onAddGift={addGift}
             onFind={() => setCustSheet("find")}
             onNew={() => setCustSheet("new")}
-            onDetach={() => setCart((c) => ({ ...c, customer: null, ageCheck: null, memberScanned: false }))}
+            onDetach={() => setCart((c) => ({ ...c, customer: null, guest: null, ageCheck: null, memberScanned: false }))}
             onScan={() => setScanning("member")}
             onTrade={() => setTradeSheet(true)}
             onReferralCredit={voucherScanned}
@@ -900,7 +920,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold text-white">
-                  {cart.trade ? `Trade · ${cart.trade.name}` : cart.customer ? `${cart.customer.firstName} ${cart.customer.lastName ?? ""}`.trim() : units ? "Basket" : "Basket is empty"}
+                  {cart.trade ? `Trade · ${cart.trade.name}` : cart.customer ? `${cart.customer.firstName} ${cart.customer.lastName ?? ""}`.trim() : cart.guest ? cart.guest.name : units ? "Basket" : "Basket is empty"}
                 </span>
                 <span className="block truncate text-xs text-ink-400">{units ? `${units} item${units === 1 ? "" : "s"}${quote.discountCents + quote.memberSavingsCents ? ` · −${zarWhole(quote.discountCents + quote.memberSavingsCents)}` : ""}` : "Tap products to add"}</span>
               </span>
@@ -927,6 +947,8 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
         onClose={() => (setCustSheet(null), setCustQuery(undefined), (resumeCheckout.current = false))}
         onPick={(c, scanned) => pickCustomer(c, undefined, "ok", scanned)}
         onCreated={(c) => pickCustomer(c, undefined, "ok", true)}
+        onGuest={guestSales ? pickGuest : undefined}
+        guest={cart.guest}
         online={online}
         joinUrl={boot.joinUrl}
         minAge={boot.settings.compliance.minAge}
@@ -990,6 +1012,15 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
           resumeCheckout.current = true;
           setCustSheet("find");
         }}
+        onGuest={
+          guestSales
+            ? () => {
+                setStage(null);
+                resumeCheckout.current = true;
+                setCustSheet("guest");
+              }
+            : undefined
+        }
         onScanMember={() => {
           setStage(null);
           resumeCheckout.current = true;
@@ -1029,6 +1060,7 @@ export function SellScreen({ cart, setCart, apiRef }: { cart: Cart; setCart: (c:
           online={online}
           tapProvider={training ? "SIMULATED" : boot.tapProvider}
           points={cart.customer && !cart.trade ? { balance: cart.customer.points, eligibleCents: redeemableCents(payQuote), minRedeem: boot.settings.loyalty.minRedeem } : null}
+          buyerName={cart.guest?.name}
           needsBuyer={!cart.trade && payQuote.totalCents > FULL_INVOICE_OVER_CENTS}
           voucherScan={cart.trade ? null : voucherScan}
           trade={cart.trade}

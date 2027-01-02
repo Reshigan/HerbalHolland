@@ -40,9 +40,11 @@ const TITLE: Record<BlockKind, string> = {
   OTHER: "Can't complete this sale yet",
 };
 
+const WHO = "Who is buying"; // the member rule where non-members may buy with their name
+
 /** The block's message without a lead-in that repeats its title ("Members only: add the member…" under "Members only"). */
 function blockText(kind: BlockKind, message: string) {
-  const title = TITLE[kind];
+  const title = message.startsWith(WHO) ? WHO : TITLE[kind];
   if (!message.toLowerCase().startsWith(title.toLowerCase())) return message;
   const rest = message.slice(title.length).replace(/^[\s:—–-]+/, "");
   return rest ? rest[0].toUpperCase() + rest.slice(1) : message;
@@ -59,6 +61,7 @@ export function ComplianceSheet({
   onClose,
   onAgeCheck,
   onFindPatient,
+  onGuest,
   onScanMember,
   onManagerApprove,
   onRemoveLicensed,
@@ -78,6 +81,8 @@ export function ComplianceSheet({
   onClose: () => void;
   onAgeCheck: (method: "ID_SIGHTED" | "ID_NUMBER", idNumber?: string) => void;
   onFindPatient: () => void;
+  /** HQ allows sales to customers who don't want to join: takes their name. */
+  onGuest?: () => void;
   onScanMember: () => void;
   /** No QR to scan (dead phone): a manager approves the sale without it, audited. */
   onManagerApprove: () => void;
@@ -113,7 +118,7 @@ export function ComplianceSheet({
                   <Icon className="h-5 w-5" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="font-semibold text-white">{TITLE[b.kind]}</div>
+                  <div className="font-semibold text-white">{b.message.startsWith(WHO) ? WHO : TITLE[b.kind]}</div>
                   <p className="mt-0.5 text-sm text-ink-300">{blockText(b.kind, b.message)}</p>
                 </div>
               </div>
@@ -157,6 +162,11 @@ export function ComplianceSheet({
                   ) : (
                     <PosButton variant="secondary" onClick={onFindPatient}>
                       <UserRound className="h-4 w-4" /> Find or sign up the member
+                    </PosButton>
+                  )}
+                  {!customer && onGuest && (
+                    <PosButton variant="secondary" onClick={onGuest} data-testid="block-guest">
+                      Not a member
                     </PosButton>
                   )}
                 </div>

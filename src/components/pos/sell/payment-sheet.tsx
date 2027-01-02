@@ -42,6 +42,7 @@ export function PaymentSheet({
   tapProvider,
   points,
   needsBuyer,
+  buyerName = "",
   voucherScan,
   trade,
   allowComp = true,
@@ -61,6 +62,8 @@ export function PaymentSheet({
   tapProvider: TapProviderKind;
   points?: { balance: number; eligibleCents: number; minRedeem: number } | null;
   needsBuyer?: boolean;
+  /** A non-member's name, already taken: starts the buyer details off. */
+  buyerName?: string;
   voucherScan?: VoucherScan | null;
   /** Trade-sale mode: the account buying (its terms decide whether "On account" is offered, and for how much). */
   trade?: TradeAccountDTO | null;
@@ -78,7 +81,7 @@ export function PaymentSheet({
   const [panel, setPanel] = useState<Panel>(null);
   const [amountText, setAmountText] = useState<string | null>(null); // null = "whatever is still due"
   const [tapping, setTapping] = useState<number | null>(null);
-  const [buyer, setBuyer] = useState<Buyer>({ name: "", address: "", vatNumber: "" });
+  const [buyer, setBuyer] = useState<Buyer>({ name: buyerName, address: "", vatNumber: "" });
   const [error, setError] = useState<string | null>(null);
   const [titled, setTitled] = useState<{ message: string; title: string } | null>(null); // heading for a TillError
   const [busy, setBusy] = useState(false);

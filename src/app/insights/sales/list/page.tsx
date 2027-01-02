@@ -24,7 +24,7 @@ export default async function SalesList({ searchParams }: { searchParams: Promis
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * SIZE,
       take: SIZE,
-      select: { id: true, number: true, kind: true, channel: true, totalCents: true, createdAt: true, store: { select: { name: true } }, customer: { select: { firstName: true, lastName: true, memberNo: true } } },
+      select: { id: true, number: true, kind: true, channel: true, guestName: true, totalCents: true, createdAt: true, store: { select: { name: true } }, customer: { select: { firstName: true, lastName: true, memberNo: true } } },
     }),
     db.sale.count({ where }),
   ]);
@@ -35,7 +35,7 @@ export default async function SalesList({ searchParams }: { searchParams: Promis
         {sales.length ? (
           <ul>
             {sales.map((s) => (
-              <Row key={s.id} href={insightHref(`/insights/sales/${s.id}`, sp)} title={s.customer ? memberName(s.customer) : "Walk-in"} sub={`${s.kind === "SALE" ? "" : "Refund · "}${fmtDay(s.createdAt)} ${fmtTime(s.createdAt)} · ${s.store.name}`} value={zar(s.totalCents)} valueSub={s.number} />
+              <Row key={s.id} href={insightHref(`/insights/sales/${s.id}`, sp)} title={s.customer ? memberName(s.customer) : (s.guestName ?? "Walk-in")} sub={`${s.kind === "SALE" ? "" : "Refund · "}${fmtDay(s.createdAt)} ${fmtTime(s.createdAt)} · ${s.store.name}`} value={zar(s.totalCents)} valueSub={s.number} />
             ))}
           </ul>
         ) : (

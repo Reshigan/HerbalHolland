@@ -28,6 +28,7 @@ export function ReceiptSheet({ receipt, invoiceTo, onPrint, onDone }: { receipt:
   const offer = Math.max(0, receipt.offerCents ?? 0);
   const deals = receipt.discountCents - offer;
   const trade = receipt.channel === "WHOLESALE" ? (receipt.trade ?? null) : null;
+  const paper = !!trade || !!receipt.guest; // members have theirs in the app
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
@@ -51,11 +52,11 @@ export function ReceiptSheet({ receipt, invoiceTo, onPrint, onDone }: { receipt:
       open
       onClose={onDone}
       title={training ? "Practice sale: nothing is real" : receipt.queued ? "Sale saved offline" : "Sale complete"}
-      subtitle={`${receipt.number}${trade ? ` · ${trade.name}` : receipt.customer ? ` · ${receipt.customer.name}` : ""}`}
+      subtitle={`${receipt.number}${trade ? ` · ${trade.name}` : receipt.customer || receipt.guest ? ` · ${(receipt.customer ?? receipt.guest)!.name}` : ""}`}
       size="md"
       footer={
-        <div className={trade ? "grid grid-cols-2 gap-2" : "grid"}>
-          {trade && (
+        <div className={paper ? "grid grid-cols-2 gap-2" : "grid"}>
+          {paper && (
             <PosButton variant="outline" size="lg" onClick={onPrint}>
               <Printer className="h-5 w-5" /> Print receipt
             </PosButton>
@@ -153,7 +154,7 @@ export function ReceiptSheet({ receipt, invoiceTo, onPrint, onDone }: { receipt:
       )}
 
       <div className="mt-5">
-        {training ? null : !trade ? (
+        {training ? null : !trade && !receipt.guest ? (
           receipt.customer && (
             // Members get no paper or emailed receipt: the sale and its tax invoice sit in the member app under Purchases.
             <div className="flex items-center gap-3 rounded-2xl bg-ink-850 px-4 py-3 text-sm text-ink-200 ring-1 ring-ink-800" data-testid="in-member-app">
@@ -174,9 +175,9 @@ export function ReceiptSheet({ receipt, invoiceTo, onPrint, onDone }: { receipt:
         ) : (
           <form onSubmit={send} className="rounded-2xl bg-ink-850 p-4 ring-1 ring-ink-800">
             <label htmlFor="inv-email" className="text-sm font-semibold text-white">
-              Email the tax invoice?
+              {trade ? "Email the tax invoice?" : "Email the receipt?"}
             </label>
-            <p className="mb-3 mt-0.5 text-xs text-ink-400">Optional: a copy to another address.</p>
+            <p className="mb-3 mt-0.5 text-xs text-ink-400">{trade ? "Optional: a copy to another address." : "Optional: only used to send this receipt."}</p>
             <div className="flex gap-2">
               <TextInput id="inv-email" type="email" inputMode="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.co.za" />
               <PosButton type="submit" variant="secondary" busy={busy}>

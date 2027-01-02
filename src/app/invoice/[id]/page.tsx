@@ -261,7 +261,7 @@ export default async function InvoicePage({ params, searchParams }: Props) {
                 {/* No phone or email: this page opens from the receipt's QR code, for anyone holding the receipt. */}
               </>
             ) : (
-              <p className="mt-2 text-sm text-ink-700">Walk-in customer</p>
+              <p className={s.guestName ? "mt-2 font-semibold text-ink-950" : "mt-2 text-sm text-ink-700"}>{s.guestName ?? "Walk-in customer"}</p>
             )}
             {order && (
               <p className="mt-2 text-sm text-ink-600">

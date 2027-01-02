@@ -1,5 +1,6 @@
 // JSON shapes exchanged between the POS client (/pos) and its route handlers (/api/pos/*).
 // Type-only: safe to import from client components.
+import type { Guest } from "@/lib/guest";
 import type { ComplianceSettings, RegClass } from "@/lib/compliance";
 import type { PromoInput } from "@/lib/promotions";
 import type { PriceListRule } from "@/lib/pricing-rules";
@@ -348,6 +349,7 @@ export type ReceiptDTO = {
   /** Who built the basket when a dispenser (`staff`) completed the sale: "Sold by X · dispensed by Y". Only when they differ. */
   soldBy?: string | null;
   customer: { id: string; name: string; memberNo: string; tier: TierKey; points: number } | null;
+  guest?: Guest | null; // not a member: the name, and phone if given
   lines: ReceiptLine[];
   subtotalCents: number;
   discountCents: number; // all deals, My Deals included

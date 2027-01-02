@@ -2,6 +2,7 @@
 // member, the device receipt sequence, the in-progress cart and the outbox of sales
 // waiting to sync. Everything is namespaced and wiped when the device is re-paired.
 import type { LessonProgress } from "./lessons";
+import type { Guest } from "@/lib/guest";
 import type { BootData, SessionInfo, StaffTile, AgeCheckKind, CustomerDetail, TenderMethod, TradeAccountDTO } from "@/server/pos/types";
 
 const NS = "hh-pos:v1:";
@@ -56,19 +57,21 @@ export type Cart = {
   lines: CartLine[];
   code: string | null;
   customer: CustomerDetail | null;
+  /** A customer who doesn't want to join: their name, and phone if given. Never together with a member or a trade account. */
+  guest: Guest | null;
   ageCheck: AgeCheckKind | null; // counter check for walk-ins (ID sighted / SA ID number)
   /** Trade-sale mode: the trade account buying (WHOLESALE prices ex VAT; no member, points or deals). A basket is retail or trade, never both. */
   trade: TradeAccountDTO | null;
   /** The attached member's QR was scanned here (or a manager approved without it): enables the sale when HQ requires it. */
   memberScanned: boolean;
 };
-export const EMPTY_CART: Cart = { lines: [], code: null, customer: null, ageCheck: null, trade: null, memberScanned: false };
+export const EMPTY_CART: Cart = { lines: [], code: null, customer: null, guest: null, ageCheck: null, trade: null, memberScanned: false };
 /** The in-progress cart; one saved before trade-sale mode existed has no `trade` field. */
 export const loadCart = (): Cart => {
   const c = read<Partial<Cart>>("cart");
   return c ? { ...EMPTY_CART, ...c } : EMPTY_CART;
 };
-export const saveCart = (c: Cart) => write("cart", c.lines.length || c.customer || c.code || c.trade ? c : null);
+export const saveCart = (c: Cart) => write("cart", c.lines.length || c.customer || c.guest || c.code || c.trade ? c : null);
 
 /** Baskets set aside so the next customer can be served (newest first). Prices and checks are worked out again on recall. */
 export type ParkedCart = { id: string; at: string; cart: Cart };
@@ -110,6 +113,7 @@ export type SalePayload = {
   offline: boolean;
   shiftId: string | null;
   customerId: string | null;
+  guest?: Guest | null; // not a member: the name, and phone if given
   memberNo?: string | null; // a member taken from their card while offline: resolved when the sale syncs
   lines: { variantId: string; qty: number; unitPriceCents: number }[];
   promoCode: string | null;
