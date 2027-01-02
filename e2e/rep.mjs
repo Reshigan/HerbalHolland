@@ -5,7 +5,8 @@
 // interest and need, adds quantities at trade prices, places the order (it is theirs, and counts in their sales) and
 // checks out. A shop without an account is visited with the location refused ("no location"). The rep cannot open
 // HQ, a store manager cannot open the rep app, and HQ's visit log shows where the rep was.
-// Re-runnable: the rep, their plan, visits and order are deleted at the end.
+// HQ also sets the month's wholesale target and the account's, and the rep sees the account's.
+// Re-runnable: the rep, their plan, visits, order and the targets are put back at the end.
 import { chromium } from "@playwright/test";
 import { createDb } from "./_db.mjs";
 import { mkdirSync } from "node:fs";
@@ -55,6 +56,7 @@ const PHONE = `+27${MOBILE.slice(1)}`;
 const OWN = "482915";
 const PROSPECT = `E2E Corner Shop ${run}`;
 const HERE = { latitude: -29.7784, longitude: 30.8369, accuracy: 9 };
+const MONTH = new Date(Date.now() + 2 * 3_600_000).toISOString().slice(0, 7); // South African time
 const account = await one(`SELECT id, name, number FROM "TradeAccount" WHERE status = 'APPROVED' AND terms = 'PREPAID' ORDER BY number LIMIT 1`);
 assert(account, `seeded approved prepaid trade account: ${account?.name}`);
 const repRow = () => one(`SELECT * FROM "User" WHERE phone = $1`, [PHONE]);
@@ -69,6 +71,8 @@ async function context(opts = {}) {
   return { ctx, page };
 }
 const demo = (page, email, next) => page.goto(`${BASE}/api/auth/demo?email=${encodeURIComponent(email)}&next=${next}`);
+const targetIds = [`${MONTH}:all`, `${MONTH}:${account.id}`];
+const targetsBefore = await q(`SELECT * FROM "TradeTarget" WHERE id IN ($1, $2)`, targetIds);
 
 try {
   step("HQ adds a rep, sets pay and targets, and gives them an account");
@@ -101,6 +105,20 @@ try {
   await hq.getByText(`${NAME} now looks after this account.`).waitFor();
   assert((await one(`SELECT "repId" FROM "TradeAccount" WHERE id = $1`, [account.id])).repId === rep.id, "the account is the rep's");
   await shot(hq, "hq-account-rep");
+
+  step("HQ sets the month's wholesale target and the account's own");
+  await hq.goto(`${BASE}/hq/trade/targets?q=${account.number}`);
+  await hydrated(hq.getByRole("button", { name: "Save target" }));
+  await hq.getByLabel("Sales, ex VAT (R)").fill("250 000");
+  await hq.getByRole("button", { name: "Save target" }).click();
+  await hq.getByRole("status").filter({ hasText: /^Saved from / }).first().waitFor();
+  await hq.getByRole("button", { name: `monthly target for ${account.name}` }).click();
+  await hq.getByRole("textbox", { name: `Monthly target for ${account.name}` }).fill("12000");
+  await hq.getByRole("textbox", { name: `Monthly target for ${account.name}` }).press("Enter");
+  await hq.getByRole("status").filter({ hasText: /R12,000 a month from / }).first().waitFor();
+  const set = await q(`SELECT "tradeAccountId", "salesCents" FROM "TradeTarget" WHERE month = $1 AND ("tradeAccountId" IS NULL OR "tradeAccountId" = $2)`, [MONTH, account.id]);
+  assert(set.find((t) => !t.tradeAccountId)?.salesCents === 25_000_000 && set.find((t) => t.tradeAccountId)?.salesCents === 1_200_000, "both targets are saved for this month");
+  await shot(hq, "hq-targets");
 
   step("The rep signs in on a phone and chooses a password");
   const { ctx, page } = await context({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, geolocation: HERE, permissions: ["geolocation"] });
@@ -344,6 +362,12 @@ try {
   await denied.getByText("An order needs an approved trade account").waitFor();
   await shot(denied, "rep-prospect");
 
+  step("The rep sees the customer's month against its target");
+  await page.goto(`${BASE}/rep/customers`);
+  await page.getByText(/This month R[\d,]+ of R12,000 \(\d+%\) ex VAT/).waitFor();
+  assert(true, "the customer's sales this month show against the target HQ set");
+  await shot(page, "rep-customers");
+
   step("Who may open what");
   // HQ's layout shows anyone who isn't HQ a plain "for the HQ team" page; the rep app answers other roles with "not found".
   for (const path of ["/hq", "/hq/trade/visits", "/hq/trade/reps"]) {
@@ -374,6 +398,8 @@ try {
   for (const c of browser.contexts()) for (const p of c.pages()) { console.error("  at", p.url()); await shot(p, "failed"); }
   process.exitCode = 1;
 } finally {
+  await db.query(`DELETE FROM "TradeTarget" WHERE id IN ($1, $2)`, targetIds).catch((e) => console.log("  ! cleanup (targets):", e.message));
+  for (const t of targetsBefore) await db.query(`INSERT INTO "TradeTarget" (id, month, "tradeAccountId", "salesCents", orders, "newAccounts", "updatedAt") VALUES ($1, $2, $3, $4, $5, $6, $7)`, [t.id, t.month, t.tradeAccountId, t.salesCents, t.orders, t.newAccounts, t.updatedAt]);
   const rep = await repRow().catch(() => null);
   if (rep) {
     const orders = (await q(`SELECT id FROM "TradeOrder" WHERE "repId" = $1`, [rep.id])).map((o) => o.id);

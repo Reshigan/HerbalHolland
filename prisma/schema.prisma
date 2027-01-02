@@ -2368,6 +2368,7 @@ model TradeAccount {
   licences TradeLicence[]
   cart     TradeCart?
   visits   TradeVisit[]
+  targets  TradeTarget[]
 
   @@index([status])
   @@index([name])
@@ -2569,6 +2570,21 @@ model TradeRepPlan {
   commissionBps    Int      @default(0) // of the month's sales ex VAT
   bonusCents       Int      @default(0) // once the month's target is reached
   updatedAt        DateTime @updatedAt
+}
+
+/// A monthly wholesale target set by HQ: for the whole channel, or for one trade account. It holds from its month
+/// until a later month has its own, so past months keep the target they were measured against.
+model TradeTarget {
+  id             String        @id // "2027-01:all" or "2027-01:<account id>": saving twice changes one row
+  month          String // YYYY-MM, the first month it holds for
+  account        TradeAccount? @relation(fields: [tradeAccountId], references: [id], onDelete: Cascade)
+  tradeAccountId String? // null = all of wholesale
+  salesCents     Int           @default(0) // ex VAT; 0 = no target
+  orders         Int           @default(0) // all of wholesale only
+  newAccounts    Int           @default(0) // all of wholesale only: accounts approved in the month
+  updatedAt      DateTime      @updatedAt
+
+  @@index([tradeAccountId, month])
 }
 
 /// The account's ledger: invoices raise what it owes, payments and credit notes lower it. Balance = sum(cents).
